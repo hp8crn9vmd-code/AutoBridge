@@ -31,7 +31,10 @@ jobs:
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           echo "using $SDKM"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "platforms;android-37" "platform-tools" > /dev/null
+          "$SDKM" --list 2>/dev/null | grep -o 'platforms;android-[0-9A-Za-z.-]*' | sort -uV | tail -8
+          PLAT=$("$SDKM" --list 2>/dev/null | grep -o 'platforms;android-37[0-9A-Za-z.-]*' | sort -uV | head -1)
+          echo "installing ${PLAT:?no android-37 platform in sdkmanager list}"
+          "$SDKM" --install "$PLAT" "platform-tools" > /dev/null
           ls "$ANDROID_HOME/platforms"
 
       - name: Set up Gradle
