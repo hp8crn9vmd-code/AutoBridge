@@ -14,10 +14,12 @@ data class VideoReport(
     /** Измерено за последнее окно; -1 - ещё не мерили. */
     val measFps: Double = -1.0, val measKbps: Int = -1,
     val dropped: Long = 0, val backlogMs: Long = 0,
+    /** Самая долгая запись в ГУ за окно, мс (этап 4): долгий write - ссылка слабеет до обрыва. */
+    val maxWriteMs: Long = 0,
     /** Почему рабочий стол остановлен (текст моста); null - ошибок нет. */
     val error: String? = null,
 ) {
-    enum class Note { SIZE_DIFFERS, FPS_CAPPED, FPS_LOW, DROPS, BACKLOG, PLACEHOLDER, ERROR }
+    enum class Note { SIZE_DIFFERS, FPS_CAPPED, FPS_LOW, DROPS, BACKLOG, LINK_SLOW, PLACEHOLDER, ERROR }
 
     /** Расхождения, которые стоит показать человеку; пусто - применено то, что просили, и так и идёт. */
     fun notes(): List<Note> = buildList {
@@ -27,6 +29,7 @@ data class VideoReport(
         if (!placeholder && measFps >= 0 && appFps > 0 && measFps < appFps * FPS_LOW_RATIO) add(Note.FPS_LOW)
         if (dropped > 0) add(Note.DROPS)
         if (backlogMs > BACKLOG_MS) add(Note.BACKLOG)
+        if (maxWriteMs >= LINK_SLOW_MS) add(Note.LINK_SLOW)
         if (placeholder && error == null && appW > 0) add(Note.PLACEHOLDER)
     }
 
@@ -35,12 +38,14 @@ data class VideoReport(
         "VIDEO CHECK requested=${reqW}x$reqH@$reqFps applied=${appW}x$appH@$appFps ${appKbps}kbps " +
             "encoder=${encoder ?: "-"} source=${if (placeholder) "placeholder" else "desktop"} " +
             "measured=${if (measFps < 0) "-" else "%.1f".format(java.util.Locale.ROOT, measFps)}fps ${if (measKbps < 0) "-" else measKbps}kbps " +
-            "dropped=$dropped backlog=${backlogMs}ms notes=${notes().joinToString(",")}${error?.let { " error=$it" } ?: ""}"
+            "dropped=$dropped backlog=${backlogMs}ms write=${maxWriteMs}ms notes=${notes().joinToString(",")}${error?.let { " error=$it" } ?: ""}"
 
     companion object {
         /** Ниже этой доли от применённой частоты - «идёт медленнее, чем задано». */
         const val FPS_LOW_RATIO = 0.8
         const val BACKLOG_MS = 300L
+        /** Запись дольше - ГУ (или кабель/Wi-Fi) не успевает принимать. */
+        const val LINK_SLOW_MS = 500L
 
         /** Частота и битрейт за окно; окно короче 500 мс не меряем (-1). */
         fun measure(frames: Long, bytes: Long, windowMs: Long): Pair<Double, Int> =

@@ -1324,6 +1324,7 @@ class CarLifeSession(
         reportBytes = vBytes
         val before = CarLifeState.report?.notes()
         updateReport { it.copy(measFps = fps, measKbps = kbps, dropped = vDropped, backlogMs = videoStats().backlogMs,
+            maxWriteMs = transport.takeMaxWriteMs(),
             error = bridge.desktopVideoError, placeholder = it.placeholder || bridge.desktopVideoError != null, appKbps = lastEncoder?.currentBitrate?.div(1000)?.takeIf { k -> k > 0 } ?: it.appKbps) }
         judgeLadder(now, fps)
         val r = CarLifeState.report ?: return
@@ -1642,6 +1643,20 @@ class CarLifeSession(
         }
     }
 
+    /** Этап 4 (ADR 0089): запись висит - ссылка слабеет; в лог один раз на эпизод, до того как придёт EIO/таймаут. */
+    private var linkStallLogged = false
+
+    private fun checkLinkStall(now: Long) {
+        val stall = transport.writeStallMs
+        if (stall >= LINK_STALL_WARN_MS && !linkStallLogged) {
+            linkStallLogged = true
+            AppLog.i("LINK WEAK: запись в ГУ висит $stall мс (${transport.caps.kind}), видео в очереди=${transport.queuedVideoFrames}")
+        } else if (stall == 0L && linkStallLogged) {
+            linkStallLogged = false
+            AppLog.i("LINK OK: запись в ГУ снова идёт")
+        }
+    }
+
     private fun tick() {
         if (closed.get()) return
         val now = SystemClock.elapsedRealtime()
@@ -1650,6 +1665,7 @@ class CarLifeSession(
             AppLog.i("ГУ не прислало ни одного байта за ${(now - t0) / 1000} с (ждём HU_PROTOCOL_VERSION)")
             CarLifeState.status = "ГУ молчит, байт от него нет"
         }
+        checkLinkStall(now)
         if (now - reportAt >= 5000 && CarLifeState.report != null) measureReport(now)
         if (now - lastStatsAt >= 5000 && (vFrames > 0 || vBeats > 0)) {
             AppLog.i("видео: отправлено кадров=$vFrames (ключевых=$vKeys) байт=$vBytes heartbeat=$vBeats сброшено=$vDropped очередь=${transport.queueSize(Ch.VIDEO)} (+${vFrames - lastStatsFrames} за ${(now - lastStatsAt) / 1000}с) макс кадр=$vMaxWin Б, макс ключевой=$vMaxKeyWin Б" +
@@ -1769,6 +1785,7 @@ class CarLifeSession(
         /** action&255 тача, которые мост переводит в AA: DOWN, UP, MOVE, POINTER_DOWN, POINTER_UP. */
         private val TOUCH_TO_AA = setOf(0, 1, 2, 5, 6)
         private const val TTS_TX_LOGGED = 8           // TTS_DATA после INIT с временем записи в транспорт (h222)
+        private const val LINK_STALL_WARN_MS = 1500L   // запись дольше - в лог «LINK WEAK» (ADR 0089)
         private const val MAX_AUDIO_QUEUE = 180       // звук не принимается, если в общей очереди больше пакетов
         private const val BITRATE_POLL_MS = 100L
         /** Вторая копия MEDIA_INFO: ГУ обновляет иконку на приборке только при перечитывании медиасессии. */

@@ -123,5 +123,6 @@
     <string name="vr_note_fps_low">Кадров уходит меньше применённого: телефон или содержимое экрана медленнее</string>
     <string name="vr_note_drops">Сброшено кадров по пути в машину: %1$d</string>
     <string name="vr_note_backlog">Связь отстаёт на %1$d мс</string>
+    <string name="vr_note_link_slow">ГУ медленно принимает данные: одна запись заняла %1$d мс</string>
     <string name="vr_note_placeholder">Машина показывает экран AutoBridge, рабочий стол ещё не запущен</string>
 </resources>

@@ -14,15 +14,14 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Один байтовый поток с внешним заголовком [chan u32][len u32]: USB AOA и debug-TCP.
- * Код чтения и записи перенесён из CarLifeSession без изменений поведения: одна FIFO-очередь на все каналы,
- * единственный писатель, заголовок отдельным write и тело кусками <= 16384 (Wire.writeSequence), flush на сообщение.
+ * Единственный писатель, заголовок отдельным write и тело кусками <= 16384 (Wire.writeSequence), flush на сообщение.
+ * Очередь с приоритетами ([SendQueue], ADR 0089): управление, потом звук, потом видео; внутри канала FIFO.
  */
 class StreamTransport(
     private val input: InputStream,
@@ -36,13 +35,16 @@ class StreamTransport(
 
     private class Out(val chan: Int, val inner: ByteArray)
 
-    private val queue = LinkedBlockingQueue<Out>()
+    private val queue = SendQueue<Out> { it.chan }
+    private val watch = WriteWatch()
     private val videoBytes = AtomicLong()
     private val videoFrames = AtomicInteger()
     private val drain = DrainMeter()
     private val parser = FrameParser()
     private val assembler = InnerAssembler()
     private val closed = AtomicBoolean(false)
+    /** onClosed один раз: при выдёргивании кабеля EIO приходит и чтению, и записи (ADR 0089). */
+    private val notified = AtomicBoolean(false)
     private var reader: Thread? = null
     private var writer: Thread? = null
     @Volatile private var desync = false
@@ -58,16 +60,13 @@ class StreamTransport(
     override val queuedVideoBytes: Long get() = videoBytes.get()
     override val queuedVideoFrames: Int get() = videoFrames.get()
     override val drainBytesPerSec: Double get() = drain.bytesPerSec
+    /** Общая длина очереди потока (звук моста ограничивается по ней, как и раньше). */
     override fun queueSize(chan: Int): Int = queue.size
+    override val writeStallMs: Long get() = watch.stallMs(clock())
+    override fun takeMaxWriteMs(): Long = watch.takeMaxMs(clock())
 
     override fun dropQueued(chan: Int, pred: (ByteArray) -> Boolean): Int {
-        var n = 0
-        queue.removeIf { o ->
-            val drop = o.chan == chan && o.chan != Ch.VIDEO && pred(o.inner)
-            if (drop) n++
-            drop
-        }
-        return n
+        return queue.removeIf { o -> o.chan == chan && o.chan != Ch.VIDEO && pred(o.inner) }.size
     }
 
     override fun start(
@@ -75,8 +74,9 @@ class StreamTransport(
         onWritten: (chan: Int, inner: ByteArray) -> Unit,
         onClosed: (reason: String) -> Unit,
     ) {
-        writer = Thread({ writeLoop(onWritten, onClosed) }, "cl-writer").also { it.start() }
-        reader = Thread({ readLoop(sink, onClosed) }, "cl-reader").also { it.start() }
+        val once: (String) -> Unit = { reason -> if (!closed.get() && notified.compareAndSet(false, true)) onClosed(reason) }
+        writer = Thread({ writeLoop(onWritten, once) }, "cl-writer").also { it.start() }
+        reader = Thread({ readLoop(sink, once) }, "cl-reader").also { it.start() }
     }
 
     override fun send(chan: Int, inner: ByteArray) {
@@ -145,9 +145,11 @@ class StreamTransport(
                 }
                 // заголовок отдельным write, тело следом кусками <= 16384 (спека §1.4); Mobis CCNC - тело одним write, как Baidu
                 val t0 = System.nanoTime()
+                watch.begin(clock())
                 val parts = if (wholeWrites) Wire.writeWhole(o.chan, o.inner) else Wire.writeSequence(o.chan, o.inner)
                 for (part in parts) output.write(part)
                 output.flush()
+                watch.end(clock())
                 drain.onWrite(clock(), video, o.inner.size, System.nanoTime() - t0)
                 onWritten(o.chan, o.inner)
             }

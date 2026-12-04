@@ -155,9 +155,11 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 com.autobridge.app.VideoReport.Note.FPS_LOW -> c.getString(R.string.vr_note_fps_low)
                 com.autobridge.app.VideoReport.Note.DROPS -> c.getString(R.string.vr_note_drops, r.dropped)
                 com.autobridge.app.VideoReport.Note.BACKLOG -> c.getString(R.string.vr_note_backlog, r.backlogMs)
+                com.autobridge.app.VideoReport.Note.LINK_SLOW -> c.getString(R.string.vr_note_link_slow, r.maxWriteMs)
                 com.autobridge.app.VideoReport.Note.PLACEHOLDER -> c.getString(R.string.vr_note_placeholder)
             }
-            val warn = note == com.autobridge.app.VideoReport.Note.ERROR || note == com.autobridge.app.VideoReport.Note.BACKLOG
+            val warn = note == com.autobridge.app.VideoReport.Note.ERROR || note == com.autobridge.app.VideoReport.Note.BACKLOG ||
+                note == com.autobridge.app.VideoReport.Note.LINK_SLOW
             reportCard.addView(c.text("• $text", 13f, 400, c.clr(if (warn) R.color.warn else R.color.on2)).apply { pad(c, 0, 8, 0, 0) },
                 lp(MATCH, WRAP))
         }

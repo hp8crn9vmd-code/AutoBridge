@@ -18,6 +18,8 @@ class VideoReportTest {
         assertEquals(listOf(VideoReport.Note.FPS_LOW), ok.copy(measFps = 12.0).notes())
         assertEquals(listOf(VideoReport.Note.DROPS), ok.copy(dropped = 3).notes())
         assertEquals(listOf(VideoReport.Note.BACKLOG), ok.copy(backlogMs = 900).notes())
+        assertEquals(listOf(VideoReport.Note.LINK_SLOW), ok.copy(maxWriteMs = 800).notes())
+        assertEquals(emptyList<VideoReport.Note>(), ok.copy(maxWriteMs = 120).notes())
         val stopped = ok.copy(placeholder = true, error = "no encoder")
         assertEquals(listOf(VideoReport.Note.ERROR), stopped.notes())
         assertEquals(listOf(VideoReport.Note.PLACEHOLDER), ok.copy(placeholder = true).notes())

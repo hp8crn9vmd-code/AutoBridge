@@ -126,5 +126,6 @@
     <string name="vr_note_fps_low">Fewer frames go out than applied: the phone or the screen content is slower</string>
     <string name="vr_note_drops">Frames dropped on the way to the car: %1$d</string>
     <string name="vr_note_backlog">The connection is behind by %1$d ms</string>
+    <string name="vr_note_link_slow">The car accepts data slowly: one write took %1$d ms</string>
     <string name="vr_note_placeholder">The car shows the AutoBridge screen, the desktop has not started yet</string>
 </resources>

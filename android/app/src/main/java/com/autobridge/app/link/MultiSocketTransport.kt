@@ -303,6 +303,7 @@ class MultiSocketTransport internal constructor(
     override val caps = TransportCaps.TCP6
 
     private val queues = sockets.keys.associateWith { LinkedBlockingQueue<ByteArray>() }
+    private val watches = sockets.keys.associateWith { WriteWatch() }
     private val videoBytes = AtomicLong()
     private val videoFrames = AtomicInteger()
     private val drain = DrainMeter()
@@ -326,6 +327,15 @@ class MultiSocketTransport internal constructor(
     override val queuedVideoFrames: Int get() = videoFrames.get()
     override val drainBytesPerSec: Double get() = drain.bytesPerSec
     override fun queueSize(chan: Int): Int = queues[chan]?.size ?: 0
+    override val writeStallMs: Long get() = clock().let { now -> watches.values.maxOfOrNull { it.stallMs(now) } ?: 0 }
+    override fun takeMaxWriteMs(): Long = clock().let { now -> watches.values.maxOfOrNull { it.takeMaxMs(now) } ?: 0 }
+
+    override fun dropQueued(chan: Int, pred: (ByteArray) -> Boolean): Int {
+        if (chan == Ch.VIDEO) return 0
+        var n = 0
+        queues[chan]?.removeIf { inner -> pred(inner).also { if (it) n++ } }
+        return n
+    }
 
     val heartbeats: Long get() = hbCount
 
@@ -427,6 +437,7 @@ class MultiSocketTransport internal constructor(
             )
         }
         val q = queues.getValue(chan)
+        val watch = watches.getValue(chan)
         val video = chan == Ch.VIDEO
         try {
             val out = s.getOutputStream()
@@ -437,8 +448,10 @@ class MultiSocketTransport internal constructor(
                     videoFrames.decrementAndGet()
                 }
                 val t = System.nanoTime()
+                watch.begin(clock())
                 out.write(inner)
                 out.flush()
+                watch.end(clock())
                 if (video) drain.onWrite(clock(), true, inner.size, System.nanoTime() - t)
                 synchronized(txLock) { onWritten(chan, inner) }
             }

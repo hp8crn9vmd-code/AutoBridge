@@ -123,5 +123,6 @@
     <string name="vr_note_fps_low">الإطارات المرسلة أقل من المطبَّق: الهاتف أو محتوى الشاشة أبطأ</string>
     <string name="vr_note_drops">إطارات أُسقطت في الطريق إلى السيارة: %1$d</string>
     <string name="vr_note_backlog">الاتصال متأخر بمقدار %1$d ms</string>
+    <string name="vr_note_link_slow">السيارة تستقبل البيانات ببطء: استغرقت كتابة واحدة %1$d مللي ثانية</string>
     <string name="vr_note_placeholder">السيارة تعرض شاشة AutoBridge، سطح المكتب لم يبدأ بعد</string>
 </resources>

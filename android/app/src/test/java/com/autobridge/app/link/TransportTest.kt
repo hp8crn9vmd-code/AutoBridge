@@ -73,15 +73,16 @@ class TransportTest {
         val out = RecordingOut()
         val t = StreamTransport(BlockingIn(), out, TransportCaps.USB_AOA, "test", clock = clock)
         val written = CountDownLatch(3)
-        t.start({ _, _ -> }, { _, _ -> written.countDown() }, { })
         val cmd = Wire.cmdInner(Msg.MD_INFO, ByteArray(300) { it.toByte() })
         val video = Wire.dataInner(Msg.VIDEO_DATA, 7, ByteArray(40_000) { (it * 31).toByte() })
         val media = Wire.dataInner(0x00030006, 1, ByteArray(4096))
-        t.send(Ch.CMD, cmd)
+        // всё в очереди до старта писателя: порядок записи задают приоритеты (ADR 0089), байты те же
         t.send(Ch.VIDEO, video)
         t.send(Ch.MEDIA, media)
+        t.send(Ch.CMD, cmd)
+        t.start({ _, _ -> }, { _, _ -> written.countDown() }, { })
         assertTrue(written.await(5, TimeUnit.SECONDS))
-        val expected = Wire.writeSequence(Ch.CMD, cmd) + Wire.writeSequence(Ch.VIDEO, video) + Wire.writeSequence(Ch.MEDIA, media)
+        val expected = Wire.writeSequence(Ch.CMD, cmd) + Wire.writeSequence(Ch.MEDIA, media) + Wire.writeSequence(Ch.VIDEO, video)
         assertEquals("число write()", expected.size, out.calls.size)
         for (i in expected.indices) assertArrayEquals("write #$i", expected[i], out.calls[i])
         assertEquals("flush на сообщение", 3, out.flushes)
@@ -147,6 +148,44 @@ class TransportTest {
         t.close()
         Thread.sleep(100)
         assertEquals(0, calls)
+    }
+
+    /** Выдернутый кабель: запись падает с EIO. */
+    private class EioOut : OutputStream() {
+        override fun write(b: Int) = throw java.io.IOException("EIO")
+        override fun write(b: ByteArray, off: Int, len: Int) = throw java.io.IOException("EIO")
+    }
+
+    private fun liveTransportThreads() =
+        Thread.getAllStackTraces().keys.count { it.isAlive && (it.name == "cl-writer" || it.name == "cl-reader") }
+
+    @Test
+    fun stream100PlugUnplugCyclesLeaveNoStuckSessionOrThreads() {
+        // этап 4 (ADR 0089): 100 подключений/обрывов; каждый обрыв - ровно один onClosed, нити после close() уходят
+        val before = liveTransportThreads()
+        repeat(100) { cycle ->
+            val pin = PipedInputStream(1 shl 16)
+            val pout = PipedOutputStream(pin)
+            val eio = cycle % 2 == 1
+            val out: OutputStream = if (eio) EioOut() else ByteArrayOutputStream()
+            val t = StreamTransport(pin, out, TransportCaps.USB_AOA, "cycle$cycle", clock = clock)
+            val calls = java.util.concurrent.atomic.AtomicInteger()
+            val closedLatch = CountDownLatch(1)
+            t.start({ _, _ -> }, { _, _ -> }, { calls.incrementAndGet(); closedLatch.countDown() })
+            repeat(5) { t.send(Ch.VIDEO, Wire.dataInner(Msg.VIDEO_DATA, it, ByteArray(2000))) }
+            t.send(Ch.CMD, Wire.cmdInner(Msg.MD_INFO, ByteArray(10)))
+            val ver = Wire.cmdInner(Msg.HU_PROTOCOL_VERSION, byteArrayOf(8, 2, 16, 0))
+            pout.write(Wire.outerHeader(Ch.CMD, ver.size) + ver)
+            pout.close()                                  // ГУ пропало: EOF чтения (и EIO записи на нечётных)
+            assertTrue("цикл $cycle: обрыв замечен", closedLatch.await(5, TimeUnit.SECONDS))
+            Thread.sleep(5)
+            assertEquals("цикл $cycle: onClosed один раз", 1, calls.get())
+            t.close()
+            t.send(Ch.CMD, ver)                           // после close() отправка молча игнорируется
+        }
+        val deadline = System.currentTimeMillis() + 5000
+        while (liveTransportThreads() > before && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals("нити транспорта не копятся", before, liveTransportThreads())
     }
 
     // ---------------- InnerCodec: inner без внешнего заголовка ----------------
