@@ -188,6 +188,103 @@ class TransportTest {
         assertEquals("нити транспорта не копятся", before, liveTransportThreads())
     }
 
+    // ---------------- этап 8 (ADR 0092): ошибки канала на стороне моста ----------------
+
+    /** Отдаёт поток кусками 1..[maxPiece] байт по кругу, потом EOF. */
+    private class ChoppedIn(private val b: ByteArray, private val maxPiece: Int) : InputStream() {
+        private var p = 0
+        private var k = 0
+        override fun read(): Int = if (p < b.size) b[p++].toInt() and 0xFF else -1
+        override fun read(buf: ByteArray, off: Int, len: Int): Int {
+            if (p >= b.size) return -1
+            val n = minOf(len, b.size - p, 1 + (k++ % maxPiece))
+            System.arraycopy(b, p, buf, off, n)
+            p += n
+            return n
+        }
+    }
+
+    @Test
+    fun streamParsesAnySplitOfTheInput() {
+        val msgs = (0 until 40).map { i ->
+            if (i % 3 == 0) Ch.VIDEO to Wire.dataInner(Msg.VIDEO_DATA, i, ByteArray(100 + i * 37) { (it + i).toByte() })
+            else Ch.CMD to Wire.cmdInner(Msg.HU_PROTOCOL_VERSION, ByteArray(i) { it.toByte() })
+        }
+        val wire = msgs.fold(ByteArray(0)) { acc, (c, inner) -> acc + Wire.outerHeader(c, inner.size) + inner }
+        for (piece in listOf(1, 2, 3, 7, 13)) {
+            val got = Collections.synchronizedList(ArrayList<Pair<Int, ByteArray>>())
+            val closed = CountDownLatch(1)
+            val t = StreamTransport(ChoppedIn(wire, piece), ByteArrayOutputStream(), TransportCaps.USB_AOA, "chop$piece", clock = clock)
+            t.start({ c, i -> got += c to i }, { _, _ -> }, { closed.countDown() })
+            assertTrue(closed.await(5, TimeUnit.SECONDS))
+            assertEquals("куски по $piece", msgs.size, got.size)
+            for (i in msgs.indices) {
+                assertEquals(msgs[i].first, got[i].first)
+                assertArrayEquals(msgs[i].second, got[i].second)
+            }
+            t.close()
+        }
+    }
+
+    @Test
+    fun streamCorruptHeaderStopsParsingButNotTheSession() {
+        // битый внешний заголовок: дальше только сырой дамп, сессию закрывает лишь настоящий обрыв (EOF), один раз
+        val ok = Wire.cmdInner(Msg.HU_PROTOCOL_VERSION, byteArrayOf(8, 2))
+        val bad = byteArrayOf(0x7F, 0, 0, 1, 0, 0, 0, 4, 1, 2, 3, 4)
+        val after = Wire.cmdInner(Msg.HU_INFO, ByteArray(3))
+        val wire = Wire.outerHeader(Ch.CMD, ok.size) + ok + bad + Wire.outerHeader(Ch.CMD, after.size) + after
+        val got = Collections.synchronizedList(ArrayList<Int>())
+        val reasons = Collections.synchronizedList(ArrayList<String>())
+        val closed = CountDownLatch(1)
+        val t = StreamTransport(ChoppedIn(wire, 5), ByteArrayOutputStream(), TransportCaps.USB_AOA, "corrupt", clock = clock)
+        t.start({ c, _ -> got += c }, { _, _ -> }, { reasons += it; closed.countDown() })
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
+        Thread.sleep(50)
+        assertEquals(listOf(Ch.CMD), got)
+        assertEquals(listOf("EOF чтения (ГУ отключилось)"), reasons)
+        assertEquals(wire.size.toLong(), t.rxBytes)
+        t.close()
+    }
+
+    @Test
+    fun streamEofInTheMiddleOfAFrameClosesOnce() {
+        val inner = Wire.dataInner(Msg.VIDEO_DATA, 1, ByteArray(5000))
+        val wire = (Wire.outerHeader(Ch.VIDEO, inner.size) + inner).copyOf(3000)   // кабель выдернут посреди кадра
+        val got = Collections.synchronizedList(ArrayList<Int>())
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        val closed = CountDownLatch(1)
+        val t = StreamTransport(ChoppedIn(wire, 512), ByteArrayOutputStream(), TransportCaps.USB_AOA, "midframe", clock = clock)
+        t.start({ c, _ -> got += c }, { _, _ -> }, { calls.incrementAndGet(); closed.countDown() })
+        assertTrue(closed.await(5, TimeUnit.SECONDS))
+        Thread.sleep(50)
+        assertEquals(0, got.size)
+        assertEquals(1, calls.get())
+        t.close()
+    }
+
+    @Test
+    fun streamHangingWriteIsVisibleBeforeItFails() {
+        // запись висит (ГУ не читает): WriteWatch показывает это, пока сокет ещё жив
+        val release = CountDownLatch(1)
+        val out = object : OutputStream() {
+            override fun write(b: Int) = release.await().let { }
+            override fun write(b: ByteArray, off: Int, len: Int) = release.await().let { }
+        }
+        val written = CountDownLatch(1)
+        val t = StreamTransport(BlockingIn(), out, TransportCaps.USB_AOA, "hang", clock = clock)
+        t.start({ _, _ -> }, { _, _ -> written.countDown() }, { })
+        t.send(Ch.CMD, Wire.cmdInner(Msg.MD_INFO, ByteArray(10)))
+        Thread.sleep(400)
+        assertTrue("stall=${t.writeStallMs}", t.writeStallMs >= 300)
+        release.countDown()
+        assertTrue(written.await(5, TimeUnit.SECONDS))
+        Thread.sleep(20)
+        assertEquals(0L, t.writeStallMs)
+        assertTrue(t.takeMaxWriteMs() >= 300)
+        assertEquals(0L, t.takeMaxWriteMs())
+        t.close()
+    }
+
     // ---------------- InnerCodec: inner без внешнего заголовка ----------------
 
     /** Отдаёт по одному байту за read: проверка сборки заголовка и тела из кусков. */

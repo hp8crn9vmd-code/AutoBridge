@@ -144,3 +144,15 @@ python -m pytest tests -q
 ```
 
 Тесты автономные: «телефон» написан прямо в тесте и общается с сессией через `socket.socketpair()`. Порт 5277 и телефон не нужны.
+
+## Fault injection (faultproxy.py)
+
+A proxy between the phone and the head-unit simulator that breaks the link on purpose (ADR 0092):
+
+    python carlife_hu.py --port 7240
+    python faultproxy.py --listen 7241 --target 127.0.0.1:7240 --chop up=3 --stall down@10+3 --cut-after 30 --sessions 100
+    adb reverse tcp:7241 tcp:7241        # the phone's debug transport connects to 7241
+
+Directions: `up` = bridge -> head unit, `down` = head unit -> bridge. Faults: `--chop`, `--stall DIR@AT+FOR`,
+`--kbps`, `--corrupt DIR@OFFSET`, `--cut-after S`, `--cut-bytes DIR=N`, `--sessions N`. CI runs the same
+faults against the simulator in `tests/test_faultproxy.py`.
