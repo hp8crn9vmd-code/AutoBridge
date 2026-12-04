@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -124,8 +125,12 @@ fun LauncherRoot(connected: Boolean) {
                     if (spec.portrait) {
                         // вертикальный экран: область на всю ширину, рейка снизу (h921); в «Стекле» - стеклянная полоса (ADR 0054)
                         Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
-                                AreaContent()
+                            Row(Modifier.weight(1f).fillMaxWidth()) {
+                                SideBySidebar(!fullscreen, model.railStyle == RailStyle.GLASS) {
+                                    Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
+                                        AreaContent()
+                                    }
+                                }
                             }
                             if (!fullscreen) BottomRail(model.railStyle == RailStyle.GLASS)
                         }
@@ -135,9 +140,11 @@ fun LauncherRoot(connected: Boolean) {
                         val glass = model.railStyle == RailStyle.GLASS
                         val railShown = !fullscreen && !model.railHidden
                         if (railShown) Rail(glass)
-                        Box(Modifier.weight(1f).fillMaxHeight().then(if (glass && railShown && wallpaper == null) Modifier.background(pal.bgSolid) else Modifier)
-                            .onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
-                            AreaContent()
+                        SideBySidebar(!fullscreen, glass) {
+                            Box(Modifier.weight(1f).fillMaxHeight().then(if (glass && railShown && wallpaper == null) Modifier.background(pal.bgSolid) else Modifier)
+                                .onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
+                                AreaContent()
+                            }
                         }
                     }
                     run {
@@ -181,6 +188,49 @@ fun LauncherRoot(connected: Boolean) {
                         RemoveConfirm()
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Область и узкая боковая панель семи приложений у выбранного в настройках телефона края: шесть выбранных и Gemini
+ * последним. Край физический: в RTL Row кладёт первого ребёнка справа, поэтому порядок зависит от направления.
+ */
+@Composable
+private fun RowScope.SideBySidebar(shown: Boolean, glass: Boolean, area: @Composable RowScope.() -> Unit) {
+    if (!shown) { area(); return }
+    val atStart = LauncherModel.sidebarRight == (LocalLayoutDirection.current == LayoutDirection.Rtl)
+    if (atStart) AppSidebar(glass, rightEdge = LauncherModel.sidebarRight)
+    area()
+    if (!atStart) AppSidebar(glass, rightEdge = LauncherModel.sidebarRight)
+}
+
+@Composable
+private fun AppSidebar(glass: Boolean, rightEdge: Boolean) {
+    val m = LocalMetrics.current
+    val s = m.spec
+    val slots = homeRowSlots(LauncherModel.visibleApps, LauncherActions.geminiAvailable())
+    val density = LocalDensity.current
+    val iconMax = minOf(s.appIc, maxOf(s.rb, s.appIc * 3 / 4))
+    val width = iconMax + 2 * s.g4 + 2 * s.g8
+    val edge = Brush.horizontalGradient(
+        if (rightEdge) listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.04f))
+        else listOf(Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.10f)))
+    BoxWithConstraints(Modifier.width(m.dp(width)).fillMaxHeight()
+        .then(if (glass) Modifier.background(edge) else Modifier.background(Pal.SURFACE))
+        .padding(vertical = m.dp(s.g8))) {
+        // семь слотов на высоту экрана: иконка сжимается, чтобы все поместились без прокрутки
+        val heightPx = with(density) { maxHeight.toPx() }
+        val slotPx = (heightPx / slots.size.coerceAtLeast(1)).toInt()
+        val iconPx = minOf(iconMax, slotPx - 2 * s.g4).coerceAtLeast(iconMax / 2)
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceEvenly) {
+            for (slot in slots) when (slot) {
+                is QuickSlot.App -> AppTile(slot.ref, labelled = false, iconPx = iconPx, onLong = { LauncherModel.confirmRemove = slot.ref })
+                QuickSlot.Plus -> PlusTile(labelled = false, iconPx = iconPx, style = if (glass) RailStyle.GLASS else RailStyle.SOLID)
+                QuickSlot.Gemini -> GeminiTile(iconPx)
+                QuickSlot.Empty -> Unit
             }
         }
     }

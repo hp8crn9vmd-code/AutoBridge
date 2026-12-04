@@ -15,6 +15,7 @@ class DesktopPrefsTest {
             arrayOf(SharedPreferences.Editor::class.java)) { proxy, method, args ->
             when {
                 method.name.startsWith("put") -> { values[args!![0] as String] = args[1]; proxy }
+                method.name == "remove" -> { values.remove(args!![0] as String); proxy }
                 method.name == "apply" -> null
                 method.name == "commit" -> true
                 else -> error("Unexpected editor ${method.name}")
@@ -68,14 +69,13 @@ class DesktopPrefsTest {
         assertThrows(IllegalArgumentException::class.java) { prefs.desktopDensity = 641 }
         assertEquals(200, prefs.desktopDensity)
     }
-    @Test fun launcherChoiceSurvivesRestartAndBrokenValueMeansHeadswap() {
+    @Test fun foreignLauncherIsNeverUsed() {
         val context = MemoryPrefs()
         assertNull(DexPrefs(context).desktopComponent)
-        DexPrefs(context).desktopComponent = "ie.claudius.cardash/ie.claudius.cardash.HomeActivity"
-        assertEquals("ie.claudius.cardash/ie.claudius.cardash.HomeActivity", DexPrefs(context).desktopComponent)
-        context.values["desktop_component"] = "garbage"
+        // выбор из прошлой версии (Smart Launcher) не действует
+        context.values["desktop_component"] = "ginlemon.flowerfree/ginlemon.flower.HomeScreen"
         assertNull(DexPrefs(context).desktopComponent)
-        DexPrefs(context).desktopComponent = null
+        DexPrefs(context).desktopComponent = "ie.claudius.cardash/ie.claudius.cardash.HomeActivity"
         assertNull(DexPrefs(context).desktopComponent)
     }
     @Test fun usbAudioOptOutIsKept() {

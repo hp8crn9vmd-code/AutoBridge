@@ -42,6 +42,7 @@ enum class RailStyle {
 
 /** Настройки лаунчера - SharedPreferences, как остальной проект (DexPrefs/AaSettings). */
 class LauncherPrefs(private val context: Context) {
+    companion object { const val SIDEBAR_RIGHT = "sidebar_right" }
     private val prefs = context.getSharedPreferences("headswap_launcher", Context.MODE_PRIVATE)
 
     var apps: List<AppRef>
@@ -49,11 +50,19 @@ class LauncherPrefs(private val context: Context) {
         set(value) { prefs.edit().putString("apps", AppList.encode(value)).apply() }
 
     /** Список приложений поменяли в настройках телефона: зовётся на главном потоке. Держать возвращённый слушатель. */
-    fun listenApps(onChange: (List<AppRef>) -> Unit): android.content.SharedPreferences.OnSharedPreferenceChangeListener {
-        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "apps") onChange(apps) }
+    fun listenApps(onChange: (List<AppRef>) -> Unit, onSide: (Boolean) -> Unit = {}): android.content.SharedPreferences.OnSharedPreferenceChangeListener {
+        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "apps") onChange(apps)
+            if (key == SIDEBAR_RIGHT) onSide(sidebarRight)
+        }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
+
+    /** Боковая панель семи приложений: у правого края экрана (true) или у левого. Физическая сторона при любом языке. */
+    var sidebarRight: Boolean
+        get() = prefs.getBoolean(SIDEBAR_RIGHT, false)
+        set(value) { prefs.edit().putBoolean(SIDEBAR_RIGHT, value).apply() }
 
     var theme: ThemeChoice
         get() = ThemeChoice.restore(prefs.getString("theme", null))

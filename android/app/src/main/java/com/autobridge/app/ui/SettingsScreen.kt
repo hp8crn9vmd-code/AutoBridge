@@ -58,7 +58,6 @@ import com.autobridge.app.aa.VideoMode
 import com.autobridge.app.desktop.DesktopAppCatalog
 import com.autobridge.app.dex.DelegatedDesktopAccess
 import com.autobridge.app.dex.DesktopAudioAccess
-import com.autobridge.app.dex.DesktopPick
 import com.autobridge.app.dex.DexPrefs
 import com.autobridge.app.dex.VdmHostRestart
 import com.autobridge.app.dex.VideoRangeMode
@@ -105,7 +104,7 @@ fun scaffold(ctx: Context, title: String, onBack: () -> Unit, body: View): Linea
 
 /** Разделы настроек: на главном экране по строке на каждый, внутри — свой экран (SettingsSectionScreen). */
 enum class SettingsSection(val key: String, val titleRes: Int, val iconRes: Int) {
-    /** Режим моста: Android Auto / AutoBridge Desktop и активация рабочего стола с ПК. */
+    /** Активация рабочего стола (режим один - свой лаунчер AutoBridge, выбирать нечего): ключ «mode» остался прежним. */
     MODE("mode", R.string.bm_title, R.drawable.ic_plug),
 
     /** Шесть приложений на экране машины: выбор и порядок (LauncherPrefs.apps, лаунчер подхватывает сразу). */
@@ -134,14 +133,15 @@ enum class SettingsSection(val key: String, val titleRes: Int, val iconRes: Int)
     }
 }
 
+/** Два языка: английский и арабский. «Как в системе» сводится к одному из них ([shownLang]). */
 private val LANGS = listOf(
-    AppLocale.SYSTEM to R.string.lang_system,
     "en" to R.string.lang_en,
-    "ru" to R.string.lang_ru,
     "ar" to R.string.lang_ar,
-    "fr" to R.string.lang_fr,
-    "zh-CN" to R.string.lang_zh,
 )
+
+/** Выбранный язык для отметки: явный выбор или язык системы (арабский - арабский, любой другой - английский). */
+private fun shownLang(c: Context): String = AppLocale.get(c).takeIf { it != AppLocale.SYSTEM }
+    ?: if (android.content.res.Resources.getSystem().configuration.locales[0].language == "ar") "ar" else "en"
 
 private val THEMES = listOf(
     AppTheme.SYSTEM to R.string.theme_system,
@@ -280,12 +280,12 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             tv.setTextColor(c.clr(color))
         }
         val (act, actColor) = c.desktopActivation()
-        set(SettingsSection.MODE, c.getString(R.string.bm_sum_state, c.getString(R.string.bm_desktop), act), actColor)
+        set(SettingsSection.MODE, act, actColor)
 
         set(SettingsSection.CAR_APPS, c.getString(R.string.ca_sum, com.autobridge.app.launcher.LauncherPrefs(c).apps.size,
             com.autobridge.app.launcher.AppList.MAX))
 
-        val lang = c.getString(LANGS.firstOrNull { it.first == AppLocale.get(c) }?.second ?: R.string.lang_system)
+        val lang = c.getString(LANGS.first { it.first == shownLang(c) }.second)
         val theme = c.getString(THEMES.firstOrNull { it.first == AppTheme.get(c) }?.second ?: R.string.theme_system)
         set(SettingsSection.APPEARANCE, c.getString(R.string.set_sum_appearance, lang, theme))
 
@@ -1450,10 +1450,9 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         refreshActBanner()
         // журнал вызовов, контакты, звонок и ответ с экрана ГУ есть только у нашего лаунчера; строку создаём до списка: он зовёт колбэк сразу
         val permRow = phoneCardRow().also { phoneCardRow = it }
-        buildDesktopLauncher(box) { ownLauncher ->
-            ownLauncherSelected = ownLauncher
-            refreshPhoneCardPermissions()
-        }
+        // лаунчер на ГУ всегда свой (Smart Launcher и другие чужие убраны): прежний выбор стираем
+        DexPrefs(c).desktopComponent = null
+        ownLauncherSelected = true
         box.addView(permRow, lp(MATCH, WRAP))
         phoneActivation = PhoneActivationBlock(host).also { box.addView(it.view, lp(MATCH, WRAP)) }
         val dex = DexPrefs(c)
@@ -1464,49 +1463,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             if (it && DelegatedDesktopAccess.isReady(c)) VdmHostRestart.pinAfterActivation(c)
         }.view, lp(MATCH, WRAP).margins(c, 0, 12, 0, 0))
         refreshPhoneCardPermissions()
-    }
-
-    /**
-     * Лаунчер на ГУ: наш AutoBridge или любой установленный HOME-лаунчер (CarDash, DriveDeck) в окне над нашей панелью
-     * «Назад / Домой / Недавние». Выбор пишется в DexPrefs и применяется к идущему сеансу через showDesktop: наш
-     * LauncherActivity по onNewIntent перечитывает выбор. Список читаем не на главном потоке.
-     */
-    private fun buildDesktopLauncher(box: LinearLayout, onSelected: (ownLauncher: Boolean) -> Unit) {
-        val c = ctx
-        val dex = DexPrefs(c)
-        var options = emptyList<DesktopAppCatalog.Entry>()
-        var loaded = false      // пока список лаунчеров не прочитан, выбранный чужой не считаем пропавшим
-        val rows = LinkedHashMap<String?, RadioRow>()      // ключ - «пакет/класс», null - AutoBridge
-        fun mark() {
-            val current = DesktopPick.selected(dex.desktopComponent, options)?.key      // лаунчер пропал: показываем AutoBridge, он и запустится
-            for ((key, row) in rows) row.setSelected(key == current)
-            onSelected(current == null && (loaded || dex.desktopComponent == null))
-        }
-        val list = c.vbox(8)
-        fun add(key: String?, title: String) {
-            val row = RadioRow(c, title, "") {
-                if (dex.desktopComponent == key) return@RadioRow
-                dex.desktopComponent = key
-                AppLog.i("настройка: лаунчер на ГУ -> ${key ?: "AutoBridge"}")
-                mark()
-                if (BridgeService.alive) BridgeService.requestDesktopHome(c)
-            }
-            rows[key] = row
-            list.addView(row.view, lp(MATCH, WRAP))
-        }
-        add(null, c.getString(R.string.bm_launcher_own))
-        mark()
-        box.addView(c.sectionTitle(c.getString(R.string.bm_launcher_title)))
-        box.addView(list, lp(MATCH, WRAP))
-        Thread({
-            val found = DesktopPick.installed(c)
-            Handler(Looper.getMainLooper()).post {
-                options = found
-                loaded = true
-                for (e in found) add(e.key, e.label)
-                mark()
-            }
-        }, "desktop-launchers").apply { isDaemon = true; start() }
     }
 
     private fun missingPhoneCardPermissions(): List<String> = PHONE_CARD_PERMISSIONS.filter {
@@ -1570,14 +1526,14 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     }
 
     private fun setLang(tag: String) {
-        if (AppLocale.get(ctx) == tag) return
+        if (shownLang(ctx) == tag && AppLocale.get(ctx) != AppLocale.SYSTEM) return
         AppLocale.set(ctx, tag)
         refreshLang()
         if (AppLocale.needsRecreate) host.recreate()      // на 33+ activity пересоздаёт система
     }
 
     private fun refreshLang() {
-        val cur = AppLocale.get(ctx)
+        val cur = shownLang(ctx)
         for ((tag, row) in langRows) row.setSelected(cur == tag)
     }
 
@@ -1603,6 +1559,21 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         val c = ctx
         val lprefs = com.autobridge.app.launcher.LauncherPrefs(c)
         val max = com.autobridge.app.launcher.AppList.MAX
+        // лаунчер на ГУ слушает LauncherPrefs и переносит панель сразу
+        var markSide: () -> Unit = {}
+        fun setSide(right: Boolean) {
+            lprefs.sidebarRight = right
+            AppLog.i("настройка: панель приложений -> ${if (right) "справа" else "слева"}")
+            markSide()
+        }
+        note(c.getString(R.string.ca_side_note))
+        body.addView(c.sectionTitle(c.getString(R.string.ca_side_title)))
+        val sideRows = listOf(false to R.string.ca_side_left, true to R.string.ca_side_right).map { (right, title) ->
+            right to RadioRow(c, c.getString(title), "") { setSide(right) }
+        }
+        markSide = { for ((right, row) in sideRows) row.setSelected(lprefs.sidebarRight == right) }
+        for ((_, row) in sideRows) body.addView(row.view, lp(MATCH, WRAP))
+        markSide()
         note(c.getString(R.string.ca_intro, max))
         val chosenTitle = c.sectionTitle("")
         body.addView(chosenTitle)

@@ -333,7 +333,7 @@
     <string name="car_apply">Apply</string>
 
     <!-- Bridge mode: Android Auto / AutoBridge Desktop (SettingsSection.MODE) -->
-    <string name="bm_title">Mode</string>
+    <string name="bm_title">Activation</string>
     <string name="bm_aa" translatable="false">Android Auto</string>
     <string name="bm_desktop" translatable="false">AutoBridge Desktop</string>
     <string name="bm_aa_note">The head unit shows Android Auto from your phone.</string>
@@ -399,6 +399,10 @@
     <string name="fl_t_lost">Box did not come back</string>
     <string name="fl_lost_sub">The firmware is written, but the box did not appear after rebooting. Unplug it from USB and plug it in again.</string>
     <string name="fl_btn_recheck">Check again</string>
+    <string name="ca_side_title">Sidebar position</string>
+    <string name="ca_side_left">Left</string>
+    <string name="ca_side_right">Right</string>
+    <string name="ca_side_note">Seven apps in a slim sidebar on the car screen: your six and Gemini, which is always last and cannot be chosen.</string>
     <string name="ca_title">Car apps</string>
     <string name="ca_intro">Choose up to %1$d apps for the car screen. Gemini is always there and does not count.</string>
     <string name="ca_on_screen">On the car screen (%1$d/%2$d)</string>

@@ -99,7 +99,6 @@ fun HomeScreen() {
             val top = buildList<@Composable RowScope.() -> Unit> {
                 add { MusicCard(Modifier.width(m.dp(s.music)).fillMaxHeight()) }
                 add { TileCard(tiles.big, Modifier.weight(1f).fillMaxHeight().then(bigMod)) }
-                if (s.strip) add { CardBox(Modifier.fillMaxHeight()) { AppsGrid(columns = 2, rows = 3) } }
             }
             for (cell in if (mirror) top.asReversed() else top) cell(this)
         }
@@ -108,11 +107,8 @@ fun HomeScreen() {
             val r = m.dp(s.radius)
             val topOnly = RoundedCornerShape(topStart = r, topEnd = r)
             Row(Modifier.height(m.dp(s.bottomH)).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
-                val bottom = listOf<@Composable RowScope.() -> Unit>(
-                    { QuickAppsCard(Modifier.weight(1f).fillMaxHeight(), topOnly) },
-                    { PhoneCard(Modifier.width(m.dp(s.phone)).fillMaxHeight(), topOnly) },
-                )
-                for (cell in if (mirror) bottom.asReversed() else bottom) cell(this)
+                // приложения живут в боковой панели (AppSidebar), нижний ряд целиком у «Телефона»
+                PhoneCard(Modifier.weight(1f).fillMaxHeight(), topOnly)
             }
         }
     }
@@ -141,8 +137,7 @@ private fun PortraitHome() {
                 // звонок: полоса вместо всего нижнего ряда
                 PortraitCallBar(Modifier.fillMaxWidth().height(m.dp(s.bottomRowH)))
             } else Row(Modifier.fillMaxWidth().height(m.dp(s.bottomRowH)), horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
-                QuickAppsCard(Modifier.weight(1f).fillMaxHeight(), full)
-                PhoneCard(Modifier.width(m.dp(s.phone)).fillMaxHeight(), full)
+                PhoneCard(Modifier.weight(1f).fillMaxHeight(), full)
             }
         }
     }
@@ -171,49 +166,9 @@ fun quickSlots(apps: List<AppRef>, n: Int): List<QuickSlot> {
     }
 }
 
-/** Панель быстрых приложений нижнего ряда: в стиле карточки «Телефон» ([homeGlassStyle]), форма и высота те же. */
-@Composable
-private fun QuickAppsCard(modifier: Modifier, shape: Shape) {
-    val s = LocalMetrics.current.spec
-    val glass = homeGlassStyle
-    CardBox(modifier, background = homeCardBg(), shape = shape) {
-        QuickAppsRow(Modifier.fillMaxSize().then(if (glass) Modifier.homeGlass(shape, s.t / 96f) else Modifier), glass)
-    }
-}
-
 /** Быстрый ряд: шесть выбранных приложений («+», пока их меньше) и Gemini последним. */
 fun homeRowSlots(apps: List<AppRef>, gemini: Boolean): List<QuickSlot> =
     quickSlots(apps, AppList.MAX).filter { it != QuickSlot.Empty } + if (gemini) listOf(QuickSlot.Gemini) else emptyList()
-
-@Composable
-private fun QuickAppsRow(modifier: Modifier, glass: Boolean) {
-    val m = LocalMetrics.current
-    val s = m.spec
-    val slots = homeRowSlots(LauncherModel.visibleApps, LauncherActions.geminiAvailable())
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        // в портрете ряд ниже (T + G): иконка с полями почти во всю высоту, без вертикальных отступов
-        modifier.padding(horizontal = m.dp(s.g), vertical = m.dp(if (s.portrait) 0 else s.g8)),
-    ) {
-        // до восьми слотов: иконка сжимается под ширину слота, чтобы ряд не вылезал из карточки
-        val widthPx = with(density) { maxWidth.toPx() }
-        val slotPx = ((widthPx - (slots.size - 1) * s.g4) / slots.size.coerceAtLeast(1)).toInt()
-        val iconPx = minOf(s.appIc, slotPx - 2 * s.g4).coerceAtLeast(s.appIc / 2)
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(m.dp(s.g4)), verticalAlignment = Alignment.CenterVertically) {
-            for (slot in slots) {
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    when (slot) {
-                        // без подписей: в быстром ряду иконок достаточно, подписи только обрезались («Доба…»)
-                        is QuickSlot.App -> AppTile(slot.ref, labelled = false, iconPx = iconPx, onLong = { LauncherModel.confirmRemove = slot.ref })
-                        QuickSlot.Plus -> PlusTile(labelled = false, iconPx = iconPx, style = if (glass) RailStyle.GLASS else RailStyle.SOLID)
-                        QuickSlot.Gemini -> GeminiTile(iconPx)
-                        QuickSlot.Empty -> Unit
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** Плитка Gemini: стеклянный круг с тонким кольцом акцента и звёздочкой; тап - как кнопка голоса на руле. */
 @Composable
@@ -227,30 +182,6 @@ fun GeminiTile(iconPx: Int? = null) {
         Box(Modifier.padding(m.dp(s.g4)).size(m.dp(size)).clip(CircleShape).background(accent.copy(alpha = 0.12f))
             .border(m.dp(s.b4), accent.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
             SvgIcon(Ico.SPARK, minOf(s.appSvg, (size * 0.5f).toInt()), accent, stroke = 1.8f)
-        }
-    }
-}
-
-/** Узкая лента: сетка приложений без подписей, первые 5 + «+». */
-@Composable
-private fun AppsGrid(columns: Int, rows: Int) {
-    val m = LocalMetrics.current
-    val s = m.spec
-    val slots = quickSlots(LauncherModel.visibleApps, columns * rows - 1)
-    Column(
-        Modifier.fillMaxHeight().padding(m.dp(s.g)),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        for (r in 0 until rows) {
-            Row(horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
-                for (c in 0 until columns) {
-                    when (val slot = slots.getOrNull(r * columns + c)) {
-                        is QuickSlot.App -> AppTile(slot.ref, labelled = false, onLong = { LauncherModel.confirmRemove = slot.ref })
-                        QuickSlot.Plus -> PlusTile(labelled = false)
-                        else -> Spacer(Modifier.size(m.dp(s.appIc)))
-                    }
-                }
-            }
         }
     }
 }

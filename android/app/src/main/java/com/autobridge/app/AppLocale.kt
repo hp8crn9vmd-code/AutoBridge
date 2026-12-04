@@ -17,7 +17,7 @@ import java.util.Locale
  */
 object AppLocale {
     const val SYSTEM = "system"
-    val TAGS = listOf(SYSTEM, "en", "ru", "ar", "fr", "zh-CN")
+    val TAGS = listOf(SYSTEM, "en", "ar")      // AutoBridge: только английский и арабский
 
     private const val PREFS = "app_locale"
     private const val KEY = "tag"

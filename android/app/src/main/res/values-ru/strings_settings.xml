@@ -333,7 +333,7 @@
     <string name="car_apply">Применить</string>
 
     <!-- Режим моста: Android Auto / AutoBridge Desktop (SettingsSection.MODE) -->
-    <string name="bm_title">Режим</string>
+    <string name="bm_title">Активация</string>
     <string name="bm_aa_note">Магнитола показывает Android Auto с телефона.</string>
     <string name="bm_own_launcher">Свой лаунчер</string>
     <string name="bm_launcher_title">Выберите лаунчер</string>
@@ -396,6 +396,10 @@
     <string name="fl_t_lost">Бокс не вернулся</string>
     <string name="fl_lost_sub">Прошивка записана, но после перезагрузки бокс не появился. Выньте его из USB и вставьте снова.</string>
     <string name="fl_btn_recheck">Проверить снова</string>
+    <string name="ca_side_title">Сторона панели</string>
+    <string name="ca_side_left">Слева</string>
+    <string name="ca_side_right">Справа</string>
+    <string name="ca_side_note">Семь приложений в узкой панели на экране машины: ваши шесть и Gemini, он всегда последний и не выбирается.</string>
     <string name="ca_title">Приложения в машине</string>
     <string name="ca_intro">Выберите до %1$d приложений для экрана машины. Gemini есть всегда и не считается.</string>
     <string name="ca_on_screen">На экране машины (%1$d/%2$d)</string>

@@ -134,6 +134,8 @@ internal object LauncherModel {
     /** Прокрутка раздела «Экран»: после выбора слоя возвращаемся туда же, где «Слои». */
     var settingsHomeScroll = 0
     var apps by mutableStateOf<List<AppRef>>(emptyList())
+    /** Панель семи приложений справа (иначе слева); меняется в настройках телефона. */
+    var sidebarRight by mutableStateOf(false)
     /** Слушатель «apps» из настроек телефона; SharedPreferences держит слушателей слабо, поэтому здесь. */
     private var appsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     var savedNavigator by mutableStateOf<String?>(null)
@@ -234,7 +236,8 @@ internal object LauncherModel {
         layers = prefs.layers
         tileApp = prefs.tileApp
         apps = prefs.apps
-        if (appsListener == null) appsListener = prefs.listenApps { apps = it }
+        sidebarRight = prefs.sidebarRight
+        if (appsListener == null) appsListener = prefs.listenApps({ apps = it }, { sidebarRight = it })
         savedNavigator = prefs.navigator
         musicPlayer = prefs.musicPlayer
         lastOnlinePlayer = prefs.lastOnlinePlayer

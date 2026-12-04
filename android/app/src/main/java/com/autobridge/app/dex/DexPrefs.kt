@@ -35,10 +35,14 @@ class DexPrefs(context: Context) {
             if (it == 0) 0 else it.coerceIn(DesktopGeometryPolicy.MIN_DENSITY, DesktopGeometryPolicy.MAX_DENSITY)
         }
         set(value) { if (value != 0) DesktopGeometryPolicy.requireDensity(value); prefs.edit().putInt("desktop_density", value).apply() }
-    /** Сторонний лаунчер «пакет/класс» в дочернем окне над нашей панелью навигации (LauncherActivity всегда на ГУ); null - AutoBridge. */
+    /**
+     * Сторонний лаунчер в окне над нашей панелью. В AutoBridge чужих лаунчеров нет (Smart Launcher убран): всегда null -
+     * свой рабочий стол; старый выбор из прошлых версий не действует, запись его стирает.
+     */
+    @Suppress("UNUSED_PARAMETER")
     var desktopComponent: String?
-        get() = prefs.getString("desktop_component", null)?.takeIf(DesktopPick::isComponent)
-        set(value) { prefs.edit().putString("desktop_component", value?.takeIf(DesktopPick::isComponent)).apply() }
+        get() = null
+        set(value) { prefs.edit().remove("desktop_component").apply() }
     /** «Скрыть AutoBridge из Недавних» (issue #285): HyperOS убивает процесс со смахнутой карточкой, а с ним активацию. */
     var hideFromRecents: Boolean
         get() = prefs.getBoolean("hide_from_recents", false)
