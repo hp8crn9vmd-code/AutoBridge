@@ -1294,7 +1294,8 @@ class BridgeService : Service() {
         val sref = arrayOfNulls<CarLifeSession>(1)
         val s = CarLifeSession(transport, cfg, owner.core, PhoneThermal(this), CallStateSource.NONE, onHuSize = { w, hh -> aaPrefs.saveHuSize(w, hh) },
             encoderProbe = com.autobridge.app.aa.MediaCodecEncoderProbe(),
-            encoderMemory = com.autobridge.app.aa.PrefsEncoderMemory(this)) { reason -> main.post { onSessionClosed(sref[0]!!, reason) } }
+            encoderMemory = com.autobridge.app.aa.PrefsEncoderMemory(this),
+            screenMemory = com.autobridge.app.dex.PrefsScreenMemory(this)) { reason -> main.post { onSessionClosed(sref[0]!!, reason) } }
         sref[0] = s
         session = s
         // tcp-debug (эмулятор ГУ) и свисток (usb-tcp) для ГУ тот же USB-аксессуар: звук и захват рабочего стола как по кабелю

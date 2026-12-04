@@ -30,6 +30,9 @@ object CarLifeState {
 
     /** STATISTIC_INFO: channel и versionName - запасное имя ГУ, когда HU_INFO пустой (Honda Vezel). */
     @Volatile var huChannel: String? = null
+
+    /** Экран ГУ, чьи настройки рабочего стола сейчас действуют (ADR 0090); null - ещё не узнан. */
+    @Volatile var screenLabel: String? = null
     @Volatile var huStatVersion: String? = null
 
     /** Последний themeModes из CHANGE_MD_THEME (0 день, 1 ночь, 2 авто); null - ГУ не присылала. Тема «Авто» лаунчера. */
@@ -59,6 +62,7 @@ object CarLifeState {
         video = "-"
         touch = "-"
         report = null
+        screenLabel = null
     }
 
     fun summary(): String =

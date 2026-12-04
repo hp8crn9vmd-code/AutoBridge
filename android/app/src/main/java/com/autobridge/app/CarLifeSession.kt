@@ -75,6 +75,8 @@ class CarLifeSession(
     /** Лестница энкодера рабочего стола (ADR 0088): проба кодеков и память по ГУ; NONE - без лестницы. */
     private val encoderProbe: com.autobridge.app.aa.EncoderProbe = com.autobridge.app.aa.EncoderProbe.NONE,
     private val encoderMemory: com.autobridge.app.aa.EncoderMemory = com.autobridge.app.aa.EncoderMemory.NONE,
+    /** Настройки рабочего стола своей для каждого экрана ГУ (ADR 0090); NONE - общие. */
+    private val screenMemory: com.autobridge.app.aa.ScreenMemory = com.autobridge.app.aa.ScreenMemory.NONE,
     private val onClosed: (String) -> Unit,
 ) : VideoSource.Listener, CarlifeLink {
 
@@ -601,7 +603,7 @@ class CarLifeSession(
             AppLog.i("видео: FRAME_RATE_CHANGE fps=$fps, passthrough: частота не регулируется, энкодер AA не трогаю")
             return
         }
-        val fixed = cfg.fpsSetting.fixed
+        val fixed = fpsSetting.fixed
         if (fixed != null) {
             AppLog.i("видео: FRAME_RATE_CHANGE fps=$fps, настройка фиксирована на $fixed: отвечаю DONE, частоту не меняю")
             return
@@ -615,6 +617,21 @@ class CarLifeSession(
         val hu = if (applied != wanted) ", потолок ГУ $applied" else ""
         val heat = if (capped != applied) ", из-за нагрева $capped" else ""
         AppLog.i("видео: FRAME_RATE_CHANGE fps=$fps, целевой fps $old -> $applied$hu$heat${if (live) "" else " (транскодер ещё не создан, применится при старте)"}")
+    }
+
+    /** Частота из настроек; профиль экрана ГУ может заменить её до INIT_DONE (ADR 0090). */
+    @Volatile private var fpsSetting: com.autobridge.app.aa.FpsSetting = cfg.fpsSetting
+
+    /** Экран ГУ узнан (HU_INFO/STATISTIC_INFO до INIT + размер из INIT): его частота, плотность и диапазон. */
+    private fun applyScreenProfile(reqW: Int, reqH: Int) {
+        val selection = cfg.desktopVideo ?: return
+        val key = com.autobridge.app.aa.EncoderMemory.key(CarLifeState.huName, CarLifeState.huChannel, reqW, reqH)
+        val label = (CarLifeState.huName ?: CarLifeState.huChannel ?: "?") + " ${reqW}x$reqH"
+        val s = screenMemory.enter(key, label) ?: return
+        CarLifeState.screenLabel = label
+        fpsSetting = s.fps
+        runCatching { selection.densityOverride = s.density }
+        bridge.videoLimitedRange = s.limitedRange
     }
 
     private fun resolveDesktopGeometry(width: Int = 0, height: Int = 0) {
@@ -687,8 +704,8 @@ class CarLifeSession(
     }
 
     private fun chooseVideoFps(requested: Int): Int = if (cfg.desktopVideo != null)
-        DesktopVideoQuality.chooseFps(cfg.fpsSetting, requested, huMaxFps(), cap30 = bridge.crvDesktopPacing)
-        else Handshake.chooseFps(cfg.fpsSetting, requested, huMaxFps())
+        DesktopVideoQuality.chooseFps(fpsSetting, requested, huMaxFps(), cap30 = bridge.crvDesktopPacing)
+        else Handshake.chooseFps(fpsSetting, requested, huMaxFps())
 
     @Synchronized private fun onVideoInit(m: CmdMsg) {
         val f = PbReader.parse(m.body)
@@ -705,6 +722,7 @@ class CarLifeSession(
             sendCmd(Msg.VIDEO_ENCODER_INIT_DONE, Msgs.videoEncoderInfo(pendingW, pendingH, pendingFps))
             return
         }
+        applyScreenProfile(rw, rh)
         resolveDesktopGeometry(rw, rh)
         // Mobis CCNC (h242): INIT_DONE с тем fps, что просила ГУ, а энкодер Baidu при этом идёт на 20 fps
         val mobis = bridge.huMobisNx4c
@@ -723,7 +741,7 @@ class CarLifeSession(
         if (mobis) AppLog.i("видео: Mobis CCNC, INIT_DONE fps=$fps, энкодер ${AaBridgeCore.MOBIS_FPS} fps ${AaBridgeCore.MOBIS_BITRATE / 1000} кбит/с VBR")
         videoInited = true
         chosen = "${w}x$h ($why)"
-        AppLog.i("== ОТВЕЧАЮ INIT_DONE ${w}x$h fps=$fps ($why; ГУ просит fps=$rf, настройка ${cfg.fpsSetting.name}${if (bridge.transcodeEnabled) "" else ", passthrough: частота не регулируется"})")
+        AppLog.i("== ОТВЕЧАЮ INIT_DONE ${w}x$h fps=$fps ($why; ГУ просит fps=$rf, настройка ${fpsSetting.name}${if (bridge.transcodeEnabled) "" else ", passthrough: частота не регулируется"})")
         CarLifeState.video = "ГУ просит $requested, кодирую ${w}x$h"
         updateReport { it.copy(reqW = rw, reqH = rh, reqFps = rf, appW = w, appH = h, appFps = fps) }
         sendCmd(Msg.VIDEO_ENCODER_INIT_DONE, Msgs.videoEncoderInfo(w, h, fps))

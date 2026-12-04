@@ -106,7 +106,7 @@ data class NativeDesktopGeometry(
 }
 
 /** Immutable preference snapshot; first INIT (or START fallback) locks one transport session. */
-class DesktopVideoSelection(val resolution: DesktopResolution, val densityOverride: Int,
+class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: Int,
     val customWidth: Int = 1600, val customHeight: Int = 900,
     val bitrate: Int = DesktopVideoQuality.DEFAULT_BITRATE_BPS,
     /** Горизонтальный выбор, но ГУ просит портрет: берём размер ГУ (иначе горизонтальный кадр занимает часть экрана). */
@@ -116,6 +116,12 @@ class DesktopVideoSelection(val resolution: DesktopResolution, val densityOverri
         if (resolution == DesktopResolution.CUSTOM) DesktopGeometryPolicy.requireNativeDimensions(customWidth, customHeight)
         require(bitrate in 1..DesktopVideoQuality.BITRATE_CEILING_BPS) { "Некорректный битрейт рабочего стола $bitrate" }
     }
+    /** Ручная плотность (0 - пропорциональная); сессия меняет её на плотность из профиля экрана (ADR 0090) до INIT_DONE. */
+    @Volatile var densityOverride: Int = densityOverride
+        set(value) {
+            if (value != 0) DesktopGeometryPolicy.requireDensity(value)
+            field = value
+        }
     private var selected: NativeDesktopGeometry? = null
     fun initialGeometry() = if (resolution == DesktopResolution.CUSTOM) NativeDesktopGeometry(customWidth, customHeight, bitrate)
         else NativeDesktopGeometry(resolution.width, resolution.height, bitrate)
