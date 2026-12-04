@@ -241,8 +241,11 @@ class AaTranscoder(
 
     /** Целевая частота на лету: только гейт GL-реле, кодек не пересоздаётся (KEY_FRAME_RATE остаётся начальным). */
     override fun setTargetFps(fps: Int) {
-        if (directSurface && fps > maxOf(capabilityFps, target)) DesktopEncoderSupport.requireSupported(
-            checkNotNull(encoder) { "Энкодер рабочего стола ещё не создан" }.codecInfo, width, height, fps, curBitrate)
+        // объявления кодека осторожнее железа (см. DesktopEncoderSupport.encoderName): не объявлено - только запись в лог,
+        // кодек уже работает, частоту ведёт гейт GL-реле
+        if (directSurface && fps > maxOf(capabilityFps, target)) runCatching { DesktopEncoderSupport.requireSupported(
+            checkNotNull(encoder) { "Энкодер рабочего стола ещё не создан" }.codecInfo, width, height, fps, curBitrate) }
+            .onFailure { log("транскодер: ${width}x$height@$fps не объявлен кодеком, частоту меняю всё равно") }
         val old = target
         target = fps
         dump?.event("targetFps $old -> $fps")

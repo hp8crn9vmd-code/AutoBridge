@@ -22,12 +22,34 @@ object DesktopEncoderSupport {
         encoderName(width, height, fps, DesktopVideoQuality.BITRATE_CEILING_BPS)
     }
 
-    internal fun encoderName(width: Int, height: Int, fps: Int, bitrate: Int): String = select(
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter {
+    internal fun encoderName(width: Int, height: Int, fps: Int, bitrate: Int): String {
+        val encoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter {
             it.isEncoder && it.supportedTypes.any { type -> type.equals(MIME, ignoreCase = true) }
-        }.map { info -> Candidate(info.name) { w, h, rate, bps -> supports(info, w, h, rate, bps) } },
-        width, height, fps, bitrate,
-    )
+        }
+        return try {
+            select(encoders.map { info -> Candidate(info.name) { w, h, rate, bps -> supports(info, w, h, rate, bps) } },
+                width, height, fps, bitrate)
+        } catch (e: IllegalArgumentException) {
+            // Объявления кодеков осторожнее железа: портрет 1080x1728 на 60 к/с «не поддержан», а configure проходит
+            // (заглушка того же размера через createEncoderByType шла). Берём первый AVC-энкодер с Surface -
+            // configure сам скажет, если размер правда не по силам.
+            relaxed(encoders, width, height) ?: throw e
+        }
+    }
+
+    /** Энкодер с входом Surface: сначала тот, что объявляет сам размер (без частоты и битрейта), иначе первый. */
+    private fun relaxed(encoders: List<MediaCodecInfo>, width: Int, height: Int): String? {
+        val surface = encoders.filter { info ->
+            runCatching { MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface in info.getCapabilitiesForType(MIME).colorFormats }
+                .getOrDefault(false)
+        }
+        val sized = surface.firstOrNull { info ->
+            runCatching { info.getCapabilitiesForType(MIME).videoCapabilities?.isSizeSupported(width, height) == true }.getOrDefault(false)
+        }
+        return (sized ?: surface.firstOrNull())?.name?.also {
+            com.autobridge.app.AppLog.i("DEX энкодер: ${width}x$height не объявлен с частотой/битрейтом, пробую $it", false)
+        }
+    }
 
     internal fun requireSupported(info: MediaCodecInfo, width: Int, height: Int, fps: Int, bitrate: Int) {
         select(listOf(Candidate(info.name) { w, h, rate, bps -> supports(info, w, h, rate, bps) }),
