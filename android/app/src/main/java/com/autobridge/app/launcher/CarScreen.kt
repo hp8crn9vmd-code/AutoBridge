@@ -1,5 +1,6 @@
 package com.autobridge.app.launcher
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +26,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -39,8 +41,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /*
- * Экран машины, собранный заново (ADR 0086): узкая стеклянная панель у выбранного края - четыре приложения (ADR 0094),
- * Gemini и «Назад»; остальное место - открытое приложение или, пока его нет, большие часы.
+ * Экран машины (ADR 0086, 0094, 0095): главный - стекло на весь экран (GlassHome); в открытом приложении - узкая
+ * стеклянная капсула у выбранного края: «Назад» на главный, четыре приложения и Gemini.
  */
 
 /** Приложения панели: выбранные в настройках телефона, не больше четырёх, по порядку. */
@@ -61,6 +63,10 @@ internal fun RowScope.WithSidebar(shown: Boolean, area: @Composable RowScope.() 
     if (!atStart) Sidebar(right)
 }
 
+/**
+ * Панель в открытом приложении (ADR 0095): узкая плавающая капсула из того же матового стекла, что главный экран.
+ * Сверху «Назад» - всегда на главный экран, ниже четыре приложения (открытое - со светлой точкой), внизу шар Gemini.
+ */
 @Composable
 private fun Sidebar(rightEdge: Boolean) {
     val m = LocalMetrics.current
@@ -68,83 +74,77 @@ private fun Sidebar(rightEdge: Boolean) {
     val model = LauncherModel
     val apps = sidebarApps(model.visibleApps)
     val gemini = LauncherActions.geminiAvailable()
-    val density = LocalDensity.current
-    val width = maxOf(s.appIc + 2 * s.g, s.t)
-    // стекло: светлее у внутреннего края, тонкая линия по нему
-    val glass = Brush.horizontalGradient(
-        if (rightEdge) listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0.04f))
-        else listOf(Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.09f)))
-    Box(Modifier.width(m.dp(width)).fillMaxHeight().background(glass)) {
-        Box(Modifier.align(if (rightEdge) Alignment.CenterStart else Alignment.CenterEnd).width(m.dp(1)).fillMaxHeight()
-            .background(Color.White.copy(alpha = 0.12f)))
-        BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = m.dp(s.g8))) {
-            // всё на высоту экрана без прокрутки: приложения, Gemini и «Назад» - до восьми мест
-            val slots = apps.size + (if (gemini) 1 else 0) + 1
-            val slotPx = with(density) { maxHeight.toPx() }.toInt() / slots.coerceAtLeast(1)
-            val icon = minOf(s.appIc * 4 / 5, slotPx * 3 / 4).coerceAtLeast(s.appIc / 3)
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceEvenly) {
+    val time = rememberGlassTime()
+    val icon = (minOf(s.w, s.h) / 13).coerceIn(s.appIc / 3, s.appIc * 3 / 5)
+    val pad = icon / 4
+    val inner = icon + 2 * pad
+    val margin = maxOf(4, icon / 5)
+    val shape = RoundedCornerShape(m.dp(inner / 2))
+    Box(Modifier.width(m.dp(inner + 2 * margin)).fillMaxHeight().padding(m.dp(margin))) {
+        Column(Modifier.fillMaxSize().clip(shape).glass(inner / 2f, time).padding(vertical = m.dp(pad)),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(m.dp(pad))) {
+            HomeBackButton(icon)
+            SideDivider(icon)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(m.dp(pad), Alignment.CenterVertically)) {
                 for (ref in apps) SidebarApp(ref, icon, isOpen(ref, model.area, model.navigatorPkg))
-                if (apps.isEmpty()) Txt(stringResource(R.string.l_sidebar_empty), s.f3, color = Pal.SEC2, maxLines = 4,
-                    align = TextAlign.Center, modifier = Modifier.padding(horizontal = m.dp(s.g4)))
-                if (gemini) {
-                    Box(Modifier.width(m.dp(icon * 2 / 3)).height(m.dp(1)).background(Color.White.copy(alpha = 0.14f)))
-                    GeminiButton(icon)
-                }
-                BackButton(icon)
+                if (apps.isEmpty()) SvgIcon(Ico.PLUS, icon / 2, Color.White.copy(alpha = 0.35f), stroke = 1.5f)
+            }
+            if (gemini) {
+                SideDivider(icon)
+                GeminiButton(icon, time)
             }
         }
     }
 }
 
-/** Иконка приложения: тап открывает его на весь экран, долгий тап по открытому - назад к часам. */
+@Composable
+private fun SideDivider(iconPx: Int) {
+    val m = LocalMetrics.current
+    Box(Modifier.width(m.dp(iconPx / 2)).height(m.dp(1)).background(Color.White.copy(alpha = 0.16f)))
+}
+
+/** Иконка приложения: скруглённый квадрат, у открытого - светлое кольцо и точка; долгий тап по открытому - на главный. */
 @Composable
 private fun SidebarApp(ref: AppRef, iconPx: Int, open: Boolean) {
     val m = LocalMetrics.current
-    val s = m.spec
-    val accent = LocalAccent.current
     val shape = RoundedCornerShape(m.dp(iconPx * 3 / 10))
-    Pressable(Modifier.clip(shape), description = LauncherModel.label(ref) ?: ref.pkg,
+    val ring = maxOf(1, iconPx / 22)
+    Pressable(Modifier, description = LauncherModel.label(ref) ?: ref.pkg, focusShape = shape,
         onLong = { if (open) LauncherActions.home() }, onTap = { LauncherActions.openApp(ref) }) { pressed ->
-        Box(Modifier.size(m.dp(iconPx + 2 * s.g4)).background(when {
-            pressed -> Pal.SURFACE_PRESSED
-            open -> accent.copy(alpha = 0.22f)
-            else -> Color.Transparent
-        }, shape).then(if (open) Modifier.border(m.dp(maxOf(1, s.b4 / 2)), accent.copy(alpha = 0.6f), shape) else Modifier),
-            contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val icon = rememberAppIcon(ref)
-            Box(Modifier.size(m.dp(iconPx)).clip(CircleShape).background(Pal.SURFACE_HI)) {
+            Box(Modifier.size(m.dp(iconPx)).graphicsLayer { val k = if (pressed) 0.9f else 1f; scaleX = k; scaleY = k; alpha = if (open || pressed) 1f else 0.85f }
+                .clip(shape).background(Color.White.copy(alpha = 0.08f))
+                .then(if (open) Modifier.border(m.dp(ring), Color.White.copy(alpha = 0.7f), shape) else Modifier)) {
                 if (icon != null) Image(icon, null, Modifier.fillMaxSize())
             }
+            Spacer(Modifier.height(m.dp(maxOf(2, iconPx / 12))))
+            Box(Modifier.size(m.dp(maxOf(3, iconPx / 10))).clip(CircleShape)
+                .background(if (open) Color(0xFFCFE0FF) else Color.Transparent))
         }
     }
 }
 
-/** Gemini: стеклянный круг с кольцом акцента и звездой; работает только по вызову - тап или кнопка голоса на руле. */
+/** Gemini: маленький живой шар, как на главном экране; открывает приложение Gemini в окне. */
 @Composable
-private fun GeminiButton(iconPx: Int) {
+private fun GeminiButton(iconPx: Int, time: GlassTime) {
     val m = LocalMetrics.current
-    val accent = LocalAccent.current
-    Pressable(Modifier.clip(CircleShape), description = "Gemini", onTap = { LauncherActions.toggleAssistant() }) { pressed ->
+    Pressable(Modifier.clip(CircleShape), description = "Gemini", focusShape = CircleShape, onTap = { LauncherActions.openGemini() }) { pressed ->
+        Canvas(Modifier.size(m.dp(iconPx)).graphicsLayer { val k = if (pressed) 0.9f else 1f; scaleX = k; scaleY = k }) { geminiOrb(time) }
+    }
+}
+
+/** «Назад»: из приложения сразу на главный экран. */
+@Composable
+private fun HomeBackButton(iconPx: Int) {
+    val m = LocalMetrics.current
+    Pressable(Modifier.clip(CircleShape), description = stringResource(R.string.l_back), focusShape = CircleShape,
+        onTap = { LauncherActions.home() }) { pressed ->
         Box(Modifier.size(m.dp(iconPx)).clip(CircleShape)
-            .background(if (pressed) accent.copy(alpha = 0.28f) else accent.copy(alpha = 0.13f))
-            .border(m.dp(maxOf(1, m.spec.b4 / 2)), accent.copy(alpha = 0.6f), CircleShape), contentAlignment = Alignment.Center) {
-            SvgIcon(Ico.SPARK, iconPx / 2, accent, fill = true)
-        }
-    }
-}
-
-/** «Назад» в открытом приложении (двойное - к часам); на экране часов неактивна. */
-@Composable
-private fun BackButton(iconPx: Int) {
-    val m = LocalMetrics.current
-    val area = LauncherModel.area
-    val enabled = area != Area.Home
-    Pressable(Modifier.clip(CircleShape), enabled = enabled, description = stringResource(R.string.l_back),
-        onTap = { LauncherActions.embeddedBack() }) { pressed ->
-        Box(Modifier.size(m.dp(iconPx)).clip(CircleShape).background(if (pressed) Pal.SURFACE_PRESSED else Color.White.copy(alpha = 0.06f)),
-            contentAlignment = Alignment.Center) {
-            SvgIcon(Ico.CHEV_BACK, iconPx / 2, if (enabled) Pal.TEXT else Pal.SEC2)
+            .background(Color.White.copy(alpha = if (pressed) 0.22f else 0.10f))
+            .border(m.dp(1), Color.White.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
+            SvgIcon(Ico.CHEV_BACK, iconPx / 2, Color(0xFFEEF3FB), stroke = 1.8f)
         }
     }
 }

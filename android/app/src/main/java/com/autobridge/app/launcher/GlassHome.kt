@@ -65,10 +65,10 @@ import kotlin.math.sin
  */
 
 /** Медленное время экрана: [turn] - оборот отражения (28 с), [hue] - смена цвета (туда-обратно, 2×20 с), [t] - фаза 48 с. */
-class GlassTime(val turn: State<Float>, val hue: State<Float>, val t: State<Float>)
+internal class GlassTime(val turn: State<Float>, val hue: State<Float>, val t: State<Float>)
 
 @Composable
-private fun rememberGlassTime(): GlassTime {
+internal fun rememberGlassTime(): GlassTime {
     if (!LauncherModel.animations) {
         val turn = remember { mutableFloatStateOf(0.12f) }
         val hue = remember { mutableFloatStateOf(0.3f) }
@@ -133,7 +133,7 @@ private fun DrawScope.glassBackdrop(time: GlassTime) {
  * Матовое стекло: полупрозрачная заливка сверху светлее, отражения (холодное сверху и тёплое снизу) медленно меняют
  * место и цвет, по кромке вращается свет.
  */
-private fun Modifier.glass(radiusPx: Float, time: GlassTime): Modifier = drawBehind {
+internal fun Modifier.glass(radiusPx: Float, time: GlassTime): Modifier = drawBehind {
     val r = CornerRadius(radiusPx)
     val w = size.width
     val h = size.height
@@ -318,7 +318,7 @@ private fun GeminiWidget(time: GlassTime, orbPx: Int, titlePx: Int, subPx: Int, 
     val m = LocalMetrics.current
     val shape = RoundedCornerShape(m.dp(radiusPx))
     val open = LauncherModel.assistantOpen
-    Pressable(modifier, description = "Gemini Live", focusShape = shape, onTap = { LauncherActions.toggleAssistant() }) { pressed ->
+    Pressable(modifier, description = "Gemini Live", focusShape = shape, onTap = { LauncherActions.openGemini() }) { pressed ->
         Row(Modifier.matchParentSize().clip(shape).glass(radiusPx.toFloat(), time)
             .drawBehind { if (pressed) drawRect(Color.White.copy(alpha = 0.06f)) }
             .padding(horizontal = m.dp(titlePx)), verticalAlignment = Alignment.CenterVertically,
@@ -335,7 +335,7 @@ private fun GeminiWidget(time: GlassTime, orbPx: Int, titlePx: Int, subPx: Int, 
 }
 
 /** Шар Gemini: вращающийся спектр, блик, медленный пульс и расходящееся кольцо. */
-private fun DrawScope.geminiOrb(time: GlassTime) {
+internal fun DrawScope.geminiOrb(time: GlassTime) {
     val t = time.t.value
     val r0 = min(size.width, size.height) / 2
     val c = center

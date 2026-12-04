@@ -68,6 +68,22 @@ object LauncherActions {
         openApp(AppRef(entry.packageName, entry.className))
     }
 
+    /**
+     * Gemini с главного экрана и панели (ADR 0095): приложение Gemini в окне на машине, как любое другое - там кнопка Live.
+     * Клавиша помощника (голосом) отвечает только при включённом экране телефона и молчала в машине; она остаётся
+     * для кнопки голоса на руле и как запасной путь, если приложения Gemini нет.
+     */
+    fun openGemini() {
+        val entry = GlassHomeLogic.geminiEntry(model.catalog.map { it.packageName to it.className })
+        if (entry == null) {
+            AppLog.i("ASSIST Gemini: приложения Gemini нет, клавиша помощника", false)
+            toggleAssistant(); return
+        }
+        if (model.assistantOpen) closeAssistant("Gemini в окне")
+        AppLog.i("ASSIST Gemini: окно ${entry.first}/${entry.second}", false)
+        openApp(AppRef(entry.first, entry.second))
+    }
+
     /** Карточка «Телефон» без доступа: окно AutoBridge на экране телефона с запросом разрешений карточки. */
     fun openPhoneRequest() {
         if (!model.launchDebounce.allow(model.now())) return
@@ -157,7 +173,8 @@ object LauncherActions {
         installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
 
     /** Плитка Gemini в быстром ряду: есть Google app (Gemini - его голосовой помощник). */
-    fun geminiAvailable(): Boolean = installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
+    fun geminiAvailable(): Boolean = installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE) ||
+        GlassHomeLogic.geminiEntry(model.catalog.map { it.packageName to it.className }) != null
 
     /** Ключ «пакет/класс» помощника для дочернего окна. */
     internal fun aliceKey(): String {
