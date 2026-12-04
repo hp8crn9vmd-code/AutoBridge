@@ -39,7 +39,6 @@ import com.autobridge.app.MainActivity
 import com.autobridge.app.R
 import com.autobridge.app.aa.AaDensity
 import com.autobridge.app.aa.AaPrefs
-import com.autobridge.app.aa.BridgeMode
 import com.autobridge.app.aa.CAR_MAKES
 import com.autobridge.app.aa.CallStateSource
 import com.autobridge.app.aa.CarPreset
@@ -277,13 +276,8 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             if (tv.text.toString() != text) tv.text = text
             tv.setTextColor(c.clr(color))
         }
-        val bridgeMode = BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT)
-        if (bridgeMode == BridgeMode.DESKTOP) {
-            val (act, actColor) = c.desktopActivation()
-            set(SettingsSection.MODE, c.getString(R.string.bm_sum_state, c.getString(R.string.bm_desktop), act), actColor)
-        } else {
-            set(SettingsSection.MODE, c.getString(R.string.bm_aa))
-        }
+        val (act, actColor) = c.desktopActivation()
+        set(SettingsSection.MODE, c.getString(R.string.bm_sum_state, c.getString(R.string.bm_desktop), act), actColor)
 
         val lang = c.getString(LANGS.firstOrNull { it.first == AppLocale.get(c) }?.second ?: R.string.lang_system)
         val theme = c.getString(THEMES.firstOrNull { it.first == AppTheme.get(c) }?.second ?: R.string.theme_system)
@@ -292,9 +286,7 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
         val mode = c.getString(if (aa.transcode) R.string.set_transcode_title else R.string.set_direct_title)
         val geo = aa.videoGeometry.effective(aa.transcode)
         val res = if (geo is VideoMode) c.getString(geo.titleRes) else geo.outLabel
-        val dpi = aa.aaDensity.takeIf { it != AaDensity.AUTO && BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT) != BridgeMode.DESKTOP }
-            ?.let { c.getString(R.string.set_sum_density, it) }
-        set(SettingsSection.VIDEO, listOfNotNull(mode, res, dpi, c.getString(aa.fpsSetting.titleRes)).joinToString(" · "))
+        set(SettingsSection.VIDEO, listOfNotNull(mode, res, c.getString(aa.fpsSetting.titleRes)).joinToString(" · "))
 
         if (c.micMissing(aa)) {
             set(SettingsSection.SOUND, c.getString(R.string.mic_no_permission), R.color.warn)
@@ -412,7 +404,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var musicPick: PickField? = null
     private val navChannelRows = LinkedHashMap<NavChannel, RadioRow>()
     private var makePick: PickField? = null
-    private var modeSeg: Segmented? = null
     private var actHost: LinearLayout? = null
     /** Приложения для просмотра видео: видны в режиме Android Auto. */
     private var aaBox: LinearLayout? = null
@@ -580,8 +571,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         val flashedName: String?,
         /** Прошивальщик идёт (или показывает итог): вместо шагов настройки рисуем его карточку. */
         val fl: FlView?,
-        /** Бокс в режиме AA: подсказка включить беспроводной AA в самом Android Auto. */
-        val aaHint: Boolean,
     )
 
     /** Что прошивальщик показывает: смена любого поля - перерисовка. */
@@ -647,7 +636,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             s, name, if (s.kind == WlKind.STATE) CarLifeState.wireless else null, warn, wlNoPermission,
             wlCwResultText.isNotEmpty() && s.kind != WlKind.SETUP,
             prefs.boxFlashedName.takeIf { s.flashedRow }, fl,
-            mode == WlMode.BOX && BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.ANDROID_AUTO,
         )
         if (v == wlShown) return
         wlShown = v
@@ -1397,22 +1385,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private fun buildMode() {
         val c = ctx
         fun top() = lp(MATCH, WRAP).margins(c, 0, 10, 0, 0)
-        if (!BridgeMode.desktopSupported(Build.VERSION.SDK_INT)) {
-            // ниже Android 13 режим DESKTOP недоступен и трактуется как Android Auto
-            body.addView(c.sectionTitle(c.getString(R.string.bm_title)))
-            body.addView(c.text(c.getString(R.string.bm_need_13), 16f, 600, c.clr(R.color.warn)), lp(WRAP, WRAP).margins(c, 8, 4, 8, 0))
-            note(c.getString(R.string.bm_aa_note))
-            aaBox = buildAppsBox().also { body.addView(it, top()) }
-            addHideFromRecents()
-            return
-        }
-        val seg = Segmented(c, listOf(c.getString(R.string.bm_aa), c.getString(R.string.bm_own_launcher)), 15f) { setBridgeMode(BridgeMode.values()[it]) }
-        modeSeg = seg
-        // AutoBridge: без Android Auto выбирать нечего, переключатель режима скрыт
-        if (!BridgeMode.AA_ENABLED) seg.view.visibility = View.GONE
-        body.addView(seg.view, lp(MATCH, WRAP))
+        // AutoBridge: режим один (свой рабочий стол) - только активация и «Скрыть из Недавних»
         actHost = c.vbox(16).also { body.addView(it, top()) }
-        aaBox = buildAppsBox().also { body.addView(it, top()) }
         addHideFromRecents()
         refreshMode()
     }
@@ -1428,27 +1402,10 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         }.view, lp(MATCH, WRAP).margins(c, 0, 16, 0, 0))
     }
 
-    private fun setBridgeMode(m: BridgeMode) {
-        if (aa.bridgeMode == m) return
-        aa.bridgeMode = m
-        host.applyHideFromRecents()
-        val running = BridgeService.alive && CarLifeState.running
-        AppLog.i("настройка: режим моста -> ${m.key}" + if (running) ", применится к следующему подключению (текущая сессия не прерывается)" else "")
-        refreshMode()
-    }
-
     private fun refreshMode() {
         val c = ctx
-        val seg = modeSeg ?: return
-        val desktop = aa.bridgeMode == BridgeMode.DESKTOP
-        seg.setSelected(if (desktop) 1 else 0)
         refreshUsbAudio()
-        aaBox?.visibility = if (desktop) View.GONE else View.VISIBLE
         val box = actHost ?: return
-        if (!desktop) {
-            box.visibility = View.GONE
-            return
-        }
         box.visibility = View.VISIBLE
         if (box.childCount == 0) buildActivation(box)      // токен создаётся только когда блок впервые понадобился
         refreshActBanner()
@@ -1633,14 +1590,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
 
     private fun buildVideo() {
         val c = ctx
-        val desktop = BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.DESKTOP
-        if (!desktop) {
-            body.addView(c.sectionTitle(c.getString(R.string.set_mode)))
-            val seg = Segmented(c, listOf(c.getString(R.string.set_transcode_title), c.getString(R.string.set_direct_title)), 15f) { setTranscode(it == 0) }
-            transcodeSeg = seg
-            body.addView(seg.view, lp(MATCH, WRAP))
-            body.addView(modeDescription(), lp(MATCH, WRAP).margins(c, 8, 4, 8, 0))
-        }
 
         body.addView(c.sectionTitle(c.getString(R.string.set_video_range_title)))
         val rangeSeg = Segmented(c, listOf(
@@ -1658,14 +1607,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         body.addView(resolutionField(), lp(MATCH, WRAP))
         note(c.getString(R.string.set_apply_next))
 
-        // h1453: «Свой лаунчер» берёт dpi рабочего стола сам, масштаб AA там ни на что не влияет
-        if (!desktop) {
-            body.addView(c.sectionTitle(c.getString(R.string.set_aa_density)))
-            body.addView(densityCard(), lp(MATCH, WRAP))
-            note(c.getString(R.string.set_aa_density_note))
-        }
-
-        if (desktop) {
+        run {
             body.addView(c.sectionTitle(c.getString(R.string.set_desktop_fps_title)))
             val dFps = FpsSetting.values().filter { it != FpsSetting.FPS60 }
             val dSeg = Segmented(c, dFps.map { c.getString(it.titleRes) }, 15f) { setDesktopFps(dFps[it]) }
@@ -1674,14 +1616,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             desktopFpsNote = note("")
             note(c.getString(R.string.set_desktop_fps_note))
             refreshDesktopFps()
-        } else {
-            body.addView(c.sectionTitle(c.getString(R.string.set_fps)))
-            val fps = FpsSetting.values().filter { it != FpsSetting.FPS60 }
-            val fSeg = Segmented(c, fps.map { c.getString(it.titleRes) }, 15f) { setFps(fps[it]) }
-            fpsSeg = fSeg
-            body.addView(fSeg.view, lp(MATCH, WRAP))
-            fpsNote = note("")
-            note(c.getString(R.string.set_fps_note))
         }
 
         setTranscode(aa.transcode, save = false)
@@ -2075,9 +2009,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
      */
     private fun refreshUsbAudio() {
         val row = usbAudioRow ?: return
-        val desktop = BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.DESKTOP
         row.setChecked(aa.usbAudio)
-        val reactivate = desktop && aa.usbAudio && DelegatedDesktopAccess.isReady(ctx) && !DesktopAudioAccess.hasPermission(ctx)
+        val reactivate = aa.usbAudio && DelegatedDesktopAccess.isReady(ctx) && !DesktopAudioAccess.hasPermission(ctx)
         row.subView?.text = ctx.getString(if (reactivate) R.string.set_usb_audio_desktop else R.string.set_usb_audio_sub)
     }
 
