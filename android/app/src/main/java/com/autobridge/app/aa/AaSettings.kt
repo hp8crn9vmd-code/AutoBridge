@@ -61,7 +61,8 @@ class AaPrefs(ctx: Context) {
      * может быть DESKTOP - применяемый режим даёт [BridgeMode.effective]. Читается один раз на подключение.
      */
     var bridgeMode: BridgeMode
-        get() = BridgeMode.parse(sp.getString("bridgeMode", BridgeMode.DEFAULT.key))
+        get() = if (!BridgeMode.AA_ENABLED) BridgeMode.DESKTOP
+            else BridgeMode.parse(sp.getString("bridgeMode", BridgeMode.DEFAULT.key))
         set(v) = sp.edit().putString("bridgeMode", v.key).apply()
 
     /**

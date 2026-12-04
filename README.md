@@ -2,9 +2,9 @@
 
 # AutoBridge
 
-**English.** AutoBridge is an Android app that runs Android Auto on head units that only support Baidu CarLife 2.0 over USB. It is a fork of [Headswap](https://github.com/YegorkaPomidorka/headswap) by Yegor (yegorkapomidorka) and contributors, rebranded with a new name, icon and package id (`com.autobridge.app`) so it installs side by side with Headswap. Unofficial, not affiliated with Google or Baidu. GPL-3.0.
+**English.** AutoBridge is an Android app that shows its own car desktop (music, navigation, phone apps) on head units that only support Baidu CarLife 2.0 over USB. Android Auto is not used. It is a fork of [Headswap](https://github.com/YegorkaPomidorka/headswap) by Yegor (yegorkapomidorka) and contributors, rebranded with a new name, icon and package id (`com.autobridge.app`) so it installs side by side with Headswap. Unofficial, not affiliated with Google or Baidu. GPL-3.0.
 
-**العربية.** AutoBridge تطبيق أندرويد يشغّل Android Auto على شاشات السيارات التي تدعم Baidu CarLife 2.0 فقط عبر USB. التطبيق مبني على نواة مشروع [Headswap](https://github.com/YegorkaPomidorka/headswap) مفتوح المصدر، باسم وأيقونة ومعرّف حزمة جديدة (`com.autobridge.app`) بحيث يُثبَّت بجانب Headswap دون تعارض. غير رسمي ولا يتبع Google أو Baidu. الترخيص GPL-3.0.
+**العربية.** AutoBridge تطبيق أندرويد يعرض واجهة سيارة خاصة به (موسيقى، ملاحة، تطبيقات الهاتف) على شاشات السيارات التي تدعم Baidu CarLife 2.0 فقط عبر USB، **بدون Android Auto**. يتطلب أندرويد 13 فأعلى وتفعيلًا لمرة واحدة (عبر تصحيح الأخطاء اللاسلكي). التطبيق مبني على نواة مشروع [Headswap](https://github.com/YegorkaPomidorka/headswap) مفتوح المصدر، باسم وأيقونة ومعرّف حزمة جديدة (`com.autobridge.app`) بحيث يُثبَّت بجانب Headswap دون تعارض. غير رسمي ولا يتبع Google أو Baidu. الترخيص GPL-3.0.
 
 ## الأصل (Upstream)
 
@@ -19,7 +19,7 @@ cd android
 ```
 
 - يتطلب Android SDK (compileSdk 37) و JDK 17+.
-- شهادات Android Auto (`assets/aa/hur/`) غير موجودة في المستودع: ضع مسارها في `HEADSWAP_AA_CERTS` أو `-Pheadswap.aaCertsDir` (انظر `android/app/build.gradle.kts`).
+- لا حاجة لشهادات Android Auto: وضع Android Auto معطّل (`BridgeMode.AA_ENABLED = false`) وكوده سيُحذف تدريجيًا.
 - مفتاح التوقيع للإصدار: `~/.android-keys/autobridge-release.properties`.
 
 ## التحديثات

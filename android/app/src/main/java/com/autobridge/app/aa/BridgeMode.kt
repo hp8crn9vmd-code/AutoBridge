@@ -10,6 +10,12 @@ enum class BridgeMode(val key: String) {
     DESKTOP("desktop");
 
     companion object {
+        /**
+         * AutoBridge: Android Auto отключён, единственный режим - свой рабочий стол (DESKTOP).
+         * Код AA пока остаётся (рабочий стол использует общие части AaBridgeCore), удаляется поэтапно.
+         */
+        const val AA_ENABLED = false
+
         val DEFAULT = ANDROID_AUTO
 
         /** Trusted-дисплеи и права активации есть с Android 13; ниже режим DESKTOP недоступен. */

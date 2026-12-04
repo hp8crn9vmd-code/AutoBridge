@@ -31,7 +31,8 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
     override val view: View get() = root
     private val ui = UiPrefs(ctx)
     private val aa = AaPrefs(ctx)
-    private val desktopOk = BridgeMode.desktopSupported(Build.VERSION.SDK_INT)
+    /** Шаг выбора режима: только если Android Auto включён в сборке (в AutoBridge выключен, режим один). */
+    private val desktopOk = BridgeMode.AA_ENABLED && BridgeMode.desktopSupported(Build.VERSION.SDK_INT)
 
     /** Режим, по которому строится путь: сохранённый в настройках, при отладке шагом лаунчера - лаунчер. */
     private var chosen = OnboardingPath.modeFor(BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT), startAt)

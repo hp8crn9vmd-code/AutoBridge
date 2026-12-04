@@ -1414,6 +1414,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         }
         val seg = Segmented(c, listOf(c.getString(R.string.bm_aa), c.getString(R.string.bm_own_launcher)), 15f) { setBridgeMode(BridgeMode.values()[it]) }
         modeSeg = seg
+        // AutoBridge: без Android Auto выбирать нечего, переключатель режима скрыт
+        if (!BridgeMode.AA_ENABLED) seg.view.visibility = View.GONE
         body.addView(seg.view, lp(MATCH, WRAP))
         actHost = c.vbox(16).also { body.addView(it, top()) }
         aaBox = buildAppsBox().also { body.addView(it, top()) }

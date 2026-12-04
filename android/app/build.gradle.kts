@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "com.autobridge.app"
-        minSdk = 29
+        minSdk = 33 // AutoBridge: только режим рабочего стола, он требует Android 13+
         targetSdk = 37
         versionCode = 84
         versionName = "4.4.0"
@@ -135,7 +135,6 @@ val syncAaCerts = tasks.register("syncAaCerts") {
     val dst = file("src/main/assets/aa")
     val root = projectDir
     val override = System.getenv("HEADSWAP_AA_CERTS") ?: (project.findProperty("headswap.aaCertsDir") as String?)
-    val release = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
     doLast {
         val need = listOf("hur", "jvc").flatMap { p -> listOf("$p/cert.pem", "$p/key.pem") }
         fun missing() = need.filter { !File(dst, it).isFile }
@@ -163,7 +162,8 @@ val syncAaCerts = tasks.register("syncAaCerts") {
             // по-английски: консоль Windows в cp1251/cp866 превращает кириллицу в кашу
             val msg = "AA head unit certs missing in $dst: ${left.joinToString()}. " +
                 "Put them there or point HEADSWAP_AA_CERTS / -Pheadswap.aaCertsDir to a directory with them"
-            if (release) throw GradleException(msg) else logger.warn("syncAaCerts: $msg")
+            // AutoBridge: Android Auto отключён, сертификаты не нужны ни в debug, ни в release
+            logger.info("syncAaCerts: $msg")
         }
     }
 }
