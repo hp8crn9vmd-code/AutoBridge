@@ -163,7 +163,7 @@ fun quickSlots(apps: List<AppRef>, n: Int): List<QuickSlot> {
     return List(n + 1) { i ->
         when {
             i < shown.size -> QuickSlot.App(shown[i])
-            i == shown.size -> QuickSlot.Plus
+            i == shown.size && !AppList.full(apps) -> QuickSlot.Plus
             else -> QuickSlot.Empty
         }
     }

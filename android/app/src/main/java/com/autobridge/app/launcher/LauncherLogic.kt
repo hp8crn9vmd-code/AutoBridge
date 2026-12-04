@@ -90,10 +90,24 @@ object DoubleBack {
 /** Персистентный список приложений: порядок важен, дублей нет. */
 object AppList {
     fun encode(list: List<AppRef>): String = list.joinToString("\n") { it.key }
-    fun decode(raw: String?): List<AppRef> =
-        raw.orEmpty().split('\n').mapNotNull { AppRef.parse(it.trim()) }.distinct()
+    /** Приложений на экране машины не больше шести: их выбирают в настройках телефона («Приложения в машине»). */
+    const val MAX = 6
 
-    fun add(list: List<AppRef>, ref: AppRef): List<AppRef> = if (ref in list) list else list + ref
+    fun decode(raw: String?): List<AppRef> =
+        raw.orEmpty().split('\n').mapNotNull { AppRef.parse(it.trim()) }.distinct().take(MAX)
+
+    fun add(list: List<AppRef>, ref: AppRef): List<AppRef> = if (ref in list || list.size >= MAX) list else list + ref
+
+    /** Список полон: «+» на экране машины не показывается, в настройках новые не отмечаются. */
+    fun full(list: List<AppRef>): Boolean = list.size >= MAX
+
+    /** Перестановка в списке (стрелки в настройках телефона); вне границ - без изменений. */
+    fun move(list: List<AppRef>, ref: AppRef, delta: Int): List<AppRef> {
+        val i = list.indexOf(ref)
+        val j = i + delta
+        if (i < 0 || j !in list.indices) return list
+        return list.toMutableList().apply { add(j, removeAt(i)) }
+    }
     fun remove(list: List<AppRef>, ref: AppRef): List<AppRef> = list - ref
     /** Нижний ряд главного = первые n приложений списка. */
     fun quick(list: List<AppRef>, n: Int): List<AppRef> = list.take(n)

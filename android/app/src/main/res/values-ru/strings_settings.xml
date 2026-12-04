@@ -396,4 +396,11 @@
     <string name="fl_t_lost">Бокс не вернулся</string>
     <string name="fl_lost_sub">Прошивка записана, но после перезагрузки бокс не появился. Выньте его из USB и вставьте снова.</string>
     <string name="fl_btn_recheck">Проверить снова</string>
+    <string name="ca_title">Приложения в машине</string>
+    <string name="ca_intro">Выберите до %1$d приложений для экрана машины. Gemini есть всегда и не считается.</string>
+    <string name="ca_on_screen">На экране машины (%1$d/%2$d)</string>
+    <string name="ca_installed">Установленные</string>
+    <string name="ca_empty">Приложения не выбраны</string>
+    <string name="ca_full">Не больше %1$d. Сначала уберите одно.</string>
+    <string name="ca_sum">%1$d из %2$d</string>
 </resources>

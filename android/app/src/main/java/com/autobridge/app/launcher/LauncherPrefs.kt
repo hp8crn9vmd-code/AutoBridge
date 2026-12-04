@@ -48,6 +48,13 @@ class LauncherPrefs(private val context: Context) {
         get() = AppList.decode(prefs.getString("apps", null))
         set(value) { prefs.edit().putString("apps", AppList.encode(value)).apply() }
 
+    /** Список приложений поменяли в настройках телефона: зовётся на главном потоке. Держать возвращённый слушатель. */
+    fun listenApps(onChange: (List<AppRef>) -> Unit): android.content.SharedPreferences.OnSharedPreferenceChangeListener {
+        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "apps") onChange(apps) }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        return l
+    }
+
     var theme: ThemeChoice
         get() = ThemeChoice.restore(prefs.getString("theme", null))
         set(value) { prefs.edit().putString("theme", value.name).apply() }

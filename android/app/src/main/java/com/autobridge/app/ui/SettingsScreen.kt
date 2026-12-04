@@ -107,6 +107,9 @@ fun scaffold(ctx: Context, title: String, onBack: () -> Unit, body: View): Linea
 enum class SettingsSection(val key: String, val titleRes: Int, val iconRes: Int) {
     /** Режим моста: Android Auto / AutoBridge Desktop и активация рабочего стола с ПК. */
     MODE("mode", R.string.bm_title, R.drawable.ic_plug),
+
+    /** Шесть приложений на экране машины: выбор и порядок (LauncherPrefs.apps, лаунчер подхватывает сразу). */
+    CAR_APPS("car_apps", R.string.ca_title, R.drawable.ic_apps),
     APPEARANCE("appearance", R.string.set_sec_appearance, R.drawable.ic_palette),
     VIDEO("video", R.string.set_video, R.drawable.ic_video),
     SOUND("sound", R.string.set_sec_sound, R.drawable.ic_mic),
@@ -278,6 +281,9 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
         }
         val (act, actColor) = c.desktopActivation()
         set(SettingsSection.MODE, c.getString(R.string.bm_sum_state, c.getString(R.string.bm_desktop), act), actColor)
+
+        set(SettingsSection.CAR_APPS, c.getString(R.string.ca_sum, com.autobridge.app.launcher.LauncherPrefs(c).apps.size,
+            com.autobridge.app.launcher.AppList.MAX))
 
         val lang = c.getString(LANGS.firstOrNull { it.first == AppLocale.get(c) }?.second ?: R.string.lang_system)
         val theme = c.getString(THEMES.firstOrNull { it.first == AppTheme.get(c) }?.second ?: R.string.theme_system)
@@ -487,6 +493,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     init {
         when (section) {
             SettingsSection.MODE -> buildMode()
+            SettingsSection.CAR_APPS -> buildCarApps()
             SettingsSection.APPEARANCE -> buildAppearance()
             SettingsSection.VIDEO -> buildVideo()
             SettingsSection.SOUND -> buildSound()
@@ -1587,6 +1594,93 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     }
 
     // --- видео ---
+
+    /**
+     * «Приложения в машине»: до [AppList.MAX] приложений на экране ГУ. Сверху выбранные по порядку (стрелки, убрать),
+     * ниже установленные с переключателем. Пишем в LauncherPrefs.apps - лаунчер на ГУ меняет ряд сразу.
+     */
+    private fun buildCarApps() {
+        val c = ctx
+        val lprefs = com.autobridge.app.launcher.LauncherPrefs(c)
+        val max = com.autobridge.app.launcher.AppList.MAX
+        note(c.getString(R.string.ca_intro, max))
+        val chosenTitle = c.sectionTitle("")
+        body.addView(chosenTitle)
+        val chosenBox = c.vbox(6)
+        body.addView(chosenBox, lp(MATCH, WRAP))
+        body.addView(c.sectionTitle(c.getString(R.string.ca_installed)))
+        val installedBox = c.vbox(6)
+        body.addView(installedBox, lp(MATCH, WRAP))
+        var labels = emptyMap<String, String>()
+        val toggles = LinkedHashMap<String, ToggleRow>()
+        fun label(r: com.autobridge.app.launcher.AppRef) = labels[r.key] ?: r.pkg
+        fun arrow(text: String, enabled: Boolean, onTap: () -> Unit) = c.text(text, 20f, 600, c.clr(R.color.on)).apply {
+            gravity = Gravity.CENTER
+            minWidth = c.dp(44)
+            minHeight = c.dp(44)
+            alpha = if (enabled) 1f else 0.3f
+            isEnabled = enabled
+            background = c.rippleBg(null, 22)
+            setOnClickListener { onTap() }
+        }
+        lateinit var render: () -> Unit
+        fun save(list: List<com.autobridge.app.launcher.AppRef>) {
+            lprefs.apps = list
+            AppLog.i("настройка: приложения в машине -> ${list.joinToString { it.pkg }}")
+            render()
+        }
+        render = {
+            val list = lprefs.apps
+            chosenTitle.text = c.getString(R.string.ca_on_screen, list.size, max)
+            chosenBox.removeAllViews()
+            if (list.isEmpty()) chosenBox.addView(c.text(c.getString(R.string.ca_empty), 15f, 400, c.clr(R.color.on2)).apply {
+                pad(c, 16, 12, 16, 12)
+            })
+            list.forEachIndexed { i, ref ->
+                chosenBox.addView(c.hbox(4).apply {
+                    minimumHeight = c.dp(56)
+                    pad(c, 16, 4, 6, 4)
+                    background = c.shape(c.clr(R.color.surf), 16)
+                    addView(c.text("${i + 1}", 15f, 600, c.clr(R.color.acc)), lp(c.dp(26), WRAP))
+                    addView(c.text(label(ref), 16f, 500), lp(0, WRAP, 1f))
+                    addView(arrow("↑", i > 0) { save(com.autobridge.app.launcher.AppList.move(lprefs.apps, ref, -1)) })
+                    addView(arrow("↓", i < list.size - 1) { save(com.autobridge.app.launcher.AppList.move(lprefs.apps, ref, 1)) })
+                    addView(arrow("✕", true) { save(com.autobridge.app.launcher.AppList.remove(lprefs.apps, ref)) })
+                }, lp(MATCH, WRAP))
+            }
+            for ((key, row) in toggles) row.setChecked(list.any { it.key == key })
+        }
+        render()
+        Thread({
+            val pm = c.packageManager
+            val found = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { it.activityInfo }
+                .filter { it.packageName != c.packageName }
+                .map { com.autobridge.app.launcher.AppRef(it.packageName, it.name) to (it.loadLabel(pm)?.toString() ?: it.packageName) }
+                .distinctBy { it.first.key }
+                .sortedBy { it.second.lowercase() }
+            Handler(Looper.getMainLooper()).post {
+                labels = found.associate { it.first.key to it.second }
+                installedBox.removeAllViews()
+                toggles.clear()
+                for ((ref, name) in found) {
+                    lateinit var row: ToggleRow
+                    row = ToggleRow(c, name, null, lprefs.apps.any { it.key == ref.key }, minHeightDp = 56) { on ->
+                        val list = lprefs.apps
+                        if (on && com.autobridge.app.launcher.AppList.full(list)) {
+                            row.setChecked(false)
+                            Toast.makeText(c, c.getString(R.string.ca_full, max), Toast.LENGTH_SHORT).show()
+                            return@ToggleRow
+                        }
+                        save(if (on) com.autobridge.app.launcher.AppList.add(list, ref) else com.autobridge.app.launcher.AppList.remove(list, ref))
+                    }
+                    toggles[ref.key] = row
+                    installedBox.addView(row.view, lp(MATCH, WRAP))
+                }
+                render()
+            }
+        }, "car-apps").apply { isDaemon = true; start() }
+    }
 
     private fun buildVideo() {
         val c = ctx

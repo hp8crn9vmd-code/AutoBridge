@@ -399,4 +399,11 @@
     <string name="fl_t_lost">Box did not come back</string>
     <string name="fl_lost_sub">The firmware is written, but the box did not appear after rebooting. Unplug it from USB and plug it in again.</string>
     <string name="fl_btn_recheck">Check again</string>
+    <string name="ca_title">Car apps</string>
+    <string name="ca_intro">Choose up to %1$d apps for the car screen. Gemini is always there and does not count.</string>
+    <string name="ca_on_screen">On the car screen (%1$d/%2$d)</string>
+    <string name="ca_installed">Installed apps</string>
+    <string name="ca_empty">No apps chosen yet</string>
+    <string name="ca_full">Up to %1$d apps. Remove one first.</string>
+    <string name="ca_sum">%1$d of %2$d apps</string>
 </resources>

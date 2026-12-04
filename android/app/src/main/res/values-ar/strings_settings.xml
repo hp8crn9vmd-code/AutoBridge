@@ -292,4 +292,11 @@
     <string name="dup_down_off">بلا تصفية</string>
     <string name="car_vw_golf_8_r_line">Volkswagen Golf 8 R-Line</string>
     <string name="car_vw_tayron_gte_2020">Volkswagen Tayron GTE 2020 (MIB 2.5)</string>
+    <string name="ca_title">تطبيقات السيارة</string>
+    <string name="ca_intro">اختر حتى %1$d تطبيقات لشاشة السيارة. Gemini موجود دائمًا ولا يُحسب منها.</string>
+    <string name="ca_on_screen">على شاشة السيارة (%1$d/%2$d)</string>
+    <string name="ca_installed">التطبيقات المثبتة</string>
+    <string name="ca_empty">لم تختر تطبيقات بعد</string>
+    <string name="ca_full">الحد %1$d تطبيقات. أزل واحدًا أولًا.</string>
+    <string name="ca_sum">%1$d من %2$d تطبيقات</string>
 </resources>
