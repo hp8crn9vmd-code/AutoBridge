@@ -4,12 +4,6 @@ import com.autobridge.app.aa.BridgeMode
 
 /** Какие шаги онбординга идут для выбранного режима и в каком порядке. Без Android: проверяется тестами. */
 object OnboardingPath {
-    /** Android Auto: прежние десять шагов. */
-    val AA = listOf(
-        StepId.AA_DEV, StepId.AA_UNKNOWN, StepId.AUTOSTART, StepId.NOTIF, StepId.BACKGROUND,
-        StepId.MIC, StepId.BLUETOOTH, StepId.LOCATION, StepId.FIRST, StepId.CAR,
-    )
-
     /**
      * Свой лаунчер: режим разработчика и активация, дальше общие шаги без сервера ГУ Android Auto. Уведомления до
      * активации: код сопряжения вводится в уведомлении, иначе запрос разрешения всплывает посреди шага активации.
@@ -24,7 +18,7 @@ object OnboardingPath {
 
     /** Путь целиком; выбор режима первым, если режим «Свой лаунчер» вообще доступен (Android 13+). */
     fun full(mode: BridgeMode, desktopSupported: Boolean): List<StepId> =
-        (if (desktopSupported) listOf(StepId.MODE) else emptyList()) + (if (mode == BridgeMode.DESKTOP) LAUNCHER else AA)
+        (if (desktopSupported) listOf(StepId.MODE) else emptyList()) + LAUNCHER   // AutoBridge: путь Android Auto удалён, путь один
 
     /** Отладка (--es step devmode|activate): шаг лаунчера открывается и при сохранённом Android Auto, сами настройки не трогаем. */
     fun modeFor(stored: BridgeMode, startAt: StepId?): BridgeMode =

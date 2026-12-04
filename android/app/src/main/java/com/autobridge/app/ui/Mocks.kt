@@ -20,29 +20,9 @@ import com.autobridge.app.R
 object Mocks {
     private val SYS_BLUE = Color.parseColor("#3B7BEA")
     private val SYS_BUTTON = Color.parseColor("#2F6FD8")
-    private val AA_CHECK = Color.parseColor("#1A73E8")
     private val WHITE = Color.WHITE
 
     fun build(ctx: Context, id: StepId): View = when (id) {
-        StepId.AA_DEV -> ctx.vbox(10).apply {
-            addView(
-                ctx.aaWindow(
-                    title = ctx.getString(R.string.mock_aa_title), row = ctx.getString(R.string.mock_aa_version),
-                    chrome = true, tap = true, check = false, compact = false,
-                ),
-                lp(MATCH, WRAP),
-            )
-        }
-        StepId.AA_UNKNOWN -> ctx.vbox(10).apply {
-            addView(
-                ctx.aaWindow(
-                    title = ctx.getString(R.string.mock_aadev_title), row = ctx.getString(R.string.mock_aadev_unknown),
-                    chrome = false, tap = false, check = true, compact = true,
-                ),
-                lp(MATCH, WRAP),
-            )
-        }
-        StepId.AUTOSTART -> ctx.vbox(10).apply { addView(ctx.menuWindow(), lp(MATCH, ctx.dp(232))) }
         StepId.NOTIF -> ctx.vbox(10).apply { addView(ctx.shade(), lp(MATCH, WRAP)) }
         StepId.BACKGROUND -> ctx.vbox(10).apply {
             addView(ctx.activityControl(), lp(MATCH, WRAP))
@@ -60,73 +40,7 @@ object Mocks {
         StepId.ACTIVATE -> developerOptions(ctx)
     }
 
-    // --- окна Android Auto ---
-
-    /**
-     * Окно настроек Android Auto: шапка, размытые строки и подсвеченная строка с нужным пунктом;
-     * справа стрелка «пролистайте вниз» на всю высоту окна. chrome = стрелка назад и ⋮; compact = низкая строка и две полоски.
-     */
-    private fun Context.aaWindow(title: String, row: String, chrome: Boolean, tap: Boolean, check: Boolean, compact: Boolean): View {
-        val c = this
-        val win = card(20)
-        win.addView(
-            hbox(10).apply {
-                pad(c, 14, 0, 14, 0)
-                if (chrome) addView(icon(R.drawable.ic_back, 18, clr(R.color.on2)))
-                addView(text(title, 16f, 600), lp(0, WRAP, 1f))
-                if (chrome) addView(icon(R.drawable.ic_more_vert, 20, clr(R.color.on2)))
-            },
-            lpDp(MATCH, 48),
-        )
-        win.addView(divider())
-        win.addView(
-            vbox(12).apply {
-                pad(c, 14, 14, 14, 12)
-                for (w in if (compact) listOf(62, 80) else listOf(62, 80, 54, 70)) {
-                    addView(
-                        hbox(10).apply {
-                            addView(bar(w), lp(0, WRAP, 1f))
-                            if (check) {
-                                addView(View(c).apply { background = shape(0, 3, clr(R.color.line), 2) }, lp(dp(14), dp(14)))
-                            }
-                        },
-                        lp(MATCH, WRAP),
-                    )
-                }
-                blurred(0.55f, 1.4f)
-            },
-            lp(MATCH, WRAP),
-        )
-        win.addView(
-            hbox(8).apply {
-                setBackgroundColor(clr(R.color.pric))
-                pad(c, 14, 0, 10, 0)
-                addView(text(row, if (compact) 15f else 18f, 700, clr(R.color.onpric)).apply { maxLines = 1 }, lp(0, WRAP, 1f))
-                if (check) {
-                    addView(
-                        FrameLayout(c).apply {
-                            background = shape(AA_CHECK, 5)
-                            addView(icon(R.drawable.ic_check, 20, WHITE), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-                        },
-                        lp(dp(28), dp(28)),
-                    )
-                }
-                if (tap) {
-                    addView(
-                        hbox(6).apply {
-                            addView(icon(R.drawable.ic_hand_tap, 34, clr(R.color.onpric)))
-                            addView(badge("×10", 18f, 6))
-                        },
-                    )
-                }
-            },
-            lpDp(MATCH, if (compact) 52 else 72),
-        )
-        return FrameLayout(this).apply {
-            addView(win, FrameLayout.LayoutParams(MATCH, WRAP).apply { marginEnd = dp(34) })
-            addView(scrollArrow(), FrameLayout.LayoutParams(dp(24), MATCH, Gravity.END))
-        }
-    }
+    // --- элементы макетов ---
 
     /** Стрелка прокрутки вниз: шток затухает сверху (прозрачный -> акцент), внизу наконечник. */
     private fun Context.scrollArrow(): View {
@@ -142,61 +56,6 @@ object Mocks {
                 FrameLayout.LayoutParams(dp(4), MATCH).apply { marginStart = dp(10); bottomMargin = dp(15) },
             )
             addView(icon(R.drawable.ic_scroll_arrow, 24, acc), FrameLayout.LayoutParams(dp(24), dp(16), Gravity.BOTTOM))
-        }
-    }
-
-    /** Окно Android Auto с выпадающим меню ⋮ из четырёх пунктов; нужный подсвечен и помечен рукой. */
-    private fun Context.menuWindow(): View {
-        val c = this
-        val back = vbox().apply {
-            addView(
-                hbox(10).apply {
-                    pad(c, 14, 0, 8, 0)
-                    addView(icon(R.drawable.ic_back, 18, clr(R.color.on2)))
-                    addView(text(getString(R.string.mock_aa_title), 16f, 600), lp(0, WRAP, 1f))
-                    addView(
-                        FrameLayout(c).apply {
-                            background = oval(clr(R.color.pric))
-                            addView(icon(R.drawable.ic_more_vert, 20, clr(R.color.onpric)), FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-                        },
-                        lp(dp(32), dp(32)),
-                    )
-                },
-                lpDp(MATCH, 48),
-            )
-            addView(divider())
-            addView(
-                vbox(12).apply {
-                    pad(c, 14, 14, 14, 14)
-                    for (w in listOf(62, 80, 54, 70, 48)) addView(bar(w), lp(MATCH, WRAP))
-                    blurred(0.45f, 1.4f)
-                },
-                lp(MATCH, WRAP),
-            )
-        }
-        fun item(s: String, h: Int, hi: Boolean = false) = hbox(4).apply {
-            setPaddingRelative(dp(12), 0, dp(if (hi) 6 else 12), 0)
-            if (hi) setBackgroundColor(clr(R.color.pric))
-            val t = text(s, if (hi) 11f else 12f, if (hi) 700 else 400, clr(if (hi) R.color.onpric else R.color.on2)).apply { maxLines = 1 }
-            if (hi) t.letterSpacing = -0.01f
-            addView(t, lp(0, WRAP, 1f))
-            if (hi) addView(icon(R.drawable.ic_hand_tap, 20, clr(R.color.onpric)))
-            layoutParams = LinearLayout.LayoutParams(MATCH, dp(h))
-        }
-        val popup = vbox().apply {
-            background = shape(clr(R.color.surf), 12)
-            pad(c, 0, 6, 0, 6)
-            elevation = dp(6).toFloat()
-            addView(item(getString(R.string.mock_menu_help), 34))
-            addView(item(getString(R.string.mock_aadev_title), 34))
-            addView(item(getString(R.string.mock_menu_start), 42, hi = true))
-            addView(item(getString(R.string.mock_menu_exit), 34))
-        }
-        return FrameLayout(this).apply {
-            background = shape(clr(R.color.surf), 20)
-            clipToOutline = true
-            addView(back, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(popup, FrameLayout.LayoutParams(dp(228), WRAP, Gravity.END or Gravity.TOP).apply { topMargin = dp(44); marginEnd = dp(6) })
         }
     }
 

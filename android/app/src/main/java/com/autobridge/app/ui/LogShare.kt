@@ -241,7 +241,6 @@ object LogShare {
             appendLine("  прореживание тача: ${aa.touchDecimation.name}")
             appendLine("  двойное касание: ${aa.dupDownFilter.name}")
             appendLine("  мой автомобиль: ${aa.carPreset?.let { p -> "${p.name}${if (aa.carSettings.copy(desktopFps = p.settings.desktopFps) == p.settings) "" else ", настройки изменены вручную"}" } ?: "не выбрана"}")
-            appendLine("  сертификат: ${aa.certSet}")
             appendLine("  микрофон: ${aa.micMode.label}, MODULE_STATUS VR: ${aa.micVrStatus}")
             appendLine("  проверка обновлений: ${upd.enabled}, на GitHub: ${upd.release()?.version ?: "не проверялось"}")
             appendLine("  метаданные: музыка ${aa.metaMusic}, обложка ≤16 КБ ${aa.metaArt16k}, навигация ${aa.metaNavi}, поле 6 NAVI_NEXT_TURN_INFO: ${aa.naviField6}, прогресс в ${if (aa.progressSeconds) "с" else "мс"}")

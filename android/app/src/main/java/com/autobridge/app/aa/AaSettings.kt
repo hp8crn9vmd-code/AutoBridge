@@ -9,11 +9,6 @@ import java.util.concurrent.atomic.AtomicLong
 class AaPrefs(ctx: Context) {
     private val sp: SharedPreferences = ctx.getSharedPreferences("aa", Context.MODE_PRIVATE)
 
-    /** jvc (по умолчанию, принят AA 17.7 живьём) или hur. */
-    var certSet: String
-        get() = sp.getString("certSet", "jvc") ?: "jvc"
-        set(v) = sp.edit().putString("certSet", v).apply()
-
     /** Звук AA -> CarLife по USB; по умолчанию вкл. */
     var usbAudio: Boolean
         get() = sp.getBoolean("usbAudio", true)

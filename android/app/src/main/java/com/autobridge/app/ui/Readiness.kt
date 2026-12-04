@@ -18,7 +18,7 @@ import com.autobridge.app.dex.DelegatedDesktopAccess
 
 /** Всё, что надо включить перед поездкой: порядок, тексты, автоопределение «уже сделано». Общее для онбординга и чеклиста. */
 enum class StepId(val key: String) {
-    /** Первый шаг: Android Auto или свой лаунчер. Дальше путь зависит от выбора (OnboardingPath). */
+    /** Выбор режима (был: Android Auto или свой лаунчер). В AutoBridge режим один, шаг не показывается. */
     MODE("mode"),
 
     /** Только для своего лаунчера: режим разработчика Android (нужен «Отладке по Wi-Fi»). */
@@ -26,9 +26,6 @@ enum class StepId(val key: String) {
 
     /** Только для своего лаунчера: активация AutoBridge через «Отладку по Wi-Fi» (PhoneActivationBlock). */
     ACTIVATE("activate"),
-    AA_DEV("aa_dev"),
-    AA_UNKNOWN("aa_unknown"),
-    AUTOSTART("autostart"),
     NOTIF("notif"),
     BACKGROUND("background"),
     MIC("mic"),
@@ -65,18 +62,6 @@ class StepInfo(
 
 object Readiness {
     val STEPS: List<StepInfo> = listOf(
-        StepInfo(
-            StepId.AA_DEV, R.string.step_aa_dev_title, R.array.step_aa_dev_list, null, null,
-            R.string.step_aa_dev_primary, null, R.string.onb_already_done, R.string.step_aa_dev_short,
-        ),
-        StepInfo(
-            StepId.AA_UNKNOWN, R.string.step_aa_unknown_title, R.array.step_aa_unknown_list, null, R.string.step_aa_unknown_hint,
-            R.string.step_aa_unknown_primary, null, R.string.onb_already_done, R.string.step_aa_unknown_short,
-        ),
-        StepInfo(
-            StepId.AUTOSTART, R.string.step_autostart_title, R.array.step_autostart_list, null, R.string.step_autostart_hint,
-            R.string.step_autostart_primary, null, R.string.onb_got_it, R.string.step_autostart_short,
-        ),
         StepInfo(
             StepId.NOTIF, R.string.step_notif_title, R.array.step_notif_list, null, R.string.step_notif_hint,
             R.string.onb_allow, null, R.string.onb_later, R.string.step_notif_short,
