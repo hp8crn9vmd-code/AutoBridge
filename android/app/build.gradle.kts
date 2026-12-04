@@ -19,8 +19,8 @@ android {
         applicationId = "com.autobridge.app"
         minSdk = 33 // AutoBridge: только режим рабочего стола, он требует Android 13+
         targetSdk = 37
-        versionCode = 84
-        versionName = "4.4.0"
+        versionCode = 85
+        versionName = "4.5.0"
         // «По воздуху» (беспровод): с 2.0.0 включён во всех сборках; выключить для проверки: gradlew assembleRelease -Pwlbeta=false
         buildConfigField("boolean", "WIRELESS_BETA", (project.findProperty("wlbeta") != "false").toString())
     }
@@ -32,6 +32,14 @@ android {
     }
 
     signingConfigs {
+        // Постоянный debug-ключ в репозитории: сборки CI подписаны одинаково, новая версия ставится поверх старой
+        // и обновляется из GitHub Releases. Ничего не защищает, только сохраняет подпись между сборками.
+        getByName("debug") {
+            storeFile = file("autobridge-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (releaseProps.isNotEmpty()) {
             create("release") {
                 storeFile = file(releaseProps.getProperty("storeFile"))
