@@ -28,7 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,23 +65,29 @@ import kotlin.math.sin
  * Анимированные значения читаются только при рисовании (drawBehind / graphicsLayer): экран не перекомпонуется каждый кадр.
  */
 
-/** Медленное время экрана: [turn] - оборот отражения (28 с), [hue] - смена цвета (туда-обратно, 2×20 с), [t] - фаза 48 с. */
-internal class GlassTime(val turn: State<Float>, val hue: State<Float>, val t: State<Float>)
+/**
+ * Медленное время экрана: [turn] - оборот отражения (28 с), [hue] - смена цвета (туда-обратно, 2×20 с), [t] - фаза 48 с.
+ * Шаг - [GlassHomeLogic.TICK_MS], не каждый кадр: экран машины - это видео, каждый изменившийся кадр кодируется и
+ * идёт по кабелю (ADR 0097). Без [live] или без анимаций - стоит.
+ */
+internal class GlassTime(ms: State<Long>) {
+    val turn: State<Float> = derivedStateOf { GlassHomeLogic.turn(ms.value) }
+    val hue: State<Float> = derivedStateOf { FastOutSlowInEasing.transform(GlassHomeLogic.hueLinear(ms.value)) }
+    val t: State<Float> = derivedStateOf { GlassHomeLogic.phase(ms.value) }
+}
 
 @Composable
-internal fun rememberGlassTime(): GlassTime {
-    if (!LauncherModel.animations) {
-        val turn = remember { mutableFloatStateOf(0.12f) }
-        val hue = remember { mutableFloatStateOf(0.3f) }
-        val t = remember { mutableFloatStateOf(0.25f) }
-        return remember { GlassTime(turn, hue, t) }
+internal fun rememberGlassTime(live: Boolean = true): GlassTime {
+    val animate = live && LauncherModel.animations
+    val ms = produceState(GlassHomeLogic.STILL_MS, animate) {
+        if (!animate) { value = GlassHomeLogic.STILL_MS; return@produceState }
+        val start = android.os.SystemClock.uptimeMillis() - GlassHomeLogic.STILL_MS
+        while (true) {
+            value = android.os.SystemClock.uptimeMillis() - start
+            kotlinx.coroutines.delay(GlassHomeLogic.TICK_MS)
+        }
     }
-    val tr = rememberInfiniteTransition(label = "glass")
-    val turn = tr.animateFloat(0f, 1f, infiniteRepeatable(tween(GlassHomeLogic.TURN_MS, easing = LinearEasing)), label = "turn")
-    val hue = tr.animateFloat(0f, 1f, infiniteRepeatable(tween(GlassHomeLogic.HUE_MS, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "hue")
-    val t = tr.animateFloat(0f, 1f, infiniteRepeatable(tween(GlassHomeLogic.PHASE_MS, easing = LinearEasing)), label = "t")
-    return remember(turn, hue, t) { GlassTime(turn, hue, t) }
+    return remember(ms) { GlassTime(ms) }
 }
 
 private const val TAU = (2 * PI).toFloat()

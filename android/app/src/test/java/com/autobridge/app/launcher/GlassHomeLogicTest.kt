@@ -24,4 +24,15 @@ class GlassHomeLogicTest {
         assertEquals(c[1], GlassHomeLogic.geminiEntry(c))
         assertNull(GlassHomeLogic.geminiEntry(c.take(1)))
     }
+
+    @Test fun slowTimeWrapsAndReverses() {
+        assertEquals(0.5f, GlassHomeLogic.turn(14_000), 1e-4f)
+        assertEquals(0f, GlassHomeLogic.turn(28_000), 1e-4f)
+        assertEquals(0.5f, GlassHomeLogic.hueLinear(10_000), 1e-4f)
+        assertEquals(0.5f, GlassHomeLogic.hueLinear(30_000), 1e-4f)
+        assertEquals(1f, GlassHomeLogic.hueLinear(20_000), 1e-4f)
+        assertEquals(0.25f, GlassHomeLogic.phase(12_000), 1e-4f)
+        // ~8 шагов в секунду, не 60
+        assert(GlassHomeLogic.TICK_MS >= 100)
+    }
 }

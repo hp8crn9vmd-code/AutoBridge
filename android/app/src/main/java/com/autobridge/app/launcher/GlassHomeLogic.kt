@@ -10,6 +10,18 @@ object GlassHomeLogic {
     const val TURN_MS = 28_000
     const val HUE_MS = 20_000
     const val PHASE_MS = 48_000
+    /** Шаг движения: ~8 кадров в секунду вместо 60 - кодер и кабель почти не нагружены (ADR 0097). */
+    const val TICK_MS = 125L
+    /** Время «стоп-кадра» без анимаций. */
+    const val STILL_MS = 3_400L
+
+    fun turn(ms: Long): Float = (ms % TURN_MS) / TURN_MS.toFloat()
+    fun phase(ms: Long): Float = (ms % PHASE_MS) / PHASE_MS.toFloat()
+    /** Туда-обратно 0..1..0 за 2×[HUE_MS], до сглаживания. */
+    fun hueLinear(ms: Long): Float {
+        val p = (ms % (2L * HUE_MS)) / HUE_MS.toFloat()
+        return if (p <= 1f) p else 2f - p
+    }
 
     /** Булавка карты для плитки «Карты». */
     val PIN = listOf("M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z", "M12 7.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z")

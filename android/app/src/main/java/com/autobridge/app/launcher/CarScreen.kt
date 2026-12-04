@@ -76,7 +76,8 @@ private fun Sidebar(rightEdge: Boolean) {
     val model = LauncherModel
     val apps = sidebarApps(model.visibleApps)
     val gemini = LauncherActions.geminiAvailable()
-    val time = rememberGlassTime()
+    // в приложении панель стоит: под ней идёт видео приложения, лишние изменившиеся кадры ему мешают (ADR 0097)
+    val time = rememberGlassTime(live = false)
     val icon = (minOf(s.w, s.h) / 13).coerceIn(s.appIc / 3, s.appIc * 3 / 5)
     val pad = icon / 4
     val inner = icon + 2 * pad
@@ -141,11 +142,12 @@ private fun GeminiButton(iconPx: Int, time: GlassTime) {
 private fun MicButton(iconPx: Int, time: GlassTime) {
     val m = LocalMetrics.current
     val listening = VoiceType.phase == VoiceType.Phase.LISTENING
+    val pulse = rememberGlassTime(live = listening)
     Pressable(Modifier.clip(CircleShape), description = stringResource(R.string.l_voice_type), focusShape = CircleShape,
         onTap = { VoiceType.toggle() }) { pressed ->
         Box(Modifier.size(m.dp(iconPx)).drawBehind {
             if (listening) {
-                val p = 0.5f + 0.5f * kotlin.math.sin(time.t.value * 2 * kotlin.math.PI.toFloat() * 24)
+                val p = 0.5f + 0.5f * kotlin.math.sin(pulse.t.value * 2 * kotlin.math.PI.toFloat() * 24)
                 drawCircle(Color(0xFF7AA7FF).copy(alpha = 0.35f + 0.25f * p), radius = size.minDimension / 2)
                 drawCircle(Color(0xFFCFE0FF).copy(alpha = 0.5f * (1 - p)), radius = size.minDimension / 2 * (0.9f + 0.1f * p),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1f, size.minDimension / 30)))
