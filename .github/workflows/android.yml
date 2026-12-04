@@ -6,8 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+# сборка и тесты - только чтение; право записи - у одного шага публикации (job release)
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -65,18 +66,49 @@ jobs:
           path: android/app/build/reports/tests/
           if-no-files-found: ignore
 
-      - name: Publish GitHub release (main only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  simulator:
+    # симулятор ГУ CarLife (pc-headunit): протокол, tcp6, маяк, сценарии - без телефона и машины
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: pc-headunit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Simulator tests
+        run: python -m pytest -q tests
+
+  release:
+    # только main и только после зелёных сборки, тестов и симулятора
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, simulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: autobridge-debug-apk
+          path: apk
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ver=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          ver=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -1)
           tag="v$ver"
-          apk="autobridge-$ver.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          out="autobridge-$ver.apk"
+          cp apk/app-debug.apk "$out"
+          sha256sum "$out" > "$out.sha256"
+          # опубликованный релиз не переписываем: новая сборка = новая версия
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$apk" --clobber
-          else
-            gh release create "$tag" "$apk" --target "$GITHUB_SHA" --title "AutoBridge $ver" --latest \
-              --notes "AutoBridge $ver. Download $apk and install it on the phone. Debug build: the STREAM tablet can start it over ADB."
+            echo "::error::release $tag already exists - bump versionName/versionCode"; exit 1
           fi
+          gh release create "$tag" "$out" "$out.sha256" --target "$GITHUB_SHA" --title "AutoBridge $ver" --latest \
+            --notes "AutoBridge $ver (commit $GITHUB_SHA). Download $out and install it on the phone. SHA-256 in $out.sha256. Debug build: the STREAM tablet can start it over ADB."

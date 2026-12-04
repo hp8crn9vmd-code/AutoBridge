@@ -1,7 +1,7 @@
 package com.autobridge.app.aa
 
 /**
- * Режим моста: что ГУ получает по CarLife. ANDROID_AUTO - мост к серверу ГУ Android Auto (по умолчанию),
+ * Режим моста: что ГУ получает по CarLife. ANDROID_AUTO - мост к серверу ГУ Android Auto (в AutoBridge выключен),
  * DESKTOP - свой рабочий стол на виртуальном экране телефона (нужна активация с ПК, Android 13+).
  * Режим снимается на подключение (хост и сессия), а не читается на лету.
  */
@@ -16,7 +16,8 @@ enum class BridgeMode(val key: String) {
          */
         const val AA_ENABLED = false
 
-        val DEFAULT = ANDROID_AUTO
+        /** AutoBridge: режим по умолчанию - свой рабочий стол (AA выключен, см. AA_ENABLED). */
+        val DEFAULT = DESKTOP
 
         /** Trusted-дисплеи и права активации есть с Android 13; ниже режим DESKTOP недоступен. */
         const val DESKTOP_MIN_SDK = 33

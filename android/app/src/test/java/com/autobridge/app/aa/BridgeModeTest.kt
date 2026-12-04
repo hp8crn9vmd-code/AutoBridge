@@ -28,11 +28,11 @@ class BridgeModeTest {
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs
     }
 
-    @Test fun defaultIsAndroidAutoAndJunkFallsBackToIt() {
-        assertEquals(BridgeMode.ANDROID_AUTO, BridgeMode.DEFAULT)
-        assertEquals(BridgeMode.ANDROID_AUTO, BridgeMode.parse(null))
-        assertEquals(BridgeMode.ANDROID_AUTO, BridgeMode.parse(""))
-        assertEquals(BridgeMode.ANDROID_AUTO, BridgeMode.parse("DESKTOP"))      // ключ, а не имя константы
+    @Test fun defaultIsDesktopAndJunkFallsBackToIt() {
+        assertEquals(BridgeMode.DESKTOP, BridgeMode.DEFAULT)
+        assertEquals(BridgeMode.DESKTOP, BridgeMode.parse(null))
+        assertEquals(BridgeMode.DESKTOP, BridgeMode.parse(""))
+        assertEquals(BridgeMode.DESKTOP, BridgeMode.parse("DESKTOP"))      // ключ, а не имя константы
         assertEquals(BridgeMode.ANDROID_AUTO, BridgeMode.parse("aa"))
         assertEquals(BridgeMode.DESKTOP, BridgeMode.parse("desktop"))
     }

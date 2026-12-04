@@ -941,6 +941,9 @@ class HeadUnit:
 
     def peer_gone(self, chan: int, why: str):
         """Мост закрыл (или порвал) сокет канала. После kill это ожидаемый ответ моста на потерю канала."""
+        # остановка уже решена (например, истёк KILL_WAIT): закрытие сокетов при остановке - не ответ моста
+        if self.stop.is_set():
+            return
         if self.killed:
             if self.closed_others_after is None and self.kill_at is not None:
                 self.closed_others_after = time.monotonic() - self.kill_at
