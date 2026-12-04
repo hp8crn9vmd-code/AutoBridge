@@ -116,16 +116,21 @@ class LauncherPalette(
 )
 
 object Palettes {
+    /**
+     * Ночь по умолчанию - стекло AutoBridge: глубокий тёмно-синий фон, полупрозрачные карточки с тонкой обводкой
+     * ([CardBox]) и один сдержанный голубой акцент. Без цветных градиентов, только два тихих свечения акцентом.
+     */
     val DARK = LauncherPalette(
         light = false,
-        bgStops = listOf(0f to Color(0xFF0A0F14), 0.42f to Color(0xFF111A21), 0.70f to Color(0xFF1A232B), 1f to Color(0xFF121920)),
-        glowLeft = 0.22f, glowRight = 0.12f,
-        fg = Color(0xFFF2F5F7), fg2 = Color(0xFFC8D1F0), fg3 = Color(0xFFA9B4D6),
-        surf = Color(1f, 1f, 1f, 0.07f), btn2 = Color(1f, 1f, 1f, 0.12f), pressed = Color(1f, 1f, 1f, 0.20f),
-        btnSet = Color(1f, 1f, 1f, 0.10f), railFg = Color(0xFFF2F5F7),
-        missed = Color(0xFFFFB4A9), backOff = Color(0xFF5F6A80), tagBg = Color(14, 20, 26, 153), mapBg = Color(0xFF172026),
-        bgSolid = Color(0xFF1A232B), mini = Color(0xFF0E151B),
-        bar = Color(0xFF1B2329), sep = Color(1f, 1f, 1f, 0.08f),
+        bgStops = listOf(0f to Color(0xFF04070D), 0.42f to Color(0xFF07101C), 0.70f to Color(0xFF0B1626), 1f to Color(0xFF060C16)),
+        glowLeft = 0.16f, glowRight = 0.10f,
+        fg = Color(0xFFEAF2FB), fg2 = Color(0xFFC4D4E5), fg3 = Color(0xFFA9BDD3),
+        surf = Color(1f, 1f, 1f, 0.055f), btn2 = Color(1f, 1f, 1f, 0.10f), pressed = Color(1f, 1f, 1f, 0.18f),
+        btnSet = Color(1f, 1f, 1f, 0.09f), railFg = Color(0xFFEAF2FB),
+        missed = Color(0xFFFFB4A9), backOff = Color(0xFF5A6B82), tagBg = Color(6, 14, 26, 158), mapBg = Color(0xFF0A1424),
+        bgSolid = Color(0xFF0B1626), mini = Color(0xFF08111D),
+        bar = Color(0xFF08101C), sep = Color(1f, 1f, 1f, 0.08f),
+        accent = Color(0xFF7DD3FC),
     )
     private val BROWN = Color(90, 70, 20)
     val LIGHT = LauncherPalette(

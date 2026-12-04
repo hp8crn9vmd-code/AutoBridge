@@ -28,9 +28,14 @@ class MusicColorsTest {
 
     @Test fun goldAccentKeepsOriginalColors() {
         assertOriginal(MusicColors.of(Pal.GOLD))
-        // акцент по умолчанию из палитры («Вид › Цвета», hsl 46/65/52) отличается от #D4AF37 на единицы
-        assertOriginal(MusicColors.of(LauncherColors.accent(false, ColorSet.NIGHT.accentHue)))
-        assertOriginal(MusicColors.of(Palettes.DARK.accent))
+        // золото из «Вид › Цвета» (hsl 46/65/52) отличается от #D4AF37 на единицы
+        assertOriginal(MusicColors.of(LauncherColors.accent(false, 46)))
+    }
+
+    @Test fun defaultGlassAccentIsBlue() {
+        val c = MusicColors.of(Palettes.DARK.accent)
+        assertTrue(c.gradFrom.blue > c.gradFrom.red)
+        assertTrue(Palettes.DARK.accent.blue > Palettes.DARK.accent.red)
     }
 
     @Test fun otherAccentRecolorsEverything() {

@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.autobridge.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,8 +48,14 @@ import kotlinx.coroutines.withContext
 @Composable
 fun CardBox(modifier: Modifier = Modifier, background: Color = Pal.SURFACE, shape: Shape? = null, content: @Composable BoxScope.() -> Unit) {
     val m = LocalMetrics.current
-    Box(modifier.clip(shape ?: RoundedCornerShape(m.dp(m.spec.radius))).background(background), content = content)
+    val sh = shape ?: RoundedCornerShape(m.dp(m.spec.radius))
+    val glass = if (LocalPalette.current.light) Modifier else Modifier.border(1.dp, GLASS_EDGE, sh)
+    Box(modifier.clip(sh).background(background).then(glass), content = content)
 }
+
+/** Стеклянная кромка карточки в тёмной теме: светлее сверху (блик), почти невидима снизу. */
+private val GLASS_EDGE = androidx.compose.ui.graphics.Brush.verticalGradient(
+    listOf(Color(1f, 1f, 1f, 0.18f), Color(1f, 1f, 1f, 0.08f), Color(1f, 1f, 1f, 0.04f)))
 
 /**
  * Главный экран: строка статуса и плашки. Четыре плашки - верхний ряд (музыка | большая плашка) и нижний

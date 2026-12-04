@@ -10,8 +10,8 @@ data class ColorSet(val accentHue: Int, val bgHue: Int, val bgSat: Int) {
     fun encode(): String = "$accentHue,$bgHue,$bgSat"
 
     companion object {
-        /** Тёмное золото: акцент 46°, сине-серый фон 207°. */
-        val NIGHT = ColorSet(46, 207, 80)
+        /** Стекло AutoBridge: голубой акцент 199°, тёмно-синий фон 215° ([Palettes.DARK]). */
+        val NIGHT = ColorSet(199, 215, 80)
         /** Светлое золото: акцент 46°, кремовый фон 44°. */
         val DAY = ColorSet(46, 44, 100)
 

@@ -89,10 +89,10 @@ private class NavLook(
 }
 
 private val DARK = NavLook(
-    fg = Color(0xFFF2F5F7), fg2 = Color(0xFFC8D1F0), fg3 = Color(0xFFA9B4D6), card = Color(0xEB0E141A),
-    maneuverIc = Color(0xFFD4AF37), eta = Color(0xFFE8C65A), btn = Color(0xE00E141A), btn2 = Color(0x1FFFFFFF),
-    endFg = Color(0xFFFFB4A9), divider = Color(0x14FFFFFF), sel = Color(0x29D4AF37), tile = Color(0x12FFFFFF),
-    gridIcBg = Color(0x2ED4AF37), fullBg = Color(0xFF0E141A),
+    fg = Color(0xFFEAF2FB), fg2 = Color(0xFFC4D4E5), fg3 = Color(0xFFA9BDD3), card = Color(0xEB081322),
+    maneuverIc = Color(0xFF7DD3FC), eta = Color(0xFFBAE6FD), btn = Color(0xE0081322), btn2 = Color(0x1FFFFFFF),
+    endFg = Color(0xFFFFB4A9), divider = Color(0x14FFFFFF), sel = Color(0x297DD3FC), tile = Color(0x12FFFFFF),
+    gridIcBg = Color(0x2E7DD3FC), fullBg = Color(0xFF081322),
 )
 
 private val LIGHT = NavLook(
