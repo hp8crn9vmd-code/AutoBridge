@@ -38,6 +38,9 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private val heroBox = ctx.vbox(14)
     private val stagesBox = ctx.vbox()
     private val footer = ctx.vbox(4)
+    /** Карточка «Видео: просит ГУ / применено / измерено» (VideoReport); скрыта без сеанса. */
+    private val reportCard = ctx.card(24).apply { visibility = View.GONE }
+    private var lastReport: com.autobridge.app.VideoReport? = null
     private var lastDesk: DesktopHomeState? = null
     private var desktopMode = false
     /** Плашка «Свой лаунчер» справа от названия; видна только в режиме DESKTOP. */
@@ -73,6 +76,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         body.addView(updBox, lp(MATCH, WRAP))
         body.addView(heroBox, lp(MATCH, WRAP))
         body.addView(c.card(24).apply { pad(c, 0, 6, 0, 6); addView(stagesBox, lp(MATCH, WRAP)) }, lp(MATCH, WRAP))
+        body.addView(reportCard, lp(MATCH, WRAP))
         root.addView(ScrollView(c).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -110,6 +114,53 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         refreshUpdate()
         syncMode()
         tickDesktop()
+        tickReport()
+    }
+
+    private fun tickReport() {
+        val r = com.autobridge.app.CarLifeState.report
+        if (r == lastReport) return
+        lastReport = r
+        renderReport(r)
+    }
+
+    /** Три столбца: что просила машина, что применено, что идёт на деле; ниже - расхождения словами. */
+    private fun renderReport(r: com.autobridge.app.VideoReport?) {
+        val c = ctx
+        reportCard.removeAllViews()
+        if (r == null) { reportCard.visibility = View.GONE; return }
+        reportCard.visibility = View.VISIBLE
+        reportCard.pad(c, 16, 14, 16, 14)
+        reportCard.addView(c.text(c.getString(R.string.vr_title), 16f, 600), lp(MATCH, WRAP))
+        fun row(label: String, vararg cells: String, head: Boolean = false) = c.hbox(8).apply {
+            pad(c, 0, 6, 0, 0)
+            addView(c.text(label, 13f, if (head) 600 else 500, c.clr(R.color.on2)), lp(0, WRAP, 1.1f))
+            for (cell in cells) addView(c.text(cell, 13f, if (head) 600 else 400, c.clr(if (head) R.color.on2 else R.color.on)),
+                lp(0, WRAP, 1f))
+        }
+        fun size(w: Int, h: Int) = if (w > 0 && h > 0) "${w}×$h" else "—"
+        fun n(v: Int) = if (v > 0) "$v" else "—"
+        reportCard.addView(row("", c.getString(R.string.vr_requested), c.getString(R.string.vr_applied), c.getString(R.string.vr_measured), head = true))
+        reportCard.addView(row(c.getString(R.string.vr_size), size(r.reqW, r.reqH), size(r.appW, r.appH), "—"))
+        reportCard.addView(row(c.getString(R.string.vr_fps), n(r.reqFps), n(r.appFps),
+            if (r.measFps < 0) "—" else "%.1f".format(java.util.Locale.ROOT, r.measFps)))
+        reportCard.addView(row(c.getString(R.string.vr_bitrate), "—", if (r.appKbps > 0) "${"%.1f".format(java.util.Locale.ROOT, r.appKbps / 1000.0)} Mb/s" else "—",
+            if (r.measKbps < 0) "—" else "${"%.1f".format(java.util.Locale.ROOT, r.measKbps / 1000.0)} Mb/s"))
+        reportCard.addView(row(c.getString(R.string.vr_encoder), "", r.encoder ?: "—", ""))
+        for (note in r.notes()) {
+            val text = when (note) {
+                com.autobridge.app.VideoReport.Note.ERROR -> c.getString(R.string.vr_note_error, r.error ?: "")
+                com.autobridge.app.VideoReport.Note.SIZE_DIFFERS -> c.getString(R.string.vr_note_size)
+                com.autobridge.app.VideoReport.Note.FPS_CAPPED -> c.getString(R.string.vr_note_fps_capped)
+                com.autobridge.app.VideoReport.Note.FPS_LOW -> c.getString(R.string.vr_note_fps_low)
+                com.autobridge.app.VideoReport.Note.DROPS -> c.getString(R.string.vr_note_drops, r.dropped)
+                com.autobridge.app.VideoReport.Note.BACKLOG -> c.getString(R.string.vr_note_backlog, r.backlogMs)
+                com.autobridge.app.VideoReport.Note.PLACEHOLDER -> c.getString(R.string.vr_note_placeholder)
+            }
+            val warn = note == com.autobridge.app.VideoReport.Note.ERROR || note == com.autobridge.app.VideoReport.Note.BACKLOG
+            reportCard.addView(c.text("• $text", 13f, 400, c.clr(if (warn) R.color.warn else R.color.on2)).apply { pad(c, 0, 8, 0, 0) },
+                lp(MATCH, WRAP))
+        }
     }
 
     /** Плашка «Доступна версия X»: не во время подключения к машине; крестик прячет её до следующей версии. */

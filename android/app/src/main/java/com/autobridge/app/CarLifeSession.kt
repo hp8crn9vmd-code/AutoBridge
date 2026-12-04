@@ -657,6 +657,7 @@ class CarLifeSession(
         chosen = "${w}x$h ($why)"
         AppLog.i("== ОТВЕЧАЮ INIT_DONE ${w}x$h fps=$fps ($why; ГУ просит fps=$rf, настройка ${cfg.fpsSetting.name}${if (bridge.transcodeEnabled) "" else ", passthrough: частота не регулируется"})")
         CarLifeState.video = "ГУ просит $requested, кодирую ${w}x$h"
+        updateReport { it.copy(reqW = rw, reqH = rh, reqFps = rf, appW = w, appH = h, appFps = fps) }
         sendCmd(Msg.VIDEO_ENCODER_INIT_DONE, Msgs.videoEncoderInfo(w, h, fps))
         sendCmd(Msg.FOREGROUND, null)
         // VW Tharu XR 2026 (CarLife 2.1) после INIT_DONE START не шлёт, ждёт видео и через ~5.5 с рвёт USB
@@ -1224,7 +1225,45 @@ class CarLifeSession(
 
     override fun createSurfaceEncoder(out: TranscodeOutput): VideoTranscoder? = createBridgeEncoder(out, true)
 
-    private fun createBridgeEncoder(out: TranscodeOutput, directSurface: Boolean): VideoTranscoder? = try {
+    private fun createBridgeEncoder(out: TranscodeOutput, directSurface: Boolean): VideoTranscoder? =
+        createBridgeEncoderInner(out, directSurface).also { t ->
+            if (t != null) lastEncoder = t
+            val tc = t as? com.autobridge.app.aa.AaTranscoder
+            updateReport { it.copy(encoder = tc?.encoderName ?: it.encoder, placeholder = !directSurface,
+                appKbps = (t?.currentBitrate ?: 0) / 1000) }
+        }
+
+    /** Обновить [CarLifeState.report] (с любой нити: запись одной ссылки). */
+    private fun updateReport(change: (VideoReport) -> VideoReport) {
+        if (closed.get()) return
+        CarLifeState.report = change(CarLifeState.report ?: VideoReport())
+    }
+
+    /** Последний созданный энкодер: его текущий битрейт (адаптивный) идёт в «применено». */
+    @Volatile private var lastEncoder: VideoTranscoder? = null
+    private var reportAt = 0L
+    private var reportFrames = 0L
+    private var reportBytes = 0L
+    private var reportLoggedAt = 0L
+
+    /** Раз в 5 с: измеренные частота и битрейт, сбросы, очередь, ошибка рабочего стола; раз в 30 с (и при новых замечаниях) - строка в лог. */
+    private fun measureReport(now: Long) {
+        val window = now - reportAt
+        val (fps, kbps) = VideoReport.measure(vFrames - reportFrames, vBytes - reportBytes, window)
+        reportAt = now
+        reportFrames = vFrames
+        reportBytes = vBytes
+        val before = CarLifeState.report?.notes()
+        updateReport { it.copy(measFps = fps, measKbps = kbps, dropped = vDropped, backlogMs = videoStats().backlogMs,
+            error = bridge.desktopVideoError, placeholder = it.placeholder || bridge.desktopVideoError != null, appKbps = lastEncoder?.currentBitrate?.div(1000)?.takeIf { k -> k > 0 } ?: it.appKbps) }
+        val r = CarLifeState.report ?: return
+        if (now - reportLoggedAt >= 30_000 || r.notes() != before) {
+            reportLoggedAt = now
+            AppLog.i(r.logLine())
+        }
+    }
+
+    private fun createBridgeEncoderInner(out: TranscodeOutput, directSurface: Boolean): VideoTranscoder? = try {
         if (directSurface) {
             require(DesktopVideoGeometry.matchesNative(mode)) { "Desktop encoder requires native ${DesktopVideoGeometry.outLabel} geometry" }
             encodingSurface = true
@@ -1540,6 +1579,7 @@ class CarLifeSession(
             AppLog.i("ГУ не прислало ни одного байта за ${(now - t0) / 1000} с (ждём HU_PROTOCOL_VERSION)")
             CarLifeState.status = "ГУ молчит, байт от него нет"
         }
+        if (now - reportAt >= 5000 && CarLifeState.report != null) measureReport(now)
         if (now - lastStatsAt >= 5000 && (vFrames > 0 || vBeats > 0)) {
             AppLog.i("видео: отправлено кадров=$vFrames (ключевых=$vKeys) байт=$vBytes heartbeat=$vBeats сброшено=$vDropped очередь=${transport.queueSize(Ch.VIDEO)} (+${vFrames - lastStatsFrames} за ${(now - lastStatsAt) / 1000}с) макс кадр=$vMaxWin Б, макс ключевой=$vMaxKeyWin Б" +
                 if (huSmallPackets) ", порезано кадров=$vSplitWin" else "")

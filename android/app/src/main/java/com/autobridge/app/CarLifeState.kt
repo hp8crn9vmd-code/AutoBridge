@@ -18,6 +18,8 @@ object CarLifeState {
     /** Ручной DPI AA той же сессии (AaDensity.AUTO = density режима). */
     @Volatile var densityOverride: Int = AaDensity.AUTO
     @Volatile var running: Boolean = false
+    /** Видео в трёх столбцах «просила ГУ / применено / измерено» ([VideoReport]); null - сеанса с видео нет. */
+    @Volatile var report: VideoReport? = null
 
     /** Текущая сессия идёт по Wi-Fi (TCP), а не по кабелю; false - сессии нет или она по USB. */
     @Volatile var wirelessSession: Boolean = false
@@ -56,6 +58,7 @@ object CarLifeState {
         auth = "-"
         video = "-"
         touch = "-"
+        report = null
     }
 
     fun summary(): String =

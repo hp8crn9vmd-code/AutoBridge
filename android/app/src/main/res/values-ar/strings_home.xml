@@ -109,4 +109,19 @@
     <string name="mock_ok">حسنًا</string>
 
     <string name="home_wireless">لاسلكي: %1$s</string>
+    <string name="vr_title">الفيديو: طلب السيارة / المطبَّق / المقاس</string>
+    <string name="vr_requested">طلب السيارة</string>
+    <string name="vr_applied">المطبَّق</string>
+    <string name="vr_measured">المقاس</string>
+    <string name="vr_size">المقاس</string>
+    <string name="vr_fps">إطار/ث</string>
+    <string name="vr_bitrate">معدل البيانات</string>
+    <string name="vr_encoder">المشفّر</string>
+    <string name="vr_note_error">توقف سطح المكتب: %1$s</string>
+    <string name="vr_note_size">المقاس يختلف عما طلبته السيارة</string>
+    <string name="vr_note_fps_capped">معدل الإطارات أقل مما طلبته السيارة: الإعداد أو حد السيارة أو المشفّر</string>
+    <string name="vr_note_fps_low">الإطارات المرسلة أقل من المطبَّق: الهاتف أو محتوى الشاشة أبطأ</string>
+    <string name="vr_note_drops">إطارات أُسقطت في الطريق إلى السيارة: %1$d</string>
+    <string name="vr_note_backlog">الاتصال متأخر بمقدار %1$d ms</string>
+    <string name="vr_note_placeholder">السيارة تعرض شاشة AutoBridge، سطح المكتب لم يبدأ بعد</string>
 </resources>

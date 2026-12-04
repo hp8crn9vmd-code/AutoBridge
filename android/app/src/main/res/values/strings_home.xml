@@ -112,4 +112,19 @@
     <string name="mock_ok">OK</string>
 
     <string name="home_wireless">Wireless: %1$s</string>
+    <string name="vr_title">Video: car asks / applied / measured</string>
+    <string name="vr_requested">Car asks</string>
+    <string name="vr_applied">Applied</string>
+    <string name="vr_measured">Measured</string>
+    <string name="vr_size">Size</string>
+    <string name="vr_fps">Frames/s</string>
+    <string name="vr_bitrate">Bitrate</string>
+    <string name="vr_encoder">Encoder</string>
+    <string name="vr_note_error">Desktop stopped: %1$s</string>
+    <string name="vr_note_size">The size differs from what the car asked for</string>
+    <string name="vr_note_fps_capped">Frame rate is lower than the car asked: setting, car limit or encoder</string>
+    <string name="vr_note_fps_low">Fewer frames go out than applied: the phone or the screen content is slower</string>
+    <string name="vr_note_drops">Frames dropped on the way to the car: %1$d</string>
+    <string name="vr_note_backlog">The connection is behind by %1$d ms</string>
+    <string name="vr_note_placeholder">The car shows the AutoBridge screen, the desktop has not started yet</string>
 </resources>

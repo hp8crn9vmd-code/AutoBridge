@@ -109,4 +109,19 @@
     <string name="mock_ok">ОК</string>
 
     <string name="home_wireless">По воздуху: %1$s</string>
+    <string name="vr_title">Видео: просит машина / применено / измерено</string>
+    <string name="vr_requested">Просит</string>
+    <string name="vr_applied">Применено</string>
+    <string name="vr_measured">Измерено</string>
+    <string name="vr_size">Размер</string>
+    <string name="vr_fps">Кадр/с</string>
+    <string name="vr_bitrate">Битрейт</string>
+    <string name="vr_encoder">Кодек</string>
+    <string name="vr_note_error">Рабочий стол остановлен: %1$s</string>
+    <string name="vr_note_size">Размер отличается от запроса машины</string>
+    <string name="vr_note_fps_capped">Частота ниже запроса машины: настройка, потолок ГУ или кодек</string>
+    <string name="vr_note_fps_low">Кадров уходит меньше применённого: телефон или содержимое экрана медленнее</string>
+    <string name="vr_note_drops">Сброшено кадров по пути в машину: %1$d</string>
+    <string name="vr_note_backlog">Связь отстаёт на %1$d мс</string>
+    <string name="vr_note_placeholder">Машина показывает экран AutoBridge, рабочий стол ещё не запущен</string>
 </resources>
