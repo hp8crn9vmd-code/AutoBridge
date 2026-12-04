@@ -48,7 +48,7 @@ jobs:
         run: ./gradlew :app:assembleDebug --stacktrace
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --continue
+        run: ./gradlew :app:testDebugUnitTest :emulator:testDebugUnitTest --continue
 
       # этап 6 (ADR 0091): релиз подписан своим ключом из Secrets; lab = smoke (отдельный пакет .smoke, debug-ключ,
       # exported BridgeService для запуска по ADB с планшета). Без секрета release собирается неподписанным.
@@ -63,9 +63,9 @@ jobs:
           else
             echo "::warning::AUTOBRIDGE_KEYSTORE_B64 / AUTOBRIDGE_KEYSTORE_PASSWORD not set: release APK is unsigned"
           fi
-          ./gradlew :app:assembleRelease :app:assembleSmoke --stacktrace
+          ./gradlew :app:assembleRelease :app:assembleSmoke :emulator:assembleRelease --stacktrace
           rm -f "$RUNNER_TEMP/release.jks"
-          ls -la app/build/outputs/apk/release app/build/outputs/apk/smoke
+          ls -la app/build/outputs/apk/release app/build/outputs/apk/smoke emulator/build/outputs/apk/release
 
       - name: Verify release signature
         run: |
@@ -76,6 +76,17 @@ jobs:
           # публичный отпечаток сертификата: релиз подписан именно им, а не debug-ключом
           grep -qi "SHA-256 digest: 633f6697fa598f158f457bbba484a9e49956ed312f1c7b85e5155ec8d6ab6be7" certs.txt
           if unzip -p "$rel" AndroidManifest.xml | grep -qa debuggable; then echo "::warning::release manifest mentions debuggable"; fi
+          # эмулятор ГУ CarLife (ADR 0093) подписан тем же ключом
+          emu=emulator/build/outputs/apk/release/emulator-release.apk
+          "$APKSIGNER" verify --print-certs "$emu" | grep -qi "SHA-256 digest: 633f6697fa598f158f457bbba484a9e49956ed312f1c7b85e5155ec8d6ab6be7"
+
+      - name: Upload CarLife emulator APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carlife-emulator-apk
+          path: android/emulator/build/outputs/apk/release/*.apk
+          if-no-files-found: ignore
 
       - name: Upload release + lab APKs
         if: always()
@@ -100,7 +111,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-report
-          path: android/app/build/reports/tests/
+          path: |
+            android/app/build/reports/tests/
+            android/emulator/build/reports/tests/
           if-no-files-found: ignore
 
   simulator:
@@ -134,6 +147,10 @@ jobs:
         with:
           name: autobridge-release-apk
           path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: carlife-emulator-apk
+          path: emu
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -151,9 +168,27 @@ jobs:
           cp "$smoke" "$lab"
           sha256sum "$out" > "$out.sha256"
           sha256sum "$lab" > "$lab.sha256"
-          # опубликованный релиз не переписываем: новая сборка = новая версия
+          # опубликованный релиз не переписываем: новая сборка приложения = новая версия. Коммит, не менявший версию
+          # приложения (например, только эмулятор, ADR 0093), релиз приложения пропускает.
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "::error::release $tag already exists - bump versionName/versionCode"; exit 1
+            echo "::notice::release $tag already exists - app release skipped (bump versionName/versionCode to publish the app)"
+          else
+            gh release create "$tag" "$out" "$out.sha256" "$lab" "$lab.sha256" --target "$GITHUB_SHA" --title "AutoBridge $ver" --latest \
+              --notes "AutoBridge $ver (commit $GITHUB_SHA). Phone: $out (release key; SHA-256 in $out.sha256). STREAM tablet / ADB lab: $lab (package com.autobridge.app.smoke, installs next to the release)."
           fi
-          gh release create "$tag" "$out" "$out.sha256" "$lab" "$lab.sha256" --target "$GITHUB_SHA" --title "AutoBridge $ver" --latest \
-            --notes "AutoBridge $ver (commit $GITHUB_SHA). Phone: $out (release key; SHA-256 in $out.sha256). STREAM tablet / ADB lab: $lab (package com.autobridge.app.smoke, installs next to the release)."
+
+      - name: Publish CarLife emulator release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # эмулятор ГУ - свой тег emulator-vX.Y.Z, никогда не "latest": обновлятор AutoBridge берёт последний релиз (ADR 0093)
+          ver=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/emulator/build.gradle.kts | head -1)
+          tag="emulator-v$ver"
+          out="carlife-emulator-$ver.apk"
+          apk=$(find emu -name emulator-release.apk | head -1)
+          if [ -z "$apk" ]; then echo "::error::no signed emulator-release.apk"; exit 1; fi
+          if gh release view "$tag" >/dev/null 2>&1; then echo "::notice::$tag exists - skipped"; exit 0; fi
+          cp "$apk" "$out"
+          sha256sum "$out" > "$out.sha256"
+          gh release create "$tag" "$out" "$out.sha256" --target "$GITHUB_SHA" --title "CarLife HU emulator $ver" --latest=false \
+            --notes "CarLife head-unit emulator $ver for an Android tablet (USB host): connect the phone with AutoBridge by cable. Package com.autobridge.emulator, release key (SHA-256 in $out.sha256). Commit $GITHUB_SHA."

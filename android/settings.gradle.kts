@@ -22,3 +22,5 @@ rootProject.name = "autobridge"
 include(":app")
 // Свисток: Android-стик в USB ГУ, гонит AOA-поток по Wi-Fi на телефон с Headswap
 include(":dongle")
+// Эмулятор ГУ CarLife для планшета: телефон с AutoBridge по USB (AOA), ADR 0093
+include(":emulator")

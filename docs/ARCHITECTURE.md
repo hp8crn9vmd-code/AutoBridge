@@ -50,6 +50,7 @@
 | `$P/update/` | `UpdateLogic` (GitHub releases/latest, чистая), `Updater` (скачать, SHA-256, PackageInstaller). ADR 0012. |
 | `src/debug`, `src/release` | `DebugTransport.kt`: в debug — TCP к эмулятору ГУ, в release — заглушка. |
 | `pc-headunit/` | Python. `hu.py` — AA-ГУ для ПК (эталоны `golden.txt` для тестов). `carlife_hu.py` — эмулятор ГУ CarLife для проверки моста. `stand.ps1` — стенд одной командой (smoke на телефоне + окно ГУ; `-PrepareOnly` — только подготовка телефона). `autotest/` — автотесты UI без LLM: `Stand` (тапы, кнопки ГУ, OCR Windows, сравнение с эталонами `refs/<hu>-<W>x<H>/<язык>/`), `strings.py` (строки по ключам из `res/values*`), сценарии pytest в `autotest/scenarios`. |
+| `android/emulator/` | Эмулятор ГУ CarLife для планшета (ADR 0093), отдельный APK `com.autobridge.emulator`, релизы `emulator-vX.Y.Z`. `proto/` — чистый Kotlin, порт `carlife_hu.py` (`Wire`, `HuSession`, `HuProfile` — машины по каналу/HU_INFO, `HuEngine`, `Stats`); `usb/` — переключение телефона в AOA и bulk; `media/` — MediaCodec, AudioTrack, микрофон; `MainActivity` — экраны кодом. |
 | `tools/` | `logdiag.py` + `logdiag_rules.json` (причина обрыва по логу), `logdigest.py` (сводка лога). |
 
 Три файла-ядра большие: `AaBridge.kt` (~2800 строк), `CarLifeSession.kt` (~1500), `BridgeService.kt` (~1100).
