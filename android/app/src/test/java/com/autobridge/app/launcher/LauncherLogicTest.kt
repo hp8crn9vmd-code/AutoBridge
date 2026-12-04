@@ -87,13 +87,6 @@ class LauncherLogicTest {
         assertEquals(list, AppList.move(list, apps[7], 1))
     }
 
-    @Test fun homeRowIsSixAppsThenGemini() {
-        val apps = (1..6).map { AppRef("p$it", "p$it.Main") }
-        assertEquals(apps.map { QuickSlot.App(it) } + QuickSlot.Gemini, homeRowSlots(apps, gemini = true))
-        assertEquals(listOf(QuickSlot.App(apps[0]), QuickSlot.Plus, QuickSlot.Gemini), homeRowSlots(apps.take(1), gemini = true))
-        assertEquals(listOf<QuickSlot>(QuickSlot.Plus), homeRowSlots(emptyList(), gemini = false))
-    }
-
     @Test fun allAppsIsWholeCatalogInItsOrder() {
         val c = (1..30).map { AppRef("p$it", "p$it.Main") }
         assertEquals(c, CatalogLists.all(c))
@@ -142,21 +135,6 @@ class LauncherLogicTest {
         assertEquals("com.waze", NavigatorPick.effective("com.waze", installed))
         assertEquals("ru.yandex.yandexnavi", NavigatorPick.effective("gone.app", installed))
         assertNull(NavigatorPick.effective("x", emptySet()))
-    }
-
-    @Test fun quickSlotsPutPlusRightAfterLastApp() {
-        val apps = (1..7).map { AppRef("p$it", "p$it.Main") }
-        assertEquals(listOf<QuickSlot>(QuickSlot.Plus, QuickSlot.Empty, QuickSlot.Empty, QuickSlot.Empty, QuickSlot.Empty, QuickSlot.Empty),
-            quickSlots(emptyList(), 5))
-        assertEquals(listOf(QuickSlot.App(apps[0]), QuickSlot.App(apps[1]), QuickSlot.Plus),
-            quickSlots(apps.take(2), 2).take(3))
-        // n приложений: «+» последним
-        assertEquals(QuickSlot.Plus, quickSlots(apps.take(5), 5)[5])
-        // n+1 и больше: «+» пропадает, на его месте приложение, лишние в ряд не попадают
-        val full = quickSlots(apps, 5)
-        assertEquals(6, full.size)
-        assertEquals(QuickSlot.App(apps[5]), full[5])
-        assertFalse(QuickSlot.Plus in full)
     }
 
     @Test fun netLabels() {
@@ -487,5 +465,14 @@ class LauncherLogicTest {
         assertTrue(DoubleBack.isDouble(1000L, 2000L))
         assertTrue(DoubleBack.isDouble(1000L, 1000L + DoubleBack.WINDOW_MS))
         assertFalse(DoubleBack.isDouble(1000L, 1001L + DoubleBack.WINDOW_MS))
+    }
+
+    @Test fun sidebarHoldsTheFirstSixAppsAndKnowsTheOpenOne() {
+        val apps = (1..8).map { AppRef("p$it", "p$it.Main") }
+        assertEquals(apps.take(6), sidebarApps(apps))
+        assertTrue(isOpen(apps[0], Area.App(apps[0]), null))
+        assertFalse(isOpen(apps[1], Area.App(apps[0]), null))
+        assertTrue(isOpen(apps[2], Area.Navigator, "p3"))
+        assertFalse(isOpen(apps[2], Area.Home, "p3"))
     }
 }

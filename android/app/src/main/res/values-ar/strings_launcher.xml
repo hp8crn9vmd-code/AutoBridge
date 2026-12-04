@@ -231,4 +231,8 @@
     <string name="l_s_alice_voice_off">Alice في لوحة بجانب الشريط الجانبي</string>
     <string name="l_s_hide_caller">إخفاء الأرقام</string>
     <string name="l_s_hide_caller_sub">المتصل يظهر في «المكالمات» فقط</string>
+    <string name="l_call_accept">رد</string>
+    <string name="l_call_ongoing">مكالمة جارية</string>
+    <string name="l_idle_hint">اختر تطبيقًا من الشريط الجانبي</string>
+    <string name="l_sidebar_empty">اختر التطبيقات من إعدادات AutoBridge في الهاتف</string>
 </resources>

@@ -462,3 +462,6 @@ object NetLabel {
     }
 }
 
+
+/** Разделы прежних настроек лаунчера на экране машины; экрана больше нет (ADR 0086), значения остались для логики и отладки. */
+enum class SettingsPage { LOOK, NAVIGATOR, MUSIC, HOME, SYSTEM, ABOUT, COLORS }
