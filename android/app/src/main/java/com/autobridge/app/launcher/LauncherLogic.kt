@@ -90,8 +90,8 @@ object DoubleBack {
 /** Персистентный список приложений: порядок важен, дублей нет. */
 object AppList {
     fun encode(list: List<AppRef>): String = list.joinToString("\n") { it.key }
-    /** Приложений на экране машины не больше четырёх (ADR 0094): их выбирают в настройках телефона («Приложения в машине»). */
-    const val MAX = 4
+    /** Приложений на экране машины не больше шести (ADR 0099): их выбирают в настройках телефона («Приложения в машине»). */
+    const val MAX = 6
 
     fun decode(raw: String?): List<AppRef> =
         raw.orEmpty().split('\n').mapNotNull { AppRef.parse(it.trim()) }.distinct().take(MAX)

@@ -43,120 +43,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /*
- * Экран машины (ADR 0086, 0094, 0095): главный - стекло на весь экран (GlassHome); в открытом приложении - узкая
- * стеклянная капсула у выбранного края: «Назад» на главный, четыре приложения и Gemini.
+ * Экран машины (ADR 0086, 0094, 0098, 0099): главный - небо, часы и док (GlassHome); открытое приложение на весь
+ * экран, док по полоске снизу (AppDock). Здесь - общие куски: список дока, плашка голоса, звонок, иконки.
  */
 
-/** Приложения панели: выбранные в настройках телефона, не больше четырёх, по порядку. */
+/** Приложения панели: выбранные в настройках телефона, не больше шести, по порядку. */
 fun sidebarApps(apps: List<AppRef>): List<AppRef> = apps.take(AppList.MAX)
 
 /** Приложение [ref] сейчас на экране (навигатор живёт в своём окне - [Area.Navigator]). */
 internal fun isOpen(ref: AppRef, area: Area, navigatorPkg: String?): Boolean =
     area == Area.App(ref) || (area == Area.Navigator && ref.pkg == navigatorPkg)
-
-/** Область и панель у края из настроек. Край физический: в RTL Row кладёт первого ребёнка справа. */
-@Composable
-internal fun RowScope.WithSidebar(shown: Boolean, area: @Composable RowScope.() -> Unit) {
-    if (!shown) { area(); return }
-    val right = LauncherModel.sidebarRight
-    val atStart = right == (LocalLayoutDirection.current == LayoutDirection.Rtl)
-    if (atStart) Sidebar(right)
-    area()
-    if (!atStart) Sidebar(right)
-}
-
-/**
- * Панель в открытом приложении (ADR 0095): узкая плавающая капсула из того же матового стекла, что главный экран.
- * Сверху «Назад» - всегда на главный экран, ниже четыре приложения (открытое - со светлой точкой), внизу шар Gemini.
- */
-@Composable
-private fun Sidebar(rightEdge: Boolean) {
-    val m = LocalMetrics.current
-    val s = m.spec
-    val model = LauncherModel
-    val apps = sidebarApps(model.visibleApps)
-    val gemini = LauncherActions.geminiAvailable()
-    // в приложении панель стоит: под ней идёт видео приложения, лишние изменившиеся кадры ему мешают (ADR 0097)
-    val time = rememberGlassTime(live = false)
-    val icon = (minOf(s.w, s.h) / 13).coerceIn(s.appIc / 3, s.appIc * 3 / 5)
-    val pad = icon / 4
-    val inner = icon + 2 * pad
-    val margin = maxOf(4, icon / 5)
-    val shape = RoundedCornerShape(m.dp(inner / 2))
-    Box(Modifier.width(m.dp(inner + 2 * margin)).fillMaxHeight().padding(m.dp(margin))) {
-        Column(Modifier.fillMaxSize().clip(shape).glass(inner / 2f, time).padding(vertical = m.dp(pad)),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(m.dp(pad))) {
-            HomeBackButton(icon)
-            SideDivider(icon)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(m.dp(pad), Alignment.CenterVertically)) {
-                for (ref in apps) SidebarApp(ref, icon, isOpen(ref, model.area, model.navigatorPkg))
-                if (apps.isEmpty()) SvgIcon(Ico.PLUS, icon / 2, Color.White.copy(alpha = 0.35f), stroke = 1.5f)
-            }
-            SideDivider(icon)
-            MicButton(icon, time)
-            if (gemini) GeminiButton(icon, time)
-        }
-    }
-}
-
-@Composable
-private fun SideDivider(iconPx: Int) {
-    val m = LocalMetrics.current
-    Box(Modifier.width(m.dp(iconPx / 2)).height(m.dp(1)).background(Color.White.copy(alpha = 0.16f)))
-}
-
-/** Иконка приложения: скруглённый квадрат, у открытого - светлое кольцо и точка; долгий тап по открытому - на главный. */
-@Composable
-private fun SidebarApp(ref: AppRef, iconPx: Int, open: Boolean) {
-    val m = LocalMetrics.current
-    val shape = RoundedCornerShape(m.dp(iconPx * 3 / 10))
-    val ring = maxOf(1, iconPx / 22)
-    Pressable(Modifier, description = LauncherModel.label(ref) ?: ref.pkg, focusShape = shape,
-        onLong = { if (open) LauncherActions.home() }, onTap = { LauncherActions.openApp(ref) }) { pressed ->
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val icon = rememberAppIcon(ref)
-            Box(Modifier.size(m.dp(iconPx)).graphicsLayer { val k = if (pressed) 0.9f else 1f; scaleX = k; scaleY = k; alpha = if (open || pressed) 1f else 0.85f }
-                .clip(shape).background(Color.White.copy(alpha = 0.08f))
-                .then(if (open) Modifier.border(m.dp(ring), Color.White.copy(alpha = 0.7f), shape) else Modifier)) {
-                if (icon != null) Image(icon, null, Modifier.fillMaxSize())
-            }
-            Spacer(Modifier.height(m.dp(maxOf(2, iconPx / 12))))
-            Box(Modifier.size(m.dp(maxOf(3, iconPx / 10))).clip(CircleShape)
-                .background(if (open) Color(0xFFCFE0FF) else Color.Transparent))
-        }
-    }
-}
-
-/** Gemini: маленький живой шар, как на главном экране; открывает приложение Gemini в окне. */
-@Composable
-private fun GeminiButton(iconPx: Int, time: GlassTime) {
-    val m = LocalMetrics.current
-    Pressable(Modifier.clip(CircleShape), description = "Gemini", focusShape = CircleShape, onTap = { LauncherActions.openGemini() }) { pressed ->
-        Canvas(Modifier.size(m.dp(iconPx)).graphicsLayer { val k = if (pressed) 0.9f else 1f; scaleX = k; scaleY = k }) { geminiOrb(time) }
-    }
-}
-
-/** Микрофон: голосовой ввод в поле открытого приложения вместо клавиатуры (ADR 0096). Пока слушает - светится и дышит. */
-@Composable
-private fun MicButton(iconPx: Int, time: GlassTime) {
-    val m = LocalMetrics.current
-    val listening = VoiceType.phase == VoiceType.Phase.LISTENING
-    val pulse = rememberGlassTime(live = listening)
-    Pressable(Modifier.clip(CircleShape), description = stringResource(R.string.l_voice_type), focusShape = CircleShape,
-        onTap = { VoiceType.toggle() }) { pressed ->
-        Box(Modifier.size(m.dp(iconPx)).drawBehind {
-            if (listening) {
-                val p = 0.5f + 0.5f * kotlin.math.sin(pulse.t.value * 2 * kotlin.math.PI.toFloat() * 24)
-                drawCircle(Color(0xFF7AA7FF).copy(alpha = 0.35f + 0.25f * p), radius = size.minDimension / 2)
-                drawCircle(Color(0xFFCFE0FF).copy(alpha = 0.5f * (1 - p)), radius = size.minDimension / 2 * (0.9f + 0.1f * p),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1f, size.minDimension / 30)))
-            } else drawCircle(Color.White.copy(alpha = if (pressed) 0.22f else 0.10f), radius = size.minDimension / 2)
-        }, contentAlignment = Alignment.Center) {
-            SvgIcon(Ico.MIC, iconPx / 2, Color(0xFFEEF3FB), stroke = 1.8f)
-        }
-    }
-}
 
 /** Плашка голосового ввода снизу по центру окна: что услышано и что вставлено. */
 @Composable
@@ -179,20 +75,6 @@ internal fun VoiceTypePill() {
         contentAlignment = Alignment.Center) {
         Txt(label, s.f2, color = if (phase == VoiceType.Phase.ERROR) Color(0xFFFFB4A8) else Color(0xFFEEF3FB), align = TextAlign.Center,
             minSizePx = s.f3)
-    }
-}
-
-/** «Назад»: из приложения сразу на главный экран. */
-@Composable
-private fun HomeBackButton(iconPx: Int) {
-    val m = LocalMetrics.current
-    Pressable(Modifier.clip(CircleShape), description = stringResource(R.string.l_back), focusShape = CircleShape,
-        onTap = { LauncherActions.home() }) { pressed ->
-        Box(Modifier.size(m.dp(iconPx)).clip(CircleShape)
-            .background(Color.White.copy(alpha = if (pressed) 0.22f else 0.10f))
-            .border(m.dp(1), Color.White.copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-            SvgIcon(Ico.CHEV_BACK, iconPx / 2, Color(0xFFEEF3FB), stroke = 1.8f)
-        }
     }
 }
 

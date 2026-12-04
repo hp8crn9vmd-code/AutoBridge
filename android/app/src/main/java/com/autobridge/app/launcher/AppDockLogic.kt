@@ -3,10 +3,10 @@ package com.autobridge.app.launcher
 import kotlin.math.max
 import kotlin.math.min
 
-/** Размеры дока (ADR 0098): семь вкладок и круг микрофона по центру, не шире ~85% экрана. */
+/** Размеры дока (ADR 0098): шесть вкладок и круг микрофона по центру, не шире ~85% экрана. */
 object AppDockLogic {
     const val AUTO_HIDE_MS = 6_000L
-    const val TABS = 7
+    const val TABS = 6
 
     class Geometry(val tabW: Int, val tabH: Int, val gap: Int, val pad: Int, val icon: Int, val label: Int, val bottom: Int,
                    val handleW: Int, val handleH: Int, val handleTouch: Int) {

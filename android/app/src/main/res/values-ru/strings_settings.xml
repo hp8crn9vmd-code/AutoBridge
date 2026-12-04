@@ -399,7 +399,7 @@
     <string name="ca_side_title">Сторона панели</string>
     <string name="ca_side_left">Слева</string>
     <string name="ca_side_right">Справа</string>
-    <string name="ca_side_note">Четыре приложения на главном экране машины рядом с «Телефоном», «Картами» и Gemini Live; те же четыре на панели, пока открыто приложение.</string>
+    <string name="ca_side_note">Шесть приложений в доке внизу по центру экрана машины; в приложении - тап по полоске снизу.</string>
     <string name="ca_title">Приложения в машине</string>
     <string name="ca_intro">Выберите до %1$d приложений для экрана машины. Gemini есть всегда и не считается.</string>
     <string name="ca_on_screen">На экране машины (%1$d/%2$d)</string>

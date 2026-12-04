@@ -5,8 +5,8 @@ import android.telecom.TelecomManager
 
 /** Чистая логика главного экрана «стекло» (ADR 0094): какие приложения на плитках, чем звонить, темп движения. */
 object GlassHomeLogic {
-    /** Мест под приложения пользователя на главном экране. */
-    const val APPS = 4
+    /** Приложений в доке (ADR 0099). */
+    const val APPS = 6
     const val TURN_MS = 28_000
     const val HUE_MS = 20_000
     const val PHASE_MS = 48_000
@@ -47,4 +47,30 @@ object GlassHomeLogic {
 
     fun dialerPackage(ctx: Context): String? =
         runCatching { ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
+
+    /** Небо главного экрана: цвета сверху вниз (ARGB) и сила тёплого свечения. */
+    data class Sky(val top: Int, val mid: Int, val bottom: Int, val warm: Float)
+
+    private val NIGHT = Sky(0xFF141F36.toInt(), 0xFF0C1426.toInt(), 0xFF070C18.toInt(), 0.10f)
+    private val DAWN = Sky(0xFF2B2F5A.toInt(), 0xFF5A3F68.toInt(), 0xFFB8705A.toInt(), 0.35f)
+    private val DAY = Sky(0xFF2A5592.toInt(), 0xFF1C3C6E.toInt(), 0xFF10254A.toInt(), 0.12f)
+    private val SUNSET = Sky(0xFF2A2350.toInt(), 0xFF6A3A5E.toInt(), 0xFFD9774A.toInt(), 0.40f)
+    /** Минута суток -> небо: ночь, рассвет 6:30, день 9-16, закат 18:30, ночь с 20:30; между точками - плавно. */
+    private val KEYS = listOf(0 to NIGHT, 300 to NIGHT, 390 to DAWN, 540 to DAY, 960 to DAY, 1110 to SUNSET, 1230 to NIGHT, 1440 to NIGHT)
+
+    fun sky(minuteOfDay: Int): Sky {
+        val mnt = ((minuteOfDay % 1440) + 1440) % 1440
+        val i = KEYS.indexOfLast { it.first <= mnt }.coerceAtMost(KEYS.size - 2)
+        val (m0, a) = KEYS[i]
+        val (m1, b) = KEYS[i + 1]
+        val f = if (m1 == m0) 0f else (mnt - m0).toFloat() / (m1 - m0)
+        return Sky(mix(a.top, b.top, f), mix(a.mid, b.mid, f), mix(a.bottom, b.bottom, f), a.warm + (b.warm - a.warm) * f)
+    }
+
+    private fun mix(a: Int, b: Int, f: Float): Int {
+        fun ch(c: Int, sh: Int) = (c ushr sh) and 0xFF
+        var out = 0
+        for (sh in intArrayOf(24, 16, 8, 0)) out = out or (((ch(a, sh) + (ch(b, sh) - ch(a, sh)) * f).toInt() and 0xFF) shl sh)
+        return out
+    }
 }

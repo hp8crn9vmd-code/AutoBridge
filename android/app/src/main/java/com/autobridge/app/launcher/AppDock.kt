@@ -40,9 +40,9 @@ import com.autobridge.app.R
 import kotlin.math.roundToInt
 
 /*
- * Док как в iPhone (ADR 0098, макет AppBarL/AppBarP.dc.html): в открытом приложении оно на весь экран, снизу по центру
- * только тонкая полоска. Тап или смахивание вверх по ней - прозрачный стеклянный док по центру (не во всю ширину):
- * «Главная», «Телефон», «Карты», четыре приложения и отдельный круг микрофона. Выбрал - док прячется.
+ * Док как в iPhone (ADR 0098, 0099): в открытом приложении оно на весь экран, снизу по центру только тонкая полоска.
+ * Тап по ней - прозрачный стеклянный док по центру (не во всю ширину): шесть приложений и отдельный круг микрофона;
+ * смахнуть вверх или долгий тап - на главный. Выбрал приложение - док прячется. На главном док стоит всегда.
  * Док неподвижен (ADR 0097): движется только при появлении и скрытии.
  */
 
@@ -78,7 +78,9 @@ internal fun AppDock() {
             .onSizeChanged { hw = it.width }.graphicsLayer { alpha = 1f - k }) {
             Pressable(Modifier.width(m.dp(g.handleW + 2 * g.handleTouch)).height(m.dp(g.handleTouch)),
                 description = stringResource(R.string.l_dock_show),
-                onSwipe = { _, dy -> if (dy < -g.handleTouch / 3f) { AppDockState.show(); true } else false },
+                // как в iPhone: смахнуть вверх - домой, тап - док; долгий тап - тоже домой
+                onSwipe = { _, dy -> if (dy < -g.handleTouch / 3f) { AppDockState.hide(); LauncherActions.home(); true } else false },
+                onLong = { AppDockState.hide(); LauncherActions.home() },
                 onTap = { AppDockState.show() }) {
                 Box(Modifier.align(Alignment.Center).width(m.dp(g.handleW)).height(m.dp(g.handleH)).clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.75f)).border(m.dp(1), Color.Black.copy(alpha = 0.25f), RoundedCornerShape(50)))
@@ -98,24 +100,18 @@ internal fun AppDock() {
     }
 }
 
+/** Док: шесть приложений пользователя, по центру; открытое - светлая капсула и синий цвет (ADR 0099). */
 @Composable
-private fun DockBar(g: AppDockLogic.Geometry, area: Area) {
+internal fun DockBar(g: AppDockLogic.Geometry, area: Area) {
     val m = LocalMetrics.current
     val model = LauncherModel
     val time = rememberGlassTime(live = false)
     val shape = RoundedCornerShape(50)
-    val dialer = remember { GlassHomeLogic.dialerPackage(model.context) }
-    val apps = GlassHomeLogic.homeApps(model.visibleApps, model.navigatorPkg, dialer)
-    val openPkg = (area as? Area.App)?.ref?.pkg
+    val apps = sidebarApps(model.visibleApps)
     Row(Modifier.clip(shape).background(Color(0x8C0D1426)).glass((g.tabH + 2 * g.pad) / 2f, time).padding(m.dp(g.pad)),
         horizontalArrangement = Arrangement.spacedBy(m.dp(g.gap)), verticalAlignment = Alignment.CenterVertically) {
-        DockTab(g, stringResource(R.string.l_dock_home), false, { SvgIcon(Ico.HOME, g.icon, it, stroke = 1.7f) }) {
-            AppDockState.hide(); LauncherActions.home()
-        }
-        DockTab(g, stringResource(R.string.l_home_phone), openPkg != null && openPkg == dialer,
-            { SvgIcon(Ico.PHONE, g.icon, it, stroke = 1.7f) }) { AppDockState.hide(); LauncherActions.openPhone() }
-        DockTab(g, stringResource(R.string.l_home_maps), area == Area.Navigator,
-            { SvgIcon(GlassHomeLogic.PIN, g.icon, it, stroke = 1.7f) }) { AppDockState.hide(); LauncherActions.openNavigator() }
+        if (apps.isEmpty()) Txt(stringResource(R.string.l_sidebar_empty), g.label, color = TEXT_HI, align = TextAlign.Center,
+            maxLines = 2, modifier = Modifier.width(m.dp(g.tabW * 4)).padding(horizontal = m.dp(g.pad)))
         for (ref in apps) {
             val label = model.label(ref) ?: ref.pkg
             DockTab(g, label, isOpen(ref, area, model.navigatorPkg), {

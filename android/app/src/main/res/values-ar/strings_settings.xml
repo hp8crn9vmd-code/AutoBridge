@@ -295,7 +295,7 @@
     <string name="ca_side_title">موضع الشريط الجانبي</string>
     <string name="ca_side_left">يسار</string>
     <string name="ca_side_right">يمين</string>
-    <string name="ca_side_note">أربعة تطبيقات على الشاشة الرئيسية في السيارة بجانب الهاتف والخرائط و Gemini Live، ونفس الأربعة في الشريط الجانبي عند فتح تطبيق.</string>
+    <string name="ca_side_note">ستة تطبيقات في الشريط السفلي بمنتصف شاشة السيارة؛ داخل التطبيق اضغط الخط السفلي لإظهاره.</string>
     <string name="ca_title">تطبيقات السيارة</string>
     <string name="ca_intro">اختر حتى %1$d تطبيقات لشاشة السيارة. Gemini موجود دائمًا ولا يُحسب منها.</string>
     <string name="ca_on_screen">على شاشة السيارة (%1$d/%2$d)</string>
