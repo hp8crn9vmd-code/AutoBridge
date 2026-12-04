@@ -61,7 +61,7 @@ object Glass {
         minHeight = dp(c, 44f)
         val p = dp(c, 16f)
         setPadding(p, 0, p, 0)
-        background = if (selected) bg(c, 22f, 0x297DD3FC, 0x8C7DD3FC) else bg(c, 22f, 0x0DFFFFFF, 0x24FFFFFF)
+        background = if (selected) bg(c, 22f, 0x297DD3FC, 0x8C7DD3FC.toInt()) else bg(c, 22f, 0x0DFFFFFF, 0x24FFFFFF)
         setOnClickListener { onClick() }
     }
 
