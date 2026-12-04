@@ -72,6 +72,9 @@ class CarLifeSession(
     private val calls: CallStateSource = CallStateSource.NONE,
     /** Размер кадра из VIDEO_ENCODER_INIT ГУ (для подсказки «Как просит ГУ» в разделе для разработчиков). */
     private val onHuSize: (Int, Int) -> Unit = { _, _ -> },
+    /** Лестница энкодера рабочего стола (ADR 0088): проба кодеков и память по ГУ; NONE - без лестницы. */
+    private val encoderProbe: com.autobridge.app.aa.EncoderProbe = com.autobridge.app.aa.EncoderProbe.NONE,
+    private val encoderMemory: com.autobridge.app.aa.EncoderMemory = com.autobridge.app.aa.EncoderMemory.NONE,
     private val onClosed: (String) -> Unit,
 ) : VideoSource.Listener, CarlifeLink {
 
@@ -617,10 +620,70 @@ class CarLifeSession(
     private fun resolveDesktopGeometry(width: Int = 0, height: Int = 0) {
         val selection = cfg.desktopVideo ?: return
         // портрет ГУ - в полном размере: объявления кодека строже железа, уменьшение (4.6.1) было лишним
-        mode = selection.resolve(width, height)
+        applyDesktopGeometry(selection.resolve(width, height))
+    }
+
+    private fun applyDesktopGeometry(geometry: VideoGeometry) {
+        val selection = cfg.desktopVideo ?: return
+        mode = geometry
         bridge.configureDesktopVideo(this, mode, selection.densityFor(mode))
         CarLifeState.videoMode = mode
         CarLifeState.densityOverride = selection.densityFor(mode)
+    }
+
+    /** Выбранная попытка лестницы и её ключ в памяти; null - лестницы не было (кодеки не перечислены). */
+    @Volatile private var ladderPick: com.autobridge.app.aa.EncoderTry? = null
+    private var ladderKey = ""
+    private var ladderJudged = false
+    private var desktopEncoderAt = 0L
+
+    /**
+     * Лестница энкодера (ADR 0088): запомненное для этой ГУ - первым, дальше полный размер с частотой ниже, другой
+     * кодек, меньший размер. Каждая ступень - настоящий configure/start кодека. Не дольше [LADDER_BUDGET_MS]:
+     * ГУ ждёт INIT_DONE. Ничего не поднялось - null, работаем как раньше.
+     */
+    private fun climbEncoderLadder(reqW: Int, reqH: Int, fps: Int): com.autobridge.app.aa.EncoderTry? {
+        val w = mode.outW
+        val h = mode.outH
+        val encoders = encoderProbe.encoders(w, h)
+        if (encoders.isEmpty()) return null
+        ladderKey = com.autobridge.app.aa.EncoderMemory.key(CarLifeState.huName, CarLifeState.huChannel, reqW, reqH)
+        val remembered = encoderMemory.remembered(ladderKey)
+        val plan = com.autobridge.app.aa.EncoderLadder.plan(w, h, fps, encoders, remembered, encoderMemory.failed(ladderKey))
+        val until = SystemClock.elapsedRealtime() + LADDER_BUDGET_MS
+        for ((i, t) in plan.withIndex()) {
+            if (i > 0 && SystemClock.elapsedRealtime() > until) break
+            if (encoderProbe.works(t, mode.bitrate)) {
+                AppLog.i("ENCODER LADDER ${ladderKey}: step ${i + 1}/${plan.size} ${t.w}x${t.h}@${t.fps} ${t.encoder}" +
+                    (if (t == remembered) " (remembered)" else ""))
+                ladderPick = t
+                return t
+            }
+        }
+        AppLog.i("ENCODER LADDER ${ladderKey}: nothing configured in ${plan.size} steps, keeping ${w}x$h@$fps")
+        return null
+    }
+
+    /**
+     * Приговор выбранной ступени по факту: рабочий стол пошёл кадрами - запомнить для этой ГУ; остановился с ошибкой
+     * или 8 с без кадров - записать в упавшие, в следующий раз лестница её пропустит.
+     */
+    private fun judgeLadder(now: Long, measuredFps: Double) {
+        val pick = ladderPick ?: return
+        if (ladderJudged) return
+        val r = CarLifeState.report ?: return
+        when {
+            bridge.desktopVideoError != null || (!r.placeholder && measuredFps == 0.0 && now - desktopEncoderAt > 8_000) -> {
+                ladderJudged = true
+                encoderMemory.markFailed(ladderKey, pick)
+                AppLog.i("ENCODER LADDER ${ladderKey}: ${pick.w}x${pick.h}@${pick.fps} ${pick.encoder} failed in use, skipped next time")
+            }
+            !r.placeholder && measuredFps > 0.0 -> {
+                ladderJudged = true
+                encoderMemory.remember(ladderKey, pick)
+                AppLog.i("ENCODER LADDER ${ladderKey}: ${pick.w}x${pick.h}@${pick.fps} ${pick.encoder} works, remembered")
+            }
+        }
     }
 
     private fun chooseVideoFps(requested: Int): Int = if (cfg.desktopVideo != null)
@@ -643,11 +706,16 @@ class CarLifeSession(
             return
         }
         resolveDesktopGeometry(rw, rh)
-        // размер задаёт видео-режим (по умолчанию 1280x720 fps 30: ГУ Honda принимает и показывает целиком, проверено в машине)
-        val (w, h, why) = Triple(mode.outW, mode.outH, "мост: режим ${mode.label}")
         // Mobis CCNC (h242): INIT_DONE с тем fps, что просила ГУ, а энкодер Baidu при этом идёт на 20 fps
         val mobis = bridge.huMobisNx4c
-        val fps = if (mobis) (if (rf in 1..30) rf else Handshake.DEFAULT_FPS) else chooseVideoFps(rf)
+        var fps = if (mobis) (if (rf in 1..30) rf else Handshake.DEFAULT_FPS) else chooseVideoFps(rf)
+        // лестница энкодера: размер и частота, которые кодек телефона правда поднимает (до INIT_DONE - потом размер не сменить)
+        if (cfg.desktopVideo != null && !mobis) climbEncoderLadder(rw, rh, fps)?.let { t ->
+            if (t.w != mode.outW || t.h != mode.outH) applyDesktopGeometry(com.autobridge.app.aa.NativeDesktopGeometry(t.w, t.h, mode.bitrate))
+            fps = t.fps
+        }
+        // размер задаёт видео-режим (по умолчанию 1280x720 fps 30: ГУ Honda принимает и показывает целиком, проверено в машине)
+        val (w, h, why) = Triple(mode.outW, mode.outH, "мост: режим ${mode.label}")
         pendingW = w
         pendingH = h
         pendingFps = fps
@@ -1228,6 +1296,7 @@ class CarLifeSession(
     private fun createBridgeEncoder(out: TranscodeOutput, directSurface: Boolean): VideoTranscoder? =
         createBridgeEncoderInner(out, directSurface).also { t ->
             if (t != null) lastEncoder = t
+            if (t != null && directSurface) desktopEncoderAt = SystemClock.elapsedRealtime()
             val tc = t as? com.autobridge.app.aa.AaTranscoder
             updateReport { it.copy(encoder = tc?.encoderName ?: it.encoder, placeholder = !directSurface,
                 appKbps = (t?.currentBitrate ?: 0) / 1000) }
@@ -1256,6 +1325,7 @@ class CarLifeSession(
         val before = CarLifeState.report?.notes()
         updateReport { it.copy(measFps = fps, measKbps = kbps, dropped = vDropped, backlogMs = videoStats().backlogMs,
             error = bridge.desktopVideoError, placeholder = it.placeholder || bridge.desktopVideoError != null, appKbps = lastEncoder?.currentBitrate?.div(1000)?.takeIf { k -> k > 0 } ?: it.appKbps) }
+        judgeLadder(now, fps)
         val r = CarLifeState.report ?: return
         if (now - reportLoggedAt >= 30_000 || r.notes() != before) {
             reportLoggedAt = now
@@ -1290,6 +1360,7 @@ class CarLifeSession(
             crop = if (directSurface) com.autobridge.app.aa.VideoCrop.NONE else mode.cropFor(bridge.marginsAtBottom),
             tuning = if (bridge.huHonda20772122) "iqpmin=${AaBridgeCore.HONDA_20772122_I_QP_MIN}" else "",   // флаг ГУ ставится по STATISTIC_INFO до создания энкодера
             baidu = mobis, directSurface = directSurface,
+            preferredEncoder = if (directSurface) ladderPick?.encoder else null,
             capabilityFps = if (mobis) AaBridgeCore.MOBIS_FPS else targetFps,
             limitedRange = bridge.videoLimitedRange,
             pacer30 = bridge.crvDesktopPacing,
@@ -1714,6 +1785,8 @@ class CarLifeSession(
         /** PowerManager.THERMAL_STATUS_* по порядку. */
         private val THERMAL_NAMES = listOf("NONE", "LIGHT", "MODERATE", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")
         private const val SILENCE_MS = 10_000L
+        /** Сколько лестница энкодера может держать INIT_DONE (ГУ ждёт ответа). */
+        private const val LADDER_BUDGET_MS = 2_500L
         private const val PAUSE_KEEPALIVE_MS = 2_000L  // Desay G6S: пустой VIDEO_DATA
         private const val PAUSE_HEARTBEAT_MS = 100L    // VW 20082120: пустой VIDEO_HEARTBEAT
         private const val IDLE_HEARTBEAT_MS = 1_000L   // Delphi 20082114: AA без кадров дольше секунды

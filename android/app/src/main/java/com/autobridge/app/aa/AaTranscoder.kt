@@ -45,6 +45,8 @@ class AaTranscoder(
     private val baidu: Boolean = false,
     /** Virtual display -> GL -> one encoder. No decoder or compressed-input thread is created. */
     private val directSurface: Boolean = false,
+    /** Кодек, выбранный лестницей (ADR 0088); null - выбор по объявлениям (DesktopEncoderSupport). */
+    private val preferredEncoder: String? = null,
     /** Validate the requested ceiling even when thermal protection starts the encoder at a lower rate. */
     private val capabilityFps: Int = fps,
     /** Diagnostic dump tag; null = desktop/aa by input type. */
@@ -119,7 +121,7 @@ class AaTranscoder(
             "Direct desktop input must use native output geometry without crop"
         }
         val c = if (directSurface) MediaCodec.createByCodecName(
-            DesktopEncoderSupport.encoderName(width, height, maxOf(fps, capabilityFps), bitrate))
+            preferredEncoder ?: DesktopEncoderSupport.encoderName(width, height, maxOf(fps, capabilityFps), bitrate))
             else MediaCodec.createEncoderByType(MIME)
         encoderName = c.name
         var configured = false
