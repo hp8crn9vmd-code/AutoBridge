@@ -39,3 +39,6 @@ releases; the Stream repo stays as it is.
 - AutoBridge can be driven over a real USB cable from a tablet with the identity of each supported car.
 - Not yet run on a device at the time of writing: the first tablet test is the field check.
 - Debug-TCP (ADB) and wireless links are not in this version; `LinkIo` is where they plug in.
+- 2.1.0 (first tablet test, Redmi 15C): after auth the emulator subscribes to navigation/music data
+  (CARLIFE_DATA_SUBSCRIBE -> DONE -> START) as cars do, Vezel to navigation only, as logged; without it the phone
+  sends no MEDIA_INFO or next turn. MODULE_STATUS is decoded; resume time is kept apart from the first frame.

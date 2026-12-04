@@ -64,8 +64,7 @@ class HuSessionTest {
         mdInfo()   // repeated MD_INFO: no second burst
         assertEquals(8, sent.size)
         authOk()
-        assertEquals(Msg.HU_AUTHEN_RESULT, sent.last().type)
-        assertEquals(1, Pb.parse(sent.last().body)!!.int(1))
+        assertEquals(1, Pb.parse(sent.last { it.type == Msg.HU_AUTHEN_RESULT }.body)!!.int(1))
         assertEquals(HuSession.State.NEGOTIATING, s.state)
         initDone()
         assertEquals(HuSession.State.STREAMING, s.state)
@@ -226,5 +225,49 @@ class HuSessionTest {
         assertTrue(st.kbps(t) in 200..300)
         assertEquals(1000L, st.firstFrameMs)
         assertEquals(0.0, st.fps(t + 10_000), 0.0)
+    }
+
+    @Test fun subscribesAfterAuthLikeTheCar() {
+        s = session(HuProfile.MAZDA_CX5)
+        s.start(); mdInfo(); authOk()
+        val sub = sent.last { it.type == Msg.CARLIFE_DATA_SUBSCRIBE }
+        assertEquals(listOf(0, 2), Pb.parse(sub.body)!!.all(2).map { Pb.parse(it as ByteArray)!!.int(1) })
+        // the phone supports navigation and music: START for both
+        cmd(Msg.CARLIFE_DATA_SUBSCRIBE_DONE, Pb.join(Pb.int(1, 2), Pb.bytes(2, Pb.join(Pb.int(1, 0), Pb.int(2, 1))),
+            Pb.bytes(2, Pb.join(Pb.int(1, 2), Pb.int(2, 1)))))
+        assertEquals(listOf(0, 2), s.subscribed)
+        assertEquals(Msg.CARLIFE_DATA_SUBSCRIBE_START, sent.last().type)
+    }
+
+    @Test fun vezelSubscribesToNavigationOnly() {
+        s.start(); mdInfo(); authOk()
+        val sub = sent.last { it.type == Msg.CARLIFE_DATA_SUBSCRIBE }
+        assertEquals(listOf(0), Pb.parse(sub.body)!!.all(2).map { Pb.parse(it as ByteArray)!!.int(1) })
+        cmd(Msg.CARLIFE_DATA_SUBSCRIBE_DONE, Pb.join(Pb.int(1, 1), Pb.bytes(2, Pb.join(Pb.int(1, 0), Pb.int(2, 0)))))
+        assertTrue(s.subscribed.isEmpty())
+        assertFalse(types().contains(Msg.CARLIFE_DATA_SUBSCRIBE_START))
+    }
+
+    @Test fun moduleStatusTracked() {
+        streaming()
+        val list = Pb.join(Pb.int(1, 2), Pb.bytes(2, Pb.join(Pb.int(1, 2), Pb.int(2, 0))), Pb.bytes(2, Pb.join(Pb.int(1, 4), Pb.int(2, 0))))
+        cmd(Msg.MODULE_STATUS, list)
+        cmd(Msg.MODULE_STATUS, Pb.join(Pb.int(1, 1), Pb.bytes(2, Pb.join(Pb.int(1, 4), Pb.int(2, 1)))))
+        assertEquals(mapOf(2 to 0, 4 to 1), s.modules.toMap())
+        assertTrue(Pb.render(list).contains("f2={f1=2 f2=0}"))
+    }
+
+    @Test fun resumeDoesNotOverwriteFirstFrame() {
+        streaming()
+        now += 170
+        s.onInner(Ch.VIDEO, idr())
+        val first = s.stats.firstFrameMs
+        s.pause()
+        now += 2000
+        s.resume()
+        now += 80
+        s.onInner(Ch.VIDEO, idr())
+        assertEquals(first, s.stats.firstFrameMs)
+        assertEquals(80L, s.stats.resumeMs)
     }
 }

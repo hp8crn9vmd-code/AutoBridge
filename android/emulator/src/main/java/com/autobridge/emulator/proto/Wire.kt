@@ -55,6 +55,11 @@ object Msg {
     const val MD_FEATURE_CONFIG_REQUEST = 0x00010051
     const val HU_FEATURE_CONFIG_RESPONSE = 0x00018052
     const val MD_EXIT = 0x00010059
+    const val CAR_DATA_SUBSCRIBE = 0x00010031
+    const val CARLIFE_DATA_SUBSCRIBE = 0x00018043
+    const val CARLIFE_DATA_SUBSCRIBE_DONE = 0x00010044
+    const val CARLIFE_DATA_SUBSCRIBE_START = 0x00018045
+    const val CARLIFE_DATA_SUBSCRIBE_STOP = 0x00018046
 
     const val VIDEO_DATA = 0x00020001
     const val VIDEO_HEARTBEAT = 0x00020002
@@ -90,7 +95,9 @@ object Msg {
         VIDEO_HEARTBEAT to "VIDEO_HEARTBEAT", MEDIA_INIT to "MEDIA_INIT", MEDIA_STOP to "MEDIA_STOP", MEDIA_PAUSE to "MEDIA_PAUSE",
         MEDIA_DATA to "MEDIA_DATA", TTS_INIT to "TTS_INIT", TTS_STOP to "TTS_STOP", TTS_DATA to "TTS_DATA", VR_INIT to "VR_INIT",
         VR_DATA to "VR_DATA", VR_STOP to "VR_STOP", VR_MIC_DATA to "VR_MIC_DATA", TOUCH_ACTION to "TOUCH_ACTION",
-        TOUCH_CAR_HARD_KEY_CODE to "TOUCH_CAR_HARD_KEY_CODE",
+        TOUCH_CAR_HARD_KEY_CODE to "TOUCH_CAR_HARD_KEY_CODE", CAR_DATA_SUBSCRIBE to "CAR_DATA_SUBSCRIBE",
+        CARLIFE_DATA_SUBSCRIBE to "CARLIFE_DATA_SUBSCRIBE", CARLIFE_DATA_SUBSCRIBE_DONE to "CARLIFE_DATA_SUBSCRIBE_DONE",
+        CARLIFE_DATA_SUBSCRIBE_START to "CARLIFE_DATA_SUBSCRIBE_START", CARLIFE_DATA_SUBSCRIBE_STOP to "CARLIFE_DATA_SUBSCRIBE_STOP",
     )
 
     fun name(t: Int): String = names[t] ?: "0x%08X".format(t)
@@ -185,20 +192,57 @@ object Pb {
     /** Short text for the log: f1=4 f2='x' ... */
     fun render(body: ByteArray, limit: Int = 160): String {
         if (body.isEmpty()) return "{}"
-        val f = parse(body) ?: return "<${body.size} B>"
-        val s = f.numbers.joinToString(" ") { n ->
+        val s = fields(body, 0) ?: return "<${body.size} B>"
+        return "{" + (if (s.length <= limit) s else s.take(limit) + "...") + "}"
+    }
+
+    /** Nested messages (MODULE_STATUS items, feature config) are shown as {..}, up to two levels. */
+    private fun fields(body: ByteArray, depth: Int): String? {
+        val f = parse(body) ?: return null
+        return f.numbers.joinToString(" ") { n ->
             f.all(n).joinToString(" ") { v ->
                 when (v) {
                     is Long -> "f$n=$v"
-                    is ByteArray -> v.toString(Charsets.UTF_8).let { t ->
-                        if (t.all { c -> !c.isISOControl() } && v.size < 120) "f$n='$t'" else "f$n=<${v.size}B>"
+                    is ByteArray -> {
+                        val t = v.toString(Charsets.UTF_8)
+                        val printable = v.isNotEmpty() && t.all { c -> !c.isISOControl() && c != '\uFFFD' }
+                        val nested = if (!printable && depth < 2 && v.isNotEmpty()) fields(v, depth + 1) else null
+                        when {
+                            printable && v.size < 120 -> "f$n='$t'"
+                            nested != null -> "f$n={$nested}"
+                            else -> "f$n=<${v.size}B>"
+                        }
                     }
                     else -> "f$n=?"
                 }
             }
         }
-        return "{" + (if (s.length <= limit) s else s.take(limit) + "...") + "}"
     }
+}
+
+/** Phone modules in MODULE_STATUS (Baidu ModuleStatusManage). */
+object Module {
+    fun name(id: Int) = when (id) {
+        1 -> "PHONE"; 2 -> "NAVI"; 3 -> "MUSIC"; 4 -> "VR"; 5 -> "CONNECT"; 6 -> "MIC"; else -> "M$id"
+    }
+
+    /** CarlifeModuleStatusList {1: count, 2: {1: moduleID, 2: statusID}...} -> moduleID to statusID. */
+    fun parseList(body: ByteArray): List<Pair<Int, Int>> {
+        val f = Pb.parse(body) ?: return emptyList()
+        return f.all(2).mapNotNull { (it as? ByteArray)?.let { b -> Pb.parse(b) }?.let { m -> (m.int(1) ?: return@let null) to (m.int(2) ?: 0) } }
+    }
+
+    /** CARLIFE_DATA_SUBSCRIBE / START / STOP body: {1: count, 2: {1: moduleID}...}; 0 navigation, 1 assistant guide, 2 music. */
+    fun subscribeList(ids: List<Int>): ByteArray =
+        Pb.join(Pb.int(1, ids.size), *ids.map { Pb.bytes(2, Pb.int(1, it)) }.toTypedArray())
+
+    /** DONE: {1: count, 2: {1: moduleID, 2: supportFlag}...} -> supported ids. */
+    fun subscribeSupported(body: ByteArray): List<Int> {
+        val f = Pb.parse(body) ?: return emptyList()
+        return f.all(2).mapNotNull { (it as? ByteArray)?.let { b -> Pb.parse(b) } }.filter { (it.int(2) ?: 0) != 0 }.mapNotNull { it.int(1) }
+    }
+
+    fun subscribeName(id: Int) = when (id) { 0 -> "navigation"; 1 -> "assistant"; 2 -> "music"; else -> "#$id" }
 }
 
 /** One CarLife message after the inner header. */

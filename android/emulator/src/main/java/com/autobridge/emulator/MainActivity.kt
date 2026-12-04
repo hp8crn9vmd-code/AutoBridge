@@ -32,6 +32,7 @@ import com.autobridge.emulator.proto.Ch
 import com.autobridge.emulator.proto.HardKey
 import com.autobridge.emulator.proto.HuProfile
 import com.autobridge.emulator.proto.HuSession
+import com.autobridge.emulator.proto.Module
 import com.autobridge.emulator.ui.Glass
 import com.autobridge.emulator.ui.Glass.dp
 
@@ -82,6 +83,8 @@ class MainActivity : Activity(), EmuController.Ui {
     private var lastMoveAt = 0L
     private var logVersion = -1L
     private var lastSnap: EmuController.Snapshot? = null
+    /** Song or next turn from the phone: shown in the top pill next to the counters. */
+    private var info: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -254,23 +257,26 @@ class MainActivity : Activity(), EmuController.Ui {
     }
 
     override fun nowPlaying(title: String?, artist: String?) {
-        if (!title.isNullOrBlank()) sessionPill.text = "♪ $title${if (artist.isNullOrBlank()) "" else " — $artist"}"
+        info = if (title.isNullOrBlank()) null else "♪ $title${if (artist.isNullOrBlank()) "" else " — $artist"}"
+        info?.let { sessionPill.text = it }
     }
 
     override fun navigation(road: String?, remainMeters: Int?) {
-        if (!road.isNullOrBlank()) sessionPill.text = "➜ $road${if (remainMeters != null) " · $remainMeters م" else ""}"
+        if (!road.isNullOrBlank()) info = "➜ $road${if (remainMeters != null) " · $remainMeters م" else ""}"
+        info?.let { sessionPill.text = it }
     }
 
     override fun snapshot(s: EmuController.Snapshot) {
         lastSnap = s
         sessionPill.text = "${s.profile.title} · ${s.videoW}×${s.videoH} · %.0f إطار/ث".format(s.fps) +
-            if (s.state == HuSession.State.PAUSED) " · متوقف" else ""
+            (if (s.state == HuSession.State.PAUSED) " · متوقف" else "") + (info?.let { "  ·  $it" } ?: "")
         if (diag.visibility == View.VISIBLE) refreshDiag()
     }
 
     override fun ended(reason: String, last: EmuController.Snapshot?) {
         micBubble.visibility = View.GONE
         paused = false
+        info = null
         if (last != null) {
             lastSnap = last
             renderLast(last)
@@ -510,12 +516,14 @@ class MainActivity : Activity(), EmuController.Ui {
         val s = lastSnap
         if (s != null) {
             val vals = listOf("%.1f".format(s.fps), "${s.kbps}", "${s.frames} (${s.idr})", "${s.maxGapMs} مللي ث",
-                s.firstFrameMs?.let { "$it مللي ث" } ?: "—", "${s.drops}", "${s.framesWhilePaused}", "${s.micBytes / 1024} KB",
+                (s.firstFrameMs?.let { "$it مللي ث" } ?: "—") + (s.resumeMs?.let { " · ⟲$it" } ?: ""), "${s.drops}", "${s.framesWhilePaused}", "${s.micBytes / 1024} KB",
                 "%d:%02d".format(s.durationMs / 60000, s.durationMs / 1000 % 60))
             statViews.forEachIndexed { i, v -> v.text = vals[i] }
             channelText.text = "${s.phone.ifBlank { "?" }} · auth=${s.authOk ?: "—"} · ${s.videoW}x${s.videoH} · ${s.state}\n" +
                 "rx " + (1..6).joinToString("  ") { "${Ch.name(it)} ${s.rx[it]}" } + "\n" +
-                "tx " + (1..6).joinToString("  ") { "${Ch.name(it)} ${s.tx[it]}" }
+                "tx " + (1..6).joinToString("  ") { "${Ch.name(it)} ${s.tx[it]}" } + "\n" +
+                "modules " + (if (s.modules.isEmpty()) "—" else s.modules.entries.joinToString(" ") { "${Module.name(it.key)}=${it.value}" }) +
+                "  ·  subscribed " + (if (s.subscribed.isEmpty()) "—" else s.subscribed.joinToString(",") { Module.subscribeName(it) })
         }
         pauseBtn.text = if (paused) "استئناف" else "إيقاف مؤقت"
         if (ctl.log.version != logVersion) {

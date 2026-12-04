@@ -49,6 +49,11 @@ class HuSession(
         private set
     var phone: String = ""
         private set
+    /** Last MODULE_STATUS per phone module (moduleID -> statusID). */
+    val modules = java.util.TreeMap<Int, Int>()
+    /** Data the phone agreed to send (CARLIFE_DATA_SUBSCRIBE_DONE). */
+    var subscribed: List<Int> = emptyList()
+        private set
 
     private var t0 = 0L
     private var brand = ""
@@ -136,6 +141,15 @@ class HuSession(
             Msg.MEDIA_INFO -> Pb.parse(m.body)?.let { events.nowPlaying(it.str(2), it.str(3)) }
             Msg.NAVI_NEXT_TURN_INFO -> Pb.parse(m.body)?.let { events.navigation(it.str(3), it.int(5)) }
             Msg.MD_EXIT -> end("الهاتف أنهى CarLife (MD_EXIT)")
+            Msg.MODULE_STATUS -> for ((id, st) in Module.parseList(m.body)) {
+                val old = modules.put(id, st)
+                if (old != null && old != st) log("module ${Module.name(id)} $old -> $st")
+            }
+            Msg.CARLIFE_DATA_SUBSCRIBE_DONE -> {
+                subscribed = Module.subscribeSupported(m.body)
+                log("phone sends: ${if (subscribed.isEmpty()) "nothing" else subscribed.joinToString { Module.subscribeName(it) }}")
+                if (subscribed.isNotEmpty()) cmd(Msg.CARLIFE_DATA_SUBSCRIBE_START, Module.subscribeList(subscribed))
+            }
         }
     }
 
@@ -181,6 +195,8 @@ class HuSession(
             return
         }
         log("AUTH OK")
+        if (profile.subscribe.isNotEmpty()) cmd(Msg.CARLIFE_DATA_SUBSCRIBE, Module.subscribeList(profile.subscribe),
+            profile.subscribe.joinToString { Module.subscribeName(it) })
         setState(State.NEGOTIATING, "الاتفاق على الفيديو")
         maybeStart()
     }
@@ -216,6 +232,7 @@ class HuSession(
     private fun onVideo(body: ByteArray, now: Long) {
         val idr = nalTypes(body).contains(5)
         val gap = stats.video(body.size, idr, now)
+        stats.takeResumeMs()?.let { log("picture back $it ms after resume") }
         if (stats.frames == 1L) log("first frame ${body.size} B ${if (idr) "IDR" else "no IDR"}, ${stats.firstFrameMs ?: "?"} ms after START")
         if (gap >= GAP_LOG_MS) log("gap $gap ms in VIDEO")
         if (state == State.PAUSED) stats.framesWhilePaused++
@@ -310,7 +327,7 @@ class HuSession(
     fun resume() {
         if (state != State.PAUSED) return
         setState(State.STREAMING, "عرض الفيديو")
-        stats.startSent(clock())
+        stats.resumeSent(clock())
         cmd(Msg.VIDEO_ENCODER_START, ByteArray(0), "resume")
     }
 

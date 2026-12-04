@@ -20,6 +20,7 @@ import com.autobridge.emulator.proto.Ch
 import com.autobridge.emulator.proto.HuEngine
 import com.autobridge.emulator.proto.HuProfile
 import com.autobridge.emulator.proto.HuSession
+import com.autobridge.emulator.proto.Module
 import com.autobridge.emulator.usb.Aoa
 import java.util.concurrent.Executors
 
@@ -49,7 +50,8 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         val profile: HuProfile, val state: HuSession.State, val phone: String, val authOk: Boolean?, val videoW: Int, val videoH: Int,
         val fps: Double, val kbps: Int, val frames: Long, val idr: Long, val maxGapMs: Long, val firstFrameMs: Long?,
         val drops: Long, val rendered: Long, val micBytes: Long, val framesWhilePaused: Long, val durationMs: Long,
-        val rx: IntArray, val tx: IntArray,
+        val rx: IntArray, val tx: IntArray, val resumeMs: Long? = null, val modules: Map<Int, Int> = emptyMap(),
+        val subscribed: List<Int> = emptyList(),
     )
 
     val log = LogBuffer()
@@ -299,7 +301,8 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         val now = System.currentTimeMillis()
         return Snapshot(e.profile, s.state, s.phone, s.authOk, s.videoW, s.videoH, st.fps(now), st.kbps(now), st.frames,
             st.idrFrames, st.maxGapMs, st.firstFrameMs, video.drops.get(), video.rendered.get(), st.micBytes, st.framesWhilePaused,
-            SystemClock.elapsedRealtime() - engineStartedAt, IntArray(7) { st.received(it) }, IntArray(7) { st.sent(it) })
+            SystemClock.elapsedRealtime() - engineStartedAt, IntArray(7) { st.received(it) }, IntArray(7) { st.sent(it) },
+            st.resumeMs, HashMap(s.modules), s.subscribed)
     }
 
     private fun setPhase(p: Phase, text: String) {
@@ -322,9 +325,11 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
             append("${s.profile.label} · channel ${s.profile.channel}\n")
             append("الهاتف: ${s.phone.ifBlank { "?" }} · المصادقة: ${when (s.authOk) { true -> "OK"; false -> "FAIL"; null -> "—" }}\n")
             append("الفيديو ${s.videoW}×${s.videoH} · %.1f إطار/ث · %d kbit/s\n".format(s.fps, s.kbps))
-            append("إطارات ${s.frames} (IDR ${s.idr}) · أطول فجوة ${s.maxGapMs} مللي ث · أول إطار ${s.firstFrameMs ?: "—"} مللي ث\n")
+            append("إطارات ${s.frames} (IDR ${s.idr}) · أطول فجوة ${s.maxGapMs} مللي ث · أول إطار ${s.firstFrameMs ?: "—"} مللي ث${s.resumeMs?.let { " · بعد الاستئناف $it مللي ث" } ?: ""}\n")
             append("ضائعة في المفكك ${s.drops} · أثناء الإيقاف ${s.framesWhilePaused} · ميكروفون ${s.micBytes / 1024} KB\n")
             append("المدة ${s.durationMs / 60000}:%02d\n".format(s.durationMs / 1000 % 60))
+            if (s.modules.isNotEmpty()) append("وحدات الهاتف: " + s.modules.entries.joinToString(" ") { "${Module.name(it.key)}=${it.value}" } + "\n")
+            append("بيانات للسيارة: " + (if (s.subscribed.isEmpty()) "—" else s.subscribed.joinToString { Module.subscribeName(it) }) + "\n")
             append("الرسائل ← " + (1..6).joinToString(" ") { "${Ch.name(it)}=${s.rx[it]}" } + "\n")
             append("الرسائل → " + (1..6).joinToString(" ") { "${Ch.name(it)}=${s.tx[it]}" })
         }

@@ -23,6 +23,8 @@ data class HuProfile(
     val pauseSilenceLimitMs: Long = 0,
     /** Size follows this screen (the tablet viewport) instead of a fixed one. */
     val fitScreen: Boolean = false,
+    /** CARLIFE_DATA_SUBSCRIBE after auth: 0 navigation, 2 music. Without it the phone sends no MEDIA_INFO / next turn. */
+    val subscribe: List<Int> = listOf(0, 2),
 ) {
     val label: String get() = "$title · ${width}×$height"
 
@@ -31,7 +33,8 @@ data class HuProfile(
     companion object {
         val AUTO = HuProfile("auto", "هذه الشاشة", 1280, 720, channel = "stream", manufacturer = "STREAM",
             model = "CarLife HU emulator", fitScreen = true)
-        val VEZEL = HuProfile("vezel", "Honda Vezel", 1280, 720, channel = "20832125", manufacturer = "Honda", model = "Vezel")
+        val VEZEL = HuProfile("vezel", "Honda Vezel", 1280, 720, channel = "20832125", manufacturer = "Honda", model = "Vezel",
+            subscribe = listOf(0))   // the logged Vezel subscribes to navigation only
         val SEMIDRIVE_X9 = HuProfile("crv2026", "Honda CR-V 2026 (SEMIDRIVE X9)", 1920, 720, channel = "21580005",
             manufacturer = "SEMIDRIVE", model = "x9 for arm64", board = "honda_3ya")
         val MAZDA_CX5 = HuProfile("cx5", "Mazda CX-5 (Desay G6S)", 1728, 648, channel = "20622116",

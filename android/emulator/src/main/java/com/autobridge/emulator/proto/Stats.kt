@@ -17,12 +17,17 @@ class Stats {
     /** From VIDEO_ENCODER_START to the first frame of that start, ms; null before the first frame. */
     var firstFrameMs: Long? = null
         private set
+    /** From the last resume (START after PAUSE) to its first frame, ms. */
+    var resumeMs: Long? = null
+        private set
     var framesWhilePaused = 0L
     var micBytes = 0L
     var decoderDrops = 0L
 
     private var startAt = 0L
     private var waitingFirst = false
+    private var resumeAt = 0L
+    private var newResume: Long? = null
     private var lastFrameAt = 0L
     private val rxCounts = IntArray(8)
     private val txCounts = IntArray(8)
@@ -33,6 +38,14 @@ class Stats {
         waitingFirst = true
     }
 
+    /** START after a pause: measured separately, the first-frame time of the session stays. */
+    fun resumeSent(now: Long) {
+        resumeAt = now
+    }
+
+    /** The resume time measured by the latest frame, once. */
+    fun takeResumeMs(): Long? = newResume.also { newResume = null }
+
     /** One frame arrived; returns the gap since the previous frame (0 for the first). */
     fun video(size: Int, idr: Boolean, now: Long): Long {
         frames++
@@ -41,6 +54,11 @@ class Stats {
         if (waitingFirst) {
             firstFrameMs = now - startAt
             waitingFirst = false
+        }
+        if (resumeAt > 0) {
+            resumeMs = now - resumeAt
+            newResume = resumeMs
+            resumeAt = 0
         }
         val gap = if (lastFrameAt == 0L) 0L else now - lastFrameAt
         if (gap > maxGapMs) maxGapMs = gap
