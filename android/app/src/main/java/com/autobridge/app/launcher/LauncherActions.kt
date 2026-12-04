@@ -148,6 +148,9 @@ object LauncherActions {
     internal fun gemini(): Boolean = ALICE_PACKAGES.none(::installed) &&
         installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
 
+    /** Плитка Gemini в быстром ряду: есть Google app (Gemini - его голосовой помощник). */
+    fun geminiAvailable(): Boolean = installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
+
     /** Ключ «пакет/класс» помощника для дочернего окна. */
     internal fun aliceKey(): String {
         if (gemini()) return com.autobridge.app.dex.EmbeddedDisplayPolicy.run { "$GEMINI_PACKAGE/$GEMINI_CLASS" }

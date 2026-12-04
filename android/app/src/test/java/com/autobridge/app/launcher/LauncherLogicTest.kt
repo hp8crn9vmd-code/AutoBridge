@@ -87,6 +87,13 @@ class LauncherLogicTest {
         assertEquals(list, AppList.move(list, apps[7], 1))
     }
 
+    @Test fun homeRowIsSixAppsThenGemini() {
+        val apps = (1..6).map { AppRef("p$it", "p$it.Main") }
+        assertEquals(apps.map { QuickSlot.App(it) } + QuickSlot.Gemini, homeRowSlots(apps, gemini = true))
+        assertEquals(listOf(QuickSlot.App(apps[0]), QuickSlot.Plus, QuickSlot.Gemini), homeRowSlots(apps.take(1), gemini = true))
+        assertEquals(listOf<QuickSlot>(QuickSlot.Plus), homeRowSlots(emptyList(), gemini = false))
+    }
+
     @Test fun allAppsIsWholeCatalogInItsOrder() {
         val c = (1..30).map { AppRef("p$it", "p$it.Main") }
         assertEquals(c, CatalogLists.all(c))

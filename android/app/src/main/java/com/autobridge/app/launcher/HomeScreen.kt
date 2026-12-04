@@ -156,6 +156,8 @@ sealed interface QuickSlot {
     data class App(val ref: AppRef) : QuickSlot
     data object Plus : QuickSlot
     data object Empty : QuickSlot
+    /** Gemini: всегда последним, не считается в шесть приложений; работает только по вызову (плитка или кнопка голоса). */
+    data object Gemini : QuickSlot
 }
 
 fun quickSlots(apps: List<AppRef>, n: Int): List<QuickSlot> {
@@ -179,25 +181,52 @@ private fun QuickAppsCard(modifier: Modifier, shape: Shape) {
     }
 }
 
+/** Быстрый ряд: шесть выбранных приложений («+», пока их меньше) и Gemini последним. */
+fun homeRowSlots(apps: List<AppRef>, gemini: Boolean): List<QuickSlot> =
+    quickSlots(apps, AppList.MAX).filter { it != QuickSlot.Empty } + if (gemini) listOf(QuickSlot.Gemini) else emptyList()
+
 @Composable
 private fun QuickAppsRow(modifier: Modifier, glass: Boolean) {
     val m = LocalMetrics.current
     val s = m.spec
-    val slots = quickSlots(LauncherModel.visibleApps, s.quickApps)
-    Row(
+    val slots = homeRowSlots(LauncherModel.visibleApps, LauncherActions.geminiAvailable())
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.foundation.layout.BoxWithConstraints(
         // в портрете ряд ниже (T + G): иконка с полями почти во всю высоту, без вертикальных отступов
         modifier.padding(horizontal = m.dp(s.g), vertical = m.dp(if (s.portrait) 0 else s.g8)),
-        horizontalArrangement = Arrangement.spacedBy(m.dp(s.g4)), verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (slot in slots) {
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                when (slot) {
-                    // без подписей: в быстром ряду иконок достаточно, подписи только обрезались («Доба…»)
-                    is QuickSlot.App -> AppTile(slot.ref, labelled = false, onLong = { LauncherModel.confirmRemove = slot.ref })
-                    QuickSlot.Plus -> PlusTile(labelled = false, style = if (glass) RailStyle.GLASS else RailStyle.SOLID)
-                    QuickSlot.Empty -> Unit
+        // до восьми слотов: иконка сжимается под ширину слота, чтобы ряд не вылезал из карточки
+        val widthPx = with(density) { maxWidth.toPx() }
+        val slotPx = ((widthPx - (slots.size - 1) * s.g4) / slots.size.coerceAtLeast(1)).toInt()
+        val iconPx = minOf(s.appIc, slotPx - 2 * s.g4).coerceAtLeast(s.appIc / 2)
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(m.dp(s.g4)), verticalAlignment = Alignment.CenterVertically) {
+            for (slot in slots) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    when (slot) {
+                        // без подписей: в быстром ряду иконок достаточно, подписи только обрезались («Доба…»)
+                        is QuickSlot.App -> AppTile(slot.ref, labelled = false, iconPx = iconPx, onLong = { LauncherModel.confirmRemove = slot.ref })
+                        QuickSlot.Plus -> PlusTile(labelled = false, iconPx = iconPx, style = if (glass) RailStyle.GLASS else RailStyle.SOLID)
+                        QuickSlot.Gemini -> GeminiTile(iconPx)
+                        QuickSlot.Empty -> Unit
+                    }
                 }
             }
+        }
+    }
+}
+
+/** Плитка Gemini: стеклянный круг с тонким кольцом акцента и звёздочкой; тап - как кнопка голоса на руле. */
+@Composable
+fun GeminiTile(iconPx: Int? = null) {
+    val m = LocalMetrics.current
+    val s = m.spec
+    val size = iconPx ?: s.appIc
+    val accent = LocalAccent.current
+    Pressable(Modifier.clip(RoundedCornerShape(m.dp(s.radius))), description = "Gemini", onTap = { LauncherActions.toggleAssistant() }) { pressed ->
+        if (pressed) Box(Modifier.matchParentSize().background(Pal.SURFACE_PRESSED))
+        Box(Modifier.padding(m.dp(s.g4)).size(m.dp(size)).clip(CircleShape).background(accent.copy(alpha = 0.12f))
+            .border(m.dp(s.b4), accent.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+            SvgIcon(Ico.SPARK, minOf(s.appSvg, (size * 0.5f).toInt()), accent, stroke = 1.8f)
         }
     }
 }
