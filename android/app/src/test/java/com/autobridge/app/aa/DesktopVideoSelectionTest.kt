@@ -128,4 +128,28 @@ class DesktopVideoSelectionTest {
         assertEquals(1138 to 960, landscape.outW to landscape.outH)
         assertEquals(267, landscape.density)
     }
+
+    @Test fun landscapeVideoSettingFollowsAPortraitHeadUnit() {
+        // Honda e:NS1: vertical screen; a 1280×720 desktop filled only part of it
+        val mode = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1080, 1440)
+        assertEquals(1080 to 1440, mode.outW to mode.outH)
+        assertTrue(DesktopVideoGeometry.matchesNative(mode))
+        // larger than the portrait limits: scaled down, aspect kept, even sides
+        val big = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1440, 1920)
+        assertEquals(1080 to 1440, big.outW to big.outH)
+        // a landscape request keeps the chosen setting
+        val wide = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1024, 768)
+        assertEquals(1280 to 720, wide.outW to wide.outH)
+        // an explicit portrait choice is kept
+        val chosen = DesktopVideoSelection.forAaVideo(VideoMode.PORTRAIT_960, 0).resolve(1080, 1440)
+        assertEquals(960 to 1280, chosen.outW to chosen.outH)
+    }
+
+    @Test fun fitPortraitRejectsLandscapeAndTinySizes() {
+        assertNull(DesktopGeometryPolicy.fitPortrait(1280, 720))
+        assertNull(DesktopGeometryPolicy.fitPortrait(0, 0))
+        assertNull(DesktopGeometryPolicy.fitPortrait(300, 400))
+        assertEquals(960 to 1138, DesktopGeometryPolicy.fitPortrait(960, 1138))
+        assertEquals(1080 to 1918, DesktopGeometryPolicy.fitPortrait(1081, 1920))
+    }
 }

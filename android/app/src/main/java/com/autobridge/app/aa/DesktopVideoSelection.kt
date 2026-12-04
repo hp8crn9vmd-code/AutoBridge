@@ -21,6 +21,19 @@ object DesktopGeometryPolicy {
         width in MIN_WIDTH..MAX_WIDTH && height in MIN_HEIGHT..MAX_HEIGHT &&
             width >= height && width % 2 == 0 && height % 2 == 0
 
+    /**
+     * Портретный размер, который просит ГУ, вписанный в пределы портретного стола (пропорция сохраняется, стороны чётные);
+     * null - запрос не портретный или после вписывания вне пределов. Honda e:NS1: вертикальный экран, 1280×720 занимал
+     * только его часть.
+     */
+    fun fitPortrait(width: Int, height: Int): Pair<Int, Int>? {
+        if (width <= 0 || height <= width) return null
+        val scale = minOf(1.0, PORTRAIT_MAX_WIDTH.toDouble() / width, PORTRAIT_MAX_HEIGHT.toDouble() / height)
+        val w = (width * scale).roundToInt() and 1.inv()
+        val h = (height * scale).roundToInt() and 1.inv()
+        return if (acceptsPortrait(w, h)) w to h else null
+    }
+
     fun acceptsPortrait(width: Int, height: Int): Boolean =
         width in PORTRAIT_MIN_WIDTH..PORTRAIT_MAX_WIDTH && height in (width + 2)..PORTRAIT_MAX_HEIGHT &&
             width % 2 == 0 && height % 2 == 0
@@ -89,7 +102,9 @@ data class NativeDesktopGeometry(
 /** Immutable preference snapshot; first INIT (or START fallback) locks one transport session. */
 class DesktopVideoSelection(val resolution: DesktopResolution, val densityOverride: Int,
     val customWidth: Int = 1600, val customHeight: Int = 900,
-    val bitrate: Int = DesktopVideoQuality.DEFAULT_BITRATE_BPS) {
+    val bitrate: Int = DesktopVideoQuality.DEFAULT_BITRATE_BPS,
+    /** Горизонтальный выбор, но ГУ просит портрет: берём размер ГУ (иначе горизонтальный кадр занимает часть экрана). */
+    val followPortraitHu: Boolean = false) {
     init {
         if (densityOverride != 0) DesktopGeometryPolicy.requireDensity(densityOverride)
         if (resolution == DesktopResolution.CUSTOM) DesktopGeometryPolicy.requireNativeDimensions(customWidth, customHeight)
@@ -99,8 +114,13 @@ class DesktopVideoSelection(val resolution: DesktopResolution, val densityOverri
     fun initialGeometry() = if (resolution == DesktopResolution.CUSTOM) NativeDesktopGeometry(customWidth, customHeight, bitrate)
         else NativeDesktopGeometry(resolution.width, resolution.height, bitrate)
     @Synchronized fun resolve(width: Int = 0, height: Int = 0): NativeDesktopGeometry = selected ?: run {
-        val result = if (resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.acceptsNative(width, height))
-            NativeDesktopGeometry(width, height, bitrate) else initialGeometry()
+        val portrait = if (followPortraitHu) DesktopGeometryPolicy.fitPortrait(width, height) else null
+        val result = when {
+            portrait != null -> NativeDesktopGeometry(portrait.first, portrait.second, bitrate)
+            resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.acceptsNative(width, height) ->
+                NativeDesktopGeometry(width, height, bitrate)
+            else -> initialGeometry()
+        }
         selected = result
         result
     }
@@ -114,7 +134,8 @@ class DesktopVideoSelection(val resolution: DesktopResolution, val densityOverri
          */
         fun forAaVideo(video: VideoGeometry, densityOverride: Int): DesktopVideoSelection =
             if (DesktopGeometryPolicy.acceptsNative(video.outW, video.outH))
-                DesktopVideoSelection(DesktopResolution.CUSTOM, densityOverride, video.outW, video.outH, video.bitrate)
+                DesktopVideoSelection(DesktopResolution.CUSTOM, densityOverride, video.outW, video.outH, video.bitrate,
+                    followPortraitHu = video.outW >= video.outH)
             else DesktopVideoSelection(DesktopResolution.AUTO, densityOverride)
     }
 }
