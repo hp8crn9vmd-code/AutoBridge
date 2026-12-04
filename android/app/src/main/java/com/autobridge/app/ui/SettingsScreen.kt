@@ -726,12 +726,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
                 setOnClickListener { stopIfRunning() }
             }, lp(MATCH, c.dp(60)))
         }
-        // без галочки в Android Auto бокс не уходит в режим AA и ГУ через него молчит (лог 30.11)
-        if (v.aaHint) {
-            root.addView(c.text(c.getString(R.string.wl_box_aa_hint), 14f, 500, c.clr(R.color.pri)).apply {
-                setOnClickListener { Actions.openAaSettings(c) }
-            }, lp(MATCH, WRAP).margins(c, 8, 4, 8, 0))
-        }
         if (s.mode == WlMode.BOX) {
             root.addView(c.hbox(14).apply {
                 background = c.rippleBg(wlCard(), 20)

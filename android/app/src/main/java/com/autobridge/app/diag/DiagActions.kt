@@ -16,7 +16,6 @@ import com.autobridge.app.update.Updater
 /** Кнопки-действия под шагами диагноза (поле action в logdiag_rules.json) -> готовый код приложения. */
 object DiagActions {
     private val LABELS = mapOf(
-        "open_aa" to R.string.diag_act_open_aa,
         "video" to R.string.diag_act_video,
         "audio" to R.string.diag_act_audio,
         "battery" to R.string.diag_act_battery,
@@ -36,7 +35,6 @@ object DiagActions {
     fun run(host: MainActivity, action: String) {
         try {
             when (action) {
-                "open_aa" -> Actions.openAaSettings(host)
                 "video" -> host.showSettingsSection(SettingsSection.VIDEO)
                 "audio" -> host.showSettingsSection(SettingsSection.SOUND)
                 "battery" -> Readiness.requestIgnoreBattery(host)

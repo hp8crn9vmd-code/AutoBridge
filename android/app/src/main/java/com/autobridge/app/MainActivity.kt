@@ -311,7 +311,6 @@ class MainActivity : Activity() {
                     AppLog.i("обои: выбор фото не открылся: ${e.javaClass.simpleName}")
                     Toast.makeText(this, R.string.l_wallpaper_failed, Toast.LENGTH_LONG).show()
                 }
-                "open_aa" -> Actions.openAaSettings(this)
                 // автостарт беспровода без Bluetooth машины: то же, что ACL_CONNECTED / ACL_DISCONNECTED выбранной машины
                 "car_auto" -> startForegroundService(Intent(this, BridgeService::class.java).setAction(BridgeService.ACTION_WIFI_B_AUTO))
                 "car_auto_off" -> startForegroundService(Intent(this, BridgeService::class.java).setAction(BridgeService.ACTION_WIFI_B_AUTO_OFF))
@@ -351,7 +350,7 @@ class MainActivity : Activity() {
                     AppTheme.set(this, intent.getStringExtra("mode") ?: AppTheme.SYSTEM)
                     recreate()
                 }
-                else -> AppLog.i("неизвестная команда '$cmd' (есть net_probe, net_perm, mic_test, transcode_test, open_aa, car_auto, car_auto_off, a11y_notice, v30_notice, v40_notice)")
+                else -> AppLog.i("неизвестная команда '$cmd' (есть net_probe, net_perm, mic_test, transcode_test, car_auto, car_auto_off, a11y_notice, v30_notice, v40_notice)")
             }
             if (intent.hasExtra("scroll_y")) current()?.scrollTo(intent.getIntExtra("scroll_y", 0))     // отладка: снимки нижней части экрана
             return

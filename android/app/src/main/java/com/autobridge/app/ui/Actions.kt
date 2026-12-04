@@ -2,7 +2,6 @@ package com.autobridge.app.ui
 
 import android.Manifest
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -24,8 +23,6 @@ import com.autobridge.app.aa.TranscodeSelfCheck
  * сканирование USB, старт/стоп сервиса моста, запуск сервера ГУ, диагностика.
  */
 object Actions {
-    private const val AA_PACKAGE = "com.google.android.projection.gearhead"
-    private const val AA_SETTINGS_ACTIVITY = "com.google.android.projection.gearhead.companion.settings.DefaultSettingsActivity"
 
     /** Сканировать: показать и залогировать все поля аксессуара; без разрешения запросить; с разрешением запустить сервис. */
     fun scan(ctx: Context, reason: String) {
@@ -68,29 +65,6 @@ object Actions {
     }
 
     fun transcodeTest(ctx: Context, opts: String) = TranscodeSelfCheck.run(ctx, opts)
-
-    /** Настройки Android Auto (сервер ГУ): HyperOS прячет их из системных настроек. */
-    fun openAaSettings(ctx: Context) {
-        try {
-            ctx.startActivity(
-                Intent().setComponent(ComponentName(AA_PACKAGE, AA_SETTINGS_ACTIVITY))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            AppLog.i("открыты настройки Android Auto")
-        } catch (e: Exception) {
-            AppLog.e("не открыть настройки Android Auto", e)
-            Toast.makeText(ctx, AppLocale.wrap(ctx).getString(R.string.act_open_aa_failed, "${e.javaClass.simpleName}: ${e.message}"), Toast.LENGTH_LONG).show()
-        }
-    }
-
-    /**
-     * Кнопка «Открыть Android Auto» на главном экране и в онбординге: сервер ГУ включает пользователь сам
-     * (⋮ → «Вкл. сервер головного устр-ва»), поэтому только снимаем «Машина отключена» и открываем настройки AA.
-     */
-    fun startServerFromUi(ctx: Context) {
-        HeadswapStatus.markServerRequested()
-        openAaSettings(ctx)
-    }
 
     /** Проверка микрофона телефона без машины: 2 с AudioRecord, в лог сколько байт (ждём около 64000) и пик. */
     fun micTest(ctx: Context) {
