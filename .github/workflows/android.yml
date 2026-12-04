@@ -50,6 +50,43 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --continue
 
+      # этап 6 (ADR 0091): релиз подписан своим ключом из Secrets; lab = smoke (отдельный пакет .smoke, debug-ключ,
+      # exported BridgeService для запуска по ADB с планшета). Без секрета release собирается неподписанным.
+      - name: Build release + lab APKs
+        env:
+          KS_B64: ${{ secrets.AUTOBRIDGE_KEYSTORE_B64 }}
+          AUTOBRIDGE_KEYSTORE_PASSWORD: ${{ secrets.AUTOBRIDGE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$AUTOBRIDGE_KEYSTORE_PASSWORD" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export AUTOBRIDGE_KEYSTORE="$RUNNER_TEMP/release.jks"
+          else
+            echo "::warning::AUTOBRIDGE_KEYSTORE_B64 / AUTOBRIDGE_KEYSTORE_PASSWORD not set: release APK is unsigned"
+          fi
+          ./gradlew :app:assembleRelease :app:assembleSmoke --stacktrace
+          rm -f "$RUNNER_TEMP/release.jks"
+          ls -la app/build/outputs/apk/release app/build/outputs/apk/smoke
+
+      - name: Verify release signature
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          rel=app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$rel" ]; then echo "unsigned release only"; exit 0; fi
+          "$APKSIGNER" verify --print-certs "$rel" | tee certs.txt
+          # публичный отпечаток сертификата: релиз подписан именно им, а не debug-ключом
+          grep -qi "SHA-256 digest: 633f6697fa598f158f457bbba484a9e49956ed312f1c7b85e5155ec8d6ab6be7" certs.txt
+          if unzip -p "$rel" AndroidManifest.xml | grep -qa debuggable; then echo "::warning::release manifest mentions debuggable"; fi
+
+      - name: Upload release + lab APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: autobridge-release-apk
+          path: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/apk/smoke/*.apk
+          if-no-files-found: ignore
+
       - name: Upload APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -95,7 +132,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: autobridge-debug-apk
+          name: autobridge-release-apk
           path: apk
       - name: Publish GitHub release
         env:
@@ -104,11 +141,19 @@ jobs:
           ver=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -1)
           tag="v$ver"
           out="autobridge-$ver.apk"
-          cp apk/app-debug.apk "$out"
+          lab="autobridge-lab-$ver.apk"
+          rel=$(find apk -name app-release.apk | head -1)
+          smoke=$(find apk -name app-smoke.apk | head -1)
+          # без подписанного релиза не публикуем: debug-сборку под именем релиза больше не выкладываем (ADR 0091)
+          if [ -z "$rel" ]; then echo "::error::no signed app-release.apk - add AUTOBRIDGE_KEYSTORE_B64 and AUTOBRIDGE_KEYSTORE_PASSWORD secrets"; exit 1; fi
+          if [ -z "$smoke" ]; then echo "::error::no lab (smoke) APK"; exit 1; fi
+          cp "$rel" "$out"
+          cp "$smoke" "$lab"
           sha256sum "$out" > "$out.sha256"
+          sha256sum "$lab" > "$lab.sha256"
           # опубликованный релиз не переписываем: новая сборка = новая версия
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::error::release $tag already exists - bump versionName/versionCode"; exit 1
           fi
-          gh release create "$tag" "$out" "$out.sha256" --target "$GITHUB_SHA" --title "AutoBridge $ver" --latest \
-            --notes "AutoBridge $ver (commit $GITHUB_SHA). Download $out and install it on the phone. SHA-256 in $out.sha256. Debug build: the STREAM tablet can start it over ADB."
+          gh release create "$tag" "$out" "$out.sha256" "$lab" "$lab.sha256" --target "$GITHUB_SHA" --title "AutoBridge $ver" --latest \
+            --notes "AutoBridge $ver (commit $GITHUB_SHA). Phone: $out (release key; SHA-256 in $out.sha256). STREAM tablet / ADB lab: $lab (package com.autobridge.app.smoke, installs next to the release)."

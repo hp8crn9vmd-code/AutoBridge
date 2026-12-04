@@ -5,10 +5,20 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Release key lives outside the project: %USERPROFILE%\.android-keys\autobridge-release.properties
+// Release key lives outside the project: %USERPROFILE%\.android-keys\autobridge-release.properties,
+// or in CI from GitHub Secrets (ADR 0091): AUTOBRIDGE_KEYSTORE (path to the decoded .jks) + AUTOBRIDGE_KEYSTORE_PASSWORD,
+// alias "autobridge", key password = store password. Without either the release APK is built unsigned.
 val releaseProps = Properties().apply {
     val f = file("${System.getProperty("user.home")}/.android-keys/autobridge-release.properties")
     if (f.exists()) f.inputStream().use { load(it) }
+    val ks = System.getenv("AUTOBRIDGE_KEYSTORE")
+    val pw = System.getenv("AUTOBRIDGE_KEYSTORE_PASSWORD")
+    if (!ks.isNullOrBlank() && !pw.isNullOrBlank()) {
+        setProperty("storeFile", ks)
+        setProperty("storePassword", pw)
+        setProperty("keyAlias", System.getenv("AUTOBRIDGE_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "autobridge")
+        setProperty("keyPassword", pw)
+    }
 }
 
 android {
@@ -19,8 +29,8 @@ android {
         applicationId = "com.autobridge.app"
         minSdk = 33 // AutoBridge: только режим рабочего стола, он требует Android 13+
         targetSdk = 37
-        versionCode = 94
-        versionName = "4.11.0"
+        versionCode = 95
+        versionName = "4.12.0"
         // «По воздуху» (беспровод): с 2.0.0 включён во всех сборках; выключить для проверки: gradlew assembleRelease -Pwlbeta=false
         // интерфейс только на английском и арабском: остальные переводы в APK не попадают
         androidResources { localeFilters += listOf("en", "ar") }
