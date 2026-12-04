@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
@@ -96,6 +97,7 @@ internal fun AppDock() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.dp(g.gap * 2))) {
             DockBar(g, area)
             MicCircle(g)
+            if (com.autobridge.app.assistant.LiveAssistant.available(LauncherModel.context)) AssistantCircle(g)
         }
     }
 }
@@ -156,5 +158,29 @@ private fun MicCircle(g: AppDockLogic.Geometry) {
             contentAlignment = Alignment.Center) {
             SvgIcon(Ico.MIC, g.icon, TEXT_HI, stroke = 1.8f)
         }
+    }
+}
+
+/** Круг помощника Gemini Live (ADR 0100): живой спектр, пока сессия открыта. */
+@Composable
+internal fun AssistantCircle(g: AppDockLogic.Geometry) {
+    val m = LocalMetrics.current
+    val size = g.tabH + 2 * g.pad
+    val live = com.autobridge.app.assistant.LiveAssistant
+    val active = live.phase != com.autobridge.app.assistant.LiveAssistant.Phase.IDLE
+    val time = rememberGlassTime(live = active)
+    Pressable(Modifier.clip(CircleShape), description = stringResource(R.string.l_live_title), focusShape = CircleShape,
+        onTap = { AppDockState.hide(); live.toggle() }) { pressed ->
+        Box(Modifier.size(m.dp(size)).clip(CircleShape).background(Color(0x8C0D1426)).glass(size / 2f, time)
+            .drawBehind {
+                val r = this.size.minDimension / 2
+                val k = if (active) 0.5f + 0.5f * kotlin.math.sin(time.t.value * 2 * kotlin.math.PI.toFloat() * 24) else 0f
+                rotate(time.turn.value * 360f * (if (active) 8 else 1)) {
+                    drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color(0xFF7AA7FF), Color(0xFFB49CFF),
+                        Color(0xFFFFB48A), Color(0xFF7FD6FF), Color(0xFF7AA7FF))), radius = r * (0.42f + 0.06f * k))
+                }
+                drawCircle(Color.White.copy(alpha = 0.35f), radius = r * 0.16f, center = center.copy(x = center.x - r * 0.12f, y = center.y - r * 0.14f))
+                if (pressed) drawCircle(Color.White.copy(alpha = 0.2f))
+            })
     }
 }

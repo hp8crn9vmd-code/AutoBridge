@@ -78,6 +78,38 @@ internal fun VoiceTypePill() {
     }
 }
 
+/** Плашка помощника Gemini Live снизу по центру: что слышит и что отвечает (ADR 0100). Тап - закрыть. */
+@Composable
+internal fun LiveAssistantPill() {
+    val live = com.autobridge.app.assistant.LiveAssistant
+    val phase = live.phase
+    if (phase == com.autobridge.app.assistant.LiveAssistant.Phase.IDLE) return
+    val r = LauncherModel.areaRect ?: return
+    val m = LocalMetrics.current
+    val s = m.spec
+    val g = AppDockLogic.geometry(s.w, s.h, s.t)
+    val label = when (phase) {
+        com.autobridge.app.assistant.LiveAssistant.Phase.CONNECTING -> stringResource(R.string.l_live_connecting)
+        com.autobridge.app.assistant.LiveAssistant.Phase.ERROR -> live.said
+        else -> live.heard.ifBlank { live.said }.ifBlank { stringResource(R.string.l_live_listening) }
+    }
+    val w = (r.width * 0.62f).toInt()
+    val h = s.t
+    // над доком главного экрана
+    val bottom = r.bottom - h - g.bottom * 3 - g.tabH - 2 * g.pad
+    Box(Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset((r.left + (r.width - w) / 2).toInt(), bottom.toInt()) }
+        .width(m.dp(w)).height(m.dp(h))) {
+        Pressable(Modifier.matchParentSize().clip(RoundedCornerShape(50)), description = stringResource(R.string.l_live_title),
+            onTap = { live.stop("тап по плашке") }) {
+            Box(Modifier.matchParentSize().background(Color(0xD90D1426)).border(m.dp(1), Color(0x557AA7FF), RoundedCornerShape(50))
+                .padding(horizontal = m.dp(s.g)), contentAlignment = Alignment.Center) {
+                Txt(label, s.f2, color = if (phase == com.autobridge.app.assistant.LiveAssistant.Phase.ERROR) Color(0xFFFFB4A8) else Color(0xFFEEF3FB),
+                    align = TextAlign.Center, minSizePx = s.f3, maxLines = 2)
+            }
+        }
+    }
+}
+
 /** Пока приложение не открыто: большие часы, дата и подсказка. */
 @Composable
 internal fun IdleClock() {

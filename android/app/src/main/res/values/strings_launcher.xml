@@ -241,4 +241,7 @@
     <string name="l_voice_failed">Could not hear, try again</string>
     <string name="l_dock_home">Home</string>
     <string name="l_dock_show">Show apps</string>
+    <string name="l_live_title">Gemini Live assistant</string>
+    <string name="l_live_connecting">Connecting to Gemini…</string>
+    <string name="l_live_listening">Listening… say a command</string>
 </resources>

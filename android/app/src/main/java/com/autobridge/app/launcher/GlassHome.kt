@@ -187,7 +187,10 @@ internal fun GlassHome() {
             ClockBlock(short * 16 / 100, max(14, short / 34), Alignment.CenterHorizontally)
         }
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = m.dp(g.bottom * 2))) {
-            DockBar(g, Area.Home)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.dp(g.gap * 2))) {
+                DockBar(g, Area.Home)
+                if (com.autobridge.app.assistant.LiveAssistant.available(LauncherModel.context)) AssistantCircle(g)
+            }
         }
     }
 }

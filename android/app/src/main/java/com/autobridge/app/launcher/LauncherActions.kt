@@ -186,7 +186,12 @@ object LauncherActions {
     /** Кнопка голоса: панель Алисы слева за рейкой; повторное нажатие закрывает. Главный поток. */
     fun toggleAssistant() {
         // Gemini убран совсем (ADR 0099): без Алисы кнопка голоса - голосовой ввод
-        if (gemini()) { VoiceType.toggle(); return }
+        if (gemini()) {
+            // ключ Gemini Live задан - помощник AutoBridge (ADR 0100), иначе голосовой ввод
+            if (com.autobridge.app.assistant.LiveAssistant.available(model.context)) com.autobridge.app.assistant.LiveAssistant.toggle()
+            else VoiceType.toggle()
+            return
+        }
         if (VOICE_ONLY) { voiceOnly(); return }
         if (model.assistantOpen) closeAssistant("повторная кнопка голоса") else openAssistant()
     }

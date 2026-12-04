@@ -244,4 +244,7 @@
     <string name="l_voice_failed">لم أسمع، حاول مرة أخرى</string>
     <string name="l_dock_home">الرئيسية</string>
     <string name="l_dock_show">إظهار التطبيقات</string>
+    <string name="l_live_title">مساعد Gemini Live</string>
+    <string name="l_live_connecting">جارٍ الاتصال بـ Gemini…</string>
+    <string name="l_live_listening">أستمع… قل أمرك</string>
 </resources>

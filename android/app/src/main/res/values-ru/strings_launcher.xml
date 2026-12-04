@@ -242,4 +242,7 @@
     <string name="l_voice_failed">Не расслышал, попробуйте ещё раз</string>
     <string name="l_dock_home">Главная</string>
     <string name="l_dock_show">Показать приложения</string>
+    <string name="l_live_title">Помощник Gemini Live</string>
+    <string name="l_live_connecting">Подключаюсь к Gemini…</string>
+    <string name="l_live_listening">Слушаю… скажите команду</string>
 </resources>

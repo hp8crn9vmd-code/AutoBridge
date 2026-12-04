@@ -410,4 +410,12 @@
     <string name="ca_empty">No apps chosen yet</string>
     <string name="ca_full">Up to %1$d apps. Remove one first.</string>
     <string name="ca_sum">%1$d of %2$d apps</string>
+    <string name="set_live_title">Gemini Live assistant</string>
+    <string name="set_live_on">Key saved: the assistant button is next to the dock in the car</string>
+    <string name="set_live_off">Add a Gemini API key from Google AI Studio</string>
+    <string name="set_live_hint">Gemini API key</string>
+    <string name="set_live_note">The key stays on this phone only. Voice and commands go to Google while the assistant is on; usage is billed to your key.</string>
+    <string name="set_live_save">Save</string>
+    <string name="set_live_delete">Delete key</string>
+    <string name="set_live_saved">Saved</string>
 </resources>

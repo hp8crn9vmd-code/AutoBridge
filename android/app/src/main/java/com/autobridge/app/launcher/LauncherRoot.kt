@@ -129,6 +129,7 @@ fun LauncherRoot(connected: Boolean) {
                             NavHostOverlay() // шаблоны навигатора на своём хосте Car App - над его картой
                             VoiceTypePill() // голосовой ввод (ADR 0096)
                             AppDock() // полоска и док как в iPhone (ADR 0098)
+                            LiveAssistantPill() // Gemini Live (ADR 0100)
                             AliceVoicePill() // Gemini/помощник: слушаю / думаю / говорю - снизу по центру
                             LocaleDir { CallCard() }
                         }
