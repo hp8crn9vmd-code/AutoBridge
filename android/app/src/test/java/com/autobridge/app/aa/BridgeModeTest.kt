@@ -68,14 +68,13 @@ class BridgeModeTest {
         for (a in BridgeMode.values()) for (b in BridgeMode.values()) assertEquals(a == b, BridgeMode.hostReusable(a, b))
     }
 
-    @Test fun freshInstallIsAndroidAutoAndTheChoiceSurvivesNewPreferenceInstances() {
+    @Test fun withAndroidAutoDisabledTheModeIsAlwaysDesktop() {
+        assertFalse(BridgeMode.AA_ENABLED)
         val context = MemoryPrefs()
-        assertEquals(BridgeMode.ANDROID_AUTO, AaPrefs(context).bridgeMode)
-        AaPrefs(context).bridgeMode = BridgeMode.DESKTOP
         assertEquals(BridgeMode.DESKTOP, AaPrefs(context).bridgeMode)
-        assertEquals("desktop", context.values["bridgeMode"])
+        // старое сохранённое значение "aa" (например, после переноса настроек) режим не меняет
         AaPrefs(context).bridgeMode = BridgeMode.ANDROID_AUTO
-        assertEquals(BridgeMode.ANDROID_AUTO, AaPrefs(context).bridgeMode)
+        assertEquals(BridgeMode.DESKTOP, AaPrefs(context).bridgeMode)
     }
 
     @Test fun storedDesktopOnOldAndroidStaysStoredButIsAppliedAsAndroidAuto() {

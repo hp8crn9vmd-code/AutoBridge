@@ -273,6 +273,7 @@ class AaServerCheckTest {
 
     @Test
     fun realProbeAgainstFakePhoneClosesWithByeBye() {
+        creds // без сертификатов AA тест пропускается (Assume), а не падает внутри пробы
         val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         server.use {
             lateinit var phone: AapSessionTest.Phone
@@ -299,6 +300,7 @@ class AaServerCheckTest {
 
     @Test
     fun realProbeOnClosedPortIsRefusedWithDetail() {
+        creds // без сертификатов AA тест пропускается (Assume), а не падает внутри пробы
         val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val p = probe(port)
         assertEquals(logs.joinToString("\n"), ProbeResult.REFUSED, p.probeOnce())
