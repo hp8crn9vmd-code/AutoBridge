@@ -384,15 +384,8 @@ internal object LauncherModel {
         applyShadowNav()
     }
 
-    /**
-     * Теневая AA (подсказки Google Карт) - только пока у выбранного навигатора подсказки включены: выкл - AA на телефоне
-     * не трогаем совсем (h800). Стартует её BridgeService вместе с рабочим столом, здесь - смена навигатора или настройки.
-     */
-    private fun applyShadowNav() {
-        if (!ready || com.autobridge.app.dex.DexState.displayId <= 0) return
-        val want = NavigatorPick.shadowWanted(com.autobridge.app.aa.AaPrefs(appCtx).metaNavi, navigatorPkg, prefs::navHints)
-        if (want) com.autobridge.app.aa.AaShadowNav.start(appCtx) else com.autobridge.app.aa.AaShadowNav.stop()
-    }
+    /** Теневая AA-сессия (подсказки Google Карт) удалена вместе с Android Auto: ничего не делаем. */
+    private fun applyShadowNav() {}
 
     /** Смена «Масштаба карты» - перерисовать карточку (сами ступени в prefs, по пакету). */
     /** Место плашки плеера над навигатором [pkg] (перетаскивание, ADR 0063). */

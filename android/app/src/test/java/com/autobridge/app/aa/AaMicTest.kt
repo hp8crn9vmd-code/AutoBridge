@@ -15,18 +15,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** Микрофон AA: форматы кадров, нарезка и окно, маршрутизация ГУ / телефон / fallback. */
 class AaMicTest {
-    // ---------------------------------------------------------------- форматы
-    @Test
-    fun dataPayloadIsU64BigEndianMicrosThenPcm() {
-        val p = AaMicFormat.dataPayload(0x0102030405060708L, byteArrayOf(9, 8, 7))
-        assertArrayEquals(Golden.hex("0102030405060708 090807"), p)
-        val out = M.micData(1_000_000L, ByteArray(4096))
-        assertEquals(M.CH_MIC, out.chan)
-        assertEquals(M.MEDIA_DATA, out.type)
-        assertEquals(8 + 4096, out.payload.size)
-        // кадр AAP: type 0 на канале MIC -> зашифрованный bulk без control-флага
-        assertEquals(AapFraming.FLAGS_ENC_BULK, AapFraming.messageFlags(M.CH_MIC, out.type))
-    }
 
     @Test
     fun microphoneResponseBytes() {

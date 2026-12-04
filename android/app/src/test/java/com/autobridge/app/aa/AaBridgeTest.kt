@@ -12,7 +12,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-import com.autobridge.app.aa.AapSessionTest.Phone as FakePhone
 
 class FakeLink : CarlifeLink {
     val sent = CopyOnWriteArrayList<ByteArray>()
@@ -1846,130 +1845,6 @@ class AaBridgeAudioTest {
 
 /** AA-сессия моста против скриптового телефона по loopback: видео -> CarLife-ссылка, тачи CarLife -> телефон. */
 class AaBridgeIntegrationTest {
-    @Test
-    fun aaVideoReachesCarlifeAndCarlifeTouchReachesPhoneThenPlaceholderOnEnd() {
-        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
-        val link = FakeLink()
-        val logs = CopyOnWriteArrayList<String>()
-        val core = AaBridgeCore({ l, _ -> logs.add(l) }).also { it.attach(link) }
-        core.onCarlifeStart()
-        val sessionRef = AtomicReference<AapSession>()
-        val sessionCreated = CountDownLatch(1)
-        val creds = AapCerts.load(TestAssets.opener, "jvc")
-        val connector = AaConnector(
-            core, creds, { l, _ -> logs.add(l) },
-            options = { AapOptions(port = server.localPort, preVideoTimeoutMs = 10_000) },
-            retryMs = 200,
-            sessionFactory = { sink, o, lg, end ->
-                AapSession(creds, sink, o, lg, onEnd = end).also {
-                    if (sessionRef.compareAndSet(null, it)) sessionCreated.countDown()
-                }
-            },
-        )
-        connector.start()
-        val sock = server.accept()
-        assertTrue(sessionCreated.await(5, TimeUnit.SECONDS))
-        val phone = FakePhone(sock, "jvc", false, "hu_bye", externalTouch = true)
-        phone.session = sessionRef.get()
-        phone.start()
-        // ждём, пока видео дойдёт до CarLife-ссылки
-        val t0 = System.currentTimeMillis()
-        while (link.sent.size < 2 && System.currentTimeMillis() - t0 < 20_000) Thread.sleep(20)
-        assertEquals("видео не дошло: " + logs.joinToString("\n"), 2, link.sent.size)
-        assertArrayEquals(FakePhone.SPS_PPS + FakePhone.IDR, link.sent[0])           // SPS+PPS+IDR склеены
-        assertEquals(listOf(7, 8, 5), AnnexB.nalTypes(link.sent[0]))
-        assertArrayEquals(FakePhone.SMALL, link.sent[1])
-        assertEquals(1, link.hides)
-        // тачи ГУ -> AA-телефон
-        core.onCarlifeTouch(0, 40, 675)
-        core.onCarlifeTouch(1, 40, 675)
-        // телефон после двух тачей сам завершает сессию (requestStop -> ByeBye)
-        phone.join(20_000)
-        assertEquals(null, phone.error)
-        assertEquals(listOf(Triple(0, 40, 675), Triple(1, 40, 675)), phone.touches.toList())
-        assertTrue(phone.touchTs.all { it > 0 })
-        // AA закончилась: заглушка с текстом, USB (link) не закрывается
-        val t1 = System.currentTimeMillis()
-        while (link.texts.last() != AaBridgeCore.TEXT_AA_LOST && System.currentTimeMillis() - t1 < 10_000) Thread.sleep(20)
-        assertEquals(AaBridgeCore.TEXT_AA_LOST, link.texts.last())
-        // сервер пропал: connection refused, коннектор повторяет подключение
-        server.close()
-        val a0 = connector.attempts
-        val t2 = System.currentTimeMillis()
-        while (connector.attempts < a0 + 3 && System.currentTimeMillis() - t2 < 10_000) Thread.sleep(20)
-        assertTrue("повторов подключения нет: ${connector.attempts} (было $a0)", connector.attempts >= a0 + 3)
-        assertEquals("после отказов текст остаётся", AaBridgeCore.TEXT_AA_LOST, link.texts.last())
-        val stopped = CountDownLatch(1)
-        connector.stop { stopped.countDown() }
-        assertTrue("коннектор не остановился", stopped.await(10, TimeUnit.SECONDS))
-        assertFalse(logs.isEmpty())
-    }
 
-    @Test
-    fun refusedConnectionRetriesAndShowsStartServerText() {
-        val port = ServerSocket(0).use { it.localPort }        // порт свободен: connection refused
-        val link = FakeLink()
-        val logs = CopyOnWriteArrayList<String>()
-        val core = AaBridgeCore({ l, _ -> logs.add(l) }).also { it.attach(link) }
-        val creds = AapCerts.load(TestAssets.opener, "jvc")
-        // свой счётчик: общий AaState.serverFailures помнит «сервер работал» из соседних тестов
-        val connector = AaConnector(core, creds, { l, _ -> logs.add(l) }, options = { AapOptions(port = port) }, retryMs = 100, failures = ServerFailures())
-        connector.start()
-        val t0 = System.currentTimeMillis()
-        while (connector.attempts < 4 && System.currentTimeMillis() - t0 < 10_000) Thread.sleep(20)
-        assertTrue(connector.attempts >= 4)
-        // сервер в этом процессе ещё не работал: после первого отказа сразу просим включить
-        assertEquals(listOf(AaBridgeCore.TEXT_CONNECTING, AaBridgeCore.TEXT_START_SERVER), link.texts.toList())
-        assertEquals(AaBridgeCore.Source.PLACEHOLDER, core.activeSource)
-        assertEquals("в логе одна запись про недоступность", 1, logs.count { it.contains("BRIDGE сервер ГУ Android Auto недоступен") })
-        val stopped = CountDownLatch(1)
-        connector.stop { stopped.countDown() }
-        assertTrue(stopped.await(10, TimeUnit.SECONDS))
-    }
 
-    @Test
-    fun fullAudioSinksAreAnnouncedAndPcmReachesCarlifeChannels() {
-        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
-        val link = FakeLink()
-        val logs = CopyOnWriteArrayList<String>()
-        val core = AaBridgeCore({ l, _ -> logs.add(l) }).also { it.attach(link) }
-        core.onCarlifeStart()
-        val sessionRef = AtomicReference<AapSession>()
-        val created = CountDownLatch(1)
-        val creds = AapCerts.load(TestAssets.opener, "jvc")
-        val connector = AaConnector(
-            core, creds, { l, _ -> logs.add(l) },
-            options = { AapOptions(port = server.localPort, sdProvider = { AapSdOptions(fullAudio = core.audioViaUsb) }) },
-            retryMs = 200,
-            sessionFactory = { sink, o, lg, end ->
-                AapSession(creds, sink, o, lg, onEnd = end).also { if (sessionRef.compareAndSet(null, it)) created.countDown() }
-            },
-        )
-        connector.start()
-        val sock = server.accept()
-        assertTrue(created.await(5, TimeUnit.SECONDS))
-        val phone = FakePhone(sock, "jvc", false, "hu_bye", externalTouch = true, fullAudio = true)
-        phone.session = sessionRef.get()
-        phone.start()
-        val t0 = System.currentTimeMillis()
-        while (link.audio.size < 4 && System.currentTimeMillis() - t0 < 20_000) Thread.sleep(20)
-        // телефон ждёт два тача, потом сам завершает сессию
-        core.onCarlifeTouch(0, 1, 1)
-        core.onCarlifeTouch(1, 1, 1)
-        phone.join(20_000)
-        assertEquals("ошибка телефона (SDR с аудио / ack): ${phone.error}\n" + logs.joinToString("\n"), null, phone.error)
-        // порядок как у телефона: MEDIA init+data, SPEECH init+data, MEDIA stop (-> CarLife PAUSE, TTS идёт: пауза ждёт); SYSTEM (ch5) не пересылается
-        val seq = link.audio.map { it.chan to it.type }
-        assertEquals(listOf(3 to 0x30001, 3 to 0x30006, 4 to 0x40001, 4 to 0x40003), seq.take(4))
-        val t1 = System.currentTimeMillis()
-        while (link.audio.size < 6 && System.currentTimeMillis() - t1 < 10_000) Thread.sleep(20)     // конец AA: stopAllAudio -> MEDIA_STOP + TTS_STOP
-        assertEquals(setOf(3 to 0x30002, 4 to 0x40002), link.audio.drop(4).take(2).map { it.chan to it.type }.toSet())
-        assertEquals(3840, link.audio[1].payload.size)
-        assertEquals(640, link.audio[3].payload.size)
-        assertEquals("0880f70210021810", link.audio[0].payload.joinToString("") { "%02x".format(it) })
-        val stopped = CountDownLatch(1)
-        server.close()
-        connector.stop { stopped.countDown() }
-        assertTrue(stopped.await(15, TimeUnit.SECONDS))
-    }
 }

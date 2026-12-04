@@ -5,9 +5,7 @@ import android.hardware.usb.UsbManager
 import android.os.SystemClock
 import com.autobridge.app.CarLifeState
 import com.autobridge.app.R
-import com.autobridge.app.aa.AaCreds
 import com.autobridge.app.aa.AaPrefs
-import com.autobridge.app.aa.AaServerCheck
 import com.autobridge.app.aa.AaState
 
 /** Сводка состояния для главного экрана и уведомления. Чистая логика без Android: считается из Inputs. */
@@ -267,7 +265,6 @@ object HeadswapStatus {
     /** Пользователь нажал «Открыть Android Auto» (идёт включать сервер ГУ): снимаем «Машина отключена». Запущен ли сервер, скажет проба при возврате на экран. */
     fun markServerRequested() {
         ended = false
-        AaServerCheck.forgetAuto()
     }
 
     fun inputs(ctx: Context): Inputs {
@@ -281,7 +278,6 @@ object HeadswapStatus {
             ended = false
             sawConnected = false
             connectedSince = 0
-            AaServerCheck.forgetAuto()      // после поездки сервер мог упасть: итог пробы до неё больше не верен
         }
         if (connectedNow || reconnectingNow) sawConnected = true
         if (connectedNow) {
@@ -305,28 +301,20 @@ object HeadswapStatus {
         prevRunning = running
 
         val aaPrefs = AaPrefs(ctx)
-        // AaConnector знает об установленных сессиях только в процессе; признак запоминаем, чтобы пережить перезапуск приложения
-        if (AaState.serverFailures.worked && !aaPrefs.serverWorked) aaPrefs.serverWorked = true
         val serverWorked = aaPrefs.serverWorked
         val left = if (graceDeadline > 0) ((graceDeadline - now + 999) / 1000).toInt() else -1
         return Inputs(
             bridgeRunning = running,
             aaStatus = st,
             protocolKnown = CarLifeState.protocol != "-",
-            serverRunning = AaServerCheck.autoRunning,
-            serverChecking = AaServerCheck.autoBusy,
             ended = ended,
             graceLeftS = left,
             graceTotalS = graceTotalS,
             usbAudio = aaPrefs.usbAudio,
-            // известный текст нет-сертификата подменяем ресурсом, остальные ошибки показываем как есть
-            setupError = AaState.setupError?.let { if (it == AaCreds.MISSING_TEXT) UiText.res(R.string.home_err_no_cert) else UiText.raw(it) },
+            setupError = AaState.setupError?.let { UiText.raw(it) },
             videoRes = (CarLifeState.videoMode ?: aaPrefs.videoGeometry.effective(aaPrefs.transcode)).outLabel,
             wireless = CarLifeState.wirelessSession,
-            refusedForMs = AaState.serverFailures.refusedForMs,
-            versionHangs = AaState.serverFailures.versionHangs,
             serverWorked = serverWorked,
-            refusedFresh = AaState.serverFailures.refusedFresh,
         )
     }
 

@@ -3,8 +3,6 @@ package com.autobridge.app.aa
 import android.content.Context
 import android.content.SharedPreferences
 import com.autobridge.app.AppLog
-import java.io.FileNotFoundException
-import java.io.InputStream
 import java.util.concurrent.atomic.AtomicLong
 
 /** Настройки AA-режима (отдельный файл prefs). */
@@ -283,9 +281,6 @@ object AaState {
     /** Ошибка настройки, из-за которой мост не стартует (например, нет сертификата head unit); null = всё в порядке. */
     @Volatile var setupError: String? = null
 
-    /** Отказы сервера ГУ при настоящих подключениях моста: источник состояния «Сервер ГУ не отвечает» на главном экране. */
-    val serverFailures = ServerFailures()
-
     fun reset() {
         frames.set(0)
         bytes = 0
@@ -297,55 +292,4 @@ object AaState {
 
     fun summary(): String =
         "AA: $status\nAA cert: $cert  selftest: $selftest\nAA кадров: ${frames.get()} (config $codecConfigs, ${bytes / 1024} КиБ)\nМОСТ: в CarLife отправлено $bridgeSent, отброшено $bridgeDropped, звук ${audioBytes / 1024} КиБ"
-}
-
-/** Ни один набор сертификата head unit не найден в assets. */
-class AaCertsMissingException(message: String) : Exception(message)
-
-/** Загрузка сертификатов из assets с откатом на второй набор и крупным логом отката. */
-object AaCreds {
-    const val MISSING_TEXT = "Нет сертификата head unit: положите cert.pem и key.pem в app/src/main/assets/aa/jvc/ (см. README)"
-
-    /** @throws AaCertsMissingException если файлов сертификата нет ни в одном наборе */
-    fun load(ctx: Context, preferred: String): AapCerts.Loaded {
-        val opener: (String) -> InputStream = { ctx.assets.open(it) }
-        val loaded = try {
-            AapCerts.loadWithFallback(opener, preferred)
-        } catch (e: FileNotFoundException) {
-            AppLog.i("AA !!!!!! $MISSING_TEXT", true)
-            throw AaCertsMissingException(MISSING_TEXT)
-        }
-        if (loaded.error != null) {
-            AppLog.i("AA !!!!!! ${loaded.error}", true)
-            AppLog.i("AA !!!!!! ОТКАТ НА СЕРТИФИКАТ '${loaded.creds.certSet}' (запрошен '$preferred') !!!!!!", true)
-        } else {
-            AppLog.i("AA сертификат '${loaded.creds.certSet}' загружен: ${loaded.creds.chain[0].subjectX500Principal}", true)
-        }
-        return loaded
-    }
-
-    /** notBefore/notAfter отдельно: у JVC формат UTCTime с зоной, парсится не везде. Только для лога. */
-    fun describeValidity(creds: AapCredentials): String = try {
-        val c = creds.chain[0]
-        "notBefore=${c.notBefore} notAfter=${c.notAfter}"
-    } catch (e: Throwable) {
-        "notBefore/notAfter не читаются: ${e.javaClass.simpleName}: ${e.message}"
-    }
-
-    /** Самопроверка без сети: in-memory TLS-handshake обоими наборами, результат в лог. */
-    fun selfTest(ctx: Context) {
-        val opener: (String) -> InputStream = { ctx.assets.open(it) }
-        val parts = ArrayList<String>()
-        for (set in AapCerts.SETS) {
-            try {
-                AppLog.i("AA selftest [$set]: ${describeValidity(AapCerts.load(opener, set))}", true)
-            } catch (e: Throwable) {
-                AppLog.i("AA selftest [$set]: сертификат/ключ не загрузились: ${e.javaClass.simpleName}: ${e.message}", true)
-            }
-            val r = AapTlsSelfTest.run(opener, set)
-            AppLog.i("AA selftest [$set]: TLS in-memory ${if (r.ok) "OK" else "FAIL"} ${r.detail}", true)
-            parts.add("$set=${if (r.ok) "OK" else "FAIL"}")
-        }
-        AaState.selftest = parts.joinToString(" ")
-    }
 }

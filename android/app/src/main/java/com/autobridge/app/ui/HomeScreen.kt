@@ -22,7 +22,6 @@ import com.autobridge.app.CarLifeState
 import com.autobridge.app.MainActivity
 import com.autobridge.app.R
 import com.autobridge.app.aa.AaPrefs
-import com.autobridge.app.aa.AaServerCheck
 import com.autobridge.app.aa.BridgeMode
 import com.autobridge.app.update.Updater
 
@@ -94,8 +93,6 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         lastDesk = null
         updKey = null
         syncMode()
-        // открыли экран: проверяем сервер ГУ короткой сессией (в режиме «Свой лаунчер» порт 5277 не нужен)
-        if (!desktopMode) AaServerCheck.wantAuto()
         tick()
     }
 
@@ -131,7 +128,6 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             tickDesktop()
             return
         }
-        AaServerCheck.autoTick(ctx)
         val st = HeadswapStatus.current(ctx)
         val wl = wirelessLine()
         if (st == lastState && wl == lastWireless) return

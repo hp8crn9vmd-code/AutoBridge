@@ -16,11 +16,7 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.BridgeService
 import com.autobridge.app.CarLifeState
 import com.autobridge.app.R
-import com.autobridge.app.aa.AaCreds
-import com.autobridge.app.aa.AaServerCheck
-import com.autobridge.app.aa.ManualServerCheck
 import com.autobridge.app.aa.PhoneMicCapture
-import com.autobridge.app.aa.ProbeResult
 import com.autobridge.app.aa.TranscodeSelfCheck
 
 /**
@@ -71,12 +67,6 @@ object Actions {
         ctx.startForegroundService(Intent(ctx, BridgeService::class.java).setAction(BridgeService.ACTION_STOP))
     }
 
-    /** Самопроверка сертификатов AA и TLS без сети: результат в лог и AaState.selftest. */
-    fun aaSelftest(ctx: Context) {
-        val app = ctx.applicationContext
-        Thread({ AaCreds.selfTest(app) }, "aa-selftest").start()
-    }
-
     fun transcodeTest(ctx: Context, opts: String) = TranscodeSelfCheck.run(ctx, opts)
 
     /** Настройки Android Auto (сервер ГУ): HyperOS прячет их из системных настроек. */
@@ -100,38 +90,6 @@ object Actions {
     fun startServerFromUi(ctx: Context) {
         HeadswapStatus.markServerRequested()
         openAaSettings(ctx)
-    }
-
-    /**
-     * Ручная проба сервера ГУ («Для разработчиков»): одна попытка полным рукопожатием, итог тостом и строками SRVCHECK в лог.
-     * Только без моста и USB: проба сбивает Android Auto. На состояние главного экрана не влияет.
-     */
-    fun checkServer(ctx: Context) {
-        val app = ctx.applicationContext
-        val main = Handler(Looper.getMainLooper())
-        fun toast(text: String) = main.post { Toast.makeText(app, text, Toast.LENGTH_LONG).show() }
-        val str = AppLocale.wrap(app)
-        val refusal = AaServerCheck.start(app) { result, detail ->
-            toast(
-                when (result) {
-                    ProbeResult.ALIVE -> str.getString(R.string.dev_check_server_alive)
-                    ProbeResult.REFUSED -> str.getString(R.string.dev_check_server_refused)
-                    ProbeResult.HUNG -> str.getString(R.string.dev_check_server_hung)
-                    ProbeResult.ERROR -> str.getString(R.string.dev_check_server_error, detail ?: "?")
-                },
-            )
-        }
-        if (refusal != null) {
-            toast(
-                str.getString(
-                    when (refusal) {
-                        ManualServerCheck.Refusal.BRIDGE -> R.string.dev_check_server_bridge
-                        ManualServerCheck.Refusal.USB -> R.string.dev_check_server_usb
-                        ManualServerCheck.Refusal.RUNNING -> R.string.dev_check_server_running
-                    },
-                ),
-            )
-        }
     }
 
     /** Проверка микрофона телефона без машины: 2 с AudioRecord, в лог сколько байт (ждём около 64000) и пик. */

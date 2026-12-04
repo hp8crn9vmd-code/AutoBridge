@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.autobridge.app.AppLog
-import com.autobridge.app.aa.AaShadowNav
 import com.autobridge.app.aa.TouchPoint
 import com.autobridge.app.carapp.CarAppCatalog
 import com.autobridge.app.carapp.CarAppHost
@@ -194,7 +193,7 @@ internal object EmbedHost {
         worker.post { slot.attempts = 0; slot.createdAt = SystemClock.uptimeMillis(); reconcile(slot) }
     }
 
-    /** ПРОБНИК: включили/выключили проекцию AA в окне навигатора ([AaShadowNav.projection]). */
+    /** Пересобрать окно навигатора (после смены навигатора или настроек хоста). */
     fun reproject() {
         worker.post { reconcile(nav) }
     }
@@ -256,7 +255,7 @@ internal object EmbedHost {
 
     private fun unproject() {
         if (projSurface == null) return
-        if (projCar) CarAppHost.setSurface(null, 0, 0) else AaShadowNav.setSurface(null)
+        if (projCar) CarAppHost.setSurface(null, 0, 0)
         projSurface = null
         projCar = false
     }
@@ -322,16 +321,6 @@ internal object EmbedHost {
                 }
                 CarAppHost.touch(action, if (action == 5 || action == 6) ev.actionIndex else 0, xs, ys)
             }
-            return
-        }
-        if (slot === nav && AaShadowNav.projection) {
-            // кадр AA растянут на окно: координаты обратно в кадр
-            val pts = List(count) {
-                TouchPoint(ev.getPointerId(it),
-                    (ev.getX(it) * AaShadowNav.PROJ_W / viewW).toInt().coerceIn(0, AaShadowNav.PROJ_W - 1),
-                    (ev.getY(it) * AaShadowNav.PROJ_H / viewH).toInt().coerceIn(0, AaShadowNav.PROJ_H - 1))
-            }
-            AaShadowNav.touch(action, if (action == 5 || action == 6) ev.actionIndex else 0, pts)
             return
         }
         val gw = slot.geomW
@@ -588,15 +577,6 @@ internal object EmbedHost {
             slot.carHost = false
             if (projCar) { unproject(); dropSurface(slot) }
             if (CarAppHost.pkg != null) CarAppHost.stop() // навигатор сменили на оконный или хосту отказали
-            if (AaShadowNav.projection) {
-                // ПРОБНИК: вместо навигатора телефона - экран теневой AA (там тот же навигатор в машинном виде)
-                if (slot.handle > 0) { releaseLease(slot); AppLog.i("EMBED nav: окно отдано проекции AA", false) }
-                val surface = slot.surface ?: Surface(texture).also { slot.surface = it }
-                texture.setDefaultBufferSize(AaShadowNav.PROJ_W, AaShadowNav.PROJ_H)
-                if (projSurface !== surface) { projSurface = surface; AaShadowNav.setSurface(surface) }
-                slot.status = EmbedStatus.READY
-                return
-            }
             if (projSurface != null) { unproject(); dropSurface(slot) } // назад к окну реестра на свежей поверхности
         }
         if (slot.wantW < 128 || slot.wantH < 128) return

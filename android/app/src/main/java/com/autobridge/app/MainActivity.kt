@@ -17,9 +17,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.Toast
-import com.autobridge.app.aa.AaCreds
 import com.autobridge.app.aa.AaPrefs
-import com.autobridge.app.aa.AaProbe
 import com.autobridge.app.aa.BridgeMode
 import com.autobridge.app.dex.DexPrefs
 import com.autobridge.app.dex.PhoneActivation
@@ -125,9 +123,6 @@ class MainActivity : Activity() {
             }
         }
         handleIntent(intent, "старт activity")
-        if (savedInstanceState == null && !hadCmd) {
-            Thread({ AaCreds.selfTest(this) }, "aa-selftest").start()
-        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -301,8 +296,6 @@ class MainActivity : Activity() {
             }
             AppLog.i("команда из intent: $cmd")
             when (cmd) {
-                "aa_selftest" -> Actions.aaSelftest(this)
-                "aa_probe" -> AaProbe.run(this)                // проба AA-сессии к 127.0.0.1:5277 без CarLife (targetSdk 37)
                 // проба локальной сети для беспровода: маяк UDP 7999, ответчик 8999 (--ei seconds N --es to <ip>)
                 "net_probe" -> NetProbe.run(this, intent.getIntExtra("seconds", 20), intent.getStringExtra("to"))
                 "net_perm" -> requestLocalNetwork()
@@ -342,18 +335,6 @@ class MainActivity : Activity() {
                 "a11y_notice" -> UpgradeNotice.show(this)      // окно «Отказ от спецвозможностей» принудительно, флаг не трогает
                 "v30_notice" -> Upgrade30Notice.show(this)     // окно «Прямой проброс видео» (3.0) принудительно, флаг не трогает
                 "v40_notice" -> Upgrade40Notice.show(this)     // окно «Свой лаунчер на магнитоле» (4.0) принудительно, флаг не трогает
-                "shadow_nav" -> com.autobridge.app.aa.AaShadowNav.start(this)   // ПРОБНИК: AA-сессия без видео ради навигации
-                "shadow_nav_video" -> com.autobridge.app.aa.AaShadowNav.start(this, withVideo = true)
-                "shadow_nav_off" -> com.autobridge.app.aa.AaShadowNav.stop()
-                "shadow_proj" -> {                             // ПРОБНИК: экран AA в окне навигатора
-                    com.autobridge.app.aa.AaShadowNav.projection = true
-                    com.autobridge.app.aa.AaShadowNav.start(this, withVideo = true)
-                    com.autobridge.app.launcher.EmbedHost.reproject()
-                }
-                "shadow_proj_off" -> {
-                    com.autobridge.app.aa.AaShadowNav.projection = false
-                    com.autobridge.app.launcher.EmbedHost.reproject()
-                }
                 "car_host", "car_host_off" -> {                // свой хост Car App для навигатора: вкл (по умолчанию) / окном
                     com.autobridge.app.carapp.CarAppHost.enabled = cmd == "car_host"
                     com.autobridge.app.launcher.EmbedHost.reproject()
@@ -366,13 +347,11 @@ class MainActivity : Activity() {
                 "car_night" -> com.autobridge.app.carapp.CarAppHost.setNight(   // --es v yes|no|app
                     when (intent.getStringExtra("v")) { "yes" -> true; "no" -> false; else -> null })
                 "car_dump" -> com.autobridge.app.carapp.CarAppHost.dumpTemplates = intent.getBooleanExtra("on", true)
-                "shadow_dump" -> com.autobridge.app.aa.AaShadowNav.dump()
-                "shadow_tap" -> com.autobridge.app.aa.AaShadowNav.tap(intent.getIntExtra("x", 0), intent.getIntExtra("y", 0))
                 "theme" -> {                                   // --es mode system|light|medium|dark
                     AppTheme.set(this, intent.getStringExtra("mode") ?: AppTheme.SYSTEM)
                     recreate()
                 }
-                else -> AppLog.i("неизвестная команда '$cmd' (есть aa_selftest, aa_probe, net_probe, net_perm, mic_test, transcode_test, open_aa, car_auto, car_auto_off, a11y_notice, v30_notice, v40_notice)")
+                else -> AppLog.i("неизвестная команда '$cmd' (есть net_probe, net_perm, mic_test, transcode_test, open_aa, car_auto, car_auto_off, a11y_notice, v30_notice, v40_notice)")
             }
             if (intent.hasExtra("scroll_y")) current()?.scrollTo(intent.getIntExtra("scroll_y", 0))     // отладка: снимки нижней части экрана
             return

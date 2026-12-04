@@ -6,7 +6,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.autobridge.app.aa.AapFraming as F
 import com.autobridge.app.aa.AapMessages as M
 
 /** Эталоны (golden.txt) сгенерированы pc-headunit (aap/messages.py, aap/framing.py) на Python protobuf. */
@@ -27,119 +26,10 @@ object Golden {
     operator fun get(name: String): ByteArray = map[name] ?: error("нет эталона $name")
 }
 
-class AapFramingTest {
-    @Test
-    fun parserBulkAndExtendedHeaderAnySlicing() {
-        val bulk = F.buildFrame(2, 0x0B, "abc".toByteArray())
-        val first = F.buildFrame(2, 0x09, ByteArray(5) { 'X'.code.toByte() }, total = 12)
-        val last = F.buildFrame(2, 0x0A, ByteArray(7) { 'Y'.code.toByte() })
-        assertArrayEquals(byteArrayOf(2, 0x09, 0, 5, 0, 0, 0, 12), first.copyOfRange(0, 8))     // 4-байтный total
-        val stream = bulk + first + last
-        for (step in listOf(1, 2, 3, 7, stream.size)) {
-            val p = F.Parser()
-            val frames = ArrayList<F.Frame>()
-            var i = 0
-            while (i < stream.size) {
-                val n = minOf(step, stream.size - i)
-                frames += p.feed(stream, i, n)
-                i += n
-            }
-            assertEquals("step $step", 3, frames.size)
-            assertEquals(listOf(2 to 0x0B, 2 to 0x09, 2 to 0x0A), frames.map { it.chan to it.flags })
-            assertEquals("abc", String(frames[0].body))
-            assertEquals(null, frames[0].total)
-            assertEquals(12, frames[1].total)
-            assertEquals("XXXXX", String(frames[1].body))
-            assertEquals(null, frames[2].total)
-            assertEquals("YYYYYYY", String(frames[2].body))
-            assertEquals(0, p.pending)
-        }
-    }
-
-    @Test
-    fun buildFrameFirstNeedsTotal() {
-        try {
-            F.buildFrame(2, 0x09, byteArrayOf(1))
-            error("должно упасть")
-        } catch (_: NullPointerException) {
-        } catch (_: IllegalArgumentException) {
-        }
-        // FIRST|LAST (0x0b) - total не пишется
-        assertEquals(4 + 1, F.buildFrame(2, 0x0B, byteArrayOf(1)).size)
-    }
-
-    @Test
-    fun flagsControlOnNonControlChannel() {
-        assertEquals(0x0B, F.messageFlags(0, M.SERVICE_DISCOVERY_RESPONSE))
-        assertEquals(0x0F, F.messageFlags(2, M.CHANNEL_OPEN_RESPONSE))        // control-тип 8 на ch2
-        assertEquals(0x0B, F.messageFlags(2, M.MEDIA_CONFIG))                 // 0x8003 - не control-тип
-        assertEquals(0x0B, F.messageFlags(1, M.SENSOR_EVENT))
-    }
-
-    @Test
-    fun splitMessageFragmentFlagsAndReassembly() {
-        val plaintext = F.typed(M.MEDIA_DATA, ByteArray(256 * 200) { (it % 256).toByte() })          // 51202 Б
-        val parts = F.splitMessage(plaintext, M.CH_VIDEO, M.MEDIA_DATA, 0x4000)
-        assertEquals(listOf(0x09, 0x08, 0x08, 0x0A), parts.map { it.flags })
-        assertEquals(plaintext.size, parts[0].total)
-        assertTrue(parts.drop(1).all { it.total == null })
-        val joined = parts.fold(ByteArray(0)) { a, p -> a + p.chunk }
-        assertArrayEquals(plaintext, joined)
-        val warnings = ArrayList<String>()
-        val r = F.Reassembler { warnings.add(it) }
-        var out: ByteArray? = null
-        for (p in parts) out = r.push(M.CH_VIDEO, p.flags, p.chunk, p.total)
-        assertArrayEquals(plaintext, out)
-        assertTrue(warnings.isEmpty() && r.openRuns().isEmpty())
-        val one = F.splitMessage(byteArrayOf(0, 0, 'h'.code.toByte(), 'i'.code.toByte()), 2, 0)
-        assertEquals(1, one.size)
-        assertEquals(0x0B, one[0].flags)
-        assertNull(one[0].total)
-    }
-
-    @Test
-    fun splitMessageExactMultipleOfFragment() {
-        val plaintext = ByteArray(0x8000) { 1 }
-        val parts = F.splitMessage(plaintext, 2, 0)
-        assertEquals(listOf(0x09, 0x0A), parts.map { it.flags })
-    }
-
-    @Test
-    fun reassemblerInterleavedChannelsAndAnomalies() {
-        val w = ArrayList<String>()
-        val r = F.Reassembler { w.add(it) }
-        fun b(s: String) = s.toByteArray()
-        assertNull(r.push(2, 0x09, b("aa"), 6))
-        assertArrayEquals(b("bulk"), r.push(5, 0x0B, b("bulk")))           // другой канал не мешает
-        assertNull(r.push(2, 0x08, b("bb")))
-        assertArrayEquals(b("aabbcc"), r.push(2, 0x0A, b("cc")))
-        assertTrue(w.isEmpty())
-        assertNull(r.push(2, 0x0A, b("zz")))
-        assertTrue(w.last().contains("без FIRST"))
-        assertNull(r.push(2, 0x09, b("aa"), 4))
-        assertNull(r.push(2, 0x09, b("dd"), 4))
-        assertTrue(w.last().contains("старая сброшена"))
-        assertArrayEquals(b("ddee"), r.push(2, 0x0A, b("ee"), null))
-        assertNull(r.push(2, 0x09, b("a"), 99))
-        assertArrayEquals(b("ab"), r.push(2, 0x0A, b("b")))
-        assertTrue(w.last().contains("99"))
-    }
-}
-
 class AapMessagesTest {
     private fun eq(name: String, actual: ByteArray) = assertArrayEquals("эталон $name", Golden[name], actual)
 
-    @Test
-    fun versionRequestFrame() {
-        eq("version_request", F.buildFrame(0, F.FLAGS_PLAIN_BULK, M.versionRequestBody()))
-        assertArrayEquals(Golden.hex("00 03 00 06 00 01 00 01 00 02"), F.buildFrame(0, F.FLAGS_PLAIN_BULK, M.versionRequestBody()))
-    }
 
-    @Test
-    fun authCompleteFrame() {
-        eq("auth_complete", F.buildPlain(0, M.AUTH_COMPLETE, M.AUTH_COMPLETE_DATA))
-        assertArrayEquals(Golden.hex("00 03 00 04 00 04 08 00"), F.buildPlain(0, M.AUTH_COMPLETE, M.AUTH_COMPLETE_DATA))
-    }
 
     @Test
     fun serviceDiscoveryResponseDefault() {
