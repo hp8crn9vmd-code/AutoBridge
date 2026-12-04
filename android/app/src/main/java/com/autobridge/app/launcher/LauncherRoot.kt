@@ -118,17 +118,9 @@ fun LauncherRoot(connected: Boolean) {
                     LaunchedEffect(area) {
                         if (area != Area.Home && area != Area.Navigator && area !is Area.App) model.home()
                     }
-                    // полноэкранный YouTube забирает и место панели: выход - кнопкой самого YouTube
-                    val fullscreen = area is Area.App && EmbedHost.app.fullscreen
-                    // главный - стекло на весь экран (ADR 0094); в приложении - панель и окно, как раньше
-                    if (area == Area.Home) Box(Modifier.fillMaxSize().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
-                        GlassHome()
-                    } else Row(Modifier.fillMaxSize()) {
-                        WithSidebar(!fullscreen) {
-                            Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
-                                if (area is Area.App || area == Area.Navigator) EmbedAreaBackdrop() else IdleClock()
-                            }
-                        }
+                    // главный - стекло на весь экран (ADR 0094); приложение - тоже на весь экран, док снизу по центру (ADR 0098)
+                    Box(Modifier.fillMaxSize().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
+                        if (area == Area.Home) GlassHome() else EmbedAreaBackdrop()
                     }
                     // слои с пиксельными rect-ами (boundsInRoot + absoluteOffset) - физические, внутри Ltr
                     Ltr {
@@ -136,6 +128,7 @@ fun LauncherRoot(connected: Boolean) {
                             EmbedLayers()
                             NavHostOverlay() // шаблоны навигатора на своём хосте Car App - над его картой
                             VoiceTypePill() // голосовой ввод (ADR 0096)
+                            AppDock() // полоска и док как в iPhone (ADR 0098)
                             AliceVoicePill() // Gemini/помощник: слушаю / думаю / говорю - снизу по центру
                             LocaleDir { CallCard() }
                         }

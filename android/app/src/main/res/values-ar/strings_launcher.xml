@@ -242,4 +242,6 @@
     <string name="l_voice_type">الإدخال الصوتي</string>
     <string name="l_voice_listening">تحدّث…</string>
     <string name="l_voice_failed">لم أسمع، حاول مرة أخرى</string>
+    <string name="l_dock_home">الرئيسية</string>
+    <string name="l_dock_show">إظهار التطبيقات</string>
 </resources>

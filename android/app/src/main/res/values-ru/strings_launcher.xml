@@ -240,4 +240,6 @@
     <string name="l_voice_type">Голосовой ввод</string>
     <string name="l_voice_listening">Говорите…</string>
     <string name="l_voice_failed">Не расслышал, попробуйте ещё раз</string>
+    <string name="l_dock_home">Главная</string>
+    <string name="l_dock_show">Показать приложения</string>
 </resources>
