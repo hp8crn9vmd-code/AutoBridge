@@ -233,4 +233,8 @@
     <string name="l_call_ongoing">Идёт звонок</string>
     <string name="l_idle_hint">Выберите приложение на панели</string>
     <string name="l_sidebar_empty">Выберите приложения в настройках AutoBridge на телефоне</string>
+    <string name="l_home_phone">Телефон</string>
+    <string name="l_home_maps">Карты</string>
+    <string name="l_gemini_live_sub">Нажмите и говорите</string>
+    <string name="l_gemini_live_on">Слушаю…</string>
 </resources>

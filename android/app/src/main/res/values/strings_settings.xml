@@ -402,7 +402,7 @@
     <string name="ca_side_title">Sidebar position</string>
     <string name="ca_side_left">Left</string>
     <string name="ca_side_right">Right</string>
-    <string name="ca_side_note">Seven apps in a slim sidebar on the car screen: your six and Gemini, which is always last and cannot be chosen.</string>
+    <string name="ca_side_note">Four apps on the car home screen next to Phone, Maps and Gemini Live; the same four in the sidebar while an app is open.</string>
     <string name="ca_title">Car apps</string>
     <string name="ca_intro">Choose up to %1$d apps for the car screen. Gemini is always there and does not count.</string>
     <string name="ca_on_screen">On the car screen (%1$d/%2$d)</string>

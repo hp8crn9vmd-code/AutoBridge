@@ -232,4 +232,8 @@
     <string name="l_call_ongoing">Call in progress</string>
     <string name="l_idle_hint">Pick an app on the side bar</string>
     <string name="l_sidebar_empty">Choose apps in the AutoBridge settings on the phone</string>
+    <string name="l_home_phone">Phone</string>
+    <string name="l_home_maps">Maps</string>
+    <string name="l_gemini_live_sub">Tap and talk</string>
+    <string name="l_gemini_live_on">Listening…</string>
 </resources>

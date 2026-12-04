@@ -60,6 +60,14 @@ object LauncherActions {
     /** «Развернуть» плашку-приложение: то же окно на весь экран (ключ тот же - только смена размера, без перезапуска). */
     fun openTileApp() { model.tileAppKey?.let { AppRef.parse(it) }?.let { openApp(it) } }
 
+    /** Плитка «Телефон» главного экрана: звонилка по умолчанию на всю область, как любое приложение. */
+    fun openPhone() {
+        val pick = GlassHomeLogic.pickDialer(GlassHomeLogic.dialerPackage(model.context)) { p -> model.catalog.any { it.packageName == p } }
+        val entry = pick?.let { p -> model.catalog.firstOrNull { it.packageName == p } }
+        if (entry == null) { AppLog.i("LAUNCHER «Телефон»: звонилка не найдена в каталоге", false); return }
+        openApp(AppRef(entry.packageName, entry.className))
+    }
+
     /** Карточка «Телефон» без доступа: окно AutoBridge на экране телефона с запросом разрешений карточки. */
     fun openPhoneRequest() {
         if (!model.launchDebounce.allow(model.now())) return

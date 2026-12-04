@@ -120,7 +120,10 @@ fun LauncherRoot(connected: Boolean) {
                     }
                     // полноэкранный YouTube забирает и место панели: выход - кнопкой самого YouTube
                     val fullscreen = area is Area.App && EmbedHost.app.fullscreen
-                    Row(Modifier.fillMaxSize()) {
+                    // главный - стекло на весь экран (ADR 0094); в приложении - панель и окно, как раньше
+                    if (area == Area.Home) Box(Modifier.fillMaxSize().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
+                        GlassHome()
+                    } else Row(Modifier.fillMaxSize()) {
                         WithSidebar(!fullscreen) {
                             Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
                                 if (area is Area.App || area == Area.Navigator) EmbedAreaBackdrop() else IdleClock()
