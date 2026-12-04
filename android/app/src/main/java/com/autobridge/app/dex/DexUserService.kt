@@ -628,7 +628,8 @@ class DexUserService private constructor(private val context: Context,
         /** Клавиши шайбы ГУ во встроенное окно: стрелки, центр, Enter, Tab, листание. HOME/BACK/питание сюда не входят. */
         private val CHILD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_TAB,
-            KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN)
+            KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
+            KeyEvent.KEYCODE_PASTE) // PASTE - голосовой ввод вместо клавиатуры (ADR 0096)
         private fun unwrap(error: Throwable): Throwable = if (error is InvocationTargetException && error.cause != null) unwrap(error.cause!!) else error
     }
 }

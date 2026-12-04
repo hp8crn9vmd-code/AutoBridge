@@ -236,4 +236,7 @@
     <string name="l_home_maps">Maps</string>
     <string name="l_gemini_live_sub">Tap and talk</string>
     <string name="l_gemini_live_on">Listening…</string>
+    <string name="l_voice_type">Voice input</string>
+    <string name="l_voice_listening">Speak…</string>
+    <string name="l_voice_failed">Could not hear, try again</string>
 </resources>

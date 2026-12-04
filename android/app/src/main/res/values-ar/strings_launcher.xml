@@ -239,4 +239,7 @@
     <string name="l_home_maps">الخرائط</string>
     <string name="l_gemini_live_sub">اضغط وتحدّث</string>
     <string name="l_gemini_live_on">أستمع…</string>
+    <string name="l_voice_type">الإدخال الصوتي</string>
+    <string name="l_voice_listening">تحدّث…</string>
+    <string name="l_voice_failed">لم أسمع، حاول مرة أخرى</string>
 </resources>

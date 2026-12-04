@@ -135,6 +135,7 @@ fun LauncherRoot(connected: Boolean) {
                         Box(Modifier.fillMaxSize()) {
                             EmbedLayers()
                             NavHostOverlay() // шаблоны навигатора на своём хосте Car App - над его картой
+                            VoiceTypePill() // голосовой ввод (ADR 0096)
                             AliceVoicePill() // Gemini/помощник: слушаю / думаю / говорю - снизу по центру
                             LocaleDir { CallCard() }
                         }

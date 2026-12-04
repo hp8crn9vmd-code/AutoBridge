@@ -84,7 +84,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
             check(runCatching { registry.requireDisplay(entry.id, entry.token) }.getOrNull() === entry) { "Экран уже закрыт" }
             requireTrustedDisplay(entry.id)
             check(DisplayIme.available(context)) { "нет ${DisplayIme.PERMISSION}" }
-            DisplayIme.enable(entry.id)
+            DisplayIme.enable(entry.id, DisplayIme.policyFor(entry.parent != null))
             true
         } catch (e: Exception) {
             AppLog.i("DESKTOP IME: дисплей ${entry.id} — LOCAL не применён (${e.javaClass.simpleName}: ${e.message}), повтор", false)
@@ -93,7 +93,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
             AppLog.i("DESKTOP IME: дисплей ${entry.id} — скрытый API недоступен: ${e.message}", false)
             false
         }
-        if (ok) AppLog.i("DESKTOP IME: дисплей ${entry.id} — LOCAL подтверждён", false)
+        if (ok) AppLog.i("DESKTOP IME: дисплей ${entry.id} — ${if (DisplayIme.policyFor(entry.parent != null) == DisplayIme.HIDE) "без клавиатуры (голосовой ввод)" else "LOCAL"} подтверждён", false)
         return ok
     }
 

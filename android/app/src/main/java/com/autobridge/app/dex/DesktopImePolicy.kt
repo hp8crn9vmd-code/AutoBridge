@@ -15,7 +15,9 @@ import android.os.IBinder
 @SuppressLint("PrivateApi", "BlockedPrivateApi")
 internal object DisplayIme {
     const val PERMISSION = "android.permission.INTERNAL_SYSTEM_WINDOW"
-    private const val LOCAL = 0 // WindowManager.DISPLAY_IME_POLICY_LOCAL
+    const val LOCAL = 0 // WindowManager.DISPLAY_IME_POLICY_LOCAL
+    /** WindowManager.DISPLAY_IME_POLICY_HIDE (API 31): клавиатуры нет совсем - окна приложений, ввод голосом (ADR 0096). */
+    const val HIDE = 2
     private val wmType by lazy { Class.forName("android.view.IWindowManager") }
     private val windowManager by lazy {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "window")
@@ -34,13 +36,16 @@ internal object DisplayIme {
         context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED && api
 
     /** Android может молча не применить политику, поэтому после set читаем её обратно. */
-    fun enable(id: Int) {
+    fun enable(id: Int, policy: Int = LOCAL) {
         require(id > 0) { "Клавиатуру основного экрана не трогаем" }
-        if (getPolicy.invoke(windowManager, id) != LOCAL) {
-            setPolicy.invoke(windowManager, id, LOCAL)
-            check(getPolicy.invoke(windowManager, id) == LOCAL) { "Android не применил клавиатуру к дисплею $id" }
+        if (getPolicy.invoke(windowManager, id) != policy) {
+            setPolicy.invoke(windowManager, id, policy)
+            check(getPolicy.invoke(windowManager, id) == policy) { "Android не применил политику клавиатуры $policy к дисплею $id" }
         }
     }
+
+    /** Окна приложений (дочерние дисплеи) - без клавиатуры, с Android 12; стол и старые Android - клавиатура на ГУ. */
+    fun policyFor(child: Boolean, sdk: Int = android.os.Build.VERSION.SDK_INT): Int = if (child && sdk >= 31) HIDE else LOCAL
 }
 
 /**

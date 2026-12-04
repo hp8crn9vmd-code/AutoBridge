@@ -26,6 +26,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -90,10 +92,9 @@ private fun Sidebar(rightEdge: Boolean) {
                 for (ref in apps) SidebarApp(ref, icon, isOpen(ref, model.area, model.navigatorPkg))
                 if (apps.isEmpty()) SvgIcon(Ico.PLUS, icon / 2, Color.White.copy(alpha = 0.35f), stroke = 1.5f)
             }
-            if (gemini) {
-                SideDivider(icon)
-                GeminiButton(icon, time)
-            }
+            SideDivider(icon)
+            MicButton(icon, time)
+            if (gemini) GeminiButton(icon, time)
         }
     }
 }
@@ -132,6 +133,50 @@ private fun GeminiButton(iconPx: Int, time: GlassTime) {
     val m = LocalMetrics.current
     Pressable(Modifier.clip(CircleShape), description = "Gemini", focusShape = CircleShape, onTap = { LauncherActions.openGemini() }) { pressed ->
         Canvas(Modifier.size(m.dp(iconPx)).graphicsLayer { val k = if (pressed) 0.9f else 1f; scaleX = k; scaleY = k }) { geminiOrb(time) }
+    }
+}
+
+/** Микрофон: голосовой ввод в поле открытого приложения вместо клавиатуры (ADR 0096). Пока слушает - светится и дышит. */
+@Composable
+private fun MicButton(iconPx: Int, time: GlassTime) {
+    val m = LocalMetrics.current
+    val listening = VoiceType.phase == VoiceType.Phase.LISTENING
+    Pressable(Modifier.clip(CircleShape), description = stringResource(R.string.l_voice_type), focusShape = CircleShape,
+        onTap = { VoiceType.toggle() }) { pressed ->
+        Box(Modifier.size(m.dp(iconPx)).drawBehind {
+            if (listening) {
+                val p = 0.5f + 0.5f * kotlin.math.sin(time.t.value * 2 * kotlin.math.PI.toFloat() * 24)
+                drawCircle(Color(0xFF7AA7FF).copy(alpha = 0.35f + 0.25f * p), radius = size.minDimension / 2)
+                drawCircle(Color(0xFFCFE0FF).copy(alpha = 0.5f * (1 - p)), radius = size.minDimension / 2 * (0.9f + 0.1f * p),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(maxOf(1f, size.minDimension / 30)))
+            } else drawCircle(Color.White.copy(alpha = if (pressed) 0.22f else 0.10f), radius = size.minDimension / 2)
+        }, contentAlignment = Alignment.Center) {
+            SvgIcon(Ico.MIC, iconPx / 2, Color(0xFFEEF3FB), stroke = 1.8f)
+        }
+    }
+}
+
+/** Плашка голосового ввода снизу по центру окна: что услышано и что вставлено. */
+@Composable
+internal fun VoiceTypePill() {
+    val phase = VoiceType.phase
+    if (phase == VoiceType.Phase.IDLE) return
+    val r = LauncherModel.areaRect ?: return
+    val m = LocalMetrics.current
+    val s = m.spec
+    val label = when (phase) {
+        VoiceType.Phase.LISTENING -> VoiceType.text.ifEmpty { stringResource(R.string.l_voice_listening) }
+        VoiceType.Phase.DONE -> VoiceType.text
+        else -> stringResource(R.string.l_voice_failed)
+    }
+    val w = (r.width * 0.6f).toInt()
+    val h = s.t
+    Box(Modifier.absoluteOffset { androidx.compose.ui.unit.IntOffset((r.left + (r.width - w) / 2).toInt(), (r.bottom - h - s.g).toInt()) }
+        .width(m.dp(w)).height(m.dp(h)).clip(RoundedCornerShape(50)).background(Color(0xD90D1426))
+        .border(m.dp(1), Color.White.copy(alpha = 0.16f), RoundedCornerShape(50)).padding(horizontal = m.dp(s.g)),
+        contentAlignment = Alignment.Center) {
+        Txt(label, s.f2, color = if (phase == VoiceType.Phase.ERROR) Color(0xFFFFB4A8) else Color(0xFFEEF3FB), align = TextAlign.Center,
+            minSizePx = s.f3)
     }
 }
 
