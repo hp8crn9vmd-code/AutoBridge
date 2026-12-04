@@ -26,12 +26,18 @@ object DesktopGeometryPolicy {
      * null - запрос не портретный или после вписывания вне пределов. Honda e:NS1: вертикальный экран, 1280×720 занимал
      * только его часть.
      */
-    fun fitPortrait(width: Int, height: Int): Pair<Int, Int>? {
+    fun fitPortrait(width: Int, height: Int, encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): Pair<Int, Int>? {
         if (width <= 0 || height <= width) return null
-        val scale = minOf(1.0, PORTRAIT_MAX_WIDTH.toDouble() / width, PORTRAIT_MAX_HEIGHT.toDouble() / height)
-        val w = (width * scale).roundToInt() and 1.inv()
-        val h = (height * scale).roundToInt() and 1.inv()
-        return if (acceptsPortrait(w, h)) w to h else null
+        var scale = minOf(1.0, PORTRAIT_MAX_WIDTH.toDouble() / width, PORTRAIT_MAX_HEIGHT.toDouble() / height)
+        // энкодер телефона может не кодировать высокий кадр (часто высота ≤ 1088): уменьшаем с той же пропорцией,
+        // пока не возьмёт; не взял и на минимальной ширине - null, стол идёт горизонтальным, как раньше
+        while (true) {
+            val w = (width * scale).roundToInt() and 1.inv()
+            val h = (height * scale).roundToInt() and 1.inv()
+            if (!acceptsPortrait(w, h)) return null
+            if (encoderSupports(w, h)) return w to h
+            scale *= 0.95
+        }
     }
 
     fun acceptsPortrait(width: Int, height: Int): Boolean =
@@ -113,11 +119,15 @@ class DesktopVideoSelection(val resolution: DesktopResolution, val densityOverri
     private var selected: NativeDesktopGeometry? = null
     fun initialGeometry() = if (resolution == DesktopResolution.CUSTOM) NativeDesktopGeometry(customWidth, customHeight, bitrate)
         else NativeDesktopGeometry(resolution.width, resolution.height, bitrate)
-    @Synchronized fun resolve(width: Int = 0, height: Int = 0): NativeDesktopGeometry = selected ?: run {
-        val portrait = if (followPortraitHu) DesktopGeometryPolicy.fitPortrait(width, height) else null
+    @Synchronized fun resolve(width: Int = 0, height: Int = 0,
+        encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): NativeDesktopGeometry = selected ?: run {
+        // портрет (свой или по ГУ) - только в размере, который кодирует энкодер телефона (иначе «Не удалось создать Surface»)
+        // «Авто» берёт портрет ГУ только как есть (в пределах), но и его уменьшает под энкодер
+        val portrait = if (followPortraitHu || (resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.acceptsPortrait(width, height)))
+            DesktopGeometryPolicy.fitPortrait(width, height, encoderSupports) else null
         val result = when {
             portrait != null -> NativeDesktopGeometry(portrait.first, portrait.second, bitrate)
-            resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.acceptsNative(width, height) ->
+            resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.accepts(width, height) ->
                 NativeDesktopGeometry(width, height, bitrate)
             else -> initialGeometry()
         }

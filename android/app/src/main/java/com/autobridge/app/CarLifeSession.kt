@@ -6,6 +6,7 @@ import android.graphics.Rect
 import com.autobridge.app.aa.AaBridgeCore
 import com.autobridge.app.aa.CarlifeAudio
 import com.autobridge.app.aa.AaTranscoder
+import com.autobridge.app.aa.DesktopEncoderSupport
 import com.autobridge.app.aa.BitratePolicy
 import com.autobridge.app.aa.BitrateProfile
 import com.autobridge.app.aa.DesktopVideoQuality
@@ -616,7 +617,12 @@ class CarLifeSession(
 
     private fun resolveDesktopGeometry(width: Int = 0, height: Int = 0) {
         val selection = cfg.desktopVideo ?: return
-        mode = selection.resolve(width, height)
+        val fps = maxOf(targetFps, 30)
+        mode = selection.resolve(width, height) { w, h ->
+            val ok = runCatching { DesktopEncoderSupport.encoderName(w, h, fps, selection.bitrate) }.isSuccess
+            if (!ok) AppLog.i("видео: энкодер телефона не берёт портрет ${w}x$h@$fps, уменьшаю")
+            ok
+        }
         bridge.configureDesktopVideo(this, mode, selection.densityFor(mode))
         CarLifeState.videoMode = mode
         CarLifeState.densityOverride = selection.densityFor(mode)

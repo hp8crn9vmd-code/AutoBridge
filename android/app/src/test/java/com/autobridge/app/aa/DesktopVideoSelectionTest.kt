@@ -152,4 +152,16 @@ class DesktopVideoSelectionTest {
         assertEquals(960 to 1138, DesktopGeometryPolicy.fitPortrait(960, 1138))
         assertEquals(1080 to 1918, DesktopGeometryPolicy.fitPortrait(1081, 1920))
     }
+
+    @Test fun portraitShrinksUntilThePhoneEncoderTakesIt() {
+        // энкодер с высотой до 1088 (частый случай): 1080x1728 не берёт - уменьшаем с той же пропорцией
+        val tall = { _: Int, h: Int -> h <= 1088 }
+        val fit = DesktopGeometryPolicy.fitPortrait(1200, 1920, tall)!!
+        assertTrue(fit.second <= 1088 && fit.first >= DesktopGeometryPolicy.PORTRAIT_MIN_WIDTH)
+        val mode = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920, tall)
+        assertEquals(fit, mode.outW to mode.outH)
+        // энкодер не берёт никакой портрет - стол горизонтальный, как в настройке
+        val none = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920) { _, _ -> false }
+        assertEquals(1280 to 720, none.outW to none.outH)
+    }
 }
