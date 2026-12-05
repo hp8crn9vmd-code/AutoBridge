@@ -217,8 +217,15 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::notice::release $tag already exists - app release skipped (bump versionName/versionCode to publish the app)"
           else
+            notes="docs/release-notes/$ver.md"
+            if [ -f "$notes" ]; then
+              # «что нового» из репозитория: обновлятор показывает это описание перед установкой
+              { cat "$notes"; echo; echo "---"; echo "Commit $GITHUB_SHA. Phone: $out (SHA-256 in $out.sha256). Lab: $lab."; } > "$RUNNER_TEMP/notes.md"
+            else
+              echo "AutoBridge $ver (commit $GITHUB_SHA). Phone: $out (release key; SHA-256 in $out.sha256). STREAM tablet / ADB lab: $lab (package com.autobridge.app.smoke, installs next to the release)." > "$RUNNER_TEMP/notes.md"
+            fi
             gh release create "$tag" "$out" "$out.sha256" "$lab" "$lab.sha256" --target "$GITHUB_SHA" --title "AutoBridge $ver" --latest \
-              --notes "AutoBridge $ver (commit $GITHUB_SHA). Phone: $out (release key; SHA-256 in $out.sha256). STREAM tablet / ADB lab: $lab (package com.autobridge.app.smoke, installs next to the release)."
+              --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
       - name: Publish CarLife emulator release

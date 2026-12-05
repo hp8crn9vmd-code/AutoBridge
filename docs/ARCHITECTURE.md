@@ -25,14 +25,19 @@
 
 ## Стек и сборка
 
-- Один gradle-модуль `:app` (`android/`), minSdk 29, target 37, JDK 17.
-- **Без AndroidX и Compose.** `MainActivity : android.app.Activity`, экраны строятся кодом (`ui/Kit.kt`, `ui/Screen.kt`).
+- Модули `:app` и `:emulator` (`android/`), у `:app` minSdk 33 (только режим рабочего стола, Android 13+), target 37,
+  Java 17 (CI собирает на JDK 21).
+- Телефонные экраны — без Compose: `MainActivity : android.app.Activity`, экраны кодом (`ui/Kit.kt`, `ui/Screen.kt`).
+  Экран ГУ (лаунчер, `launcher/`) — Compose. Из AndroidX только annotation, Compose, activity-compose и car.app.
   Строки: `res/values` (en), `values-ru`, `values-ar`, `values-fr`, `values-zh-rCN` — правятся вместе. Тексты, которые видит
   ГУ (заглушка моста, ошибки рабочего стола), тоже из ресурсов, не литералами в коде.
 - Варианты: `debug`, `release`, `smoke` (buildType: debug с суффиксом `.smoke`, ставится рядом с release).
   Flavors нет. `-Pwlbeta=false` выключает воздух.
-- Сертификаты AA (`assets/aa/{hur,jvc}`) в git нет. Задача `syncAaCerts` берёт их из основного checkout, release без них падает.
-  Подпись release — `~/.android-keys/headswap-release.properties`.
+- Подпись release — ключ из GitHub Secrets в CI (ADR 0091); локально `~/.android-keys/headswap-release.properties`.
+- CI (`.github/workflows/android.yml`): сборка, unit-тесты app и эмулятора, lint с базовой линией `app/lint-baseline.xml`
+  (новая ошибка валит сборку, ADR 0119), симулятор ГУ на Python, проверка подписи, сверка SHA-256 зависимостей
+  (`gradle/verification-metadata.xml`, ADR 0103). Push в main с новой `versionName` публикует релиз `vX.Y.Z`; описание
+  релиза — `docs/release-notes/X.Y.Z.md`, если файл есть.
 - Тесты: `cd android; ./gradlew testDebugUnitTest` (JUnit4, `android/app/src/test/...`). Python: `pc-headunit/tests/`,
   `python -X utf8 -m unittest tools/test_logdiag.py`. UI на стенде ГУ (телефон по USB):
   `cd pc-headunit; python -m pytest autotest/scenarios --lang all` — README в `pc-headunit/autotest/`, ADR 0042.
@@ -50,7 +55,7 @@
 | `$P/update/` | `UpdateLogic` (GitHub releases/latest, чистая), `Updater` (скачать, SHA-256, PackageInstaller). ADR 0012. |
 | `src/debug`, `src/release` | `DebugTransport.kt`: в debug — TCP к эмулятору ГУ, в release — заглушка. |
 | `pc-headunit/` | Python. `hu.py` — AA-ГУ для ПК (эталоны `golden.txt` для тестов). `carlife_hu.py` — эмулятор ГУ CarLife для проверки моста (`--summary-json` для `HuEmulatorE2eTest`, ADR 0103). `stand.ps1` — стенд одной командой (smoke на телефоне + окно ГУ; `-PrepareOnly` — только подготовка телефона). `autotest/` — автотесты UI без LLM: `Stand` (тапы, кнопки ГУ, OCR Windows, сравнение с эталонами `refs/<hu>-<W>x<H>/<язык>/`), `strings.py` (строки по ключам из `res/values*`), сценарии pytest в `autotest/scenarios`. |
-| `android/emulator/` | Эмулятор ГУ CarLife для планшета (ADR 0093), отдельный APK `com.autobridge.emulator`, релизы `emulator-vX.Y.Z`. `proto/` — чистый Kotlin, порт `carlife_hu.py` (`Wire`, `HuSession`, `HuProfile` — машины по каналу/HU_INFO, `HuEngine`, `Stats`); `usb/` — переключение телефона в AOA и bulk; `net/Tcp6Link` — CarLife по Wi-Fi (6 сокетов, маяк UDP 7999); `adb/` — ADB-хост по USB и по Wi-Fi (`AdbTcp`) для `tcpip:` и `shell:` (ADR 0113, 0114); `media/` — MediaCodec, AudioTrack, микрофон; `MainActivity` — экраны кодом. |
+| `android/emulator/` | Эмулятор ГУ CarLife для планшета (ADR 0093), отдельный APK `com.autobridge.emulator`, релизы `emulator-vX.Y.Z`. `proto/` — чистый Kotlin, порт `carlife_hu.py` (`Wire`, `HuSession`, `HuProfile` — машины по каналу/HU_INFO, `HuEngine`, `Stats`); `usb/` — переключение телефона в AOA и bulk (первая запись ждёт приложение телефона до 30 с, `WritePatience`, ADR 0120); `net/Tcp6Link` — CarLife по Wi-Fi (6 сокетов, маяк UDP 7999); `adb/` — ADB-хост по USB и по Wi-Fi (`AdbTcp`) для `tcpip:` и `shell:` (ADR 0113, 0114); `media/` — MediaCodec, AudioTrack, микрофон; `MainActivity` — экраны кодом. |
 | `tools/` | `logdiag.py` + `logdiag_rules.json` (причина обрыва по логу), `logdigest.py` (сводка лога). |
 
 Три файла-ядра большие: `AaBridge.kt` (~3600 строк), `CarLifeSession.kt` (~1500), `BridgeService.kt` (~1360); разбор по этапу 3 плана (ADR 0104).
@@ -60,6 +65,7 @@
 
 **1. Старт.** USB: ГУ переводит телефон в аксессуар Baidu/CarLife → `USB_ACCESSORY_ATTACHED` в `UsbAttachActivity` (без окна; окно `MainActivity` только без онбординга или разрешения, ADR 0117) →
 `Actions.scan` → разрешение → `BridgeService.onStartCommand` → `command()` → `startSession(StreamTransport.fromPfd(...))`.
+Обрыв USB-сессии при вставленном кабеле: `UsbReopenPolicy` открывает аксессуар снова через 1,5 / 4 / 10 с (ADR 0121).
 Воздух: кнопка (`ACTION_WIFI_B`), ACL выбранной машины (`CarAclReceiver` → `ACTION_WIFI_B_AUTO`) или открытие приложения без живого сервиса при машине рядом по BT (`CarAutoStart.onOpen` + `CarBtState.check`; после force stop ACL не приходит) → `startWifiB` → `startTcp6`.
 Бокс: ACL выбранного бокса или открытие приложения без живого сервиса (`CarAutoStart.onOpen` из `MainActivity.onResume`; после force stop ACL не приходит) (оба - `ACTION_BOX_AUTO`) или сразу после выбора (`ACTION_BOX`) → `BoxConnector`.
 Прошивка бокса (экран «По воздуху» → «Бокс в USB», пока бокс не прошит или нужен откат): `BoxFlasher` (синглтон, одна нить, поля `step`/`progress`/`boxName`/`wrong`,
