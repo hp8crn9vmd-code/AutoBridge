@@ -128,7 +128,7 @@ internal class BoxLink(
 
     /** Сокет к серверу данных бокса готов (нить main). Занято/выключено — закрываем. */
     private fun onSocket(from: BoxConnector, sock: java.net.Socket) {
-        if (box !== from || stopRequested()() || hasSession()) {
+        if (box !== from || stopRequested() || hasSession()) {
             try { sock.close() } catch (_: Exception) {}
             from.release()
             if (box === from) box = null
