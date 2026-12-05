@@ -165,7 +165,6 @@ internal object DesktopMusicPlayback {
     private fun checkPending(systemReady: Boolean, playbackCallback: Boolean = false, event: PlaybackState? = null) {
         val app = context ?: return
         val target = watched ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         try {
             if (app.checkSelfPermission(android.Manifest.permission.MEDIA_CONTENT_CONTROL) != PackageManager.PERMISSION_GRANTED) {
                 cancelPending("media control permission lost"); return

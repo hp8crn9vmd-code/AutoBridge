@@ -688,7 +688,7 @@ internal class WirelessSettings(private val host: MainActivity) {
     }
 
     private fun carBtGranted() =
-        Build.VERSION.SDK_INT < 31 || ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     /** On Android 12+ ask for BLUETOOTH_CONNECT before selection (device name, ACL delivery); a refusal does not block selection. */
     private fun onCarPick() {

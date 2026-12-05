@@ -56,6 +56,6 @@ object CarAutoStart {
     private fun permissionsGranted(ctx: Context): Boolean {
         fun ok(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
         val wifi = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
-        return (Build.VERSION.SDK_INT < 31 || ok(Manifest.permission.BLUETOOTH_CONNECT)) && ok(wifi)
+        return (ok(Manifest.permission.BLUETOOTH_CONNECT)) && ok(wifi)
     }
 }

@@ -46,7 +46,6 @@ object CrashLog {
     }
 
     private fun logExitReasons(ctx: Context) {
-        if (Build.VERSION.SDK_INT < 30) return
         val am = ctx.getSystemService(ActivityManager::class.java) ?: return
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val seen = prefs.getLong(KEY_SEEN, 0L)

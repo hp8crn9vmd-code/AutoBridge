@@ -63,7 +63,7 @@ class CarlifeBtProbe(
     fun ownsPeer(a: java.net.InetAddress): Boolean = p2p.owns(a)
 
     fun hasPermission(): Boolean =
-        Build.VERSION.SDK_INT < 31 || ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
     @SuppressLint("MissingPermission")
     fun start() {

@@ -54,7 +54,7 @@ class BoxConnector(
     private fun holdWifiAwake() {
         val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
         val modes = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(WifiManager.WIFI_MODE_FULL_LOW_LATENCY)
+            add(WifiManager.WIFI_MODE_FULL_LOW_LATENCY)
             add(WifiManager.WIFI_MODE_FULL_HIGH_PERF)
         }
         for (m in modes) try {

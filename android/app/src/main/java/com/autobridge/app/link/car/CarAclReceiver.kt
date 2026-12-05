@@ -63,8 +63,7 @@ class CarAclReceiver : BroadcastReceiver() {
 
     @Suppress("DEPRECATION")
     private fun device(intent: Intent): BluetoothDevice? =
-        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-        else intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
 
     private companion object {
         /** The phone has many other devices (headphones, watch): log at most once a minute. */

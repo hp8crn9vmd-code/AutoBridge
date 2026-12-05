@@ -165,7 +165,7 @@ object AliceVoice {
 
     private fun micSessions(): Set<Int> = runCatching {
         audio?.activeRecordingConfigurations?.filter { c ->
-            c.clientAudioSource in MIC_SOURCES && !(Build.VERSION.SDK_INT >= 29 && c.isClientSilenced)
+            c.clientAudioSource in MIC_SOURCES && !(c.isClientSilenced)
         }?.map { it.clientAudioSessionId }?.toSet() ?: emptySet()
     }.getOrDefault(emptySet())
 

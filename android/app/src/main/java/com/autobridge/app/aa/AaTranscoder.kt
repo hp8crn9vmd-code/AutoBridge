@@ -326,7 +326,7 @@ class AaTranscoder(
             if (level == BAIDU_WITH_LEVEL) f.setInteger(MediaFormat.KEY_LEVEL, MediaCodecInfo.CodecProfileLevel.AVCLevel3)
             f.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
             f.setInteger(MediaFormat.KEY_PRIORITY, 0)
-            if (Build.VERSION.SDK_INT >= 30) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+            f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             return f
         }
         if (level <= 1 && !tuning.contains("nobase")) {
@@ -345,7 +345,7 @@ class AaTranscoder(
         }
         if (level == 0) {
             if (!tuning.contains("norealtime")) f.setInteger(MediaFormat.KEY_PRIORITY, 0)   // realtime
-            if (Build.VERSION.SDK_INT >= 30 && !tuning.contains("nolowlat")) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+            if (!tuning.contains("nolowlat")) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
         }
         return f
     }
@@ -498,7 +498,7 @@ class AaTranscoder(
             f.setByteBuffer("csd-0", ByteBuffer.wrap(s))
             f.setByteBuffer("csd-1", ByteBuffer.wrap(p))
             f.setInteger(MediaFormat.KEY_PRIORITY, 0)
-            if (Build.VERSION.SDK_INT >= 30) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+            f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 512 * 1024)
             val c = MediaCodec.createDecoderByType(MIME)
             try {
@@ -639,7 +639,6 @@ class AaTranscoder(
 
     /** Average QP of a large IDR; the key may be missing (API < 33 or the encoder does not report it) - then silently skipped. */
     private fun logIdrQp(c: MediaCodec, idx: Int, size: Int) {
-        if (Build.VERSION.SDK_INT < 33) return
         val qp = runCatching { c.getOutputFormat(idx).getInteger(MediaFormat.KEY_VIDEO_QP_AVERAGE) }.getOrNull() ?: return
         log("транскодер: большой IDR $size Б, средний QP $qp")
     }

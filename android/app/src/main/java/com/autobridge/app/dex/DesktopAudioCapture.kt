@@ -154,7 +154,7 @@ class DesktopAudioCapture(context: Context) {
             .setAudioFormat(AudioFormat.Builder().setSampleRate(DesktopAudioPolicy.SAMPLE_RATE)
                 .setChannelMask(AudioFormat.CHANNEL_IN_STEREO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
             .setBufferSizeInBytes(maxOf(minimum * 2, DesktopAudioPolicy.READ_BYTES * 4))
-        if (Build.VERSION.SDK_INT >= 31) builder.setContext(context)
+        builder.setContext(context)
         return builder.build().also {
             if (it.state != AudioRecord.STATE_INITIALIZED) { it.release(); error("Android не создал источник звука") }
         }

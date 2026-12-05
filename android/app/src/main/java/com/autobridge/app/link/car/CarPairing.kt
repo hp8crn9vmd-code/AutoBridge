@@ -13,8 +13,6 @@ import android.content.Intent
 import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import com.autobridge.app.AppLog
 import com.autobridge.app.link.diag.WLog
 
@@ -77,8 +75,7 @@ object CarPairing {
             .setSingleDevice(mac != null)
             .build()
         try {
-            if (Build.VERSION.SDK_INT >= 33) cdm.associate(request, activity.mainExecutor, ModernCallback(activity))
-            else @Suppress("DEPRECATION") cdm.associate(request, LegacyCallback(activity), Handler(Looper.getMainLooper()))
+            cdm.associate(request, activity.mainExecutor, ModernCallback(activity))
             WLog.ev(WLog.TRIGGER, "pair-start", "api" to Build.VERSION.SDK_INT)
         } catch (e: Exception) {
             AppLog.e("CDM associate", e)
@@ -119,10 +116,10 @@ object CarPairing {
         if (cdm != null) {
             @Suppress("DEPRECATION")
             try {
-                if (Build.VERSION.SDK_INT >= 31 && mac != null) {
+                if (mac != null) {
                     try { cdm.stopObservingDevicePresence(mac.uppercase()) } catch (_: Exception) {}
                 }
-                if (Build.VERSION.SDK_INT >= 33 && id >= 0) cdm.disassociate(id)
+                if (id >= 0) cdm.disassociate(id)
                 else if (mac != null) cdm.disassociate(mac.uppercase())
             } catch (e: Exception) {
                 WLog.ev(WLog.TRIGGER, "forget-fail", "err" to e.javaClass.simpleName)
@@ -152,7 +149,7 @@ object CarPairing {
         val keepId = if (sameMac && id == -1) profile.cdmAssociationId else id
         // another car was chosen: remove the old association, otherwise orphaned associations pile up on 33+
         val oldId = profile.cdmAssociationId
-        if (Build.VERSION.SDK_INT >= 33 && oldId >= 0 && oldId != keepId) {
+        if (oldId >= 0 && oldId != keepId) {
             try {
                 ctx.getSystemService(CompanionDeviceManager::class.java)?.disassociate(oldId)
             } catch (e: Exception) {
@@ -170,7 +167,6 @@ object CarPairing {
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission")      // REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE is deliberately not declared: without it SecurityException, log only
     private fun observe(ctx: Context, mac: String) {
-        if (Build.VERSION.SDK_INT < 31) return
         val cdm = ctx.getSystemService(CompanionDeviceManager::class.java) ?: return
         try {
             cdm.startObservingDevicePresence(mac.uppercase())
@@ -182,8 +178,7 @@ object CarPairing {
 
     @Suppress("DEPRECATION")
     private fun device(data: Intent): BluetoothDevice? =
-        if (Build.VERSION.SDK_INT >= 33) data.getParcelableExtra(CompanionDeviceManager.EXTRA_DEVICE, BluetoothDevice::class.java)
-        else data.getParcelableExtra<android.os.Parcelable>(CompanionDeviceManager.EXTRA_DEVICE) as? BluetoothDevice
+        data.getParcelableExtra(CompanionDeviceManager.EXTRA_DEVICE, BluetoothDevice::class.java)
 
     private fun launch(activity: Activity, sender: IntentSender) {
         try {
@@ -206,13 +201,4 @@ object CarPairing {
         }
     }
 
-    /** API 29-32: the dialog comes through onDeviceFound, the chosen device in onActivityResult. */
-    private class LegacyCallback(private val activity: Activity) : CompanionDeviceManager.Callback() {
-        @Deprecated("Deprecated in Java")
-        override fun onDeviceFound(chooserLauncher: IntentSender) = launch(activity, chooserLauncher)
-
-        override fun onFailure(error: CharSequence?) {
-            WLog.ev(WLog.TRIGGER, "pair-fail", "err" to "callback")
-        }
-    }
 }

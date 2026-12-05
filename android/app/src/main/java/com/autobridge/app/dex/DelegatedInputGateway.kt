@@ -262,7 +262,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
                 DelegatedDesktopPolicy.Task(identity?.displayId ?: DelegatedDesktopPolicy.UNKNOWN,
                     identity?.userId ?: DelegatedDesktopPolicy.UNKNOWN,
                     it.baseActivity?.packageName, it.topActivity?.packageName,
-                    visible = Build.VERSION.SDK_INT < 32 || it.isVisible,
+                    visible = it.isVisible,
                     visibleTypes = FrameworkTaskIdentityReader.requestedVisibleTypes(it))
             }
             if (unreadable == 0) diag("ok", "задачи читаются: ${running.size}, displayId/userId доступны")

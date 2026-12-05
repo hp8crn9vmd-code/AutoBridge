@@ -78,7 +78,7 @@ class MainActivity : Activity() {
         AppLog.init(this)
         AaPrefs(this).migrateTo30()        // before the screens and the first connection (the same in BridgeService.onCreate)
         root = FrameLayout(this)
-        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        window.setDecorFitsSystemWindows(false)
         root.setOnApplyWindowInsetsListener { v, ins ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val b = ins.getInsets(WindowInsets.Type.systemBars())
@@ -364,8 +364,7 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun accessoryFromIntent(intent: Intent): UsbAccessory? =
-        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
-        else intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
+        intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
 
     companion object {
         const val ACTION_PERMISSION = "com.autobridge.app.USB_PERMISSION"

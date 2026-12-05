@@ -52,7 +52,7 @@ class PhoneCalls(private val ctx: Context, private val enabled: Boolean) : CallS
         val cb = callback ?: return
         callback = null
         try {
-            if (Build.VERSION.SDK_INT >= 31 && cb is TelephonyCallback) tm?.unregisterTelephonyCallback(cb)
+            if (cb is TelephonyCallback) tm?.unregisterTelephonyCallback(cb)
             else {
                 @Suppress("DEPRECATION")
                 tm?.listen(cb as PhoneStateListener, PhoneStateListener.LISTEN_NONE)

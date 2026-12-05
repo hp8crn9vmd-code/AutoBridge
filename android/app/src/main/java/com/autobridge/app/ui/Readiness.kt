@@ -119,7 +119,7 @@ object Readiness {
     /** true/false - detected automatically; null - cannot be detected (only a manual "Already done" mark). */
     fun auto(ctx: Context, id: StepId): Boolean? = when (id) {
         StepId.NOTIF -> ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled() &&
-            (Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+            (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
         StepId.MIC -> ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         StepId.BACKGROUND -> batteryOk(ctx)
         StepId.CAR -> if (AaPrefs(ctx).carPreset != null) true else null      // skip - manual mark

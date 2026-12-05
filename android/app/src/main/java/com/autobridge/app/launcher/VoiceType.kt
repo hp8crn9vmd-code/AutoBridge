@@ -38,7 +38,7 @@ object VoiceType {
         val ctx = LauncherModel.context
         release()
         main.removeCallbacks(hide)
-        val local = onDevice && android.os.Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
+        val local = onDevice && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
         if (!local && !SpeechRecognizer.isRecognitionAvailable(ctx)) { fail("распознавание речи недоступно", -1); return }
         val r = runCatching {
             if (local && android.os.Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)

@@ -234,7 +234,7 @@ class PhoneActivationBlock(
     // --- launch ---
 
     private fun missingPermissions(): List<String> = buildList {
-        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+        if (c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             add(Manifest.permission.POST_NOTIFICATIONS)
         // Android 17: without the permission mDNS port discovery is silently blocked; loopback to adbd itself does not need it
         if (Build.VERSION.SDK_INT >= 37 && c.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED)

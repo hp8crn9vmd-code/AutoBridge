@@ -62,7 +62,7 @@ internal object PhoneController {
         // permission granted while the screen is open: without re-reading the tabs would stay empty until the next visit
         if (contactsNow && !contactsPermitted) io.execute { reloadContacts(ctx) }
         contactsPermitted = contactsNow
-        if (listener == null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || has(ctx, Manifest.permission.READ_PHONE_STATE))) {
+        if (listener == null && (has(ctx, Manifest.permission.READ_PHONE_STATE))) {
             register(ctx)
         }
         if (callState == CallState.OFFHOOK) offhookSec = ((SystemClock.elapsedRealtime() - offhookAt) / 1000).toInt()

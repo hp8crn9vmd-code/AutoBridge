@@ -369,7 +369,7 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
     private fun requestNotifications() {
         val c = ctx
         val p = Manifest.permission.POST_NOTIFICATIONS
-        if (Build.VERSION.SDK_INT >= 33 && firstAsk(p)) {
+        if (firstAsk(p)) {
             markAsked(p)
             host.requestPermissions(arrayOf(p), 1)
             return

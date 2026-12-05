@@ -62,7 +62,7 @@ object AppLocale {
      * configuration; below that, the choice from prefs or the system language.
      */
     private fun uiLanguage(ctx: Context): String? {
-        if (Build.VERSION.SDK_INT >= 33) return ctx.resources.configuration.locales[0]?.language
+        return ctx.resources.configuration.locales[0]?.language
         val t = stored(ctx)
         return if (t == SYSTEM) android.content.res.Resources.getSystem().configuration.locales[0]?.language else t
     }
