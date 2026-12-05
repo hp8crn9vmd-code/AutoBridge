@@ -1,19 +1,19 @@
 /*
- * Реле для своей прошивки бокса smartBox (Anyka AK3918, Linux 4.4).
- * Повторяет android/dongle/.../RelayService.java (режим runDirectLoop) на C.
+ * Relay for our own smartBox box firmware (Anyka AK3918, Linux 4.4).
+ * Repeats android/dongle/.../RelayService.java (runDirectLoop mode) in C.
  *
- * Бокс стоит AOA-аксессуаром перед ГУ и клиентом точки телефона. Поток ГУ идёт одним TCP-сокетом
- * на телефон (Headswap слушает PHONE_PORT в режиме «Свисток»).
- *   ГУ → телефон: сырые байты, как пришли.
- *   телефон → ГУ: кадрами [chan u32][len u32] + тело; заголовок отдельным write, тело кусками ≤ CHUNK
- *                 (часть ГУ чувствительна к границам USB-передач, TCP их стирает — ADR 0009).
+ * The box sits as an AOA accessory in front of the HU and as a client of the phone's hotspot. The HU stream goes over one TCP socket
+ * to the phone (Headswap listens on PHONE_PORT in "Dongle" mode).
+ *   HU → phone: raw bytes as they came.
+ *   phone → HU: in frames [chan u32][len u32] + body; the header in a separate write, the body in chunks ≤ CHUNK
+ *                 (some HUs are sensitive to USB transfer boundaries, TCP erases them - ADR 0009).
  *
- * Драйвер аксессуара пускает только одно открытие (open_excl), поэтому один fd на чтение и запись.
- * Поднятие USB-гаджета и Wi-Fi-клиента — дело прошивки (start_accessory.sh, wpa_ctrl); тут только труба.
+ * The accessory driver allows only one open (open_excl), so one fd for reading and writing.
+ * Bringing up the USB gadget and the Wi-Fi client is the firmware's job (start_accessory.sh, wpa_ctrl); here only the pipe.
  *
- * Сборка статически под ARM EABI5 soft-float — см. Makefile. Параметры:
+ * Built statically for ARM EABI5 soft-float - see the Makefile. Parameters:
  *   relay [phone_host] [accessory_path]
- * По умолчанию phone_host = шлюз из /proc/net/route, accessory_path = /dev/usb_accessory.
+ * By default phone_host = the gateway from /proc/net/route, accessory_path = /dev/usb_accessory.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -55,7 +55,7 @@ static void logts(const char *fmt, ...) {
     fflush(stderr);
 }
 
-/* Записать ровно len байт; устойчиво к частичным write и EINTR. 0 — ок, -1 — ошибка. */
+/* Write exactly len bytes; robust to partial writes and EINTR. 0 - ok, -1 - error. */
 static int writen(int fd, const unsigned char *buf, size_t len) {
     size_t off = 0;
     while (off < len) {
@@ -69,7 +69,7 @@ static int writen(int fd, const unsigned char *buf, size_t len) {
     return 0;
 }
 
-/* Прочитать ровно len байт. 0 — ок, -1 — EOF или ошибка. */
+/* Read exactly len bytes. 0 - ok, -1 - EOF or error. */
 static int readn(int fd, unsigned char *buf, size_t len) {
     size_t off = 0;
     while (off < len) {
@@ -84,19 +84,19 @@ static int readn(int fd, unsigned char *buf, size_t len) {
     return 0;
 }
 
-/* Шлюз Wi-Fi из /proc/net/route (маршрут по умолчанию). Пустая строка, если не найден. */
+/* The Wi-Fi gateway from /proc/net/route (the default route). An empty string if not found. */
 static void default_gateway(char *out, size_t outlen) {
     out[0] = 0;
     FILE *f = fopen("/proc/net/route", "r");
     if (!f) return;
     char line[256], iface[64];
     unsigned long dest, gw;
-    /* шапка */
+    /* header */
     if (!fgets(line, sizeof line, f)) { fclose(f); return; }
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "%63s %lx %lx", iface, &dest, &gw) != 3) continue;
         if (dest == 0 && gw != 0) {
-            /* gw в файле — little-endian */
+            /* gw in the file is little-endian */
             snprintf(out, outlen, "%lu.%lu.%lu.%lu",
                      gw & 0xff, (gw >> 8) & 0xff, (gw >> 16) & 0xff, (gw >> 24) & 0xff);
             break;
@@ -105,7 +105,7 @@ static void default_gateway(char *out, size_t outlen) {
     fclose(f);
 }
 
-/* connect с таймаутом CONNECT_MS. Возвращает fd или -1. */
+/* connect with a CONNECT_MS timeout. Returns an fd or -1. */
 static int connect_phone(const char *host) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) return -1;
@@ -148,7 +148,7 @@ struct dirn {
     volatile int peer_dead;  /* ставит та нить, что умерла, чтобы разбудить другую */
 };
 
-/* телефон → ГУ, кадрами: заголовок отдельно, тело кусками ≤ CHUNK. */
+/* phone → HU, in frames: the header separately, the body in chunks ≤ CHUNK. */
 static void *pump_down(void *arg) {
     struct dirn *d = arg;
     unsigned char head[8], body[CHUNK];
@@ -177,19 +177,19 @@ static void *pump_down(void *arg) {
     }
 done:
     logts("вниз остановлено после %ld кадров (%llu Б)", frames, bytes);
-    /* будим pump_up: сокет закрываем, флаг — на случай тихой ГУ (read аксессуара не проснётся сам) */
+    /* wake pump_up: close the socket, the flag is for a quiet HU (the accessory read will not wake by itself) */
     d->peer_dead = 1;
     shutdown(d->sock, SHUT_RDWR);
     return NULL;
 }
 
-/* ГУ → телефон, сырые байты. Выходит по EOF/ошибке ГУ или когда умерла нить вниз. */
+/* HU → phone, raw bytes. Exits on HU EOF/error or when the downstream thread died. */
 static void pump_up(struct dirn *d) {
     unsigned char buf[CHUNK];
     unsigned long long total = 0;
     int first = 1;
     while (1) {
-        /* не голый read: иначе при тихой ГУ зависнем навсегда, когда телефон уже отвалился */
+        /* not a bare read: otherwise with a quiet HU we would hang forever once the phone is gone */
         struct pollfd pfd = { d->usb_fd, POLLIN, 0 };
         int pr = poll(&pfd, 1, 1000);
         if (pr == 0) {
@@ -223,7 +223,7 @@ static void pump_up(struct dirn *d) {
     }
 }
 
-/* Одна сессия: телефон, затем аксессуар, затем труба в обе стороны. 0 — была связь с ГУ. */
+/* One session: the phone, then the accessory, then the pipe both ways. 0 - there was a link with the HU. */
 static int run_session(const char *host, const char *dev) {
     int sock = -1;
     for (int attempt = 1; attempt <= 60; attempt++) {

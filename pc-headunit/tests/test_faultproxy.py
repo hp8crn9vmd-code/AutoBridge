@@ -64,7 +64,7 @@ def test_stalled_link_delays_but_does_not_break():
     t0 = time.monotonic()
     b = FakeBridge(p.port)
     b.pump(lambda m: len(m) >= 1)
-    assert time.monotonic() - t0 >= 0.5                     # HU_PROTOCOL_VERSION ждал конца зависания
+    assert time.monotonic() - t0 >= 0.5                     # HU_PROTOCOL_VERSION waited for the end of the hang
     auth(b)
     t.join(10)
     b.s.close()
@@ -97,7 +97,7 @@ def test_pulled_cable_ends_both_sides_promptly():
 
 def test_corrupted_header_is_reported_not_hung():
     hu, t, res, _ = start_hu(30.0)
-    p = through(hu, F.Faults(corrupt=[("up", 2)]))           # старший байт номера канала первого кадра
+    p = through(hu, F.Faults(corrupt=[("up", 2)]))           # the high byte of the first frame's channel number
     b = FakeBridge(p.port)
     b.send_cmd(C.MD_INFO, MD_INFO_BODY)
     t.join(5)
@@ -128,7 +128,7 @@ def test_throttle_limits_the_rate():
     p = F.FaultProxy(("127.0.0.1", sink.getsockname()[1]), F.Faults(kbps={"up": 400}, chop={"up": 1000})).start()
     s = socket.create_connection(("127.0.0.1", p.port))
     t0 = time.monotonic()
-    s.sendall(b"x" * 20_000)                                 # 160 кбит при 400 кбит/с: не меньше 0.4 с
+    s.sendall(b"x" * 20_000)                                 # 160 kbit at 400 kbit/s: no less than 0.4 s
     s.shutdown(socket.SHUT_WR)
     th.join(10)
     took = time.monotonic() - t0

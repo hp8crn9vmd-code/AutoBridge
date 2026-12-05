@@ -6,7 +6,7 @@ adb reverse) делает stand.ps1 -PrepareOnly, чтобы она жила в 
 
     with Stand(out) as s:
         s.tap_text("Настройки")
-        s.check("settings")             # сравнение с эталоном refs/<hu>-<W>x<H>/settings.png
+        s.check("settings")             # comparison with the reference refs/<hu>-<W>x<H>/settings.png
 
 Порядок запуска как у run_view в carlife_hu.py: listen() -> run() в нити -> BridgeService по adb.
 """
@@ -36,7 +36,7 @@ from .strings import Strings    # noqa: E402
 
 PKG = "com.autobridge.app.smoke"
 REFS = HERE / "refs"
-DECODER_ARGS = ("-threads", "1")    # без многопоточного декодера ffmpeg не держит у себя последние кадры
+DECODER_ARGS = ("-threads", "1")    # without a multithreaded decoder ffmpeg does not hold the last frames
 
 
 class StandError(AssertionError):
@@ -65,10 +65,10 @@ class Stand:
         self.worker: threading.Thread | None = None
         self.ocrengine: WinOcr | None = None
         self.step = 0
-        self.created: list[str] = []        # эталоны, созданные в этом прогоне (тест с ними не считается пройденным)
+        self.created: list[str] = []        # references created in this run (a test with them is not counted as passed)
         self.alog = None
 
-    # ---- запуск ----
+    # ---- launch ----
 
     def __enter__(self) -> "Stand":
         self.start()
@@ -81,7 +81,7 @@ class Stand:
         try:
             self._start(session_timeout, frame_timeout)
         except BaseException:
-            self.stop()                     # вернуть анимации телефона, закрыть ffmpeg
+            self.stop()                     # restore the phone animations, close ffmpeg
             raise
 
     def _start(self, session_timeout: float, frame_timeout: float):
@@ -90,10 +90,10 @@ class Stand:
         ffmpeg = V.find_ffmpeg()
         if not ffmpeg:
             raise StandError("нет ffmpeg в PATH (winget install Gyan.FFmpeg)")
-        self.ocr                            # нет языка OCR - падаем до подготовки телефона
-        # Язык надо поставить до старта процесса: от него зависят не только строки, но и набор навигаторов и
-        # раскладка, которые LauncherModel считает один раз. Поэтому смена языка = подготовка заново (force-stop +
-        # активация), даже с --no-prepare.
+        self.ocr                            # no OCR language - fail before preparing the phone
+        # The language must be set before the process starts: not only strings depend on it, but also the set of navigators and
+        # the layout, which LauncherModel computes once. So a language change = preparing again (force-stop +
+        # activation), even with --no-prepare.
         installed = "package:" in self._adb_out("shell", "pm", "path", PKG)
         if not installed:
             self._prepare()
@@ -114,7 +114,7 @@ class Stand:
         self.hu.listen()
         self.worker = threading.Thread(target=self._work, name="hu-session", daemon=True)
         self.worker.start()
-        # играющая музыка меняет главный экран и порядок плееров в настройках; autoplay выключает stand.ps1
+        # playing music changes the home screen and the player order in settings; stand.ps1 turns autoplay off
         subprocess.run(["adb", "shell", "cmd", "media_session", "dispatch", "pause"], capture_output=True, timeout=15)
         time.sleep(0.5)
         self._adb("shell", "am", "start-foreground-service", "-n", f"{PKG}/com.autobridge.app.BridgeService",
@@ -132,8 +132,8 @@ class Stand:
         self.act(f"first frame {w}x{h}")
         self.wait_ready()
 
-    # Пока мост показывает заглушку («Запускаю рабочий стол…»), касания он не принимает: в логе телефона их нет вовсе.
-    # Тексты заглушки (DelegatedDexConnector, AaBridgeCore): ищем начало фразы, «готов» идёт с размером экрана.
+    # While the bridge shows the placeholder ("Запускаю рабочий стол…"), it does not accept touches: there are none in the phone log at all.
+    # Placeholder texts (DelegatedDexConnector, AaBridgeCore): look for the start of the phrase, "готов" comes with the screen size.
     PLACEHOLDER_KEYS = ("desk_ph_starting", "desk_ph_wait_usb", "desk_connecting", "desk_waiting_frame")
 
     def wait_ready(self, timeout: float = 30.0):
@@ -155,7 +155,7 @@ class Stand:
     def _work(self):
         try:
             self.hu.run()
-        except BaseException as e:      # noqa: BLE001 - в тест уйдёт через _alive()
+        except BaseException as e:      # noqa: BLE001 - goes into the test via _alive()
             self.hu.log(f"autotest: session error {e!r}")
             self.hu.finish("error")
 
@@ -164,8 +164,8 @@ class Stand:
         cmd = [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(PC_HU / "stand.ps1"), "-PrepareOnly",
                "-Mode", self.mode, "-Out", str(self.out)]
         self.act("stand.ps1 -PrepareOnly")
-        # вывод в файл, не в pipe: gradle-демон, которого запускает сборка, наследует дескриптор и живёт часами,
-        # а capture_output ждёт закрытия pipe - pytest висел после конца stand.ps1
+        # output to a file, not a pipe: the gradle daemon started by the build inherits the descriptor and lives for hours,
+        # and capture_output waits for the pipe to close - pytest hung after stand.ps1 finished
         with open(self.out / "prepare.log", "wb") as log:
             r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         if r.returncode != 0:
@@ -185,7 +185,7 @@ class Stand:
             self.alog = None
 
     def _locale_tag(self) -> str:
-        return "ar-u-nu-latn" if self.lang == "ar" else self.lang     # как AppLocale.applyTag
+        return "ar-u-nu-latn" if self.lang == "ar" else self.lang     # like AppLocale.applyTag
 
     def _get_locale(self) -> str:
         """Per-app язык smoke: «Locales for <pkg> for user 0 are [ru]» -> «ru», пусто = системный."""
@@ -210,7 +210,7 @@ class Stand:
             try:
                 self._adb("shell", "settings", "put", "global", k, "0")
             except StandError as e:
-                # Xiaomi: нужен пункт «Отладка по USB (настройки безопасности)», иначе WRITE_SECURE_SETTINGS нет
+                # Xiaomi: the "USB debugging (Security settings)" item is needed, otherwise there is no WRITE_SECURE_SETTINGS
                 why = next((ln for ln in str(e).splitlines() if "denial" in ln), str(e).splitlines()[0])
                 self.act(f"animations stay on: {why.strip()[:160]}")
                 return
@@ -258,7 +258,7 @@ class Stand:
         if self.hu:
             self.hu.log(f"autotest: {msg}")
 
-    # ---- кадры ----
+    # ---- frames ----
 
     @property
     def video_size(self) -> tuple[int, int]:
@@ -299,7 +299,7 @@ class Stand:
             while last is None or C.same_frame(last, before):
                 self._alive()
                 if time.monotonic() - start >= change:
-                    break                   # тап экран не поменял: дальше обычная тишина
+                    break                   # the tap did not change the screen: the usual quiet from here
                 time.sleep(0.01)
                 got = self._latest(seq)
                 if got:
@@ -307,7 +307,7 @@ class Stand:
             calm_since = time.monotonic()
         elif self._calm is not None and last is not None and (
                 seq == self._calm[0] or C.same_frame(last, self._calm[1])):
-            self._calm = (seq, last)        # с прошлого settle экран не менялся
+            self._calm = (seq, last)        # the screen has not changed since the last settle
             return last
         else:
             calm_since = start
@@ -345,7 +345,7 @@ class Stand:
         C.save(self.out / "steps" / f"{self.step:02d}-{name}.png", f)
         return f
 
-    # ---- ввод ----
+    # ---- input ----
 
     def _touch(self, action: int, x: int, y: int):
         self._alive()
@@ -400,7 +400,7 @@ class Stand:
         self.act("voice key")
         self.hu.send_voice_key()
 
-    # ---- текст ----
+    # ---- text ----
 
     @property
     def ocr(self) -> WinOcr:
@@ -476,7 +476,7 @@ class Stand:
         self.act(f"tap text {text!r}")
         self.tap(x + w // 2 + dx, y + h // 2 + dy)
 
-    # ---- эталоны ----
+    # ---- references ----
 
     @property
     def refs_dir(self) -> Path:
@@ -496,7 +496,7 @@ class Stand:
         if self.update_refs or not ref_path.exists():
             f = self.settle()
             ref = f.copy()
-            for x, y, w, h in masks:        # маски при сравнении не смотрятся; закрашиваем, чтобы личное не ушло в репо
+            for x, y, w, h in masks:        # masks are not looked at when comparing; paint them over so personal data does not go into the repo
                 ref[max(0, y):y + h, max(0, x):x + w] = 0
             C.save(ref_path, ref)
             self.shot(name, f)

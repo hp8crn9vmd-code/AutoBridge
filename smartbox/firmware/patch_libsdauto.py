@@ -29,20 +29,20 @@ Vezel без касаний молчит, поэтому выход из сто�
 """
 import sys, struct
 
-# (vaddr, old_word, new_word, комментарий) — little-endian ARM, по одному слову
+# (vaddr, old_word, new_word, comment) - little-endian ARM, one word each
 PATCHES = [
-    # --- dongle_usb_data_proc (USB→телефон): read(32K)->writen(n) ---
+    # --- dongle_usb_data_proc (USB→phone): read(32K)->writen(n) ---
     (0x7018, 0xe3a02004, 0xe3a02902, "mov r2,#0x8000 (читать до 32К, не 4)"),
     (0x7024, 0xebfff2cd, 0xebfff2d6, "bl read@plt (вместо readn)"),
     (0x704c, 0xe1d640b2, 0xe1a04000, "mov r4,r0 (len=n)"),
     (0x7050, 0xe1a03424, 0xea000021, "b 0x70dc (учёт: usb_read_count++, простой=0, перевзвод таймера 2с → writen)"),
     (0x7130, 0xe2842004, 0xe1a02004, "mov r2,r4 (писать n, не len+4)"),
-    # --- pump phone→USB: по одному сообщению CarLife за вызов. Заголовок 8 Б отдельной записью в USB,
-    #     тело кусками <= 16384 (ADR 0009, как RelayService.pumpDown): Vezel читает строго заголовок, потом тело.
-    #     Сырой read(32K)->writen(n) склеивал сообщения телефона в одну USB-передачу (зонд aoa_rtt.py: [416]).
-    #     Сбой записи в USB не рвёт сеанс (результат writen не смотрим), fd=-1 — не пишем.
-    #     shortcut: длина тела не проверяется на потолок, при рассинхроне потока насос зависнет на чтении до
-    #     обрыва сокета; проверку добавить, если в бокс пойдёт не только Headswap. ARMv5: без rev. ---
+    # --- pump phone→USB: one CarLife message per call. The 8 B header as a separate USB write,
+    #     the body in chunks <= 16384 (ADR 0009, like RelayService.pumpDown): Vezel reads exactly the header, then the body.
+    #     The raw read(32K)->writen(n) glued phone messages into one USB transfer (probe aoa_rtt.py: [416]).
+    #     A USB write failure does not break the session (the writen result is not checked), fd=-1 - not written.
+    #     shortcut: the body length is not checked against a ceiling, on a stream desync the pump hangs on read until
+    #     the socket breaks; add the check if anything but Headswap goes into the box. ARMv5: no rev. ---
     (0x5c88, 0xe3a02004, 0xe3a02008, "mov r2,#8 (заголовок CarLife [chan u32][len u32] в стек)"),
     (0x5c98, 0xe3500004, 0xe3500008, "cmp r0,#8 (дальше стоковые beq 0x5cb4 / путь ошибки)"),
     (0x5cb4, 0xe1dd40b6, 0xe595001c, "ldr r0,[r5,#28] (fd USB)"),
@@ -77,14 +77,14 @@ PATCHES = [
     (0x5d28, 0xe1a01004, 0xeaffffed, "b 0x5ce4 (цикл)"),
     (0x5d2c, 0xe08f0000, 0xe3a00000, "mov r0,#0 (сообщение ушло)"),
     (0x5d30, 0xebfff823, 0xea00000a, "b 0x5d60 (эпилог)"),
-    # --- сокет телефона: TCP_NODELAY вместо TCP_KEEPCNT (прозрачный насос пишет кусками;
-    #     Vezel шлёт заголовок 8 Б и тело 12 Б отдельно — Nagle держал тело до ACK, 40-200 мс) ---
+    # --- phone socket: TCP_NODELAY instead of TCP_KEEPCNT (the transparent pump writes in pieces;
+    #     Vezel sends the 8 B header and the 12 B body separately - Nagle held the body until ACK, 40-200 ms) ---
     (0x6374, 0xe3a02006, 0xe3a02001, "mov r2,#1 (optname TCP_NODELAY вместо TCP_KEEPCNT)"),
     (0x6380, 0xe1a01002, 0xe3a01006, "mov r1,#6 (level IPPROTO_TCP; значение 3 != 0 -> вкл)"),
-    # --- сторож watchUsbAutoTimerProc @0x6f04: не считать простой USB и не делать exit(0). ГУ CarLife может
-    #     молчать по USB десятки секунд (Vezel без касаний экрана: обрыв сеанса через ~35 с тишины) ---
+    # --- the watchUsbAutoTimerProc watchdog @0x6f04: do not count USB idle time and do not exit(0). A CarLife HU may
+    #     be silent on USB for tens of seconds (Vezel without screen touches: session break after ~35 s of silence) ---
     (0x6f34, 0xda00000b, 0xea00000b, "b 0x6f68 (вместо ble: простой чтения USB не убивает sdDongle)"),
-    # --- насос USB→телефон: ошибка чтения USB = переоткрыть аксессуар, не выходить ---
+    # --- the USB→phone pump: a USB read error = reopen the accessory, do not exit ---
     (0x7030, 0xe59f1170, 0xea000007, "b 0x7054 (ошибка чтения USB: переоткрыть, не выходить)"),
     (0x7054, 0xe1834404, 0xe595001c, "ldr r0,[r5,#28] (старый fd)"),
     (0x7058, 0xe5d63001, 0xe3e01000, "mvn r1,#0"),

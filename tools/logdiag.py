@@ -21,8 +21,8 @@ RULES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logdiag_r
 CHANNEL_RE = re.compile(r"STATISTIC_INFO channel=(\d+)")
 EIO_RE = re.compile(r"EIO \(I/O error\)|ENODEV")
 PAUSE_RE = re.compile(r"VIDEO_ENCODER_PAUSE")
-SHOW = 3          # сколько причин показывать
-MIN_SCORE = 30    # ниже — не показываем
+SHOW = 3          # how many causes to show
+MIN_SCORE = 30    # below this - not shown
 
 
 def vtuple(v):
@@ -37,7 +37,7 @@ def load_rules(path=RULES_PATH):
     return r
 
 
-# ---------------------------------------------------------------- факты
+# ---------------------------------------------------------------- facts
 
 def scan_text(logs, logcats, markers):
     """Маркеры: число событий (совпадения в пределах 2 с — одно событие: одна ошибка
@@ -46,7 +46,7 @@ def scan_text(logs, logcats, markers):
     channel = None
     pause_eio = 0
     for name, text in logs + logcats:
-        clock = ld.Clock(ld.stamp_of(name))  # дата из имени: время разных файлов не должно совпадать
+        clock = ld.Clock(ld.stamp_of(name))  # date from the name: times of different files must not coincide
         last_pause = None
         for raw in text.splitlines():
             m = ld.TS_RE.match(raw)
@@ -100,7 +100,7 @@ def facts_of(path, rules):
     ep = r.get("episodes") if isinstance(r.get("episodes"), dict) else {}
     counts = ep.get("counts") or {}
     frames = [s["frames"] or 0 for s in ss]
-    # видео от телефона (AA), а не кадры заглушки: «rx=.. config=.. data=N»
+    # video from the phone (AA), not placeholder frames: "rx=.. config=.. data=N"
     aa_video = [int(m.group(1)) for s in ss if (m := re.search(r"data=(\d+)", s.get("aa") or ""))]
     eio_s = [s for s in ss if re.search(r"EIO|ENODEV", s.get("reason") or "")]
     durs = [s["dur_s"] for s in eio_s if s.get("dur_s") is not None]
@@ -128,7 +128,7 @@ def facts_of(path, rules):
         "eio_median_s": statistics.median(durs) if durs else None,
         "no_gms": ep.get("no_gms_flags") or 0,
         "pause_eio": pause_eio,
-        # abort в ту же секунду, что пропал Wi-Fi, — телефон потерял сеть; без этого — VPN/стек
+        # abort in the same second Wi-Fi was lost - the phone lost the network; without that - VPN/stack
         "abort_iface": near(found.get("abort", {}).get("ts", []), found.get("iface_down", {}).get("ts", []), 3),
     }
     f["abort_no_iface"] = found.get("abort", {}).get("n", 0) - f["abort_iface"]
@@ -139,7 +139,7 @@ def facts_of(path, rules):
     return f, found, r
 
 
-# ---------------------------------------------------------------- правила
+# ---------------------------------------------------------------- rules
 
 def check(cond, f):
     name, op, val = cond
@@ -153,7 +153,7 @@ def check(cond, f):
         a, b = vtuple(x), vtuple(val)
         return a is not None and a >= b
     if x is None:
-        if op in ("==", "!="):  # «нет данных» не равно нулю
+        if op in ("==", "!="):  # "no data" is not zero
             return (op == "!=") != (val is None)
         x = 0
     if op == "==":
@@ -190,7 +190,7 @@ def diagnose(f, found, rules):
         if fixed:
             v = vtuple(f.get("version"))
             if v is not None and v >= vtuple(fixed):
-                continue  # уже исправлено в версии юзера — эта причина не та
+                continue  # already fixed in the user's version - this cause does not apply
             advice = f"Обновите Headswap до {fixed} или новее (последняя {rules['latest']}): там это исправлено. " + advice
             steps.insert(0, f"Обновите Headswap до {fixed} или новее")
         evidence = []
@@ -209,7 +209,7 @@ def diagnose(f, found, rules):
     return hits
 
 
-# ---------------------------------------------------------------- вывод
+# ---------------------------------------------------------------- output
 
 def summary_line(f):
     parts = []
@@ -269,7 +269,7 @@ def run(path, rules=None):
 
 
 def main(argv):
-    # консоль Windows (cp1251) падает на «×» из device.txt
+    # the Windows console (cp1251) fails on "×" from device.txt
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")

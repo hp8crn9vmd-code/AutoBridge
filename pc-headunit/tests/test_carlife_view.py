@@ -32,20 +32,20 @@ def test_parse_size():
 
 
 def test_window_to_video_scaled():
-    # окно 1440x540 для видео 1920x720 (scale 0.75): клик пересчитывается обратно
+    # a 1440x540 window for 1920x720 video (scale 0.75): a click is converted back
     assert V.display_size(1920, 720, 0.75) == (1440, 540)
     assert V.window_to_video(0, 0, 1440, 540, 1920, 720) == (0, 0)
     assert V.window_to_video(720, 270, 1440, 540, 1920, 720) == (960, 360)
     assert V.window_to_video(300, 150, 1440, 540, 1920, 720) == (400, 200)
-    # scale 1.0 - как есть
+    # scale 1.0 - as is
     assert V.window_to_video(123, 45, 1920, 720, 1920, 720) == (123, 45)
-    # мышь за границей окна при перетаскивании: обрезка по кадру
+    # the mouse outside the window while dragging: clipped to the frame
     assert V.window_to_video(-50, 9999, 1440, 540, 1920, 720) == (0, 719)
     assert V.window_to_video(1440, 540, 1440, 540, 1920, 720) == (1919, 719)
 
 
 def test_auto_scale_fits_screen():
-    assert V.auto_scale(1920, 720, 3840, 2160) == 1.0                  # большой экран: не увеличиваем
+    assert V.auto_scale(1920, 720, 3840, 2160) == 1.0                  # a large screen: no upscaling
     s = V.auto_scale(1920, 720, 1366, 768)
     w, h = V.display_size(1920, 720, s)
     assert w <= 1366 and h <= 768 and s < 1.0
@@ -82,8 +82,8 @@ def test_loopback_size_negotiation_and_input():
     b.pump(lambda m: C.VIDEO_ENCODER_START in [x[1] for x in m])
     init = [x[2] for x in b.msgs if x[1] == C.VIDEO_ENCODER_INIT][0]
     f = C.pb_parse(init)
-    assert (C.pb_get_int(f, 1), C.pb_get_int(f, 2)) == (1280, 480)       # --size ушёл в INIT
-    # мост отвечает своим размером
+    assert (C.pb_get_int(f, 1), C.pb_get_int(f, 2)) == (1280, 480)       # --size went into INIT
+    # the bridge answers with its own size
     b.send_cmd(C.VIDEO_ENCODER_INIT_DONE, C.pb_int(1, 1024) + C.pb_int(2, 384) + C.pb_int(3, 30))
     b.s.sendall(C.outer(C.CH_VIDEO, C.data_inner(C.VIDEO_DATA, b"\x00\x00\x00\x01\x67" + b"x" * 10)))
     deadline = time.monotonic() + 5
@@ -91,7 +91,7 @@ def test_loopback_size_negotiation_and_input():
         time.sleep(0.02)
     assert sizes == [(1024, 384)] and hu.vid_size == (1024, 384)
     assert chunks == [b"\x00\x00\x00\x01\x67" + b"x" * 10]
-    # касания и кнопка: DOWN/MOVE/UP + BACK доходят по каналу TOUCH
+    # touches and a button: DOWN/MOVE/UP + BACK arrive over the TOUCH channel
     assert hu.session_up.wait(2)
     hu.send_touch_event(C.TOUCH_DOWN, 100, 200)
     hu.send_touch_event(C.TOUCH_MOVE, 110, 210)
@@ -114,7 +114,7 @@ def test_loopback_size_negotiation_and_input():
 
 def test_send_touch_before_session_is_ignored():
     hu = C.HeadUnit(C.Options(port=0, quiet=True, out=Path(__import__("tempfile").mkdtemp())))
-    hu.send_touch_event(C.TOUCH_DOWN, 1, 1)         # соединения нет: тихо ничего
+    hu.send_touch_event(C.TOUCH_DOWN, 1, 1)         # no connection: quietly nothing
     hu.send_hard_key(C.HARD_KEY_BACK)
 
 
@@ -140,8 +140,8 @@ def test_ffmpeg_pipeline_gives_frames_of_display_size(tmp_path):
         seq, rgb, size = got
         assert size == (320, 120) and len(rgb) == 320 * 120 * 3
         assert V.ppm(rgb, 320, 120).startswith(b"P6\n320 120\n255\n")
-        assert len(set(rgb[:3000])) > 3                 # не чёрный кадр: в testsrc есть цветные полосы
-        # смена размера моста перезапускает декодер
+        assert len(set(rgb[:3000])) > 3                 # not a black frame: testsrc has colored bars
+        # a bridge size change restarts the decoder
         pipe.set_video_size(320, 120)
         assert pipe.disp == (160, 60)
     finally:

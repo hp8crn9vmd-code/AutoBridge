@@ -17,8 +17,8 @@ Rect = tuple[int, int, int, int]            # x, y, w, h
 
 @dataclass
 class Diff:
-    ratio: float                            # доля изменившихся пикселей среди незамаскированных
-    mask: np.ndarray                        # (H, W) bool: изменившиеся пиксели
+    ratio: float                            # share of changed pixels among the unmasked ones
+    mask: np.ndarray                        # (H, W) bool: changed pixels
     same_size: bool = True
 
 

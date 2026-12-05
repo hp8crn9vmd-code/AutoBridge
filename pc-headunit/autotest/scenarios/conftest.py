@@ -1,8 +1,8 @@
 """pytest для сценариев на стенде (нужен телефон по USB). Запуск из pc-headunit:
 
-    python -m pytest autotest/scenarios -v                  # прогон
-    python -m pytest autotest/scenarios -v --update-refs    # переснять эталоны
-    python -m pytest autotest/scenarios -v --no-prepare     # телефон уже подготовлен stand.ps1 -PrepareOnly
+    python -m pytest autotest/scenarios -v                  # run
+    python -m pytest autotest/scenarios -v --update-refs    # retake the references
+    python -m pytest autotest/scenarios -v --no-prepare     # the phone is already prepared by stand.ps1 -PrepareOnly
 
 Один стенд на весь прогон; перед каждым сценарием - кнопка «Домой». Тест, в котором создан эталон, помечается
 skipped («эталон создан»), а не passed: новый эталон надо глазами посмотреть в autotest/refs.

@@ -22,7 +22,7 @@ TOUCH_DOWN, TOUCH_UP, TOUCH_MOVE = 0, 1, 2     # action of TOUCH_ACTION (MotionE
 WRITE_QUEUE = 256                   # H.264 chunks waiting for ffmpeg's stdin
 
 
-# ---- чистые функции (тесты) ----
+# ---- pure functions (tests) ----
 
 def parse_size(text: str) -> tuple[int, int]:
     """'1920x720' -> (1920, 720). ValueError на мусоре и на размерах вне 16..8192."""
@@ -76,7 +76,7 @@ def ffmpeg_command(ffmpeg: str, out_w: int, out_h: int, decoder_args: tuple[str,
     """H.264 Annex-B с stdin -> rgb24 кадры out_w x out_h в stdout, минимальная задержка.
     decoder_args - опции входа перед -i (автотесты: "-threads 1", чтобы декодер не держал кадры)."""
     return [ffmpeg, "-hide_banner", "-loglevel", "error",
-            "-flags", "low_delay", "-probesize", "32", "-analyzeduration", "0",     # -fflags nobuffer с -f h264 даёт 0 кадров
+            "-flags", "low_delay", "-probesize", "32", "-analyzeduration", "0",     # -fflags nobuffer with -f h264 gives 0 frames
             *decoder_args,
             "-f", "h264", "-i", "pipe:0",
             "-vf", f"scale={out_w}:{out_h}:flags=fast_bilinear",
@@ -134,7 +134,7 @@ class FfmpegDecoder:
             ffmpeg_command(ffmpeg, out_w, out_h, decoder_args), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             bufsize=0, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.q: queue.Queue = queue.Queue(WRITE_QUEUE)
-        self.wait_idr = False               # очередь переполнилась и сброшена: ждём кадр с IDR/SPS, иначе картинка поплывёт
+        self.wait_idr = False               # the queue overflowed and was reset: wait for a frame with IDR/SPS, otherwise the picture drifts
         self.closed = False
         for target in (self._writer, self._reader, self._stderr):
             threading.Thread(target=target, daemon=True, name=f"view-{target.__name__}").start()
@@ -207,7 +207,7 @@ class FfmpegDecoder:
         try:
             self.q.put_nowait(None)
         except queue.Full:
-            pass                            # писатель выйдет сам: после kill запись в stdin падает
+            pass                            # the writer exits by itself: after kill writing to stdin fails
         try:
             self.proc.kill()
         except OSError:
@@ -262,7 +262,7 @@ class ViewPipeline:
                 self.decoder = None
 
 
-# ---- окно ----
+# ---- window ----
 
 class Viewer:
     """Окно tkinter. Создавать и вызывать mainloop() нужно в главной нити.
@@ -282,12 +282,12 @@ class Viewer:
         self.root.title(title)
         screen = (self.root.winfo_screenwidth(), self.root.winfo_screenheight())
         self.pipe = ViewPipeline(ffmpeg, scale, screen, log)
-        self.vw, self.vh = size                      # ожидаемый размер, пока мост не ответил INIT_DONE
+        self.vw, self.vh = size                      # the expected size until the bridge answers INIT_DONE
         dw, dh = display_size(self.vw, self.vh, scale or auto_scale(self.vw, self.vh, *screen))
         self.dw, self.dh = dw, dh
         self.canvas = tk.Canvas(self.root, width=dw, height=dh, bg="#101010", highlightthickness=0)
         self.canvas.pack()
-        if wheel:                                    # кнопки руля под видео
+        if wheel:                                    # wheel buttons under the video
             bar = tk.Frame(self.root, bg="#202020")
             bar.pack(fill="x")
             for label, fn in wheel:
@@ -317,7 +317,7 @@ class Viewer:
         for k in ("<Escape>", "<BackSpace>"):
             self.root.bind(k, lambda e: self.key(self.back_code))
         self.root.bind("<Home>", lambda e: self.key(self.home_code))
-        if knob:                                     # шайба: колесо мыши = поворот, клавиши = наклоны/OK
+        if knob:                                     # knob: mouse wheel = rotation, keys = tilts/OK
             def turn(e):
                 up = getattr(e, "delta", 0) > 0 or getattr(e, "num", 0) == 4
                 self.key(knob["wheel_up" if up else "wheel_down"])

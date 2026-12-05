@@ -137,7 +137,7 @@ def main():
             except usb.core.USBError as e:
                 drop(gen, f"запись: {e}")
 
-    def resend():  # как Vezel: повторять первое сообщение ГУ, пока от бокса ни байта
+    def resend():  # like Vezel: repeat the HU's first message while not a single byte has come from the box
         n = 0
         while not stop.wait(3):
             if st["down"] > 0:

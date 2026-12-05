@@ -13,7 +13,7 @@ from pathlib import Path
 
 RES = Path(__file__).resolve().parents[2] / "android" / "app" / "src" / "main" / "res"
 
-# тег языка приложения (AppLocale.TAGS) -> каталог ресурсов
+# app language tag (AppLocale.TAGS) -> resource directory
 LANG_DIRS = {"en": "values", "ar": "values-ar"}
 LANGS = tuple(LANG_DIRS)
 

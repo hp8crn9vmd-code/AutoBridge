@@ -15,31 +15,31 @@ import pytest
 from autotest.ocr import WinOcr, lines_text
 from autotest.stand import StandError
 
-CLOCK = (0, 0, 150, 90)                 # часы в углу
-STATUS = (450, 0, 830, 62)              # дата, сеть, громкость, заряд
-APP_TILE = (540, 63, 712, 500)          # плитка навигатора/приложения: живая картинка
-NOTIFY = (150, 63, 780, 150)            # всплывающее уведомление телефона (Telegram и т. п.) и его язычок
-MUSIC_TILE = (164, 63, 356, 500)        # плитка музыки: трек зависит от того, что играло на телефоне
+CLOCK = (0, 0, 150, 90)                 # clock in the corner
+STATUS = (450, 0, 830, 62)              # date, network, volume, battery
+APP_TILE = (540, 63, 712, 500)          # navigator/app tile: a live picture
+NOTIFY = (150, 63, 780, 150)            # a phone pop-up notification (Telegram etc.) and its tab
+MUSIC_TILE = (164, 63, 356, 500)        # music tile: the track depends on what was playing on the phone
 
-RAIL_APPS = (72, 264)                   # «Все приложения»
-RAIL_SETTINGS = (72, 383)               # шестерёнка (повторный тап закрывает настройки); в «Стекле» там же
-RAIL_NAVI = (72, 650)                   # навигация: золотой блок («Сплошная») или линза («Стекло»)
+RAIL_APPS = (72, 264)                   # "All apps"
+RAIL_SETTINGS = (72, 383)               # the gear (a second tap closes settings); in "Glass" in the same place
+RAIL_NAVI = (72, 650)                   # navigation: the gold block ("Solid") or the lens ("Glass")
 
-# «Вид» (полный размер, альбом): запасные точки для сегментов и тумблера, если OCR не прочёл надпись (иероглифы, DD.MM)
-LOOK_SOLID = (1008, 432)                # «Сплошная»
-LOOK_GLASS = (1180, 432)                # «Стекло»
-LOOK_DMY = (1050, 645)                  # «ДД.ММ»
-LOOK_MDY = (1180, 645)                  # «ММ.ДД»
-LOOK_CLOCK12 = (797, 643)               # тумблер «12-часовой формат»
-LOOK_CLOCK12_BOX = (755, 612, 100, 62)  # его рамка: состояние тумблера сверяется по кадру (OCR часов на zh теряет цифры)
+# "View" (full size, landscape): fallback points for segments and the toggle if OCR did not read the caption (hieroglyphs, DD.MM)
+LOOK_SOLID = (1008, 432)                # "Solid"
+LOOK_GLASS = (1180, 432)                # "Glass"
+LOOK_DMY = (1050, 645)                  # "DD.MM"
+LOOK_MDY = (1180, 645)                  # "MM.DD"
+LOOK_CLOCK12 = (797, 643)               # the "12-hour format" toggle
+LOOK_CLOCK12_BOX = (755, 612, 100, 62)  # its frame: the toggle state is checked from the frame (OCR of the clock on zh loses digits)
 
-# раздел настроек -> строка, которая есть только на его странице
+# settings section -> a line that exists only on its page
 SECTIONS = [
-    ("l_sec_look", "l_s_anim"),          # подпись в две строки («Анимации / кнопок») - проверка склейки
+    ("l_sec_look", "l_s_anim"),          # a two-line caption ("Анимации / кнопок") - checks the join
     ("l_sec_nav", "l_nav_restart"),
     ("l_sec_music", "l_s_autoplay"),
     ("l_sec_home", "l_s_layout"),
-    ("l_sec_system", "l_s_notifications"),  # не «Версия Headswap» (OCR читает её то так, то «Headswap ... | Версия») и не «Alice»: китайский OCR пишет «AIice»
+    ("l_sec_system", "l_s_notifications"),  # not "Версия Headswap" (OCR reads it either that way or as "Headswap ... | Версия") and not "Alice": the Chinese OCR writes "AIice"
 ]
 
 
@@ -61,8 +61,8 @@ def test_settings_sections(stand):
     for section, marker in SECTIONS:
         stand.tap_text(R(section))
         stand.wait_text(R(marker), partial=True)
-    stand.tap_text(R.l_sec_look)       # не «Музыка»: порядок плееров там зависит от того, что играло последним
-    stand.wait_text(R.l_s_rail_style, partial=True)     # без ожидания эталон мог сняться на полпути смены страницы
+    stand.tap_text(R.l_sec_look)       # not "Music": the player order there depends on what played last
+    stand.wait_text(R.l_s_rail_style, partial=True)     # without waiting the reference could be taken halfway through a page change
     stand.check("settings-look", masks=[stand.area(r) for r in (CLOCK, STATUS)])
     stand.tap(*stand.at(*RAIL_SETTINGS))
     stand.wait_no_text(R.l_settings)
@@ -75,7 +75,7 @@ def test_all_apps(stand):
     stand.wait_no_text(stand.R.l_all_apps)
 
 
-# ---- «Вид»: стиль панели, формат даты, 12 ч, навигатор на рейке. Каждый тест возвращает настройки как были. ----
+# ---- "View": panel style, date format, 12 h, navigator on the rail. Every test restores the settings. ----
 
 def _home_masks(stand):
     return [stand.area(r) for r in (CLOCK, STATUS, NOTIFY, APP_TILE, MUSIC_TILE)]
@@ -205,7 +205,7 @@ def test_clock12_in_look(stand):
     finally:
         stand.tap(*stand.at(*LOOK_CLOCK12))
     assert _switch_diff(stand, off) < 6, "тумблер 12 ч не вернулся"
-    # в «Экране» тумблера 12 ч больше нет
+    # there is no 12 h toggle in "Screen" any more
     stand.tap_text(stand.R.l_sec_home)
     stand.wait_text(stand.R.l_s_layout, partial=True)
     stand.wait_no_text(stand.R.l_s_clock12, partial=True)

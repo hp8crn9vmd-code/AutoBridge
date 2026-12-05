@@ -1,5 +1,5 @@
 #!/bin/bash
-# Заливка .swu в бокс по протоколу панели: downfile.cgi (куски) -> submition.cgi -> reboot.cgi
+# Uploading a .swu to the box over the panel protocol: downfile.cgi (chunks) -> submition.cgi -> reboot.cgi
 set -u
 SWU="$1"; NAME="$2"; MD5="$3"
 HOST="http://192.168.1.101"

@@ -8,8 +8,8 @@
 переподключения в режиме аксессуара (18D1:2D00/2D01), подключается к carlife_hu.py как «телефон»
 (как adb reverse в обычном стенде) и гоняет байты в обе стороны без разбора.
 
-    python carlife_hu.py --duration 600          # в одном окне
-    python aoa_host.py                           # в другом
+    python carlife_hu.py --duration 600          # in one window
+    python aoa_host.py                           # in another
 
 Windows: нужен WinUSB на интерфейсе аксессуара (Zadig, устройство 18D1:2D01 Interface 0)
 и libusb (pip install pyusb libusb-package).
@@ -26,7 +26,7 @@ import usb.util
 try:
     import libusb_package
     BACKEND = libusb_package.get_libusb1_backend()
-except ImportError:  # Linux/macOS: системный libusb
+except ImportError:  # Linux/macOS: system libusb
     BACKEND = None
 
 GOOGLE_VID = 0x18D1
@@ -65,8 +65,8 @@ def switch_to_accessory(vid, pid):
 
 
 def endpoints(dev):
-    # set_configuration не зовём: повторный SET_CONFIGURATION сбрасывает функцию аксессуара на стике
-    # (read → ENODEV), конфигурацию уже выбрала ОС при подключении
+    # set_configuration is not called: a repeated SET_CONFIGURATION resets the accessory function on the stick
+    # (read → ENODEV), the OS already chose the configuration on connect
     intf = dev.get_active_configuration()[(0, 0)]
     usb.util.claim_interface(dev, intf)
     ep_in = usb.util.find_descriptor(intf, custom_match=lambda e: usb.util.endpoint_direction(e.bEndpointAddress) == usb.util.ENDPOINT_IN)
@@ -82,7 +82,7 @@ def main():
     a = p.parse_args()
 
     dev = None
-    for _ in range(30):  # свисток может быть посреди «передёргивания» USB
+    for _ in range(30):  # the dongle may be in the middle of a USB "toggle"
         dev = find_accessory()
         if dev is not None:
             break
@@ -107,7 +107,7 @@ def main():
     stop = threading.Event()
     stats = {"up": 0, "down": 0}
 
-    def usb_to_hu():  # телефон (через стик) -> ГУ
+    def usb_to_hu():  # phone (via the stick) -> HU
         while not stop.is_set():
             try:
                 data = ep_in.read(CHUNK, timeout=1000)
@@ -121,7 +121,7 @@ def main():
                 stats["down"] += len(data)
         stop.set()
 
-    def hu_to_usb():  # ГУ -> стик
+    def hu_to_usb():  # HU -> stick
         while not stop.is_set():
             data = sock.recv(CHUNK)
             if not data:

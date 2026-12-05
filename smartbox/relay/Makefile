@@ -1,8 +1,8 @@
-# Реле бокса smartBox (AK3918). Две цели:
-#   make arm    — статическая сборка под ARM EABI5 soft-float (боевая, для бокса)
-#   make native — локальная сборка хоста для smoke-теста (test_relay.py)
+# Relay of the smartBox box (AK3918). Two targets:
+#   make arm    - a static build for ARM EABI5 soft-float (production, for the box)
+#   make native - a local host build for the smoke test (test_relay.py)
 #
-# qemu-прогон ARM-бинаря: qemu-arm ./relay-arm  (см. README.md).
+# qemu run of the ARM binary: qemu-arm ./relay-arm  (see README.md).
 
 ARMCC   ?= arm-linux-gnueabi-gcc
 CFLAGS  := -O2 -Wall -Wextra -pthread

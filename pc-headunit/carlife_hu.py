@@ -41,32 +41,32 @@ from carlife_view import parse_size
 
 HERE = Path(__file__).resolve().parent
 
-# каналы внешнего заголовка (Protocol.kt, object Ch)
+# outer header channels (Protocol.kt, object Ch)
 CH_CMD, CH_VIDEO, CH_MEDIA, CH_TTS, CH_VR, CH_TOUCH = 1, 2, 3, 4, 5, 6
 CH_NAMES = {CH_CMD: "CMD", CH_VIDEO: "VIDEO", CH_MEDIA: "MEDIA", CH_TTS: "TTS", CH_VR: "VR", CH_TOUCH: "TOUCH"}
 MAX_OUTER_LEN = 64 * 1024 * 1024
-# лимиты длины inner-сообщения в режиме 6 сокетов
+# inner message length limits in 6-socket mode
 MAX_CMD_LEN = 1024 * 1024
 MAX_DATA_LEN = 64 * 1024 * 1024
 
-# режим tcp6: порты, которые слушает телефон (беспроводной формат CarLife), порядок подключения = порядок каналов
+# tcp6 mode: the ports the phone listens on (CarLife wireless format), connection order = channel order
 DEFAULT_PORTS = {CH_CMD: 7240, CH_VIDEO: 8240, CH_MEDIA: 9240, CH_TTS: 9241, CH_VR: 9242, CH_TOUCH: 9340}
-DATA_PORT = 9440                    # Data-канал: телефон принимает соединение и игнорирует его
+DATA_PORT = 9440                    # Data channel: the phone accepts the connection and ignores it
 
-# ветка B (--discover): телефон раздаёт хотспот и шлёт UDP-маяк, ГУ слушает его и подключается к отправителю
-BEACON_PORT = 7999                  # UDP-порт приёма маяка (как у эталонной ГУ)
-BEACON_PAYLOAD = b"CarlifeHost"     # что шлёт телефон раз в 2 с (содержимое строго не проверяем)
-PROBE_PORT = 8999                   # UDP-проба: JSON-запрос на телефон, ответ необязателен
+# branch B (--discover): the phone runs a hotspot and sends a UDP beacon, the HU listens to it and connects to the sender
+BEACON_PORT = 7999                  # UDP port for receiving the beacon (as on the reference HU)
+BEACON_PAYLOAD = b"CarlifeHost"     # what the phone sends every 2 s (the content is not strictly checked)
+PROBE_PORT = 8999                   # UDP probe: a JSON request to the phone, a reply is optional
 PROBE_REQUEST = b'{"carlifehost":"carlife","deviceInfo":{}}'
 
-# коды сообщений (Protocol.kt, object Msg)
+# message codes (Protocol.kt, object Msg)
 HU_PROTOCOL_VERSION = 0x00018001
 MD_INFO = 0x00010004
 HU_INFO = 0x00018003
 VIDEO_ENCODER_INIT = 0x00018007
 VIDEO_ENCODER_INIT_DONE = 0x00010008
 VIDEO_ENCODER_START = 0x00018009
-VIDEO_ENCODER_PAUSE = 0x0001800A    # Protocol.kt, Msg.VIDEO_ENCODER_PAUSE; тело пустое, как у START
+VIDEO_ENCODER_PAUSE = 0x0001800A    # Protocol.kt, Msg.VIDEO_ENCODER_PAUSE; empty body, like START
 STATISTIC_INFO = 0x00018027
 MODULE_CONTROL = 0x00018028
 HU_AUTHEN_REQUEST = 0x00018048
@@ -78,7 +78,7 @@ VIDEO_DATA = 0x00020001
 VIDEO_HEARTBEAT = 0x00020002
 TOUCH_ACTION = 0x00068001
 TOUCH_CAR_HARD_KEY_CODE = 0x00068008
-# action у TOUCH_ACTION как у MotionEvent (AaBridge.onCarlifeTouch); коды кнопок - HUJ/CommonParams
+# TOUCH_ACTION action as in MotionEvent (AaBridge.onCarlifeTouch); button codes - HUJ/CommonParams
 TOUCH_DOWN, TOUCH_UP, TOUCH_MOVE = 0, 1, 2
 HARD_KEY_HOME, HARD_KEY_BACK = 0x01, 0x0E
 DEFAULT_SIZE = (1920, 720)
@@ -111,10 +111,10 @@ def msg_name(t: int) -> str:
     return NAMES.get(t, "UNKNOWN")
 
 
-# ---- protobuf руками (varint и length-delimited) ----
+# ---- hand-written protobuf (varint and length-delimited) ----
 
 def varint(v: int) -> bytes:
-    v &= 0xFFFFFFFFFFFFFFFF          # отрицательный int32 = 10 байт, как в protoc
+    v &= 0xFFFFFFFFFFFFFFFF          # a negative int32 = 10 bytes, as in protoc
     out = bytearray()
     while True:
         b = v & 0x7F
@@ -221,10 +221,10 @@ def pb_render(body: bytes, limit: int = 200) -> str:
     return "{" + (s if len(s) <= limit else s[:limit] + "...") + "}"
 
 
-# ---- звук в динамики ПК (--view) ----
+# ---- audio to the PC speakers (--view) ----
 
 MEDIA_INIT, MEDIA_DATA, TTS_INIT, TTS_DATA = 0x00030001, 0x00030006, 0x00040001, 0x00040003
-VR_INIT_A, VR_DATA_A = 0x00050002, 0x00050003   # речь MD в канале VR (ответ помощника, h1318 - подсказки)
+VR_INIT_A, VR_DATA_A = 0x00050002, 0x00050003   # MD speech on the VR channel (assistant reply, h1318 - prompts)
 TTS_STOP_A, VR_STOP_A = 0x00040002, 0x00050004
 VOL_MAX = 10
 
@@ -254,7 +254,7 @@ class _PcmOut:
     def __init__(self, sd, rate: int, ch: int):
         self.buf = bytearray()
         self.lock = threading.Lock()
-        self.cap = rate * ch * 2               # 1 с PCM 16 бит
+        self.cap = rate * ch * 2               # 1 s of 16-bit PCM
         self.stream = sd.RawOutputStream(samplerate=rate, channels=ch, dtype="int16", callback=self._cb)
         self.stream.start()
 
@@ -284,17 +284,17 @@ class Speakers:
     def __init__(self, log):
         self.log = log
         self.outs: dict[int, _PcmOut] = {}
-        # h1318: модель громкости ГУ - две крутилки, «Музыка» (MEDIA) и «Голос» (TTS/VR). Кнопки «Гр-/Гр+» крутят ту,
-        # чей поток звучит сейчас: голос, пока открыт TTS/VR или он говорил < 1.5 с назад, иначе музыку.
+        # h1318: the HU volume model - two knobs, "Music" (MEDIA) and "Voice" (TTS/VR). The "Vol-/Vol+" buttons turn the one
+        # whose stream is sounding now: voice while TTS/VR is open or spoke < 1.5 s ago, otherwise music.
         self.vol = {"Музыка": 6, "Голос": 6}
         self.voice_open: set[int] = set()
         self.voice_at = 0.0
-        self.voice_chan = CH_TTS                # канал последней речи: от него пауза или приглушение музыки
-        self.on_volume = None                  # колбэк окна: текст громкости в заголовок
+        self.voice_chan = CH_TTS                # channel of the last speech: it decides pause or ducking of music
+        self.on_volume = None                  # window callback: volume text into the title
         try:
             import sounddevice
             self.sd = sounddevice
-        except Exception as e:  # noqa: BLE001 - любой сбой импорта = без звука
+        except Exception as e:  # noqa: BLE001 - any import failure = no audio
             self.sd = None
             log(f"speakers: no sound ({e}); pip install sounddevice")
 
@@ -327,7 +327,7 @@ class Speakers:
             if old:
                 old.close()
             if not self.outs:
-                # PortAudio запоминает устройство по умолчанию при старте: сменили его в Windows - перечитать
+                # PortAudio remembers the default device at start: if it was changed in Windows, reread it
                 try:
                     self.sd._terminate()
                     self.sd._initialize()
@@ -360,7 +360,7 @@ class Speakers:
         self.outs.clear()
 
 
-# ---- кадры ----
+# ---- frames ----
 
 def outer(chan: int, inner: bytes) -> bytes:
     """Внешний кадр: chan u32 BE, len u32 BE, затем inner."""
@@ -459,14 +459,14 @@ class InnerStreamParser:
         return out
 
 
-# ---- сообщения ГУ ----
+# ---- HU messages ----
 
 def build_protocol_version() -> bytes:
     return cmd_inner(HU_PROTOCOL_VERSION, pb_int(1, 4) + pb_int(2, 2))
 
 
-# Профили ГУ (--hu): channel в STATISTIC_INFO, поля 13/14 HU_INFO (производитель/модель), экран по умолчанию.
-# mazda - Desay G6S из Mazda CX-5: мост узнаёт его по каналу 20622116 и паре «Desay SV Automotive»/«G6S» (huDesayG6S).
+# HU profiles (--hu): channel in STATISTIC_INFO, HU_INFO fields 13/14 (manufacturer/model), default screen.
+# mazda - Desay G6S from a Mazda CX-5: the bridge recognizes it by channel 20622116 and the pair "Desay SV Automotive"/"G6S" (huDesayG6S).
 HU_PROFILES = {
     "honda": {"channel": "21580005", "manufacturer": "SEMIDRIVE", "model": "x9 for arm64", "size": (1920, 720)},
     "mazda": {"channel": "20622116", "manufacturer": "Desay SV Automotive", "model": "G6S", "size": (1728, 648)},
@@ -505,7 +505,7 @@ def make_random_value(now: datetime | None = None) -> str:
 
 
 def build_video_encoder_init(w: int = 1920, h: int = 720, fps: int = 30) -> bytes:
-    # поле 4 в Schemas.videoEncoderInfo нет, ГУ шлёт 2
+    # there is no field 4 in Schemas.videoEncoderInfo, the HU sends 2
     return cmd_inner(VIDEO_ENCODER_INIT, pb_int(1, w) + pb_int(2, h) + pb_int(3, fps) + pb_int(4, 2))
 
 
@@ -542,7 +542,7 @@ def auth_expected(brand: str, model: str, sdk: str, rnd: str) -> str:
     return hashlib.md5(("CARLIFE" + brand + model + sdk + rnd).encode("utf-8")).hexdigest()
 
 
-# ---- сессия ----
+# ---- session ----
 
 class Options:
     def __init__(self, host="127.0.0.1", port=7240, duration=120.0, no_auth=False, touch_test=False,
@@ -554,26 +554,26 @@ class Options:
                  pause_cycles=0, pause_every=10.0, pause_for=3.0,
                  size: tuple[int, int] = DEFAULT_SIZE, hu: str = "honda", touch_delay: float | None = None):
         self.host, self.port, self.duration = host, port, duration
-        self.touch_delay = touch_delay                      # None = HeadUnit.TOUCH_DELAY (15 с)
-        self.hu = hu                                        # профиль ГУ: HU_PROFILES (канал, производитель, кнопки)
-        self.size = size                                    # какой экран ГУ объявляем в VIDEO_ENCODER_INIT
-        # циклы паузы: pause_every с от первого кадра (потом от каждого START) шлём PAUSE, через pause_for с - START
+        self.touch_delay = touch_delay                      # None = HeadUnit.TOUCH_DELAY (15 s)
+        self.hu = hu                                        # HU profile: HU_PROFILES (channel, manufacturer, buttons)
+        self.size = size                                    # which HU screen we announce in VIDEO_ENCODER_INIT
+        # pause cycles: pause_every s from the first frame (then from each START) send PAUSE, after pause_for s - START
         self.pause_cycles, self.pause_every, self.pause_for = pause_cycles, pause_every, pause_for
-        # шейпер видео (tcp6): ГУ читает video-сокет не быстрее video_kbps (0 = без ограничения), а с dip_at по
-        # dip_at+dip_for секунд от первого кадра - не быстрее dip_kbps (0 = без провала). Обратное давление настоящее, TCP.
+        # video shaper (tcp6): the HU reads the video socket no faster than video_kbps (0 = unlimited), and from dip_at to
+        # dip_at+dip_for seconds from the first frame - no faster than dip_kbps (0 = no dip). The back pressure is real, TCP.
         self.video_kbps, self.dip_kbps, self.dip_at, self.dip_for = video_kbps, dip_kbps, dip_at, dip_for
         self.no_auth, self.touch_test = no_auth, touch_test
         self.out = out or HERE / "out"
         self.quiet = quiet
-        self.transport = transport                          # "stream" (один сокет, внешний заголовок) или "tcp6"
-        self.ports = dict(ports or DEFAULT_PORTS)           # tcp6: канал -> порт на телефоне
+        self.transport = transport                          # "stream" (one socket, outer header) or "tcp6"
+        self.ports = dict(ports or DEFAULT_PORTS)           # tcp6: channel -> port on the phone
         self.kill_chan = kill_chan.upper() if kill_chan else None
         self.kill_after = kill_after
         self.extra_data_socket = extra_data_socket
-        # ветка B (телефон раздаёт хотспот): host телефона берём из адреса отправителя UDP-маяка
+        # branch B (the phone runs a hotspot): the phone host is taken from the UDP beacon sender address
         self.discover = discover
-        self.beacon_port = beacon_port                      # порт приёма маяка; 0 = эфемерный (тесты)
-        self.bind_ip = bind_ip                              # на какой карте слушать маяк
+        self.beacon_port = beacon_port                      # beacon receive port; 0 = ephemeral (tests)
+        self.bind_ip = bind_ip                              # which interface to listen for the beacon on
         self.discover_timeout = discover_timeout
         self.probe_8999 = probe_8999
         self.probe_port = probe_port
@@ -597,8 +597,8 @@ class HeadUnit:
     CONNECT_TIMEOUT = 5.0
     SHAPE_RCVBUF = 32 * 1024
     SHAPE_CHUNK = 4096
-    KILL_WAIT = 10.0                # tcp6: сколько ждать, пока мост сам закроет остальные сокеты
-    PROBE_WAIT = 2.0                # --probe-8999: сколько ждать ответ
+    KILL_WAIT = 10.0                # tcp6: how long to wait for the bridge to close the other sockets itself
+    PROBE_WAIT = 2.0                # --probe-8999: how long to wait for a reply
 
     def __init__(self, opts: Options):
         self.o = opts
@@ -608,7 +608,7 @@ class HeadUnit:
         self.port = opts.port
         self.wlock = threading.Lock()
         self.loglock = threading.Lock()
-        # tcp6: сокет и замок записи на канал; extra — Data-канал (только держим открытым)
+        # tcp6: socket and write lock per channel; extra - the Data channel (only kept open)
         self.socks: dict[int, socket.socket] = {}
         self.locks: dict[int, threading.Lock] = {}
         self.extra: socket.socket | None = None
@@ -632,27 +632,27 @@ class HeadUnit:
         self.shape_kbps = 0
         self.first_frame_at: float | None = None
         self.last_frame_at: float | None = None
-        self.vid_size = opts.size                   # до INIT_DONE моста - то, что просили мы; потом - выбор моста
-        # живое окно (--view): sink-и зовутся с нитей приёма и не должны блокировать; session_up - можно слать касания
-        self.video_sink = None                      # callable(bytes): тело VIDEO_DATA
-        self.size_sink = None                       # callable(w, h): размер из INIT_DONE моста
-        self.speakers: Speakers | None = None       # --view: MEDIA/TTS в динамики ПК (ставит main)
+        self.vid_size = opts.size                   # before the bridge's INIT_DONE - what we asked for; after - the bridge's choice
+        # live window (--view): sinks are called from receive threads and must not block; session_up - touches may be sent
+        self.video_sink = None                      # callable(bytes): VIDEO_DATA body
+        self.size_sink = None                       # callable(w, h): size from the bridge's INIT_DONE
+        self.speakers: Speakers | None = None       # --view: MEDIA/TTS to the PC speakers (set by main)
         self.session_up = threading.Event()
         self.vfile = None
         self.t0 = 0.0
-        self.host = opts.host                       # tcp6: при --discover подменяется адресом отправителя маяка
-        self.bsock: socket.socket | None = None     # UDP-сокет приёма маяка
-        self.beacon_port = opts.beacon_port         # настоящий порт (beacon_port=0 даёт свободный)
+        self.host = opts.host                       # tcp6: replaced by the beacon sender address with --discover
+        self.bsock: socket.socket | None = None     # UDP socket for receiving the beacon
+        self.beacon_port = opts.beacon_port         # the real port (beacon_port=0 gives a free one)
         self.beacons = 0
         self.discovered_host: str | None = None
         self.probe_reply: bool | None = None
-        # циклы паузы: фаза "wait" (идёт видео, ждём следующий PAUSE) или "paused"; замки: on_video зовётся из потоков чтения
+        # pause cycles: phase "wait" (video is flowing, waiting for the next PAUSE) or "paused"; locks: on_video is called from read threads
         self.plock = threading.Lock()
         self.pause_phase = "wait"
-        self.pause_k = 0                            # сколько PAUSE уже послано
+        self.pause_k = 0                            # how many PAUSEs have been sent
         self.pause_next_at: float | None = None
-        self.pause_cur: dict | None = None          # текущий цикл; после START в нём же копятся замеры
-        self.pause_results: list[dict] = []         # циклы, у которых послан START
+        self.pause_cur: dict | None = None          # the current cycle; after START measurements accumulate in it
+        self.pause_results: list[dict] = []         # cycles for which START was sent
 
     def log(self, msg: str):
         line = f"{time.strftime('%H:%M:%S')}.{int(time.time() * 1000) % 1000:03d} {msg}"
@@ -675,14 +675,14 @@ class HeadUnit:
         """stream: outer(chan, inner) в единственный сокет; tcp6: голый inner в сокет канала."""
         if self.tcp6:
             if self.killed and chan == self.kill_num:
-                return                                      # сокет закрыт нами, писать некуда
+                return                                      # the socket was closed by us, nowhere to write
             try:
                 with self.locks[chan]:
                     self.socks[chan].sendall(inner)
             except OSError as e:
                 if not self.killed:
                     raise
-                # после kill мост мог уже закрыть остальные сокеты: это не ошибка записи
+                # after kill the bridge may already have closed the other sockets: this is not a write error
                 self.peer_gone(chan, f"write error: {e}")
                 return
         else:
@@ -696,7 +696,7 @@ class HeadUnit:
         body = inner[8:]
         self.send(CH_CMD, inner, f"{msg_name(mtype)} 0x{mtype:08X} len={len(body)} {extra or pb_render(body)}")
 
-    # --- приём от моста ---
+    # --- receiving from the bridge ---
 
     def on_message(self, chan: int, inner: bytes):
         p = parse_inner(chan, inner)
@@ -789,7 +789,7 @@ class HeadUnit:
         if self.o.pause_cycles:
             self.pause_on_video(now, body)
 
-    # --- циклы паузы ---
+    # --- pause cycles ---
 
     def pause_on_video(self, now: float, body: bytes):
         """Кадр в фазе паузы - нарушение (мост на PAUSE слать не должен); после START - замер первого кадра и IDR."""
@@ -846,7 +846,7 @@ class HeadUnit:
         res = self.pause_results
         total = sum(c["paused_frames"] for c in res)
         c = self.pause_cur
-        if self.pause_phase == "paused" and c is not None:       # сессия кончилась посреди паузы
+        if self.pause_phase == "paused" and c is not None:       # the session ended in the middle of a pause
             total += c["paused_frames"]
             self.log(f"pause #{c['k']}: session ended during pause, paused_frames={c['paused_frames']}")
 
@@ -865,7 +865,7 @@ class HeadUnit:
         return {"cycles": [{k: c[k] for k in ("k", "paused_frames", "first_ms", "idr_ms")} for c in res],
                 "worst_idr_ms": max(idrs) if idrs else None, "no_idr": no_idr, "paused_frames_total": total}
 
-    # --- потоки ---
+    # --- threads ---
 
     def reader(self):
         parser = FrameParser()
@@ -942,7 +942,7 @@ class HeadUnit:
 
     def peer_gone(self, chan: int, why: str):
         """Мост закрыл (или порвал) сокет канала. После kill это ожидаемый ответ моста на потерю канала."""
-        # остановка уже решена (например, истёк KILL_WAIT): закрытие сокетов при остановке - не ответ моста
+        # stopping is already decided (e.g. KILL_WAIT expired): closing sockets on stop is not a bridge reply
         if self.stop.is_set():
             return
         if self.killed:
@@ -962,7 +962,7 @@ class HeadUnit:
         if self.srv is None:
             self.listen()
         self.log(f"listening on {self.o.host}:{self.port}")
-        self.srv.settimeout(0.5)                    # короткие паузы: Ctrl+C и закрытие окна не ждут мост вечно
+        self.srv.settimeout(0.5)                    # short pauses: Ctrl+C and closing the window do not wait for the bridge forever
         while True:
             if self.stop.is_set():
                 return False
@@ -1006,9 +1006,9 @@ class HeadUnit:
             if left <= 0:
                 return None
             try:
-                addr = self.recv_beacon(min(left, 0.5))     # короткие паузы: Ctrl+C проходит и на Windows
+                addr = self.recv_beacon(min(left, 0.5))     # short pauses: Ctrl+C works on Windows too
             except ConnectionResetError:
-                continue                                    # Windows: ICMP от чужой отправки, не ошибка
+                continue                                    # Windows: ICMP from someone else's send, not an error
             if addr:
                 return addr
 
@@ -1021,7 +1021,7 @@ class HeadUnit:
             data, _ = s.recvfrom(4096)
             self.probe_reply = True
             self.log(f"probe {self.o.probe_port}: reply {data[:64]!r}")
-        except OSError:                                     # timeout и ConnectionReset (порт закрыт) = ответа нет
+        except OSError:                                     # timeout and ConnectionReset (port closed) = no reply
             self.probe_reply = False
             self.log(f"probe {self.o.probe_port}: no reply")
         finally:
@@ -1043,7 +1043,7 @@ class HeadUnit:
         if self.o.probe_8999:
             self.probe(self.host)
         try:
-            while self.recv_beacon(0.001):                  # уже накопившиеся маяки: только посчитать
+            while self.recv_beacon(0.001):                  # beacons already accumulated: only count them
                 pass
         except OSError:
             pass
@@ -1058,7 +1058,7 @@ class HeadUnit:
         for chan, name, port in targets:
             try:
                 if chan == CH_VIDEO and self.shaping:
-                    # малое окно приёма до connect: иначе шейпер копит секунды видео в буфере ПК, давление до телефона не доходит
+                    # a small receive window before connect: otherwise the shaper accumulates seconds of video in the PC buffer, and the pressure never reaches the phone
                     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
                     s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, self.SHAPE_RCVBUF)
                     s.settimeout(self.CONNECT_TIMEOUT)
@@ -1350,7 +1350,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     return a
 
 
-# Клавиатура и колесо мыши окна -> шайба Mazda (carlife_view.Viewer knob=): событие tk -> hard key.
+# Window keyboard and mouse wheel -> Mazda knob (carlife_view.Viewer knob=): a tk event -> hard key.
 MAZDA_KNOB_KEYS = {"wheel_up": 0x07, "wheel_down": 0x06, "<Left>": 0x15, "<Right>": 0x16, "<Up>": 0x17,
                    "<Down>": 0x18, "<Return>": 0x14}
 
@@ -1362,10 +1362,10 @@ def wheel_buttons(hu: HeadUnit) -> list[tuple[str, object]]:
 
     def vol(d: int):
         return lambda: hu.speakers.volume_step(d) if hu.speakers else hu.log("view: громкость - звук выключен (--mute)")
-    volume = [("Гр−", vol(-1)), ("Гр+", vol(+1))]   # h1318: крутилка громкости ГУ (Музыка/Голос), только на ПК
+    volume = [("Гр−", vol(-1)), ("Гр+", vol(+1))]   # h1318: HU volume knob (Music/Voice), PC only
     if hu.o.hu == "mazda":
-        # Mazda Commander (лог h737/04.11): поворот 6/7, наклоны 0x15..0x18, нажатие OK 0x14, Домой = MAIN 0x1E,
-        # NAVI 0x0B, MEDIA 0x09, BACK 0x0E. «Избранное» не берём: его код неизвестен.
+        # Mazda Commander (log h737/04.11): rotation 6/7, tilts 0x15..0x18, OK press 0x14, Home = MAIN 0x1E,
+        # NAVI 0x0B, MEDIA 0x09, BACK 0x0E. "Favorites" is not taken: its code is unknown.
         return [
             ("⟲", lambda: k(0x07)),
             ("⟳", lambda: k(0x06)),
@@ -1406,7 +1406,7 @@ def run_view(hu: HeadUnit, scale: float | None) -> int:
         print("--view needs ffmpeg in PATH (winget install Gyan.FFmpeg)", file=sys.stderr)
         return 2
     if not hu.tcp6:
-        hu.listen()                                         # порт занят - узнаём сразу, до окна
+        hu.listen()                                         # port busy - we learn it right away, before the window
     viewer = V.Viewer(ffmpeg, hu.o.size, scale, hu.send_touch_event, hu.send_hard_key, lambda: hu.finish("window closed"),
                       lambda: worker.is_alive(), hu.log, HARD_KEY_BACK, HARD_KEY_HOME, wheel=wheel_buttons(hu),
                       knob=MAZDA_KNOB_KEYS if hu.o.hu == "mazda" else None)

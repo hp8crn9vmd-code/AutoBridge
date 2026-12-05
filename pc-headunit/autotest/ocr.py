@@ -14,14 +14,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-Rect = tuple[int, int, int, int]            # x, y, w, h в пикселях видео
+Rect = tuple[int, int, int, int]            # x, y, w, h in video pixels
 
 
 @dataclass
 class Word:
     text: str
     rect: Rect
-    line: int                               # номер строки OCR: слова одной строки идут подряд
+    line: int                               # OCR line number: words of one line come in a row
 
     @property
     def center(self) -> tuple[int, int]:
@@ -29,7 +29,7 @@ class Word:
         return x + w // 2, y + h // 2
 
 
-# OCR путает одинаковые на вид кириллицу и латиницу («1280х720» с кириллической х): сравниваем по латинскому двойнику
+# OCR confuses Cyrillic and Latin look-alikes ("1280х720" with a Cyrillic х): compare by the Latin twin
 _HOMOGLYPHS = str.maketrans("асеорхукмтвн", "aceopxykmtbh")
 
 
@@ -104,8 +104,8 @@ def find_in(words: list[Word], text: str, partial: bool = False, fuzz: int = 0) 
         lines.setdefault(w.line, []).append(w)
     hits: list[Rect] = []
     seqs = list(lines.values())
-    seqs += _wrapped(lines)                 # подпись, перенесённая на вторую строку («Анимации / кнопок»)
-    if is_rtl(text):                        # арабский: порядок слов в строке OCR не гарантирован - пробуем оба
+    seqs += _wrapped(lines)                 # a caption wrapped onto a second line ("Анимации / кнопок")
+    if is_rtl(text):                        # Arabic: word order in an OCR line is not guaranteed - try both
         seqs += [ws[::-1] for ws in lines.values() if len(ws) > 1]
     for ws in seqs:
         n = len(ws)
@@ -114,11 +114,11 @@ def find_in(words: list[Word], text: str, partial: bool = False, fuzz: int = 0) 
                 got = norm(" ".join(w.text for w in ws[i:j + 1]))
                 if _match(got, want, partial, fuzz):
                     hits.append(union([w.rect for w in ws[i:j + 1]]))
-                    break                   # самая короткая склейка от слова i
+                    break                   # the shortest join starting from word i
                 if len(got) > len(want) + 2 + fuzz and not partial:
                     break
     hits = list(dict.fromkeys(hits))
-    # partial: от разных i могли найтись вложенные рамки - оставляем самые узкие
+    # partial: nested boxes may have been found from different i - keep the narrowest
     hits.sort(key=lambda r: r[2])
     out: list[Rect] = []
     for r in hits:
@@ -150,10 +150,10 @@ def _inside(a: Rect, b: Rect) -> bool:
     return a[0] >= b[0] and a[1] >= b[1] and a[0] + a[2] <= b[0] + b[2] and a[1] + a[3] <= b[1] + b[3]
 
 
-# язык приложения -> языки OCR Windows по порядку предпочтения (французский читает и английский движок, без акцентов)
+# app language -> Windows OCR languages in order of preference (the English engine also reads French, without accents)
 OCR_LANGS = {"ru": ("ru",), "en": ("en-US", "en"), "fr": ("fr-FR", "fr", "en-US"), "ar": ("ar-SA", "ar"),
              "zh-CN": ("zh-Hans-CN", "zh-Hans", "zh-CN")}
-# пакеты OCR: Add-WindowsCapability -Online -Name <имя> (PowerShell от администратора)
+# OCR packages: Add-WindowsCapability -Online -Name <name> (PowerShell as administrator)
 OCR_CAPS = {"fr": "Language.OCR~~~fr-FR~0.0.1.0", "ar": "Language.OCR~~~ar-SA~0.0.1.0",
             "zh-CN": "Language.OCR~~~zh-CN~0.0.1.0", "en": "Language.OCR~~~en-US~0.0.1.0",
             "ru": "Language.OCR~~~ru-RU~0.0.1.0"}
@@ -179,7 +179,7 @@ class WinOcr:
             raise RuntimeError(f"Windows OCR: нет языка {lang!r} (есть {available_ocr()}); поставить в PowerShell "
                                f"от администратора: Add-WindowsCapability -Online -Name \"{cap}\"")
         self.lang = self.engine.recognizer_language.language_tag
-        # движок не своего языка (французский английским) путает буквы с акцентами: «Système» -> «Systöme»
+        # an engine of another language (French with English) confuses accented letters: "Système" -> "Systöme"
         self.native = self.lang.split("-")[0].lower() == lang.split("-")[0].lower()
         self.max_dim = int(OcrEngine.max_image_dimension)
 
@@ -191,8 +191,8 @@ class WinOcr:
             rgb = rgb[y:y + h, x:x + w]
             ox, oy = x, y
         h, w = rgb.shape[:2]
-        # Увеличение: на 1280x720 арабский и китайский движки теряют отдельные короткие слова («النظام», «主题»),
-        # при x1,5 находят все; кадр не больше max_image_dimension.
+        # Upscaling: at 1280x720 the Arabic and Chinese engines lose some short words ("النظام", "主题"),
+        # at x1.5 they find all of them; the frame is no larger than max_image_dimension.
         scale = min(self.upscale, self.max_dim / max(w, h))
         if abs(scale - 1.0) > 1e-3:
             import cv2

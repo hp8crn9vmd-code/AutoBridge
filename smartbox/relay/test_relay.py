@@ -41,23 +41,23 @@ def main():
     relay_bin = sys.argv[1] if len(sys.argv) > 1 else "./relay"
     runner = os.environ.get("RELAY_QEMU", "").split() if os.environ.get("RELAY_QEMU") else []
 
-    # телефон
+    # phone
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("127.0.0.1", PHONE_PORT))
     srv.listen(1)
 
-    # аксессуар = raw-pty
+    # accessory = raw pty
     master, slave = pty.openpty()
     tty.setraw(master)
     tty.setraw(slave)
     slave_path = os.ttyname(slave)
 
-    # stderr реле — в DEVNULL: иначе после теста реле уходит в цикл переподключения
-    # и держит унаследованный пайп открытым
+    # the relay's stderr goes to DEVNULL: otherwise after the test the relay goes into a reconnect loop
+    # and keeps the inherited pipe open
     proc = subprocess.Popen(runner + [relay_bin, "127.0.0.1", slave_path],
                             stderr=subprocess.DEVNULL)
-    os.close(slave)  # slave держит реле
+    os.close(slave)  # the slave is held by the relay
 
     srv.settimeout(10)
     conn, _ = srv.accept()
@@ -65,9 +65,9 @@ def main():
 
     ok = True
 
-    # --- вниз: кадр телефон → ГУ ---
+    # --- down: a phone → HU frame ---
     chan = 7
-    body = bytes((i * 37 + 11) & 0xFF for i in range(CHUNK + 777))  # > CHUNK, с 0x00/0x0a/0x0d
+    body = bytes((i * 37 + 11) & 0xFF for i in range(CHUNK + 777))  # > CHUNK, with 0x00/0x0a/0x0d
     frame = struct.pack(">II", chan, len(body)) + body
     conn.sendall(frame)
     got = read_fd(master, len(frame))
@@ -77,7 +77,7 @@ def main():
         ok = False
         print(f"FAIL вниз: {len(got)} Б, совпадение={got == frame}")
 
-    # --- вверх: сырьё ГУ → телефон ---
+    # --- up: raw HU → phone ---
     raw = bytes((i * 13 + 5) & 0xFF for i in range(5000))
     os.write(master, raw)
     got = recvn(conn, len(raw))
@@ -91,7 +91,7 @@ def main():
     srv.close()
     os.close(master)
     time.sleep(0.3)
-    proc.kill()  # qemu в sleep() игнорирует SIGTERM — сразу SIGKILL
+    proc.kill()  # qemu ignores SIGTERM in sleep() - SIGKILL right away
     try:
         proc.wait(timeout=3)
     except subprocess.TimeoutExpired:

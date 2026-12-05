@@ -33,7 +33,7 @@ def main():
     while True:
         n += 1
         try:
-            ep_out.write(FRAME[:8], timeout=1000); ep_out.write(FRAME[8:], timeout=1000)  # как Vezel: 2 пакета
+            ep_out.write(FRAME[:8], timeout=1000); ep_out.write(FRAME[8:], timeout=1000)  # like Vezel: 2 packets
         except usb.core.USBTimeoutError:
             log(f"#{n}: бокс не читает USB (телефона нет)")
             time.sleep(PERIOD)
@@ -43,7 +43,7 @@ def main():
             ep_in, ep_out = connect()
             continue
         t0 = time.perf_counter()
-        got, first, sizes = 0, None, []  # sizes: границы USB-передач бокса (Vezel читает строго 8, потом тело)
+        got, first, sizes = 0, None, []  # sizes: the box's USB transfer boundaries (Vezel reads exactly 8, then the body)
         while time.perf_counter() - t0 < max(PERIOD - 0.02, 0.2):
             try:
                 data = ep_in.read(16384, timeout=50)

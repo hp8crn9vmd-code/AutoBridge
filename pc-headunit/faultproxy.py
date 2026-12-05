@@ -67,7 +67,7 @@ def _abort(s: socket.socket | None):
     except OSError:
         pass
     try:
-        # shutdown будит recv в другой нити: без него close() на Linux ждёт, пока recv вернётся, и обрыва не видно
+        # shutdown wakes recv in another thread: without it close() on Linux waits for recv to return, and the break is not seen
         s.shutdown(socket.SHUT_RDWR)
     except OSError:
         pass

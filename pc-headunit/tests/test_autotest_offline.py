@@ -25,7 +25,7 @@ def words(*lines):
 
 def test_norm():
     assert norm("  Ёлка   ДОМОЙ ") == norm("елка домой")
-    assert norm("1280х720") == norm("1280x720")         # кириллическая х
+    assert norm("1280х720") == norm("1280x720")         # Cyrillic х
     assert norm("Настройки") != norm("Навигатор")
 
 
@@ -33,14 +33,14 @@ def test_find_phrase_and_case():
     ws = words("Настройки Назад домой", "Яндекс Навигатор 12:45")
     assert find_in(ws, "Домой") == [(160, 0, 50, 20)]
     assert find_in(ws, "яндекс навигатор") == [(0, 50, 160, 20)]
-    assert find_in(ws, "Навигатор Настройки") == []      # слова из разных строк не склеиваются
+    assert find_in(ws, "Навигатор Настройки") == []      # words from different lines are not joined
     assert find_in(ws, "Навиг") == []
     assert find_in(ws, "Навиг", partial=True) == [(70, 50, 90, 20)]
 
 
 def test_norm_languages():
-    assert norm("Système") == norm("Systeme")              # английский движок теряет акценты
-    assert norm("正在 启动 桌面。") == norm("正在启动桌面")     # иероглифы OCR режет на слова, точка в конце
+    assert norm("Système") == norm("Systeme")              # the English engine loses accents
+    assert norm("正在 启动 桌面。") == norm("正在启动桌面")     # OCR splits hieroglyphs into words, a period at the end
     assert find_in(words("Systöme"), "Système") == []
     assert find_in(words("Systöme"), "Système", fuzz=1)
     assert find_in(words("Sys"), "Système", fuzz=1) == []
@@ -50,7 +50,7 @@ def test_wrapped_label():
     ws = [Word("Анимации", (500, 600, 120, 24), 0), Word("кнопок", (500, 630, 90, 24), 1),
           Word("Средняя", (900, 600, 100, 24), 2)]
     assert find_in(ws, "Анимации кнопок") == [(500, 600, 120, 54)]
-    assert find_in(ws, "Анимации Средняя") == []          # соседняя колонка - не перенос
+    assert find_in(ws, "Анимации Средняя") == []          # a neighboring column is not a wrap
 
 
 def test_truncated():
@@ -85,10 +85,10 @@ def frame(color=(30, 30, 30)):
 def test_diff_noise_and_masks():
     a = frame()
     b = a.copy()
-    b[::7, ::7] = (40, 40, 40)                   # шум кодека ниже tol
+    b[::7, ::7] = (40, 40, 40)                   # codec noise below tol
     assert C.diff(a, b).ratio == 0.0
     c = a.copy()
-    c[0:20, 0:50] = (250, 250, 250)              # «часы» поменялись
+    c[0:20, 0:50] = (250, 250, 250)              # the "clock" changed
     assert C.diff(a, c).ratio > 0.03
     assert C.diff(a, c, [(0, 0, 60, 25)]).ratio == 0.0
     assert C.diff(a, frame()[:100]).same_size is False

@@ -27,7 +27,7 @@ libSdAuto несут CarLife. CarPlay-reverse (нужен host) отключае
 """
 import sys, struct
 
-# (vaddr, old_word, new_word, комментарий) — little-endian ARM
+# (vaddr, old_word, new_word, comment) - little-endian ARM
 PATCHES = [
     (0x7404, 0x1a000032, 0xe1a00000, "bne host -> NOP (always peripheral/device)"),
     (0x757c, 0x00014ae0, 0x00014bf4, "peripheral: первая команда rmmod ak_hcd -> echo > UDC (отвязать гаджет перед bind = пересборка USB)"),
