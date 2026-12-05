@@ -3,21 +3,21 @@ package com.autobridge.app.launcher
 import androidx.compose.ui.graphics.Color
 
 /**
- * Свои цвета («Вид › Цвета»): оттенок акцента, оттенок фона и насыщенность фона, отдельно для ночной и дневной палитры.
- * Значения по умолчанию дают ровно нынешние [Palettes.DARK] и [Palettes.LIGHT] (подобранные вручную), остальное считается.
+ * Custom colors ("View › Colors"): accent hue, background hue and background saturation, separately for the night and day palettes.
+ * Default values give exactly the current [Palettes.DARK] and [Palettes.LIGHT] (hand-picked), the rest is computed.
  */
 data class ColorSet(val accentHue: Int, val bgHue: Int, val bgSat: Int) {
     fun encode(): String = "$accentHue,$bgHue,$bgSat"
 
     companion object {
-        /** Стекло AutoBridge: голубой акцент 199°, тёмно-синий фон 215° ([Palettes.DARK]). */
+        /** AutoBridge glass: light-blue accent 199°, dark-blue background 215° ([Palettes.DARK]). */
         val NIGHT = ColorSet(199, 215, 80)
-        /** Светлое золото: акцент 46°, кремовый фон 44°. */
+        /** Light gold: accent 46°, cream background 44°. */
         val DAY = ColorSet(46, 44, 100)
 
         /**
-         * Оттенок вне круга: хвост дорожки слайдера после 360° - «без цвета». Фон ночью чистый чёрный, днём белый;
-         * акцент наоборот (ночью белый, днём чёрный), чтобы не слиться с фоном. Просьба юзера про чёрный, 09.11.
+         * Hue outside the circle: the slider track tail after 360° - "no color". The background is pure black at night, white in the day;
+         * the accent the other way round (white at night, black in the day) so it does not merge with the background. A user request about black, 09.11.
          */
         const val HUE_NEUTRAL = 400
 
@@ -35,11 +35,11 @@ object LauncherColors {
     private fun hsl(h: Int, s: Float, l: Float, a: Float = 1f): Color =
         Color.hsl((h % 360).toFloat().coerceIn(0f, 359.9f), (s / 100f).coerceIn(0f, 1f), (l / 100f).coerceIn(0f, 1f), a)
 
-    /** Акцент: насыщенность 65%, светлота 52% ночью (золото #D4AF37) и 45% днём - на светлом фоне темнее. */
+    /** Accent: saturation 65%, lightness 52% at night (gold #D4AF37) and 45% in the day - darker on a light background. */
     fun accent(light: Boolean, hue: Int): Color =
         if (ColorSet.neutral(hue)) hsl(0, 0f, if (light) 12f else 94f) else hsl(hue, 65f, if (light) 45f else 52f)
 
-    /** Палитра для набора; набор по умолчанию - ручная палитра без пересчёта. */
+    /** Palette for a preset; the default preset is the hand-made palette without recomputation. */
     fun palette(light: Boolean, set: ColorSet): LauncherPalette = when {
         !light && set == ColorSet.NIGHT -> Palettes.DARK
         light && set == ColorSet.DAY -> Palettes.LIGHT
@@ -52,7 +52,7 @@ object LauncherColors {
         val k = c.bgSat / 100f
         val black = ColorSet.neutral(b)
         fun bg(s: Float, l: Float, a: Float = 1f) = if (black) hsl(0, 0f, l, a) else hsl(b, s * k, l, a)
-        // чёрный фон - сплошной, без градиента и свечения акцента (OLED)
+        // black background - solid, without gradient and accent glow (OLED)
         val solid = Color.Black
         return LauncherPalette(
             light = false,
@@ -69,14 +69,14 @@ object LauncherColors {
         )
     }
 
-    /** Днём поверхности и кнопки тонированы акцентом: на светлом фоне иначе акцент виден только на кнопке навигации. */
+    /** In the day surfaces and buttons are tinted with the accent: otherwise on a light background the accent is visible only on the navigation button. */
     private fun day(c: ColorSet): LauncherPalette {
         val b = c.bgHue
         val k = c.bgSat / 100f
         val white = ColorSet.neutral(b)
         fun bg(s: Float, l: Float, a: Float = 1f) = if (white) hsl(0, 0f, l, a) else hsl(b, s * k, l, a)
         fun tint(a: Float) = if (ColorSet.neutral(c.accentHue)) hsl(0, 0f, 20f, a) else hsl(c.accentHue, 55f, 30f, a)
-        // белый фон - сплошной, без градиента и свечения
+        // white background - solid, without gradient and glow
         val solid = Color.White
         return LauncherPalette(
             light = true,

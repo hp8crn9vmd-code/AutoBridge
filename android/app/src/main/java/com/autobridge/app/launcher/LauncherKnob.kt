@@ -22,20 +22,20 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.dex.DesktopKeys
 
 /**
- * Шайба и кнопки ГУ в своём лаунчере (ADR 0024): фокус Compose по кнопкам [Pressable], рамка как в AA.
- * Поворот - следующий/предыдущий элемент, наклоны - сосед по направлению, OK - нажатие. Первое движение после
- * касания только показывает рамку; любое касание экрана её прячет. NAVI/MUSIC/HOME - действия лаунчера.
+ * Knob and HU buttons in our launcher (ADR 0024): Compose focus over [Pressable] buttons, a frame as in AA.
+ * Rotation - next/previous element, tilts - the neighbor in that direction, OK - press. The first movement after
+ * a touch only shows the frame; any screen touch hides it. NAVI/MUSIC/HOME - launcher actions.
  */
 object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
-    /** Кнопка, которая может получить фокус шайбы; [tap] - её действие по OK. */
+    /** A button that can get knob focus; [tap] - its action on OK. */
     class Target { var tap: () -> Unit = {}; var description: String? = null }
 
-    /** Рамка видна: после последнего касания крутили шайбу или жали её кнопки. */
+    /** The frame is visible: since the last touch the knob was turned or its buttons pressed. */
     var visible by mutableStateOf(false)
 
     /**
-     * Экземпляр активности лаунчера на экране ГУ; без него мост шлёт клавиши в окно как раньше. Свой у каждого
-     * экземпляра: старая активность (досрочный finish, переподключение) не гасит приём у живой.
+     * The launcher activity instance on the HU screen; without it the bridge sends keys into the window as before. Each instance
+     * has its own: an old activity (early finish, reconnect) does not stop reception for the live one.
      */
     @Volatile private var owner: Any? = null
     @Volatile private var lastDecline: String? = null
@@ -44,13 +44,13 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
     fun paused(o: Any) { if (owner === o) owner = null }
 
     private val main = Handler(Looper.getMainLooper())
-    private var focus: FocusManager? = null // только главный поток
-    private var target: Target? = null // только главный поток
+    private var focus: FocusManager? = null // main thread only
+    private var target: Target? = null // main thread only
 
     fun attach(fm: FocusManager) { focus = fm }
     fun detach(fm: FocusManager) { if (focus === fm) focus = null }
 
-    /** Pressable сообщает о фокусе; при уходе с экрана - тоже, с on = false. */
+    /** Pressable reports focus; when leaving the screen - too, with on = false. */
     fun focused(t: Target, on: Boolean) {
         if (on) target = t else if (target === t) target = null
     }
@@ -58,7 +58,7 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
     override fun rotate(delta: Int): Boolean = take(KnobLogic.forRotary(delta))
     override fun key(keycode: Int): Boolean = take(KnobLogic.forKey(keycode))
 
-    /** Кнопка голоса: панель Алисы; чужой лаунчер или активность не на экране - не беру, Алиса пойдёт на весь дисплей. */
+    /** Voice button: the Alice panel; third-party launcher or activity not on screen - not taken, Alice goes full display. */
     override fun voice(): Boolean {
         val decline = when {
             owner == null -> "активность лаунчера не на экране"
@@ -74,8 +74,8 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
     }
 
     /**
-     * Свайп по экрану ГУ прячет рейку (ADR 0062). Нечего прятать - null, свайп идёт в окно как обычное касание: активность
-     * не на экране, чужой лаунчер, портрет (рейка снизу), полноэкранное приложение (рейки уже нет).
+     * A swipe on the HU screen hides the rail (ADR 0062). Nothing to hide - null, the swipe goes into the window as a normal touch: activity
+     * not on screen, third-party launcher, portrait (rail at the bottom), full-screen app (no rail already).
      */
     override fun hidden(): Boolean? = when {
         owner == null || LauncherModel.foreign != null || LauncherModel.portrait -> null
@@ -89,7 +89,7 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
 
     private fun take(k: Knob?): Boolean {
         if (k == null) return false
-        // чужой лаунчер: его окно само разбирает стрелки, HOME идёт через showDesktop
+        // third-party launcher: its window handles the arrows itself, HOME goes via showDesktop
         val decline = when {
             owner == null -> "активность лаунчера не на экране"
             LauncherModel.foreign != null -> "чужой лаунчер"
@@ -107,9 +107,9 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
     @Volatile private var lastWindow: String? = null
 
     /**
-     * Чужое приложение развёрнуто на всю область (навигатор окном, приложение из списка): шайба и стрелки идут в его
-     * дисплей, HOME/NAVI/MUSIC остаются лаунчеру, BACK лаунчер и так не берёт. Свой хост Car App (2ГИС) - кнопки
-     * шаблона наши, их обходит фокус Compose. Главный поток.
+     * A third-party app expanded over the whole area (navigator as a window, an app from the list): the knob and arrows go into its
+     * display, HOME/NAVI/MUSIC stay with the launcher, BACK the launcher does not take anyway. Our own Car App host (2GIS) - the template
+     * buttons are ours, Compose focus walks them. Main thread.
      */
     private fun toWindow(k: Knob): Boolean {
         val code = KnobLogic.windowKey(k) ?: return false
@@ -128,7 +128,7 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
         return sent
     }
 
-    private var lastHome = 0L // только главный поток
+    private var lastHome = 0L // main thread only
 
     private fun run(k: Knob) {
         when (k) {
@@ -167,7 +167,7 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
         action()
     }
 
-    /** Рамка появляется там, где фокус был до касания; фокуса нет (сменился экран) - на первой кнопке. */
+    /** The frame appears where the focus was before the touch; no focus (the screen changed) - on the first button. */
     private fun reveal() {
         val fm = focus
         if (fm == null) { AppLog.i("LAUNCHER шайба: нет FocusManager, рамку не показать", false); return }
@@ -186,11 +186,11 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
         else -> FocusDirection.Right
     }
 
-    /** Цвет зазора между рамкой и кнопкой - фон темы, чтобы рамка читалась и на обложке, и на золоте. */
+    /** Color of the gap between the frame and the button - the theme background, so the frame reads on both artwork and gold. */
     fun gapColor(pal: LauncherPalette): Color = pal.bgStops.first().second
 }
 
-/** Рамка фокуса внутри границ кнопки: снаружи её срезал бы clip карточки. Кольцо [color] и под ним зазор [gap]. */
+/** Focus frame inside the button bounds: outside it would be cut by the card clip. Ring [color] with a [gap] under it. */
 fun Modifier.knobRing(show: Boolean, shape: Shape, color: Color, gap: Color, widthPx: Float): Modifier =
     if (!show) this else drawWithContent {
         drawContent()
@@ -208,7 +208,7 @@ private fun DrawScope.ring(shape: Shape, insetPx: Float, width: Float, color: Co
     drawContext.transform.translate(-d, -d)
 }
 
-/** Любое касание экрана прячет рамку шайбы. Смотрит на DOWN раньше кнопок и ничего не забирает. */
+/** Any screen touch hides the knob frame. Looks at DOWN before the buttons and takes nothing. */
 fun Modifier.knobTouchReset(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) {

@@ -27,19 +27,19 @@ import androidx.compose.ui.graphics.vector.toPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Кривые анимаций нажатия из макета Teyes.dc.html. */
+/** Press animation curves from the Teyes.dc.html mockup. */
 object PressEasing {
-    /** Лого и шестерёнка: cubic-bezier(.45,0,.2,1). */
+    /** Logo and gear: cubic-bezier(.45,0,.2,1). */
     val SPIN = CubicBezierEasing(0.45f, 0f, 0.2f, 1f)
-    /** «Вид карточки»: cubic-bezier(.3,0,.2,1). */
+    /** "Card view": cubic-bezier(.3,0,.2,1). */
     val DROP = CubicBezierEasing(0.3f, 0f, 0.2f, 1f)
-    /** «Назад»: CSS ease-in-out. */
+    /** "Back": CSS ease-in-out. */
     val IN_OUT = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 }
 
 /**
- * Прогресс анимации нажатия 0..1, линейный: кривую и ключевые кадры применяет иконка.
- * В покое 1 (конец анимации = исходный вид); каждый DOWN перезапускает с нуля.
+ * Press animation progress 0..1, linear: the icon applies the curve and keyframes.
+ * At rest 1 (end of animation = original look); every DOWN restarts from zero.
  */
 class PressAnim(private val scope: CoroutineScope, private val ms: Int) {
     private val anim = Animatable(1f)
@@ -59,9 +59,9 @@ fun rememberPressAnim(ms: Int): PressAnim {
     return remember(ms) { PressAnim(scope, ms) }
 }
 
-/** Значение ключевых кадров «Назад»: шеврон улетает влево и гаснет к 40%, на 41% появляется справа и возвращается. */
+/** "Back" keyframe values: the chevron flies left and fades by 40%, at 41% appears from the right and returns. */
 internal object BackKeyframes {
-    /** Сдвиг по X в единицах viewBox 24 и прозрачность. */
+    /** X offset in viewBox-24 units and opacity. */
     fun at(p: Float): Pair<Float, Float> = when {
         p >= 1f -> 0f to 1f
         p <= 0.4f -> PressEasing.IN_OUT.transform(p / 0.4f).let { -14f * it to 1f - it }
@@ -75,7 +75,7 @@ private fun parse(d: String): Path = PathParser().parsePathString(d).toPath()
 private fun DrawScope.strokePath(p: Path, color: Color, width: Float) =
     drawPath(p, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
 
-/** Шеврон «Назад» рейки с анимацией по [progress]; в RTL зеркален (смотрит вправо, рейка справа). */
+/** The rail's "Back" chevron animated by [progress]; mirrored in RTL (points right, rail on the right). */
 @Composable
 fun BackIcon(sizePx: Int, color: Color, progress: () -> Float) {
     val m = LocalMetrics.current
@@ -89,7 +89,7 @@ fun BackIcon(sizePx: Int, color: Color, progress: () -> Float) {
     }
 }
 
-/** Логотип AutoBridge: стрелки делают 2 оборота вокруг центра, экранчик в центре неподвижен. */
+/** AutoBridge logo: the arrows make 2 turns around the center, the small screen in the center is still. */
 @Composable
 fun LogoIcon(sizePx: Int, color: Color, progress: () -> Float) {
     val m = LocalMetrics.current
@@ -99,7 +99,7 @@ fun LogoIcon(sizePx: Int, color: Color, progress: () -> Float) {
         val deg = 720f * PressEasing.SPIN.transform(progress().coerceIn(0f, 1f))
         scale(sc, sc, pivot = Offset.Zero) {
             for ((i, vp) in VIco.LOGO.withIndex()) {
-                // последний путь - экранчик, первые четыре - стрелки
+                // the last path is the small screen, the first four are the arrows
                 if (i < VIco.LOGO.size - 1) rotate(deg, pivot = Offset(24f, 24f)) { drawVPath(vp, paths[i], color) }
                 else drawVPath(vp, paths[i], color)
             }
@@ -112,7 +112,7 @@ private fun DrawScope.drawVPath(vp: VPath, p: Path, color: Color) {
     vp.strokeW?.let { strokePath(p, color, it) }
 }
 
-/** Шестерёнка: один оборот за время анимации. */
+/** Gear: one turn per animation. */
 @Composable
 fun GearIcon(sizePx: Int, color: Color, progress: () -> Float) {
     SvgIcon(Ico.GEAR, sizePx, color, stroke = 2f,
@@ -120,8 +120,8 @@ fun GearIcon(sizePx: Int, color: Color, progress: () -> Float) {
 }
 
 /**
- * «Вид карточки»: сверху падает новая плитка (-7 единиц, проявляется), прежняя верхняя опускается на место нижней (-5 -> 0),
- * прежняя нижняя уезжает вниз (+6) и гаснет.
+ * "Card view": a new tile drops from the top (-7 units, fades in), the previous top one moves down into the bottom's place (-5 -> 0),
+ * the previous bottom one slides down (+6) and fades.
  */
 @Composable
 fun LayersIcon(sizePx: Int, color: Color, progress: () -> Float) {

@@ -9,7 +9,7 @@ import com.autobridge.app.BridgeService
 import com.autobridge.app.dex.DesktopPick
 import com.autobridge.app.dex.DexPrefs
 
-/** Стенд без машины: экран, раздел настроек, тема и сторона карты лаунчера из adb (MainActivity --es cmd launcher). */
+/** Stand without a car: launcher screen, settings section, theme and map side from adb (MainActivity --es cmd launcher). */
 internal object LauncherDebug {
     fun apply(ctx: Context, intent: Intent) {
         LauncherModel.init(ctx)
@@ -17,12 +17,12 @@ internal object LauncherDebug {
         Handler(Looper.getMainLooper()).post {
             intent.getStringExtra("theme")?.let { t -> ThemeChoice.entries.firstOrNull { it.name.equals(t, true) }?.let(model::chooseTheme) }
             intent.getStringExtra("map")?.let { model.chooseMapLeft(it == "left") }
-            // раскладка главного (QUAD, WIDE_LEFT, WIDE_RIGHT) и ⇄ - прогон стенда по раскладкам без кликов
+            // home layout (QUAD, WIDE_LEFT, WIDE_RIGHT) and ⇄ - a stand run through the layouts without clicks
             intent.getStringExtra("layout")?.let { l -> HomeLayout.entries.firstOrNull { it.name.equals(l, true) }?.let { model.chooseHomeLayout(it) } }
             if (intent.getBooleanExtra("swap", false)) model.swapTiles()
             intent.getStringExtra("page")?.let { p -> SettingsPage.entries.firstOrNull { it.name.equals(p, true) }?.let { model.settingsPage = it } }
-            // лаунчер на ГУ «пакет/класс» (DexPrefs); "own" - наш. Применяется тем же путём, что из настроек:
-            // showDesktop -> LauncherActivity.onNewIntent перечитывает выбор
+            // launcher on the HU "package/class" (DexPrefs); "own" - ours. Applied the same way as from settings:
+            // showDesktop -> LauncherActivity.onNewIntent re-reads the choice
             intent.getStringExtra("desktop")?.let { d ->
                 if (d == "own" || DesktopPick.isComponent(d)) {
                     DexPrefs(ctx).desktopComponent = d.takeUnless { it == "own" }
@@ -35,18 +35,18 @@ internal object LauncherDebug {
                 "apps" -> model.go(Area.AllApps)
                 "nav" -> LauncherActions.openNavigator()
             }
-            // шторка уведомлений для снимков стенда (--es shade open|close)
+            // notification shade for stand screenshots (--es shade open|close)
             when (intent.getStringExtra("shade")) {
                 "open" -> NotificationsRepo.openShade()
                 "close" -> NotificationsRepo.closeShade()
             }
-            // подмена времени плитки «Часы» для новогоднего отсчёта: --es now 2026-12-31T23:59:50 (сбросить: --es now off)
+            // override of the "Clock" tile time for the New Year countdown: --es now 2026-12-31T23:59:50 (reset: --es now off)
             intent.getStringExtra("now")?.let { n ->
                 NewYearClock.shiftMs = if (n == "off") 0L else runCatching {
                     java.time.Duration.between(java.time.LocalDateTime.now(), java.time.LocalDateTime.parse(n)).toMillis()
                 }.getOrDefault(0L)
             }
-            // набор цветов для снимков стенда: --es preset default|tree|new_year (как тап по «Готовым»)
+            // color preset for stand screenshots: --es preset default|tree|new_year (like tapping "Presets")
             intent.getStringExtra("preset")?.let { id -> ColorPreset.ALL.firstOrNull { it.id == id }?.let(model::applyPreset) }
             AppLog.i("LAUNCHER debug: экран=${model.area} раздел=${model.settingsPage} тема=${model.theme} карта слева=${model.mapLeft}", false)
         }

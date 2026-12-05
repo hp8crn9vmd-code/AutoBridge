@@ -9,23 +9,23 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.MainActivity
 import com.autobridge.app.dex.DexState
 
-/** Действия кнопок лаунчера в одном месте: переходы между экранами, запуск приложений, назад. */
+/** Launcher button actions in one place: screen transitions, app launches, back. */
 object LauncherActions {
     private val model get() = LauncherModel
 
-    /** Логотип на рейке: на главном - «Все приложения», на любом другом экране (и в открытом приложении) - домой. */
+    /** Logo on the rail: on home - "All apps", on any other screen (and in an open app) - home. */
     fun logo() { if (model.area == Area.Home) model.go(Area.AllApps) else home() }
 
-    /** Домой, единственная точка возврата на главный экран. */
+    /** Home, the single point of return to the home screen. */
     fun home() { if (model.foreign != null) ForeignActions.home() else model.home() }
-    /** Выход в меню ГУ: долгое нажатие логотипа и двойное «Домой» на шайбе (ADR 0048). */
+    /** Exit to the HU menu: long press on the logo and double "Home" on the knob (ADR 0048). */
     fun huDesktop() { com.autobridge.app.BridgeService.requestHuDesktop(model.context) }
     fun addLayer(l: Layer) {
         model.addLayer(l)
         model.pickerForLayers = false
         model.back()
     }
-    /** Шестерёнка на рейке: настройки; повторное нажатие - назад. */
+    /** Gear on the rail: settings; a second press - back. */
     fun openSettings() {
         if (model.area == Area.Settings) { model.back(); return }
         model.settingsPage = SettingsPage.LOOK
@@ -34,7 +34,7 @@ object LauncherActions {
     }
 
 
-    /** «−»/«+» нижней рейки портрета: шаг громкости медиа, как жест двумя пальцами (мост пишет в лог и двигает STREAM_MUSIC). */
+    /** "−"/"+" of the portrait bottom rail: a media volume step, like the two-finger gesture (the bridge logs it and moves STREAM_MUSIC). */
     fun adjustVolume(steps: Int) {
         val hook = com.autobridge.app.dex.DesktopKeys.adjustVolume
         if (hook == null) AppLog.i("LAUNCHER громкость ${if (steps > 0) "+" else ""}$steps: нет сессии рабочего стола", false)
@@ -43,13 +43,13 @@ object LauncherActions {
     fun swapTiles() { model.swapTiles() }
 
 
-    /** Звонилка из каталога: по умолчанию в системе, иначе первая известная (ADR 0094). */
+    /** Dialer from the catalog: the system default, otherwise the first known one (ADR 0094). */
     fun dialerRef(): AppRef? {
         val pick = GlassHomeLogic.pickDialer(GlassHomeLogic.dialerPackage(model.context)) { p -> model.catalog.any { it.packageName == p } }
         return pick?.let { p -> model.catalog.firstOrNull { it.packageName == p } }?.let { AppRef(it.packageName, it.className) }
     }
 
-    /** «Телефон» в доке: звонилка на всю область, как любое приложение. */
+    /** "Phone" in the dock: the dialer over the whole area, like any app. */
     fun openPhone() {
         val ref = dialerRef()
         if (ref == null) { AppLog.i("LAUNCHER «Телефон»: звонилка не найдена в каталоге", false); return }
@@ -60,7 +60,7 @@ object LauncherActions {
 
 
 
-    /** Выбор в Picker: приложение уходит в нижний ряд главного, туда же и возвращаемся. */
+    /** Choice in the Picker: the app goes to the bottom row of home, and we return there too. */
     fun addApp(ref: AppRef) {
         model.addApp(ref)
         home()
@@ -71,13 +71,13 @@ object LauncherActions {
         model.confirmRemove = null
     }
 
-    /** Антидребезг 400 мс и блокировка повторного тапа, пока приложение стартует (до 8 с). */
+    /** 400 ms debounce and blocking a repeat tap while the app starts (up to 8 s). */
     fun openApp(ref: AppRef) {
         val now = model.now()
         if (!model.launchDebounce.allow(now) || model.launchLock.isLocked(now)) return
-        // навигатор уже живёт в своём окне: приложение из списка с тем же пакетом разворачивает его
+        // the navigator already lives in its own window: an app from the list with the same package expands it
         if (ref.pkg == model.navigatorPkg) { openNavigatorWindow(); return }
-        // тап по уже открытому приложению: экран не меняется, поэтому проверку задачи запускаем руками
+        // tap on an already open app: the screen does not change, so the task check is started by hand
         if (model.area == Area.App(ref)) { EmbedHost.refresh(EmbedHost.app); return }
         model.launchLock.begin(ref.key, now)
         model.starting = model.label(ref) ?: ref.pkg
@@ -86,12 +86,12 @@ object LauncherActions {
     }
 
 
-    /** Тап по телу карточки музыки: приложение плеера на весь экран справа от рейки. */
+    /** Tap on the music card body: the player app full screen to the right of the rail. */
     fun openMusicApp() {
         openPlayerApp(MusicController.state.pkg ?: model.selectedPlayer ?: return)
     }
 
-    /** Приложение плеера [pkg] на весь экран справа от рейки (и когда Play не разбудил его в фоне). Главный поток. */
+    /** Player app [pkg] full screen to the right of the rail (also when Play did not wake it in the background). Main thread. */
     fun openPlayerApp(pkg: String) {
         val entry = model.catalog.firstOrNull { it.packageName == pkg } ?: return
         openApp(AppRef(entry.packageName, entry.className))
@@ -99,50 +99,50 @@ object LauncherActions {
 
     fun openPlayers() { model.go(Area.Players) }
 
-    /** «Яндекс — с Алисой», потом «Яндекс Старт» (старое имя пакета): тот же порядок, что в [com.autobridge.app.dex.PhoneAssistant]. */
+    /** "Yandex with Alice", then "Yandex Start" (old package name): the same order as in [com.autobridge.app.dex.PhoneAssistant]. */
     private val ALICE_PACKAGES = listOf("com.yandex.searchapp", "ru.yandex.searchplugin")
     private const val ALICE_CLASS = "ru.yandex.searchplugin.AssistantActivityAlias"
 
     private fun installed(pkg: String) = runCatching { model.context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
 
     /**
-     * Помощник кнопки голоса: Яндекс с Алисой; нет его - Gemini из Google app (только голосом, ADR 0035).
-     * Ни того ни другого - Алиса (окно покажет ошибку).
+     * The voice button's assistant: Yandex with Alice; without it - Gemini from the Google app (voice only, ADR 0035).
+     * Neither - Alice (the window will show an error).
      */
     internal fun gemini(): Boolean = ALICE_PACKAGES.none(::installed) &&
         installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
 
-    /** Ключ «пакет/класс» помощника для дочернего окна. */
+    /** "package/class" key of the assistant for the child window. */
     internal fun aliceKey(): String {
         if (gemini()) return com.autobridge.app.dex.EmbeddedDisplayPolicy.run { "$GEMINI_PACKAGE/$GEMINI_CLASS" }
         val pkg = ALICE_PACKAGES.firstOrNull(::installed) ?: ALICE_PACKAGES[0]
         return "$pkg/$ALICE_CLASS"
     }
 
-    /** Кнопка голоса: панель Алисы слева за рейкой; повторное нажатие закрывает. Главный поток. */
+    /** Voice button: the Alice panel on the left behind the rail; a second press closes it. Main thread. */
     fun toggleAssistant() {
-        // Gemini убран совсем (ADR 0099): без Алисы кнопка голоса - голосовой ввод
-        // Gemini убран совсем (ADR 0099, 0101): без Алисы кнопка голоса - голосовой ввод
+        // Gemini removed entirely (ADR 0099): without Alice the voice button is voice input
+        // Gemini removed entirely (ADR 0099, 0101): without Alice the voice button is voice input
         if (gemini()) { VoiceType.toggle(); return }
         if (VOICE_ONLY) { voiceOnly(); return }
         if (model.assistantOpen) closeAssistant("повторная кнопка голоса") else openAssistant()
     }
 
-    /** «Алиса только голосом» (ADR 0034): скрытый дисплей и плашка вместо панели слева. Gemini - всегда голосом. */
+    /** "Alice voice only" (ADR 0034): a hidden display and a pill instead of the left panel. Gemini - always by voice. */
     private val VOICE_ONLY get() = model.aliceVoiceOnly || gemini()
 
     /**
-     * Алиса на скрытом дочернем дисплее: он ALWAYS_UNLOCKED, и Яндекс, которого сессия помощника перезапускает полным
-     * приложением, не упирается в блокировку телефона (на экране телефона упирался, стенд 07.11). Слой за экраном,
-     * на ГУ ничего не видно; голос идёт захватом звука.
-     * Повторное нажатие - панель заново: задачи Яндекса закрываем и запускаем как в первый раз. ASSIST поверх живой задачи
-     * утаскивал её (singleTask) на заблокированный экран телефона, прослушивание сбрасывалось, а перенос обратно
-     * посреди перехода MIUI оставлял на телефоне призрак окна, глотавший жесты (стенд 07.11).
+     * Alice on a hidden child display: it is ALWAYS_UNLOCKED, and Yandex, which the assistant session relaunches as the full
+     * app, does not hit the phone lock (on the phone screen it did, stand 07.11). The layer is off screen,
+     * nothing is visible on the HU; voice goes via audio capture.
+     * A second press - the panel anew: Yandex tasks are closed and launched as the first time. ASSIST over a live task
+     * dragged it (singleTask) onto the locked phone screen, listening was reset, and moving it back
+     * mid-transition left a ghost window on the phone in MIUI that swallowed gestures (stand 07.11).
      */
     private fun voiceOnly() {
         if (model.assistantOpen) {
             AppLog.i("ASSIST скрытая Алиса: повторное нажатие, панель заново", false)
-            // closeAssistant чистит дисплей в потоке, потом видит, что панель снова открыта, и перезапускает слот
+            // closeAssistant clears the display on the worker thread, then sees the panel open again and restarts the slot
             closeAssistant("скрытая Алиса: повторное нажатие")
         }
         model.assistantHidden = true
@@ -150,8 +150,8 @@ object LauncherActions {
         val gemini = gemini()
         AliceVoice.start(model.context, gemini)
         if (gemini) {
-            // Gemini отвечает только при включённом экране телефона и только штатной сессии помощника: запуск
-            // интентом на скрытом дисплее он блокирует («Main display is OFF», «Interaction blocked», стенд 07.11)
+            // Gemini answers only with the phone screen on and only to the regular assistant session: a launch
+            // by intent on the hidden display is blocked ("Main display is OFF", "Interaction blocked", stand 07.11)
             geminiAt = android.os.SystemClock.uptimeMillis()
             val ctx = model.context.applicationContext
             Thread({
@@ -166,17 +166,17 @@ object LauncherActions {
         val main = hiddenHandler
         main.removeCallbacks(hiddenClose)
         main.postDelayed(hiddenClose, HIDDEN_MS)
-        // значок голоса на ГУ - на время вопроса, не на всё время жизни дисплея
+        // the voice icon on the HU - for the duration of the question, not for the display's whole lifetime
         main.postDelayed({ if (model.assistantHidden) com.autobridge.app.dex.DesktopKeys.voiceStatus?.invoke(false) }, 10_000L)
     }
 
-    /** Скрытая Алиса держит дисплей столько после последнего нажатия, потом отпускает. */
+    /** The hidden Alice keeps the display this long after the last press, then releases it. */
     private const val HIDDEN_MS = 120_000L
-    /** Один Handler: removeCallbacks снимает только свои сообщения, с новым Handler таймер не сбрасывался (стенд 07.11). */
+    /** One Handler: removeCallbacks removes only its own messages, with a new Handler the timer was not reset (stand 07.11). */
     private val hiddenHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val hiddenClose = Runnable { closeAssistant("скрытая Алиса: время вышло") }
 
-    /** Алиса на телефоне (кнопкой голоса или сама): её маршрут из экрана телефона - в плитку навигатора, «Поехали» жмёт водитель. */
+    /** Alice on the phone (via the voice button or by herself): her route from the phone screen goes to the navigator tile, the driver presses "Go". */
     fun startRouteCatcher(ctx: android.content.Context) {
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         com.autobridge.app.dex.PhoneAssistant.watchPhone(ctx, com.autobridge.app.carapp.RouteIntent::geoFor,
@@ -184,18 +184,18 @@ object LauncherActions {
             onMusic = { t -> main.post { musicFromGemini(t) } })
     }
 
-    /** Когда последний раз звали Gemini: YouTube Music перехватываем только сразу после вопроса. */
+    /** When Gemini was last called: YouTube Music is intercepted only right after a question. */
     private var geminiAt = 0L
     private const val GEMINI_MUSIC_MS = 60_000L
     private const val YANDEX_MUSIC = "ru.yandex.music"
 
     /**
-     * Gemini на «включи музыку» открывает YouTube Music: Яндекс Музыку он не знает (стенд 07.11). Задачу закрываем,
-     * её сессию ставим на паузу и играем выбранный плеер AutoBridge. Запрос (трек, артист) не переносим - продолжаем плеер.
+     * Gemini opens YouTube Music on "play music": it does not know Yandex Music (stand 07.11). The task is closed,
+     * its session paused and the selected AutoBridge player plays. The request (track, artist) is not carried over - the player continues.
      */
     private fun musicFromGemini(t: android.app.ActivityManager.RunningTaskInfo) {
         val ytm = com.autobridge.app.dex.PhoneAssistant.YOUTUBE_MUSIC
-        // плеер не выбран («Плеер телефона») - Яндекс Музыка, если стоит: ради неё перехват и затеян
+        // no player selected ("Phone player") - Yandex Music, if installed: the interception exists for its sake
         val player = model.musicPlayer ?: model.localPlayer ?: YANDEX_MUSIC.takeIf { installed(it) && !model.arabic }
         if (android.os.SystemClock.uptimeMillis() - geminiAt > GEMINI_MUSIC_MS || player == null || player == ytm) {
             AppLog.i("ASSIST YouTube Music не трогаем (Gemini не звали или плеер ${player ?: "не выбран"})", false)
@@ -207,7 +207,7 @@ object LauncherActions {
         Thread({ com.autobridge.app.dex.PhoneAssistant.removeTask(taskId) }, "assist-music").start()
         MusicController.pausePackage(ctx, ytm)
         MusicController.playPackage(ctx, player)
-        // YouTube Music после закрытия задачи ещё может запустить воспроизведение: добиваем паузой
+        // YouTube Music may still start playback after its task is closed: finish it with a pause
         for (ms in longArrayOf(1500L, 4000L)) hiddenHandler.postDelayed({ MusicController.pausePackage(ctx, ytm) }, ms)
     }
 
@@ -218,7 +218,7 @@ object LauncherActions {
         com.autobridge.app.dex.DesktopKeys.voiceStatus?.invoke(true)
     }
 
-    /** Закрыть панель и отпустить дочерний дисплей; [why] - причина для лога. */
+    /** Close the panel and release the child display; [why] - the reason for the log. */
     fun closeAssistant(why: String) {
         if (!model.assistantOpen) return
         AppLog.i("ASSIST панель закрыта: $why", false)
@@ -229,20 +229,20 @@ object LauncherActions {
         com.autobridge.app.dex.DesktopKeys.voiceStatus?.invoke(false)
         com.autobridge.app.dex.PhoneAssistant.stopWatch()
         val ctx = model.context.applicationContext
-        // сначала закрыть задачи панели, потом отпустить дисплей (иначе Яндекс переедет под лаунчер)
+        // first close the panel's tasks, then release the display (otherwise Yandex moves under the launcher)
         Thread({
             com.autobridge.app.dex.PhoneAssistant.clearDisplay(ctx, EmbedHost.aliceDisplayId())
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                // успели открыть снова: задачу мы только что закрыли - пусть слот перезапустит Алису
+                // opened again in time: we just closed the task - let the slot relaunch Alice
                 if (!model.assistantOpen) EmbedHost.want(EmbedHost.alice, null, 0, 0) else EmbedHost.refresh(EmbedHost.alice)
             }
         }, "assist-close").start()
     }
 
     /**
-     * Алиса открыла в своей панели другое приложение. Маршрут (Навигатор по yandexnavi://build_route_on_map) - как в AA:
-     * задачу закрываем, панель тоже, навигатор на всю область и ACTION_NAVIGATE + geo: в его машинную часть. Навигатор
-     * обычным окном - переносим задачу в его окно. Не маршрут - оставляем в панели. Главный поток.
+     * Alice opened another app in her panel. A route (Navigator via yandexnavi://build_route_on_map) - as in AA:
+     * the task is closed, the panel too, the navigator over the whole area and ACTION_NAVIGATE + geo: into its car part. A navigator
+     * as a regular window - the task is moved into its window. Not a route - left in the panel. Main thread.
      */
     internal fun assistantOpened(t: android.app.ActivityManager.RunningTaskInfo) {
         if (!model.assistantOpen) return
@@ -250,8 +250,8 @@ object LauncherActions {
         val data = t.baseIntent.dataString
         val geo = com.autobridge.app.carapp.RouteIntent.geoFor(data)
         if (geo == null && model.assistantHidden && pkg == model.navigatorPkg) {
-            // «Открой навигатор» поднимает пустую задачу Навигатора; следующий build_route_on_map ушёл бы в неё же
-            // (base MAIN, ловец маршрут не видит, стенд 07.11). Закрываем - маршрут создаст новую задачу.
+            // "Open the navigator" brings up an empty Navigator task; the next build_route_on_map would go into it
+            // (base MAIN, the catcher does not see the route, stand 07.11). Close it - the route will create a new task.
             AppLog.i("ASSIST скрытая Алиса открыла $pkg без маршрута: задачу закрываем", false)
             val id = t.taskId
             Thread({ com.autobridge.app.dex.PhoneAssistant.removeTask(id) }, "assist-navi").start()
@@ -272,9 +272,9 @@ object LauncherActions {
         Thread({
             val assist = com.autobridge.app.dex.PhoneAssistant
             assist.removeTask(taskId)
-            // навигатор окном (Google Карты): маршрут его же intent'ом в его окно
+            // navigator as a window (Google Maps): the route via its own intent into its window
             if (car == null && nav != null) assist.openRoute(ctx, nav, geo, EmbedHost.navDisplayId())
-            // окном тот же пакет - его задачу не трогаем, иначе закроем само окно
+            // the same package as a window - its task is left alone, otherwise we would close the window itself
             if (car != null || nav != pkg) assist.closePhoneTasks(ctx, pkg)
         }, "assist-route").start()
         closeAssistant("маршрут -> навигатор")
@@ -283,13 +283,13 @@ object LauncherActions {
         if (car != null) com.autobridge.app.carapp.CarAppHost.newIntent(navigate)
     }
 
-    /** Кнопка MEDIA ГУ: плеер на весь экран; плеер не выбран или не установлен - выбор плеера. */
+    /** HU MEDIA button: the player full screen; no player selected or installed - player choice. */
     fun openMusic() {
         val pkg = MusicController.state.pkg ?: model.selectedPlayer
         if (pkg == null || model.catalog.none { it.packageName == pkg }) openPlayers() else openMusicApp()
     }
 
-    /** Старт сессии с «Включать музыку автоматически»: играет активная сессия, иначе выбранный или свой плеер. Главный поток. */
+    /** Session start with "Start music automatically": the active session plays, otherwise the selected or our own player. Main thread. */
     fun autoplay() {
         val display = DexState.displayId
         if (!model.autoplay || display < 0 || display == model.autoplayedDisplay) return
@@ -306,13 +306,13 @@ object LauncherActions {
 
     private fun rememberPlayer(pkg: String) {
         model.chooseMusicPlayer(pkg)
-        // свой плеер из списка всех плееров становится первым слотом чипа; закреплённый во втором слоте остаётся там
+        // our own player from the list of all players becomes the chip's first slot; one pinned in the second slot stays there
         if (pkg !in PlayerChip.ONLINE && pkg != model.onlinePlayer) model.chooseLocalPlayer(pkg)
     }
 
     /**
-     * Блок навигации рейки и тап по карточке: навигатор на всю область справа от рейки. Повторное нажатие, когда он уже
-     * развёрнут на весь экран, сворачивает его: на главный, как лого на не-главном экране ([logo]).
+     * The rail's navigation block and a tap on the card: the navigator over the whole area to the right of the rail. A second press when it is already
+     * expanded full screen collapses it: to home, like the logo on a non-home screen ([logo]).
      */
     fun openNavigator() {
         if (!model.launchDebounce.allow(model.now())) return
@@ -323,7 +323,7 @@ object LauncherActions {
         }
     }
 
-    /** Навигатор на всю область. Повторный тап, когда он уже развёрнут, заново проверяет его задачу (после Back она могла уйти). */
+    /** The navigator over the whole area. A repeat tap when it is already expanded rechecks its task (it may have left after Back). */
     private fun openNavigatorWindow() {
         if (model.area == Area.Navigator) EmbedHost.refresh(EmbedHost.nav) else model.go(Area.Navigator)
     }
@@ -335,14 +335,14 @@ object LauncherActions {
     }
 
     /**
-     * Кнопка «Назад» рейки: Back в открытое окно (если приложение вышло из корня - на главный); с экрана лаунчера - на
-     * предыдущий экран или главный (в «О приложении» сначала шаг внутри настроек); на главном ничего.
+     * The rail's "Back" button: Back into the open window (if the app left the root - to home); from a launcher screen - to
+     * the previous screen or home (in "About" first a step inside settings); nothing on home.
      */
     private var lastAppBackAt = 0L
 
     fun embeddedBack() {
         AppLog.i("LAUNCHER Назад на рейке: экран=${model.area}", false)
-        // панель Алисы закрывается сама, Back в Яндекс не шлём
+        // the Alice panel closes by itself, Back is not sent to Yandex
         if (model.assistantOpen && !model.assistantHidden) { closeAssistant("Назад"); return }
         when (model.area) {
             is Area.App -> {
@@ -363,7 +363,7 @@ object LauncherActions {
         }
     }
 
-    /** Back вывел приложение из корня (задачи на дисплее нет): если оно ещё на экране - на главный. */
+    /** Back took the app out of the root (no task on the display): if it is still on screen - to home. */
     private fun backClosed(slot: EmbedSlot) {
         val a = model.area
         val shown = (slot === EmbedHost.app && a is Area.App) || (slot === EmbedHost.nav && a == Area.Navigator)
@@ -371,14 +371,14 @@ object LauncherActions {
         if (shown) { model.launchLock.finish(); model.starting = null; home() }
     }
 
-    /** Слот сообщил, что задачи приложения больше нет (процесс убит, Back из корня, окно потеряно): слой убираем. */
+    /** The slot reported that the app's task is gone (process killed, Back from the root, window lost): the layer is removed. */
     internal fun embedGone(slot: EmbedSlot) {
         if (slot === EmbedHost.alice) { closeAssistant("задача Алисы исчезла"); return }
         if (model.foreign != null) { if (slot === EmbedHost.app) ForeignActions.gone(); return }
         backClosed(slot)
     }
 
-    /** Аппаратный Back ГУ - то же, что «Назад» на рейке (в режиме чужого лаунчера - ◀ панели). */
+    /** HU hardware Back - the same as "Back" on the rail (in third-party launcher mode - the panel's ◀). */
     fun hardwareBack() {
         AppLog.i("LAUNCHER аппаратный Back: экран=${model.area}", false)
         if (model.foreign != null) { ForeignActions.press(ForeignDesktop.NavKey.BACK); return }
