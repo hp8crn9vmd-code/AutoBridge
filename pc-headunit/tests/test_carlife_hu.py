@@ -223,3 +223,21 @@ def test_loopback_no_auth_flag():
     b.s.close()
     assert C.HU_AUTHEN_REQUEST not in b.types()
     assert res["auth"] == "NOT SENT"
+
+
+def test_summary_json_for_the_kotlin_e2e(tmp_path):
+    """--summary-json (ADR 0103): счётчики с ключами "КАНАЛ 0xТИП", остальное как в summary()."""
+    import json
+    res = {"auth": "AUTH OK", "frames": 3, "counts": {(C.CH_CMD, 0x00010004): 1, (C.CH_TOUCH, -1): 2}}
+    out = tmp_path / "s.json"
+    C.write_summary_json(res, out)
+    got = json.loads(out.read_text(encoding="utf-8"))
+    assert got["auth"] == "AUTH OK" and got["frames"] == 3
+    assert got["counts"]["CMD 0x00010004"] == 1
+    assert got["counts"]["TOUCH 0xFFFFFFFF"] == 2
+
+
+def test_touch_delay_option():
+    a = C.parse_args(["--touch-test", "--touch-delay", "0.3"])
+    assert a.touch_test and a.touch_delay == 0.3
+    assert C.parse_args([]).touch_delay is None

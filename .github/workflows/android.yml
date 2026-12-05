@@ -80,6 +80,23 @@ jobs:
           emu=emulator/build/outputs/apk/release/emulator-release.apk
           "$APKSIGNER" verify --print-certs "$emu" | grep -qi "SHA-256 digest: 633f6697fa598f158f457bbba484a9e49956ed312f1c7b85e5155ec8d6ab6be7"
 
+      # этап 2 плана (ADR 0103): пока нет gradle/verification-metadata.xml, CI генерирует его тем же набором задач и
+      # выкладывает артефактом; файл коммитится, и дальше Gradle сверяет SHA-256 каждой зависимости сам
+      - name: Generate dependency verification metadata (only while absent)
+        if: hashFiles('android/gradle/verification-metadata.xml') == ''
+        run: |
+          ./gradlew --write-verification-metadata sha256 --rerun-tasks \
+            :app:assembleDebug :app:assembleRelease :app:assembleSmoke :emulator:assembleRelease \
+            :app:compileDebugUnitTestKotlin :emulator:compileDebugUnitTestKotlin --continue -q || true
+          ls -la gradle/verification-metadata.xml
+
+      - name: Upload dependency verification metadata
+        if: hashFiles('android/gradle/verification-metadata.xml') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verification-metadata
+          path: android/gradle/verification-metadata.xml
+
       - name: Upload CarLife emulator APK
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -113,6 +130,7 @@ jobs:
           name: unit-test-report
           path: |
             android/app/build/reports/tests/
+            android/app/build/reports/e2e/
             android/emulator/build/reports/tests/
           if-no-files-found: ignore
 

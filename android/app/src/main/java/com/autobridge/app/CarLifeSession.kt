@@ -933,7 +933,25 @@ class CarLifeSession(
     /** ГУ, которые режут/вешают USB на пакетах больше ~16 КиБ: Mazda 20622111 (h359), Bon-Auto 20362105 (h1111: IDR > ~18 КБ = каша, потом ГУ перестаёт читать). */
     private val huSmallPackets get() = bridge.huMazda20622111 || bridge.huBonAuto20362105
 
+    /** Этап 2 (ADR 0103): касание -> следующий кадр, процессор и память процесса; в лог раз в [RESOURCE_LOG_MS]. */
+    private val touchToFrame = TouchToFrame()
+    private val cpuMeter = CpuMeter()
+    private var resourceLoggedAt = 0L
+
+    private fun logResources(now: Long) {
+        if (now - resourceLoggedAt < RESOURCE_LOG_MS) return
+        resourceLoggedAt = now
+        val cpu = cpuMeter.sample(now, android.os.Process.getElapsedCpuTime()) ?: return
+        val rt = Runtime.getRuntime()
+        val heapMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+        val nativeMb = android.os.Debug.getNativeHeapAllocatedSize() / (1024 * 1024)
+        val touch = touchToFrame.stats()?.let { "касание->кадр медиана ${it.medianMs} мс, p95 ${it.p95Ms} мс, макс ${it.maxMs} мс (n=${it.count})" }
+            ?: "касание->кадр замеров нет"
+        AppLog.i("ресурсы: CPU $cpu% ядра, heap $heapMb МБ, native $nativeMb МБ, потоков ${Thread.activeCount()}; $touch")
+    }
+
     private fun sendVideoData(data: ByteArray) {
+        if (data.isNotEmpty()) touchToFrame.onFrame(SystemClock.elapsedRealtime())
         // размер кадра целиком, до нарезки: на TX видны только куски, там максимум всегда упирается в лимит (h1063)
         if (data.size > vMaxWin) vMaxWin = data.size
         if (data.size > vMaxKeyWin && AnnexB.nalTypes(data).contains(5)) vMaxKeyWin = data.size
@@ -1464,6 +1482,7 @@ class CarLifeSession(
             singleDownHeld = false
         }
         // Gesture opcodes also normalize to action 3; only raw TOUCH_ACTION means CANCEL.
+        if (t.masked == 0) touchToFrame.onTouchDown(SystemClock.elapsedRealtime())
         val desktopCancel = bridge.desktopInputEnabled && m.type == Msg.TOUCH_ACTION && t.masked == 3
         if (t.masked in TOUCH_TO_AA || desktopCancel) bridge.onCarlifeTouch(t.action, t.x, t.y, t.px, t.py)
         CarLifeState.touch = "$touchMode; событий=$touchCount; пальцев макс=$maxFingers; последний act=${t.action} x=${t.x} y=${t.y}" +
@@ -1694,6 +1713,7 @@ class CarLifeSession(
             CarLifeState.status = "ГУ молчит, байт от него нет"
         }
         checkLinkStall(now)
+        logResources(now)
         if (now - reportAt >= 5000 && CarLifeState.report != null) measureReport(now)
         if (now - lastStatsAt >= 5000 && (vFrames > 0 || vBeats > 0)) {
             AppLog.i("видео: отправлено кадров=$vFrames (ключевых=$vKeys) байт=$vBytes heartbeat=$vBeats сброшено=$vDropped очередь=${transport.queueSize(Ch.VIDEO)} (+${vFrames - lastStatsFrames} за ${(now - lastStatsAt) / 1000}с) макс кадр=$vMaxWin Б, макс ключевой=$vMaxKeyWin Б" +
@@ -1813,6 +1833,7 @@ class CarLifeSession(
         /** action&255 тача, которые мост переводит в AA: DOWN, UP, MOVE, POINTER_DOWN, POINTER_UP. */
         private val TOUCH_TO_AA = setOf(0, 1, 2, 5, 6)
         private const val TTS_TX_LOGGED = 8           // TTS_DATA после INIT с временем записи в транспорт (h222)
+        private const val RESOURCE_LOG_MS = 30_000L
         private const val LINK_STALL_WARN_MS = 1500L   // запись дольше - в лог «LINK WEAK» (ADR 0089)
         private const val MAX_AUDIO_QUEUE = 180       // звук не принимается, если в общей очереди больше пакетов
         private const val BITRATE_POLL_MS = 100L

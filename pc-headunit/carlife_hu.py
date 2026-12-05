@@ -552,8 +552,9 @@ class Options:
                  probe_8999=False, probe_port=PROBE_PORT,
                  video_kbps=0, dip_kbps=0, dip_at=20.0, dip_for=5.0,
                  pause_cycles=0, pause_every=10.0, pause_for=3.0,
-                 size: tuple[int, int] = DEFAULT_SIZE, hu: str = "honda"):
+                 size: tuple[int, int] = DEFAULT_SIZE, hu: str = "honda", touch_delay: float | None = None):
         self.host, self.port, self.duration = host, port, duration
+        self.touch_delay = touch_delay                      # None = HeadUnit.TOUCH_DELAY (15 с)
         self.hu = hu                                        # профиль ГУ: HU_PROFILES (канал, производитель, кнопки)
         self.size = size                                    # какой экран ГУ объявляем в VIDEO_ENCODER_INIT
         # циклы паузы: pause_every с от первого кадра (потом от каждого START) шлём PAUSE, через pause_for с - START
@@ -1179,7 +1180,7 @@ class HeadUnit:
             if self.o.pause_cycles:
                 self.pause_tick(now)
             if (self.o.touch_test and not touched and self.first_frame_at is not None
-                    and now - self.first_frame_at >= self.TOUCH_DELAY):
+                    and now - self.first_frame_at >= (self.TOUCH_DELAY if self.o.touch_delay is None else self.o.touch_delay)):
                 touched = True
                 self.send_tap()
             if self.kill_num is not None:
@@ -1324,6 +1325,10 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--no-auth", action="store_true", help="do not send HU_AUTHEN_REQUEST")
     p.add_argument("--touch-test", action="store_true",
                    help="15 s after the first video frame send a tap (DOWN+UP) at the centre")
+    p.add_argument("--touch-delay", type=float, default=None, metavar="S",
+                   help="--touch-test: seconds after the first frame before the tap (default 15)")
+    p.add_argument("--summary-json", type=Path, default=None, metavar="FILE",
+                   help="write the session summary as JSON (for the Kotlin end-to-end test, ADR 0103)")
     p.add_argument("--out", type=Path, default=HERE / "out", help="output directory (default pc-headunit/out)")
     a = p.parse_args(argv)
     try:
@@ -1435,13 +1440,24 @@ def main(argv=None) -> int:
                           discover_timeout=a.discover_timeout, probe_8999=a.probe_8999,
                           video_kbps=a.video_kbps, dip_kbps=a.dip_kbps, dip_at=a.dip_at, dip_for=a.dip_for,
                           pause_cycles=a.pause_cycles, pause_every=a.pause_every, pause_for=a.pause_for,
-                          size=a.size, hu=a.hu))
+                          size=a.size, hu=a.hu, touch_delay=a.touch_delay))
     if a.view:
         if not a.mute:
             hu.speakers = Speakers(hu.log)
         return run_view(hu, a.view_scale)
-    hu.run()
+    res = hu.run()
+    if a.summary_json:
+        write_summary_json(res, a.summary_json)
     return 0
+
+
+def write_summary_json(res: dict, path: Path):
+    """Итог сессии в JSON: ключи counts - "КАНАЛ 0xТИП" (кортежи JSON не умеет)."""
+    import json
+    out = dict(res)
+    out["counts"] = {f"{CH_NAMES.get(c, c)} 0x{t & 0xFFFFFFFF:08X}": n for (c, t), n in res.get("counts", {}).items()}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, default=str, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
