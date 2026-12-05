@@ -35,7 +35,7 @@
     <string name="l_nh_voice">المساعد الصوتي</string>
     <string name="l_nh_loading">جارٍ التحميل…</string>
     <string name="l_alice_listening">أنا أستمع</string>
-    <string name="l_alice_thinking">أفكّر...</string>
+    <string name="l_alice_thinking">أفكّر…</string>
     <string name="l_alice_speaking">أتحدّث</string>
     <string name="l_alice_route">المسار في تطبيق الملاحة</string>
     <string name="l_alice_route_hint">اختر مسارًا واضغط «انطلق»</string>

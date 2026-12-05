@@ -10,7 +10,7 @@
     <string name="l_nav_starting">Starting the navigator…</string>
     <string name="l_alice_starting">Starting Alice…</string>
     <string name="l_alice_listening">I\'m listening</string>
-    <string name="l_alice_thinking">Thinking...</string>
+    <string name="l_alice_thinking">Thinking…</string>
     <string name="l_alice_speaking">Speaking</string>
     <string name="l_alice_route">Route in the navigator</string>
     <string name="l_alice_route_hint">Pick a route and press Go</string>

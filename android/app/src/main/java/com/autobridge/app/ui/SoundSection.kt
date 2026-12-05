@@ -3,7 +3,6 @@ package com.autobridge.app.ui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -11,7 +10,6 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.MainActivity
 import com.autobridge.app.R
 import com.autobridge.app.aa.AaPrefs
-import com.autobridge.app.aa.CallStateSource
 import com.autobridge.app.aa.MicMode
 import com.autobridge.app.aa.MusicRate
 import com.autobridge.app.aa.NavChannel
@@ -104,8 +102,7 @@ internal class SoundSection(
     }
 
     private fun callsPermissionGranted() =
-        Build.VERSION.SDK_INT < CallStateSource.PERMISSION_SDK ||
-            ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
 
     /** "Phone" denied: the checkbox goes back to off. */
     fun onPermissionResult() {

@@ -1,10 +1,8 @@
 package com.autobridge.app
 
-import android.annotation.TargetApi
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
-import android.os.Build
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
@@ -76,7 +74,6 @@ object CrashLog {
     }
 
     /** ANR - a text thread dump; a native crash - a tombstone in protobuf (SDK 31+), printable strings are taken from it. */
-    @TargetApi(30)
     private fun dumpTrace(x: ApplicationExitInfo) {
         val bytes = try {
             x.traceInputStream?.use { s ->

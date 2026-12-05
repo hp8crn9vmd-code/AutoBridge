@@ -7,7 +7,6 @@ import android.app.Application
 import android.app.Instrumentation
 import android.app.UiAutomation
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
@@ -33,9 +32,6 @@ class DelegatedDesktopInstrumentation : Instrumentation() {
     }
 
     override fun onStart() {
-        if (Build.VERSION.SDK_INT < DelegatedDesktopAccess.MIN_SDK) {
-            return reject("Нужен Android 13 или новее")
-        }
         // First check, before UiAutomation exists: a wrong or missing token adopts nothing. Never log the token.
         if (!ActivationToken(targetContext).matches(token)) {
             Log.w(DelegatedDesktopAccess.LOG_TAG, "REJECTED activation token mismatch")

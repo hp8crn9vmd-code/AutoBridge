@@ -209,7 +209,7 @@ internal class AdbDiscovery(
         val network = networkKey(info)
         return "${kind.name}:$network:${info.serviceName}"
     }
-    @RequiresApi(33) private fun networkKey(info: NsdServiceInfo) = info.network?.networkHandle?.toString() ?: "default"
+    private fun networkKey(info: NsdServiceInfo) = info.network?.networkHandle?.toString() ?: "default"
     private fun current(session: Int) = active && generation == session
     private fun failed(stage: String, code: Int) {
         AppLog.i("PHONE discovery $stage failed code=$code")

@@ -1,7 +1,6 @@
 package com.autobridge.app.link.car
 
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.app.Activity
 import android.bluetooth.BluetoothDevice
 import android.companion.AssociationInfo
@@ -128,7 +127,6 @@ object CarPairing {
         WLog.ev(WLog.TRIGGER, "forgot", "dev" to WLog.maskMac(mac), "cdm" to id)
     }
 
-    @TargetApi(33)
     private fun saveFromInfo(ctx: Context, info: AssociationInfo) {
         val mac = info.deviceMacAddress?.toString()
         if (mac == null) {
@@ -186,9 +184,7 @@ object CarPairing {
         }
     }
 
-    /** API 33+: the dialog comes through onAssociationPending, the ready association through onAssociationCreated. */
-    @TargetApi(33)
-    @SuppressLint("NewApi")
+    /** The dialog comes through onAssociationPending, the ready association through onAssociationCreated. */
     private class ModernCallback(private val activity: Activity) : CompanionDeviceManager.Callback() {
         override fun onAssociationPending(intentSender: IntentSender) = launch(activity, intentSender)
 
