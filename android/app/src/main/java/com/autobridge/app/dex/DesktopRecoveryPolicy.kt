@@ -19,15 +19,16 @@ internal class DesktopRecoveryPolicy {
 
     /**
      * With [renew], a desktop that lived [LIVED_MS] after the last attempt gets a fresh budget
-     * (h1598: vivo kills the VDM host on every screen toggle). Other failures keep two attempts per connection.
+     * (h1598: vivo kills the VDM host on every screen toggle). Other failures keep [DELAYS_MS].size attempts per connection
+     * (ADR 0102: 1 s, 3 s, then 8 s for a slow host restart).
      */
     fun begin(eligible: Boolean, nowMs: Long = SystemClock.elapsedRealtime(), renew: Boolean = false): Attempt? {
         if (!eligible || pending != null) return null
         if (renew && attempts > 0 && nowMs - lastAttemptAt >= LIVED_MS) attempts = 0
-        if (attempts >= 2) return null
+        if (attempts >= DELAYS_MS.size) return null
         attempts++
         lastAttemptAt = nowMs
-        return Attempt(++serial, attempts, if (attempts == 1) 1_000 else 3_000).also { pending = it }
+        return Attempt(++serial, attempts, DELAYS_MS[attempts - 1]).also { pending = it }
     }
 
     fun isCurrent(attempt: Attempt): Boolean = pending === attempt
@@ -41,5 +42,8 @@ internal class DesktopRecoveryPolicy {
     /** Stop/detach cancels a queued callback without manufacturing another retry budget. */
     fun cancel() { pending = null; serial++ }
 
-    private companion object { const val LIVED_MS = 30_000L }
+    internal companion object {
+        const val LIVED_MS = 30_000L
+        val DELAYS_MS = longArrayOf(1_000L, 3_000L, 8_000L)
+    }
 }

@@ -15,7 +15,7 @@ class DesktopVideoSelectionTest {
         assertEquals(1280 to 720, next.outW to next.outH)
     }
     @Test fun invalidOrMissingInitLocksSafe720FallbackEvenIfValidInitArrivesLater() {
-        for ((w, h) in listOf(0 to 0, -2 to 720, 2560 to 1440, 1281 to 720, 1082 to 1920, 720 to 1922, Int.MAX_VALUE to Int.MAX_VALUE)) {
+        for ((w, h) in listOf(0 to 0, -2 to 720, 8192 to 4320, 1281 to 720, 1082 to 1920, 720 to 1922, Int.MAX_VALUE to Int.MAX_VALUE)) {
             val selection = DesktopVideoSelection(DesktopResolution.AUTO, 0)
             val fallback = selection.resolve(w, h)
             assertEquals(1280 to 720, fallback.outW to fallback.outH)
@@ -54,6 +54,18 @@ class DesktopVideoSelectionTest {
         assertEquals(1600 to 700, custom.outW to custom.outH)
     }
 
+    @Test fun oversizedLandscapeShrinksKeepingTheAspect() {
+        assertEquals(1920 to 836, DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(2240, 976).let { it.outW to it.outH })
+        assertEquals(1920 to 1080, DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(2560, 1440).let { it.outW to it.outH })
+        // энкодер не берёт 1920: уменьшаем дальше с той же пропорцией
+        val small = DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(2240, 976) { w, _ -> w <= 1600 }
+        assertTrue(small.outW <= 1600)
+        assertEquals(2240.0 / 976, small.outW.toDouble() / small.outH, 0.02)
+        // фиксированный пресет запрос ГУ не трогает
+        assertEquals(1280 to 720, DesktopVideoSelection(DesktopResolution.R1280_720, 0).resolve(2240, 976).let { it.outW to it.outH })
+        assertNull(DesktopGeometryPolicy.fitLandscape(1280, 720))
+        assertNull(DesktopGeometryPolicy.fitLandscape(976, 2240))
+    }
     @Test fun aaVideoOutsideTheDisplayLimitsFallsBackToAuto() {
         // 2240×976 (WIDE_976 с перекодированием) шире 1920: как просит магнитола, без запроса - 1280×720
         val wide = DesktopVideoSelection.forAaVideo(VideoMode.WIDE_976, 0)

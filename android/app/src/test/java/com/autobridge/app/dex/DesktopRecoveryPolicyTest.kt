@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DesktopRecoveryPolicyTest {
-    @Test fun twoHelperDeathsCanRecoverButRepeatedSuccessDoesNotRenewTheBudget() {
+    @Test fun threeHelperDeathsCanRecoverButRepeatedSuccessDoesNotRenewTheBudget() {
         val policy = DesktopRecoveryPolicy()
         policy.newConnection()
         val first = checkNotNull(policy.begin(eligible = true))
@@ -13,12 +13,16 @@ class DesktopRecoveryPolicyTest {
         assertEquals(1_000L, first.delayMs)
         assertNull("duplicate failure while cleanup is pending", policy.begin(eligible = true))
         assertTrue(policy.consume(first))
-        // First replacement starts and renders frames; the same USB connection has only one retry left.
+        // First replacement starts and renders frames; the same USB connection has two retries left.
         val second = checkNotNull(policy.begin(eligible = true))
         assertEquals(2, second.number)
         assertEquals(3_000L, second.delayMs)
         assertTrue(second.token > first.token)
         assertTrue(policy.consume(second))
+        val third = checkNotNull(policy.begin(eligible = true))
+        assertEquals(3, third.number)
+        assertEquals(8_000L, third.delayMs)
+        assertTrue(policy.consume(third))
         repeat(10) { assertNull(policy.begin(eligible = true)) }
     }
 
@@ -59,9 +63,10 @@ class DesktopRecoveryPolicyTest {
         val second = checkNotNull(policy.begin(eligible = true, nowMs = 5_000, renew = true))
         assertEquals(2, second.number)
         assertTrue(policy.consume(second))
-        assertNull("budget spent, desktop lived only 24 s", policy.begin(eligible = true, nowMs = 29_000, renew = true))
+        assertTrue(policy.consume(checkNotNull(policy.begin(eligible = true, nowMs = 9_000, renew = true))))
+        assertNull("budget spent, desktop lived only 20 s", policy.begin(eligible = true, nowMs = 29_000, renew = true))
         assertNull("only the vivo host restart renews the budget", policy.begin(eligible = true, nowMs = 35_000))
-        val fresh = checkNotNull(policy.begin(eligible = true, nowMs = 35_000, renew = true))
+        val fresh = checkNotNull(policy.begin(eligible = true, nowMs = 39_000, renew = true))
         assertEquals("30 s after the last attempt", 1, fresh.number)
         assertEquals(1_000L, fresh.delayMs)
     }

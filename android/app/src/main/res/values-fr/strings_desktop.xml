@@ -6,7 +6,7 @@
     <string name="desk_connecting">Démarrage du bureau…</string>
     <string name="desk_waiting_frame">Lanceur : en attente d\'une image…</string>
     <string name="desk_disconnected">Le bureau s\'est déconnecté. Arrêtez puis reconnectez.</string>
-    <string name="desk_recovering">Rétablissement du bureau (%1$d/2)…</string>
+    <string name="desk_recovering">Rétablissement du bureau (%1$d/3)…</string>
     <string name="desk_recovery_stopped">Rétablissement interrompu. Vérifiez l\'USB, l\'accès au bureau et déverrouillez le téléphone</string>
     <string name="desk_recovery_screen_busy">L\'écran précédent n\'est pas encore libéré ; rétablissement automatique annulé</string>
     <!-- заглушка моста на ГУ (DelegatedDexConnector, AaBridgeCore в режиме AA) -->

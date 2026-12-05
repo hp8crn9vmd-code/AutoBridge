@@ -1416,7 +1416,7 @@ class BridgeService : Service() {
             renew = reason == DesktopFailure.VDM_HOST_RESTARTING)
         if (attempt != null && current != null) {
             pendingDesktopRecovery = Recovery(attempt, current, owner, reason)
-            AppLog.i("DESKTOP recovery planned attempt=${attempt.number}/2; server ready, keep CarLife transport", false)
+            AppLog.i("DESKTOP recovery planned attempt=${attempt.number}/${DesktopRecoveryPolicy.DELAYS_MS.size}; server ready, keep CarLife transport", false)
         }
         // TerminalSource не даёт переиспользовать хост в grace ещё до этого колбэка
         owner.shutdown("источник рабочего стола завершился")
@@ -1463,7 +1463,7 @@ class BridgeService : Service() {
         val replacement = createDesktopHost(AaPrefs(this), core.videoMode, core.densityOverride,
             previous = recovery.owner, recoveredCore = core) ?: return false
         host = replacement
-        AppLog.i("DESKTOP recovery bind attempt=${recovery.attempt.number}/2; fresh producer and encoder generation", false)
+        AppLog.i("DESKTOP recovery bind attempt=${recovery.attempt.number}/${DesktopRecoveryPolicy.DELAYS_MS.size}; fresh producer and encoder generation", false)
         replacement.onUsbSessionStarted()
         return true
     }

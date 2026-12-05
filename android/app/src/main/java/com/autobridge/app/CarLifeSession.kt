@@ -1669,10 +1669,20 @@ class CarLifeSession(
         if (stall >= LINK_STALL_WARN_MS && !linkStallLogged) {
             linkStallLogged = true
             AppLog.i("LINK WEAK: запись в ГУ висит $stall мс (${transport.caps.kind}), видео в очереди=${transport.queuedVideoFrames}")
+            linkWeakBitrate(now)
         } else if (stall == 0L && linkStallLogged) {
             linkStallLogged = false
             AppLog.i("LINK OK: запись в ГУ снова идёт")
         }
+    }
+
+    /** ADR 0102: на слабой ссылке сразу шаг битрейта вниз, не дожидаясь EIO; Mobis и passthrough не трогаем. */
+    private fun linkWeakBitrate(now: Long) {
+        if (!bridge.transcodeEnabled || bridge.huMobisNx4c) return
+        val old = bitratePolicy.current
+        val bps = bitratePolicy.linkWeak(now) ?: return
+        bridge.setEncoderBitrate(bps)
+        AppLog.i("LINK WEAK: битрейт ${old / 1000} -> ${bps / 1000} кбит/с")
     }
 
     private fun tick() {

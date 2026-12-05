@@ -133,6 +133,26 @@ class BitratePolicy(ceilingBps: Int, floorBps: Int = FLOOR_BPS, val profile: Bit
     }
 
     /**
+     * «LINK WEAK» (ADR 0102): запись в ГУ висит, слива нет - [update] по одному бэклогу на кабеле вниз не идёт
+     * (USB: только по измеренному сливу). Один шаг ×[WEAK_STEP] на эпизод, не ниже [floorBps]; обратно - обычными
+     * ступенями после затишья. Новый битрейт или null, если ниже некуда.
+     */
+    @Synchronized
+    fun linkWeak(nowMs: Long): Int? {
+        val target = max(floorBps, (current * WEAK_STEP).toInt())
+        if (target >= current) return null
+        lastReason = "LINK WEAK: запись в ГУ висит"
+        current = target
+        lastDownMs = nowMs
+        cleanSinceMs = nowMs
+        calmSinceMs = NEVER
+        upNotBeforeMs = nowMs + profile.upWaitMs
+        downs++
+        if (target < minBps) minBps = target
+        return target
+    }
+
+    /**
      * Опустить потолок (не ниже [floorBps]); выше текущего он не поднимается. Если [current] выше нового потолка, он
      * срезается до него. true = потолок изменился (вызывающий сверяет [current] и применяет к энкодеру).
      */
@@ -170,6 +190,7 @@ class BitratePolicy(ceilingBps: Int, floorBps: Int = FLOOR_BPS, val profile: Bit
         const val DOWN_INTERVAL_MS = 1000L
         const val DOWN_FACTOR = 0.8
         const val UP_FACTOR = 1.1
+        const val WEAK_STEP = 0.7
         private const val TAU_MS = 1000.0
         private const val NEVER = Long.MIN_VALUE
     }

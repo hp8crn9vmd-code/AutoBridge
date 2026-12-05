@@ -21,4 +21,15 @@ class AppDockLogicTest {
         assertEquals(505f, app.left, 0.01f)
         assertEquals(600f, app.bottom, 0.01f)
     }
+
+    @Test fun splitStacksOnPortraitArea() {
+        val area = Rect(0f, 0f, 960f, 1100f)
+        assertTrue(AppDockLogic.stacked(area))
+        val (map, app) = AppDockLogic.split(area, 10f)
+        assertEquals(0f, map.top, 0.01f)
+        assertEquals(545f, map.bottom, 0.01f)
+        assertEquals(555f, app.top, 0.01f)
+        assertEquals(960f, map.width, 0.01f)
+        assertEquals(960f, app.width, 0.01f)
+    }
 }

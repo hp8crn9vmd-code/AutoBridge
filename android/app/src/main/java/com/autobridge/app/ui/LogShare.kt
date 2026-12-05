@@ -108,14 +108,21 @@ object LogShare {
         }
     }
 
-    /** Текущий файл headswap-*.log как есть. */
+    /** Текущий файл headswap-*.log: копия без MAC-адресов (LogRedact) в папке отчётов. */
     fun shareLog(ctx: Context) {
         val f = AppLog.file?.takeIf { it.isFile } ?: logFiles(ctx).firstOrNull()
         if (f == null) {
             Toast.makeText(ctx, ctx.getString(R.string.share_no_log), Toast.LENGTH_SHORT).show()
             return
         }
-        shareFile(ctx, f, "text/plain", ctx.getString(R.string.share_subject_log, f.name))
+        val copy = try {
+            File(reportDir(ctx), f.name).also { out -> out.outputStream().buffered().use { copyTail(f, it) } }
+        } catch (e: Exception) {
+            AppLog.e("не скопировать лог", e)
+            Toast.makeText(ctx, ctx.getString(R.string.share_report_failed, e.message), Toast.LENGTH_LONG).show()
+            return
+        }
+        shareFile(ctx, copy, "text/plain", ctx.getString(R.string.share_subject_log, f.name))
     }
 
     /** Архив: логи + сведения об устройстве и настройках. Без контактов и геопозиции. */
@@ -163,7 +170,7 @@ object LogShare {
         val out = File(dir, "headswap-$stamp.zip")
         ZipOutputStream(out.outputStream().buffered()).use { z ->
             z.putNextEntry(ZipEntry("device.txt"))
-            z.write(deviceInfo(ctx).toByteArray(Charsets.UTF_8))
+            z.write(LogRedact.text(deviceInfo(ctx)).toByteArray(Charsets.UTF_8))
             z.closeEntry()
             val files = logFiles(ctx).take(MAX_LOGS)
             for (f in files) {
@@ -172,7 +179,7 @@ object LogShare {
                 z.closeEntry()
             }
             z.putNextEntry(ZipEntry("wireless.log"))
-            z.write(wirelessLog(files.reversed().map { f -> f.name to f.useLines { wirelessLines(it).toList() } }).toByteArray(Charsets.UTF_8))
+            z.write(LogRedact.text(wirelessLog(files.reversed().map { f -> f.name to f.useLines { wirelessLines(it).toList() } })).toByteArray(Charsets.UTF_8))
             z.closeEntry()
         }
         return out
@@ -197,20 +204,16 @@ object LogShare {
 
     fun wirelessLines(lines: List<String>): List<String> = wirelessLines(lines.asSequence()).toList()
 
-    /** Файл целиком или только последние MAX_FILE_BYTES (hexdump'ы раздувают лог). */
+    /** Файл целиком или только последние MAX_FILE_BYTES (hexdump'ы раздувают лог), без MAC-адресов (LogRedact). */
     private fun copyTail(f: File, to: java.io.OutputStream) {
         RandomAccessFile(f, "r").use { raf ->
             val len = raf.length()
-            if (len > MAX_FILE_BYTES) {
-                raf.seek(len - MAX_FILE_BYTES)
-                to.write("[... начало обрезано, показаны последние ${MAX_FILE_BYTES / 1024} КиБ ...]\n".toByteArray())
-            }
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = raf.read(buf)
-                if (n <= 0) break
-                to.write(buf, 0, n)
-            }
+            val start = if (len > MAX_FILE_BYTES) len - MAX_FILE_BYTES else 0L
+            if (start > 0) to.write("[... начало обрезано, показаны последние ${MAX_FILE_BYTES / 1024} КиБ ...]\n".toByteArray())
+            raf.seek(start)
+            val buf = ByteArray((len - start).toInt())
+            raf.readFully(buf)
+            to.write(LogRedact.text(String(buf, Charsets.UTF_8)).toByteArray(Charsets.UTF_8))
         }
     }
 

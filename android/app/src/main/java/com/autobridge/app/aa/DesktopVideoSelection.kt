@@ -15,6 +15,8 @@ object DesktopGeometryPolicy {
     const val PORTRAIT_MIN_WIDTH = 480
     const val PORTRAIT_MAX_WIDTH = 1080
     const val PORTRAIT_MAX_HEIGHT = 1920
+    /** Сторона запроса больше этой - мусор в INIT, а не экран: не уменьшаем, берём 1280×720. */
+    const val SANE_SIDE = 4096
 
     /** Горизонтальный размер. DeX и отдельные экраны пускают только его. */
     fun accepts(width: Int, height: Int): Boolean =
@@ -35,6 +37,24 @@ object DesktopGeometryPolicy {
             val w = (width * scale).roundToInt() and 1.inv()
             val h = (height * scale).roundToInt() and 1.inv()
             if (!acceptsPortrait(w, h)) return null
+            if (encoderSupports(w, h)) return w to h
+            scale *= 0.95
+        }
+    }
+
+    /**
+     * Горизонтальный размер больше предела стола (2240×976 и т.п., ADR 0102): уменьшаем с той же пропорцией до
+     * 1920×1080 и под энкодер, а не берём 1280×720 с чужой пропорцией. null - запрос не горизонтальный, уже в пределах
+     * или после уменьшения ниже минимума.
+     */
+    fun fitLandscape(width: Int, height: Int, encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): Pair<Int, Int>? {
+        if (height <= 0 || width < height || width > SANE_SIDE || accepts(width, height)) return null
+        if (width <= MAX_WIDTH && height <= MAX_HEIGHT) return null
+        var scale = minOf(MAX_WIDTH.toDouble() / width, MAX_HEIGHT.toDouble() / height)
+        while (true) {
+            val w = (width * scale).roundToInt() and 1.inv()
+            val h = (height * scale).roundToInt() and 1.inv()
+            if (!accepts(w, h)) return null
             if (encoderSupports(w, h)) return w to h
             scale *= 0.95
         }
@@ -135,6 +155,8 @@ class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: 
             portrait != null -> NativeDesktopGeometry(portrait.first, portrait.second, bitrate)
             resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.accepts(width, height) ->
                 NativeDesktopGeometry(width, height, bitrate)
+            resolution == DesktopResolution.AUTO -> DesktopGeometryPolicy.fitLandscape(width, height, encoderSupports)
+                ?.let { (w, h) -> NativeDesktopGeometry(w, h, bitrate) } ?: initialGeometry()
             else -> initialGeometry()
         }
         selected = result

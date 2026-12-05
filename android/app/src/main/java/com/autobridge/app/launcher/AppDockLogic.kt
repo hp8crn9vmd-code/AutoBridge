@@ -32,9 +32,19 @@ object AppDockLogic {
     private fun make(icon: Int, short: Int) = Geometry(icon = icon, gap = max(6, icon * 28 / 100), pad = max(6, icon * 18 / 100),
         dot = max(5, icon * 14 / 100), radius = max(10, icon * 42 / 100), margin = max(6, short / 70))
 
-    /** Два окна: карта и приложение рядом, карта слева; между ними щель [gapPx]. */
+    /**
+     * Два окна (ADR 0102): на широкой области карта слева и приложение справа, на высокой (портретный ГУ, e:NS1)
+     * карта сверху и приложение снизу - иначе обе половины узкие. Между ними щель [gapPx].
+     */
     fun split(area: Rect, gapPx: Float, mapShare: Float = 0.5f): Pair<Rect, Rect> {
+        if (stacked(area)) {
+            val mid = area.top + area.height * mapShare
+            return Rect(area.left, area.top, area.right, mid - gapPx / 2) to Rect(area.left, mid + gapPx / 2, area.right, area.bottom)
+        }
         val mid = area.left + area.width * mapShare
         return Rect(area.left, area.top, mid - gapPx / 2, area.bottom) to Rect(mid + gapPx / 2, area.top, area.right, area.bottom)
     }
+
+    /** Область выше, чем шире: окна друг над другом. */
+    fun stacked(area: Rect): Boolean = area.height > area.width
 }

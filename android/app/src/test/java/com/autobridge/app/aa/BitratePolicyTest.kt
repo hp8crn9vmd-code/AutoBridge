@@ -204,4 +204,24 @@ class BitratePolicyTest {
         assertTrue(p.lowerCeiling(4_000_000))
         assertEquals(4_000_000, p.current)
     }
+
+    @Test
+    fun linkWeakStepsDownOnceThenRecoversByNormalSteps() {
+        val p = BitratePolicy(6_000_000)
+        assertEquals(4_200_000, p.linkWeak(1_000))
+        // calm queue right after: no climb before upWaitMs
+        assertNull(p.update(2_000, 0.0, 0.0))
+        var t = 2_000L
+        var climbed = false
+        while (t < 40_000) { t += 500; if (p.update(t, 0.0, 0.0) != null) climbed = true }
+        assertTrue(climbed)
+        assertTrue(p.current > 4_200_000)
+    }
+
+    @Test
+    fun linkWeakNeverGoesBelowTheFloor() {
+        val p = BitratePolicy(1_000_000)
+        assertEquals(BitratePolicy.FLOOR_BPS, p.linkWeak(0))
+        assertNull(p.linkWeak(10))
+    }
 }

@@ -6,7 +6,7 @@
     <string name="desk_connecting">正在启动桌面…</string>
     <string name="desk_waiting_frame">桌面：正在等待画面…</string>
     <string name="desk_disconnected">桌面已断开。请先停止，然后重新连接。</string>
-    <string name="desk_recovering">正在恢复桌面（%1$d/2）…</string>
+    <string name="desk_recovering">正在恢复桌面（%1$d/3）…</string>
     <string name="desk_recovery_stopped">恢复已停止。请检查 USB、桌面访问权限，并解锁手机</string>
     <string name="desk_recovery_screen_busy">上一个屏幕尚未释放，已取消自动恢复</string>
     <!-- заглушка моста на ГУ (DelegatedDexConnector, AaBridgeCore в режиме AA) -->
