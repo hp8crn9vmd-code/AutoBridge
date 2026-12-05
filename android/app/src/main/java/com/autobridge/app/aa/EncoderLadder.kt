@@ -2,7 +2,7 @@ package com.autobridge.app.aa
 
 import kotlin.math.roundToInt
 
-/** Одна попытка лестницы энкодера: размер кадра, частота и имя кодека MediaCodec. */
+/** One encoder ladder attempt: frame size, rate and MediaCodec codec name. */
 data class EncoderTry(val w: Int, val h: Int, val fps: Int, val encoder: String) {
     fun encode(): String = "$w,$h,$fps,$encoder"
 
@@ -19,13 +19,13 @@ data class EncoderTry(val w: Int, val h: Int, val fps: Int, val encoder: String)
 }
 
 /**
- * Лестница энкодера (этап 3 плана, ADR 0088): то, что уже сработало на этой ГУ, - первым; дальше полный размер,
- * на каждом кодеке сначала нужная частота, потом ниже; затем другой кодек; и только потом размер меньше с той же
- * пропорцией. Попытки, которые на этой ГУ уже падали, пропускаются. Чистая логика: проверяет [EncoderProbe].
+ * Encoder ladder (plan stage 3, ADR 0088): what already worked on this HU goes first; then full size,
+ * on each codec first the needed rate, then lower; then another codec; and only then a smaller size with the same
+ * aspect. Attempts that already failed on this HU are skipped. Pure logic: checked by [EncoderProbe].
  */
 object EncoderLadder {
     const val MAX_TRIES = 24
-    /** Шаги размера: 100 % и ниже; сторона чётная, размер в пределах рабочего стола (acceptsNative). */
+    /** Size steps: 100 % and below; even sides, size within the desktop limits (acceptsNative). */
     val SCALES = listOf(1.0, 0.9, 0.8, 0.7, 0.6, 0.5)
 
     fun sizes(w: Int, h: Int): List<Pair<Int, Int>> = SCALES
@@ -33,7 +33,7 @@ object EncoderLadder {
         .filter { (sw, sh) -> DesktopGeometryPolicy.acceptsNative(sw, sh) }
         .distinct()
 
-    /** Частота: нужная, потом 30 и 20 (только ниже нужной). */
+    /** Rate: the needed one, then 30 and 20 (only below the needed one). */
     fun fpsSteps(fps: Int): List<Int> = listOf(fps, 30, 20).filter { it in 1..fps }.distinct()
 
     fun plan(w: Int, h: Int, fps: Int, encoders: List<String>, remembered: EncoderTry?, failed: Set<EncoderTry>): List<EncoderTry> {
@@ -41,7 +41,7 @@ object EncoderLadder {
         val ladder = buildList {
             for ((sw, sh) in sizes(w, h)) for (enc in encoders) for (f in fpsSteps(fps)) add(EncoderTry(sw, sh, f, enc))
         }
-        // запомненное годится, только если не больше запрошенного и в пределах рабочего стола
+        // the remembered one is usable only if not larger than requested and within the desktop limits
         val head = remembered?.takeIf {
             it.w <= w && it.h <= h && it.fps in 1..fps && DesktopGeometryPolicy.acceptsNative(it.w, it.h)
         }
@@ -49,9 +49,9 @@ object EncoderLadder {
     }
 }
 
-/** Проба кодека на телефоне: список AVC-энкодеров с входом Surface и настоящий configure/start. */
+/** Codec probe on the phone: list of AVC encoders with Surface input and a real configure/start. */
 interface EncoderProbe {
-    /** Кодеки по порядку: сначала объявляющие этот размер. Пусто - лестницы нет, всё как раньше. */
+    /** Codecs in order: those declaring this size first. Empty - no ladder, everything as before. */
     fun encoders(w: Int, h: Int): List<String>
     fun works(t: EncoderTry, bitrate: Int): Boolean
 
@@ -63,7 +63,7 @@ interface EncoderProbe {
     }
 }
 
-/** Что сработало и что падало на конкретной ГУ при конкретном запросе (ключ - ГУ и размер, что она просит). */
+/** What worked and what failed on a specific HU for a specific request (key - HU and the size it asks for). */
 interface EncoderMemory {
     fun remembered(key: String): EncoderTry?
     fun failed(key: String): Set<EncoderTry>

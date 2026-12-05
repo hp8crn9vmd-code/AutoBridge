@@ -3,9 +3,9 @@ package com.autobridge.app.aa
 import com.autobridge.app.R
 
 /**
- * Экспериментальная настройка «Прореживание тача» (раздел для разработчиков): сколько одиночных MOVE одного пальца
- * мост пропускает перед отправкой в AA. ×2 = уходит каждый второй (см. [TouchDecimator]). Явное значение действует
- * на любой ГУ, по умолчанию выкл. Мост читает значение на каждое событие.
+ * Experimental "Touch decimation" setting (developer section): how many single MOVEs of one finger
+ * the bridge skips before sending to AA. ×2 = every second one goes out (see [TouchDecimator]). An explicit value applies
+ * to any HU, off by default. The bridge reads the value on every event.
  */
 enum class TouchDecimation(val titleRes: Int, val every: Int) {
     OFF(R.string.tdec_off, 1),
@@ -14,7 +14,7 @@ enum class TouchDecimation(val titleRes: Int, val every: Int) {
     companion object {
         val DEFAULT = OFF
 
-        /** По имени из prefs; неизвестное/пустое = по умолчанию. */
+        /** By name from prefs; unknown/empty = default. */
         fun parse(key: String?): TouchDecimation = values().firstOrNull { it.name == key } ?: DEFAULT
     }
 }

@@ -3,9 +3,9 @@ package com.autobridge.app.aa
 import com.autobridge.app.R
 
 /**
- * Экспериментальная настройка «Размер пакета музыки» (раздел для разработчиков): на какие куски мост режет PCM музыки
- * перед CarLife MEDIA_DATA. Авто = как отдаёт Android Auto (до CarlifeAudio.MAX_CHUNK). Размеры кратны 4 (кадр стерео PCM16).
- * Мост читает значение на каждый буфер музыки, смена действует сразу.
+ * Experimental "Music packet size" setting (developer section): into what chunks the bridge cuts music PCM
+ * before CarLife MEDIA_DATA. Auto = as Android Auto delivers it (up to CarlifeAudio.MAX_CHUNK). Sizes are multiples of 4 (a stereo PCM16 frame).
+ * The bridge reads the value on every music buffer, a change takes effect immediately.
  */
 enum class MediaChunk(val titleRes: Int, val bytes: Int?) {
     AUTO(R.string.mchunk_auto, null),
@@ -17,7 +17,7 @@ enum class MediaChunk(val titleRes: Int, val bytes: Int?) {
     companion object {
         val DEFAULT = AUTO
 
-        /** По имени из prefs; неизвестное/пустое = по умолчанию. */
+        /** By name from prefs; unknown/empty = default. */
         fun parse(key: String?): MediaChunk = values().firstOrNull { it.name == key } ?: DEFAULT
     }
 }

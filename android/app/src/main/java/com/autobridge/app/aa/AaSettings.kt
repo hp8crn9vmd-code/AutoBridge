@@ -5,53 +5,53 @@ import android.content.SharedPreferences
 import com.autobridge.app.AppLog
 import java.util.concurrent.atomic.AtomicLong
 
-/** Настройки AA-режима (отдельный файл prefs). */
+/** AA mode settings (a separate prefs file). */
 class AaPrefs(ctx: Context) {
     private val sp: SharedPreferences = ctx.getSharedPreferences("aa", Context.MODE_PRIVATE)
 
-    /** Звук AA -> CarLife по USB; по умолчанию вкл. */
+    /** AA audio -> CarLife over USB; on by default. */
     var usbAudio: Boolean
         get() = sp.getBoolean("usbAudio", true)
         set(v) = sp.edit().putBoolean("usbAudio", v).apply()
 
-    /** Частота музыки в CarLife (имя MusicRate, по умолчанию Авто). Мост читает на каждый MEDIA INIT. */
+    /** Music sample rate in CarLife (name MusicRate, default Auto). The bridge reads it on every MEDIA INIT. */
     var musicRate: MusicRate
         get() = MusicRate.parse(sp.getString("musicRate", MusicRate.DEFAULT.name))
         set(v) = sp.edit().putString("musicRate", v.name).apply()
 
-    /** Размер пакета музыки в CarLife (имя MediaChunk, по умолчанию Авто; эксперимент, не входит в пресеты авто). Мост читает на каждый буфер. */
+    /** Music packet size in CarLife (name MediaChunk, default Auto; experiment, not part of car presets). The bridge reads it on every buffer. */
     var mediaChunk: MediaChunk
         get() = MediaChunk.parse(sp.getString("mediaChunk", MediaChunk.DEFAULT.name))
         set(v) = sp.edit().putString("mediaChunk", v.name).apply()
 
-    /** Размер пакета речи в CarLife (имя VoiceChunk, по умолчанию Авто; эксперимент, не входит в пресеты авто). Мост читает на каждый пакет. */
+    /** Speech packet size in CarLife (name VoiceChunk, default Auto; experiment, not part of car presets). The bridge reads it on every packet. */
     var voiceChunk: VoiceChunk
         get() = VoiceChunk.parse(sp.getString("voiceChunk", VoiceChunk.DEFAULT.name))
         set(v) = sp.edit().putString("voiceChunk", v.name).apply()
 
-    /** Пре-ролл тишины перед подсказкой TTS (имя TtsPreroll, по умолчанию Авто; эксперимент, не входит в пресеты авто). Мост читает на каждый TTS INIT. */
+    /** Silence pre-roll before a TTS prompt (name TtsPreroll, default Auto; experiment, not part of car presets). The bridge reads it on every TTS INIT. */
     var ttsPreroll: TtsPreroll
         get() = TtsPreroll.parse(sp.getString("ttsPreroll", TtsPreroll.DEFAULT.name))
         set(v) = sp.edit().putString("ttsPreroll", v.name).apply()
 
-    /** «Подсказки навигатора» (имя NavChannel VR/TTS/MIX, по умолчанию TTS, ADR 0071; не входит в пресеты авто). */
+    /** "Navigator prompts" (name NavChannel VR/TTS/MIX, default TTS, ADR 0071; not part of car presets). */
     var navChannel: NavChannel
         get() = NavChannel.parse(sp.getString("navChannel", NavChannel.DEFAULT.name))
         set(v) = sp.edit().putString("navChannel", v.name).apply()
 
-    /** Прореживание MOVE тача (имя TouchDecimation, по умолчанию Выкл; эксперимент, не входит в пресеты авто). Мост читает на каждое событие. */
+    /** Touch MOVE decimation (name TouchDecimation, default Off; experiment, not part of car presets). The bridge reads it on every event. */
     var touchDecimation: TouchDecimation
         get() = TouchDecimation.parse(sp.getString("touchDecimation", TouchDecimation.DEFAULT.name))
         set(v) = sp.edit().putString("touchDecimation", v.name).apply()
 
-    /** Фильтр повторного DOWN без UP (имя DupDownFilter, по умолчанию Авто = только Honda). Сессия читает на каждое касание. */
+    /** Repeated DOWN without UP filter (name DupDownFilter, default Auto = Honda only). The session reads it on every touch. */
     var dupDownFilter: DupDownFilter
         get() = DupDownFilter.parse(sp.getString("dupDownFilter", DupDownFilter.DEFAULT.name))
         set(v) = sp.edit().putString("dupDownFilter", v.name).apply()
 
     /**
-     * Режим моста (ключ BridgeMode, по умолчанию Android Auto): сырое сохранённое значение, на Android ниже 13 оно
-     * может быть DESKTOP - применяемый режим даёт [BridgeMode.effective]. Читается один раз на подключение.
+     * Bridge mode (key BridgeMode, default Android Auto): the raw saved value, on Android below 13 it
+     * may be DESKTOP - the applied mode is given by [BridgeMode.effective]. Read once per connection.
      */
     var bridgeMode: BridgeMode
         get() = if (!BridgeMode.AA_ENABLED) BridgeMode.DESKTOP
@@ -59,15 +59,15 @@ class AaPrefs(ctx: Context) {
         set(v) = sp.edit().putString("bridgeMode", v.key).apply()
 
 
-    /** Видео моста: passthrough H.264 AA как есть (по умолчанию с 3.0) или перекодирование. */
+    /** Bridge video: passthrough of AA H.264 as is (default since 3.0) or transcoding. */
     var transcode: Boolean
         get() = sp.getBoolean("transcode", false)
         set(v) = sp.edit().putBoolean("transcode", v).apply()
 
     /**
-     * Одноразовая миграция на 3.0: прямой проброс и частота «Авто» для всех, кто обновился.
-     * Зовётся из MainActivity и BridgeService (приложение могло запуститься от USB), идемпотентна.
-     * Пресет «Мой автомобиль» не трогаем: он остаётся подписью, настройки пользователь меняет сам.
+     * One-time migration to 3.0: direct passthrough and "Auto" frame rate for everyone who updated.
+     * Called from MainActivity and BridgeService (the app may have been started by USB), idempotent.
+     * The "My car" preset is left alone: it stays a label, the user changes settings themselves.
      */
     fun migrateTo30() {
         if (sp.getBoolean("video30Migrated", false)) return
@@ -79,12 +79,12 @@ class AaPrefs(ctx: Context) {
         AppLog.i("миграция 3.0: прямой проброс, частота кадров Авто")
     }
 
-    /** Разрешение видео (имя VideoMode, по умолчанию 1280×720). Читается один раз на подключение. */
+    /** Video resolution (name VideoMode, default 1280×720). Read once per connection. */
     var videoMode: VideoMode
         get() = VideoMode.parse(sp.getString("videoMode", VideoMode.DEFAULT.name))
         set(v) = sp.edit().putString("videoMode", v.name).apply()
 
-    /** Своё разрешение (раздел для разработчиков): вместо [videoMode], только с перекодированием. Читается один раз на подключение. */
+    /** Custom resolution (developer section): instead of [videoMode], only with transcoding. Read once per connection. */
     var customRes: Boolean
         get() = sp.getBoolean("customRes", false)
         set(v) = sp.edit().putBoolean("customRes", v).apply()
@@ -97,7 +97,7 @@ class AaPrefs(ctx: Context) {
         get() = sp.getInt("customH", DEFAULT_CUSTOM_H)
         set(v) = sp.edit().putInt("customH", v).apply()
 
-    /** Размер, который ГУ просила в VIDEO_ENCODER_INIT в последней сессии; 0 = ещё не было. */
+    /** The size the HU asked for in VIDEO_ENCODER_INIT in the last session; 0 = none yet. */
     var lastHuW: Int
         get() = sp.getInt("lastHuW", 0)
         set(v) = sp.edit().putInt("lastHuW", v).apply()
@@ -106,106 +106,106 @@ class AaPrefs(ctx: Context) {
         get() = sp.getInt("lastHuH", 0)
         set(v) = sp.edit().putInt("lastHuH", v).apply()
 
-    /** Сохранить размер, запрошенный ГУ (нули и мусор не пишем). */
+    /** Save the size requested by the HU (zeros and garbage are not written). */
     fun saveHuSize(w: Int, h: Int) {
         if (w > 0 && h > 0) sp.edit().putInt("lastHuW", w).putInt("lastHuH", h).apply()
     }
 
-    /** Итоговая геометрия видео: своё разрешение (если включено и валидно) или [videoMode]. Перекодирование учитывается через effective(). */
+    /** Resulting video geometry: the custom resolution (if enabled and valid) or [videoMode]. Transcoding is accounted for via effective(). */
     val videoGeometry: VideoGeometry
         get() = CustomVideoMode.resolve(customRes, customW, customH, videoMode)
 
-    /** Частота кадров (имя FpsSetting, по умолчанию Авто). Читается один раз на подключение. */
+    /** Frame rate (name FpsSetting, default Auto). Read once per connection. */
     var fpsSetting: FpsSetting
         get() = FpsSetting.parse(sp.getString("fpsSetting", FpsSetting.DEFAULT.name))
         set(v) = sp.edit().putString("fpsSetting", v.name).apply()
 
-    /** Машина из раздела «Мой автомобиль» (имя CarPreset); null = не выбрана. Сам выбор только подпись, настройки пишет [applyCar]. */
+    /** The car from the "My car" section (name CarPreset); null = not chosen. The choice itself is only a label, [applyCar] writes the settings. */
     var carPreset: CarPreset?
         get() = CarPreset.parse(sp.getString("carPreset", null))
         set(v) = sp.edit().apply { if (v == null) remove("carPreset") else putString("carPreset", v.name) }.apply()
 
-    /** Текущие значения настроек, которые выставляет выбор машины. */
+    /** Current values of the settings that the car choice sets. */
     val carSettings: CarSettings
         get() = CarSettings(transcode, videoMode, fpsSetting, musicRate)
 
-    /** Выбрать машину и записать её рекомендованные настройки. */
+    /** Choose a car and write its recommended settings. */
     fun applyCar(p: CarPreset) {
         val s = p.settings
         sp.edit()
             .putString("carPreset", p.name)
             .putBoolean("transcode", s.transcode)
             .putString("videoMode", s.videoMode.name)
-            .remove("aaDensity")      // ADR 0110: масштаб AA ни на что не влиял, ключ подчищаем
+            .remove("aaDensity")      // ADR 0110: AA scale had no effect, the key is cleaned up
             .putString("fpsSetting", s.fps.name)
             .putString("musicRate", s.musicRate.name)
             .apply()
     }
 
-    /** Источник звука для микрофона AA: машина / телефон / авто (ГУ, при молчании 2 с - телефон). */
+    /** Audio source for the AA microphone: car / phone / auto (HU, phone after 2 s of silence). */
     var micMode: MicMode
         get() = MicMode.parse(sp.getString("micMode", MicMode.AUTO.key))
         set(v) = sp.edit().putString("micMode", v.key).apply()
 
-    /** Вместе с запросом записи у ГУ слать MODULE_STATUS VR=1/0 (как Baidu). */
+    /** Send MODULE_STATUS VR=1/0 together with the HU recording request (like Baidu). */
     var micVrStatus: Boolean
         get() = sp.getBoolean("micVrStatus", true)
         set(v) = sp.edit().putBoolean("micVrStatus", v).apply()
 
-    /** Рабочий стол: громкость двумя пальцами у правого края. На Honda Vezel 20832125 включена всегда. */
+    /** Desktop: two-finger volume at the right edge. Always on for Honda Vezel 20832125. */
     var volumeSwipe: Boolean
         get() = sp.getBoolean("volumeSwipe", false)
         set(v) = sp.edit().putBoolean("volumeSwipe", v).apply()
 
-    /** Сообщать ГУ о звонках (TelephonyManager -> MODULE_STATUS PHONE + TELE_STATE); по умолчанию выкл. Читается на подключение. */
+    /** Tell the HU about calls (TelephonyManager -> MODULE_STATUS PHONE + TELE_STATE); off by default. Read on connection. */
     var callsToHu: Boolean
         get() = sp.getBoolean("callsToHu", false)
         set(v) = sp.edit().putBoolean("callsToHu", v).apply()
 
-    /** Трек, обложка и прогресс из AA -> MEDIA_INFO / MEDIA_PROGRESS_BAR. Читается на подключение. */
+    /** Track, cover and progress from AA -> MEDIA_INFO / MEDIA_PROGRESS_BAR. Read on connection. */
     var metaMusic: Boolean
         get() = sp.getBoolean("metaMusic", true)
         set(v) = sp.edit().putBoolean("metaMusic", v).apply()
 
-    /** Обложка трека в MEDIA_INFO не больше 16 КБ вместо 30 КБ (приборка Honda CR-V 2026, SEMIDRIVE X9, h219/h606). По умолчанию выкл. Читается на подключение. */
+    /** Track cover in MEDIA_INFO at most 16 KB instead of 30 KB (Honda CR-V 2026 cluster, SEMIDRIVE X9, h219/h606). Off by default. Read on connection. */
     var metaArt16k: Boolean
         get() = sp.getBoolean("metaArt16k", false)
         set(v) = sp.edit().putBoolean("metaArt16k", v).apply()
 
-    /** Подсказки поворотов из AA -> NAVI_NEXT_TURN_INFO (если ГУ подписалась). Читается на подключение. */
+    /** Turn hints from AA -> NAVI_NEXT_TURN_INFO (if the HU subscribed). Read on connection. */
     var metaNavi: Boolean
         get() = sp.getBoolean("metaNavi", true)
         set(v) = sp.edit().putBoolean("metaNavi", v).apply()
 
-    /** Поле 6 NAVI_NEXT_TURN_INFO: bytes-иконка (как 8.6.7). */
+    /** Field 6 of NAVI_NEXT_TURN_INFO: bytes icon (as in 8.6.7). */
     var naviIcon: Boolean
         get() = sp.getBoolean("naviIcon", true)
         set(v) = sp.edit().putBoolean("naviIcon", v).apply()
 
-    /** Поле 6 NAVI_NEXT_TURN_INFO: int32 time (как apollo-DuerOS). */
+    /** Field 6 of NAVI_NEXT_TURN_INFO: int32 time (as in apollo-DuerOS). */
     var naviTime: Boolean
         get() = sp.getBoolean("naviTime", true)
         set(v) = sp.edit().putBoolean("naviTime", v).apply()
 
     val naviField6: NaviField6 get() = NaviField6.of(naviIcon, naviTime)
 
-    /** MEDIA_PROGRESS_BAR в секундах вместо мс (если ГУ покажет прогресс в 1000 раз больше). */
+    /** MEDIA_PROGRESS_BAR in seconds instead of ms (if the HU shows progress 1000 times too large). */
     var progressSeconds: Boolean
         get() = sp.getBoolean("progressSeconds", false)
         set(v) = sp.edit().putBoolean("progressSeconds", v).apply()
 
-    /** Время видеопакета CarLife в мс вместо секунд (раздел для разработчиков, по умолчанию выкл). Читается на подключение. */
+    /** CarLife video packet time in ms instead of seconds (developer section, off by default). Read on connection. */
     var videoTimeMs: Boolean
         get() = sp.getBoolean("videoTimeMs", false)
         set(v) = sp.edit().putBoolean("videoTimeMs", v).apply()
 
 
-    /** Пресет эквалайзера (EqPreset.key); полосы и preamp хранятся отдельно, пресет — только подпись. */
+    /** Equalizer preset (EqPreset.key); bands and preamp are stored separately, the preset is only a label. */
     var eqPreset: EqPreset
         get() = EqPreset.parse(sp.getString("eqPreset", EqPreset.FLAT.key))
         set(v) = sp.edit().putString("eqPreset", v.key).apply()
 
-    /** Полосы (CSV, дБ) и preamp; запись сразу применяется к мосту через EqLive. */
+    /** Bands (CSV, dB) and preamp; writing applies to the bridge immediately via EqLive. */
     var eq: EqSettings
         get() = EqSettings(EqSettings.parseBands(sp.getString("eqBands", null)), sp.getInt("eqPreamp", 0)).normalized()
         set(v) {
@@ -214,7 +214,7 @@ class AaPrefs(ctx: Context) {
             EqLive.settings = n
         }
 
-    /** Последние значения «Своего»: возврат к нему после пробы пресетов. */
+    /** The last "Custom" values: returning to it after trying presets. */
     var eqCustom: EqSettings
         get() = EqSettings(EqSettings.parseBands(sp.getString("eqCustomBands", null)), sp.getInt("eqCustomPreamp", 0)).normalized()
         set(v) {
@@ -229,7 +229,7 @@ class AaPrefs(ctx: Context) {
 }
 
 
-/** Состояние AA-режима для экрана; пишет сервис, читает activity (один процесс). */
+/** AA mode state for the screen; written by the service, read by the activity (one process). */
 object AaState {
     @Volatile var status: String = "не запущено"
     @Volatile var running: Boolean = false
@@ -242,7 +242,7 @@ object AaState {
     @Volatile var bridgeDropped: Long = 0
     @Volatile var audioBytes: Long = 0
 
-    /** Ошибка настройки, из-за которой мост не стартует (например, нет сертификата head unit); null = всё в порядке. */
+    /** A settings error that keeps the bridge from starting (e.g. no head unit certificate); null = all fine. */
     @Volatile var setupError: String? = null
 
     fun reset() {

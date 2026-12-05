@@ -1,46 +1,46 @@
 package com.autobridge.app.aa
 
 /*
- * Общие типы моста: куда идёт видео источника и что мост требует от источника (рабочий стол).
- * Раньше лежали в AapSession.kt (сессия Android Auto, удалена в AutoBridge).
+ * Shared bridge types: where source video goes and what the bridge requires from the source (desktop).
+ * They used to live in AapSession.kt (the Android Auto session, removed in AutoBridge).
  */
 
-/** Куда падает видео от AA: чистый Annex-B без заголовков AAP. */
+/** Where video from AA goes: plain Annex-B without AAP headers. */
 interface AaVideoSink {
     /** CODEC_CONFIG: SPS+PPS. */
     fun onCodecConfig(annexB: ByteArray)
 
-    /** DATA: один кадр (8-байтный timestamp AAP снят), ptsUs из этого timestamp. */
+    /** DATA: one frame (the 8-byte AAP timestamp stripped), ptsUs from that timestamp. */
     fun onFrame(annexB: ByteArray, ptsUs: Long)
 
-    /** Телефон просит VIDEO_FOCUS NATIVE (плитка «Выйти» в AA). Ответ AA отправляет вызывающий позже (AaPeer.sendVideoFocusNative). */
+    /** The phone asks for VIDEO_FOCUS NATIVE (the "Exit" tile in AA). The caller sends the AA reply later (AaPeer.sendVideoFocusNative). */
     fun onAaNativeFocusRequest() {}
 }
 
-/** Палец AA-тача: pointer_id и координаты кадра AA. */
+/** An AA touch finger: pointer_id and AA frame coordinates. */
 data class TouchPoint(val id: Int, val x: Int, val y: Int)
 
 interface AaPeer {
-    /** Тач со всеми активными пальцами; action_index - позиция в [points] пальца, вызвавшего POINTER_DOWN/UP. */
+    /** A touch with all active fingers; action_index - the position in [points] of the finger that caused POINTER_DOWN/UP. */
     fun sendTouch(action: Int, actionIndex: Int, points: List<TouchPoint>)
 
-    /** Один палец с id 0. */
+    /** One finger with id 0. */
     fun sendTouch(action: Int, x: Int, y: Int) = sendTouch(action, 0, listOf(TouchPoint(0, x, y)))
 
     fun requestKeyFrame()
 
-    /** Нажатие кнопки (Android KeyEvent keycode): down, затем up. По умолчанию игнорируется. */
+    /** A button press (Android KeyEvent keycode): down, then up. Ignored by default. */
     fun sendKey(keycode: Int) {}
 
-    /** Поворот шайбы на delta щелчков (> 0 по часовой). По умолчанию игнорируется. */
+    /** Knob rotation by delta clicks (> 0 clockwise). Ignored by default. */
     fun sendRotary(delta: Int) {}
 
-    /** PCM16 mono 16 кГц микрофона -> телефону, пока открыта микрофонная сессия AA. По умолчанию игнорируется. */
+    /** Microphone PCM16 mono 16 kHz -> phone while the AA microphone session is open. Ignored by default. */
     fun sendMicPcm(pcm: ByteArray, capturedAtUs: Long) {}
 
-    /** VideoFocusNotification NATIVE (unsolicited = false): ГУ ушёл с проекции. По умолчанию игнорируется. */
+    /** VideoFocusNotification NATIVE (unsolicited = false): the HU left projection. Ignored by default. */
     fun sendVideoFocusNative() {}
 
-    /** Ночной режим AA (сенсор NIGHT): запоминается и уходит, как только телефон запустил сенсор. По умолчанию игнорируется. */
+    /** AA night mode (NIGHT sensor): remembered and sent as soon as the phone starts the sensor. Ignored by default. */
     fun sendNightMode(night: Boolean) {}
 }

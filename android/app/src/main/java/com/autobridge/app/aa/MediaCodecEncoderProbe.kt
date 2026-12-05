@@ -7,7 +7,7 @@ import android.media.MediaCodecList
 import android.media.MediaFormat
 import com.autobridge.app.AppLog
 
-/** Настоящая проба: createByCodecName -> configure (вход Surface) -> createInputSurface -> start -> stop -> release. */
+/** A real probe: createByCodecName -> configure (Surface input) -> createInputSurface -> start -> stop -> release. */
 class MediaCodecEncoderProbe : EncoderProbe {
     override fun encoders(w: Int, h: Int): List<String> {
         val all = runCatching {
@@ -17,7 +17,7 @@ class MediaCodecEncoderProbe : EncoderProbe {
                         .getOrDefault(false)
             }
         }.getOrDefault(emptyList())
-        // сначала аппаратные, среди них - объявляющие размер; программные (c2.android/OMX.google) - в конце
+        // hardware ones first, among them those declaring the size; software ones (c2.android/OMX.google) last
         fun declares(info: MediaCodecInfo) = runCatching {
             info.getCapabilitiesForType(MIME).videoCapabilities?.isSizeSupported(w, h) == true
         }.getOrDefault(false)
@@ -52,7 +52,7 @@ class MediaCodecEncoderProbe : EncoderProbe {
     private companion object { const val MIME = "video/avc" }
 }
 
-/** Память лестницы в SharedPreferences: по ключу - сработавшая попытка и до 32 упавших. */
+/** Ladder memory in SharedPreferences: per key - the attempt that worked and up to 32 failed ones. */
 class PrefsEncoderMemory(context: Context) : EncoderMemory {
     private val sp = context.getSharedPreferences("encoder_ladder", Context.MODE_PRIVATE)
 

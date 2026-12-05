@@ -8,12 +8,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tanh
 
-/** Настройки эквалайзера: 7 полос в дБ (EQ_FREQS) и предусиление. Неизменяемые: мост сравнивает по equals. */
+/** Equalizer settings: 7 bands in dB (EQ_FREQS) and preamp. Immutable: the bridge compares by equals. */
 data class EqSettings(val bands: List<Int> = FLAT_BANDS, val preamp: Int = 0) {
-    /** Всё по нулям: мост пропускает PCM бит-в-бит. */
+    /** All zeros: the bridge passes PCM bit for bit. */
     val isFlat: Boolean get() = preamp == 0 && bands.all { it == 0 }
 
-    /** Полос ровно EQ_FREQS.size, значения в допустимых пределах. */
+    /** Exactly EQ_FREQS.size bands, values within allowed limits. */
     fun normalized(): EqSettings = EqSettings(
         List(EQ_FREQS.size) { (bands.getOrNull(it) ?: 0).coerceIn(EQ_BAND_MIN, EQ_BAND_MAX) },
         preamp.coerceIn(EQ_PREAMP_MIN, EQ_PREAMP_MAX),
@@ -24,7 +24,7 @@ data class EqSettings(val bands: List<Int> = FLAT_BANDS, val preamp: Int = 0) {
     companion object {
         val FLAT_BANDS: List<Int> = List(7) { 0 }
 
-        /** CSV из prefs; мусор и недостающие полосы = 0. */
+        /** CSV from prefs; garbage and missing bands = 0. */
         fun parseBands(csv: String?): List<Int> {
             val parts = csv?.split(',').orEmpty()
             return List(EQ_FREQS.size) { parts.getOrNull(it)?.trim()?.toIntOrNull() ?: 0 }
@@ -32,22 +32,22 @@ data class EqSettings(val bands: List<Int> = FLAT_BANDS, val preamp: Int = 0) {
     }
 }
 
-/** Центральные частоты полос, Гц. */
+/** Band center frequencies, Hz. */
 val EQ_FREQS = intArrayOf(63, 160, 400, 1000, 2500, 6300, 16000)
 const val EQ_BAND_MIN = -12
 const val EQ_BAND_MAX = 12
 const val EQ_PREAMP_MIN = -12
 const val EQ_PREAMP_MAX = 6
 
-/** Пресеты; у «громких» preamp отрицательный, чтобы буст не упирался в лимитер. CUSTOM — значения пользователя. */
+/** Presets; the "loud" ones have a negative preamp so the boost does not hit the limiter. CUSTOM - the user's values. */
 enum class EqPreset(val key: String, val settings: EqSettings?) {
     FLAT("flat", EqSettings()),
     BASS("bass", EqSettings(listOf(6, 4, 1, 0, 0, 0, 0), -5)),
     VOCAL("vocal", EqSettings(listOf(-2, -1, 1, 3, 3, 1, 0), -3)),
-    /** Удар 160 Гц и гитарное присутствие 2.5k, без суббаса и «воздуха». */
+    /** Punch at 160 Hz and guitar presence at 2.5k, without sub-bass and "air". */
     ROCK("rock", EqSettings(listOf(3, 4, 0, -1, 3, 2, 0), -5)),
 
-    /** Глубокая «улыбка»: суббас и верх 16k, провал середины. */
+    /** A deep "smile": sub-bass and the 16k top, a dip in the mids. */
     ELECTRONIC("electronic", EqSettings(listOf(7, 3, -2, -3, 0, 3, 6), -7)),
     CUSTOM("custom", null);
 
@@ -56,15 +56,15 @@ enum class EqPreset(val key: String, val settings: EqSettings?) {
     }
 }
 
-/** Текущие настройки EQ для моста: UI пишет через AaPrefs, мост читает на каждом буфере (один процесс). */
+/** Current EQ settings for the bridge: the UI writes via AaPrefs, the bridge reads on every buffer (one process). */
 object EqLive {
     @Volatile var settings: EqSettings = EqSettings()
 }
 
 /**
- * 7 peaking-biquad (RBJ cookbook, Q=1) + preamp + мягкий лимитер выше −1 dBFS.
- * Обрабатывает interleaved PCM16 LE на месте; состояние фильтров своё у каждого канала.
- * Чистый Kotlin, без Android API.
+ * 7 peaking biquads (RBJ cookbook, Q=1) + preamp + soft limiter above −1 dBFS.
+ * Processes interleaved PCM16 LE in place; each channel has its own filter state.
+ * Pure Kotlin, no Android API.
  */
 class Equalizer(sampleRate: Int = 48000, channels: Int = 2) {
     private val rate = sampleRate
@@ -72,12 +72,12 @@ class Equalizer(sampleRate: Int = 48000, channels: Int = 2) {
     private var settings = EqSettings()
     private var preGain = 1.0
 
-    /** Фактически применённое предусиление: за буфер линейно идёт к preGain, чтобы смена пресета не щёлкала. */
+    /** The preamp actually applied: moves linearly to preGain over a buffer, so a preset change does not click. */
     private var curGain = 1.0
     private var rampStep = 0.0
     private var rampLeft = 0
 
-    /** Активные полосы (усиление ≠ 0 и ниже Найквиста): индексы и нормированные коэффициенты. */
+    /** Active bands (gain ≠ 0 and below Nyquist): indices and normalized coefficients. */
     private var active = IntArray(0)
     private val b0 = DoubleArray(BANDS)
     private val b1 = DoubleArray(BANDS)
@@ -85,12 +85,12 @@ class Equalizer(sampleRate: Int = 48000, channels: Int = 2) {
     private val a1 = DoubleArray(BANDS)
     private val a2 = DoubleArray(BANDS)
 
-    /** Состояние TDF-II: [канал * BANDS + полоса]. */
+    /** TDF-II state: [channel * BANDS + band]. */
     private val z1 = DoubleArray(BANDS * chans)
     private val z2 = DoubleArray(BANDS * chans)
     private var bypassed = true
 
-    /** Новые настройки: пересчёт коэффициентов без сброса состояния (без щелчка при движении слайдера). */
+    /** New settings: recompute coefficients without resetting state (no click while the slider moves). */
     fun update(s: EqSettings) {
         val n = s.normalized()
         if (n == settings) return
@@ -119,7 +119,7 @@ class Equalizer(sampleRate: Int = 48000, channels: Int = 2) {
             a2[i] = (1 - alpha / a) / a0
             idx.add(i)
         }
-        // полоса, ставшая 0 дБ, выпадает из цепочки: её состояние обнуляем, чтобы при возврате не всплыл хвост
+        // a band that became 0 dB drops out of the chain: its state is zeroed so no tail surfaces on return
         for (i in 0 until BANDS) if (i !in idx) for (c in 0 until chans) {
             z1[c * BANDS + i] = 0.0
             z2[c * BANDS + i] = 0.0
@@ -127,7 +127,7 @@ class Equalizer(sampleRate: Int = 48000, channels: Int = 2) {
         active = idx.toIntArray()
     }
 
-    /** PCM16 LE interleaved на месте; неполный хвостовой кадр не трогается. */
+    /** PCM16 LE interleaved in place; an incomplete trailing frame is left alone. */
     fun process(pcm: ByteArray, offset: Int = 0, length: Int = pcm.size - offset) {
         if (enterBypass()) return
         val frames = length / (2 * chans)
@@ -144,14 +144,14 @@ class Equalizer(sampleRate: Int = 48000, channels: Int = 2) {
         }
     }
 
-    /** Шаг curGain к preGain на кадр, фиксированная длина ~20 мс (не зависит от нарезки буферов). */
+    /** Per-frame step of curGain toward preGain, fixed length ~20 ms (independent of buffer slicing). */
     private fun rampFrame() {
         if (rampLeft <= 0) return
         curGain += rampStep
         if (--rampLeft == 0) curGain = preGain
     }
 
-    /** true = обработка не нужна. На выходе из bypass состояние чистое: старый хвост не всплывёт щелчком. */
+    /** true = no processing needed. On leaving bypass the state is clean: an old tail will not surface as a click. */
     private fun enterBypass(): Boolean {
         if (settings.isFlat) {
             bypassed = true
@@ -184,7 +184,7 @@ class Equalizer(sampleRate: Int = 48000, channels: Int = 2) {
         const val BANDS = 7
         const val Q = 1.0
 
-        /** Колено −1 dBFS: ниже линейно, выше tanh-сжатие, асимптота 1.0 (переполнения short нет). */
+        /** Knee at −1 dBFS: linear below, tanh compression above, asymptote 1.0 (no short overflow). */
         private const val KNEE = 0.891
 
         fun softLimit(x: Double): Double {

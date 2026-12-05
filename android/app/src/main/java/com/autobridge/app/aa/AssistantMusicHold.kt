@@ -1,36 +1,36 @@
 package com.autobridge.app.aa
 
 /**
- * Звук не через AutoBridge (Bluetooth): ГУ не видит голосового канала и музыку не останавливает (ADR 0077). Мост ставит
- * плеер телефона на паузу, пока говорит помощник (AA: микрофон AA, ответ - подсказка MAY_DUCK, плеер возвращался
- * посреди ответа; рабочий стол: Алиса/Gemini) и, в режиме подсказок VR, навигатор. Музыку возвращает, когда речь
- * кончилась. Без Android и потоков: время снаружи, вызовы под блокировкой ядра.
+ * Audio not through AutoBridge (Bluetooth): the HU does not see a voice channel and does not stop music (ADR 0077). The bridge pauses
+ * the phone's player while the assistant speaks (AA: AA microphone, the reply is a MAY_DUCK prompt, the player came back
+ * mid-reply; desktop: Alice/Gemini) and, in VR prompt mode, the navigator. Music is resumed when the speech
+ * ends. No Android and no threads: time comes from outside, calls are under the core lock.
  */
 class AssistantMusicHold(
     private val tailMs: Long = TAIL_MS,
     private val noSpeechMs: Long = NO_SPEECH_MS,
     private val maxMs: Long = MAX_MS,
 ) {
-    /** Паузу поставили мы и музыку надо вернуть. */
+    /** We set the pause and music must be resumed. */
     var held = false
         private set
     private var micOpen = false
     private var speaking = false
-    private var spoke = false          // после последнего микрофона речь уже была
+    private var spoke = false          // speech already happened after the last microphone
     private var heldSince = 0L
-    private var quietSince = 0L        // микрофон закрылся или речь кончилась
+    private var quietSince = 0L        // the microphone closed or the speech ended
 
-    /** Помощник начал слушать (микрофон AA, кнопка «Голос» рабочего стола). true = поставить плеер на паузу. */
+    /** The assistant started listening (AA microphone, the desktop "Voice" button). true = pause the player. */
     fun micOpened(btAudio: Boolean, playing: Boolean, now: Long): Boolean {
         micOpen = true
-        spoke = false                  // новый вопрос: ждём ответ на него
+        spoke = false                  // a new question: waiting for the answer to it
         if (held || !btAudio || !playing) return false
         held = true
         heldSince = now
         return true
     }
 
-    /** Подсказка навигатора в режиме VR (ГУ на ней останавливает музыку): true = пауза до конца фразы. */
+    /** A navigator prompt in VR mode (the HU stops music on it): true = pause until the end of the phrase. */
     fun navStarted(btAudio: Boolean, playing: Boolean, now: Long): Boolean {
         if (held || !btAudio || !playing) return false
         held = true
@@ -47,7 +47,7 @@ class AssistantMusicHold(
         quietSince = now
     }
 
-    /** Играет ли на телефоне речь (подсказка / помощник, CONTENT_TYPE_SPEECH). */
+    /** Whether speech is playing on the phone (prompt / assistant, CONTENT_TYPE_SPEECH). */
     fun speech(active: Boolean, now: Long) {
         if (active) {
             speaking = true
@@ -59,8 +59,8 @@ class AssistantMusicHold(
     }
 
     /**
-     * Плеер заиграл, пока держим паузу: «включи музыку» помощнику или play пользователя. Отпускаем, не трогая плеер.
-     * true = держали (для лога). Возврат фокуса мимо нашей паузы отсюда не отличить - если будет, видно в логе.
+     * The player started playing while we hold the pause: "play music" to the assistant or a user play. Release without touching the player.
+     * true = we were holding (for the log). Focus returning past our pause cannot be told apart here - if it happens, it shows in the log.
      */
     fun playerStarted(): Boolean {
         if (!held) return false
@@ -68,7 +68,7 @@ class AssistantMusicHold(
         return true
     }
 
-    /** null - не держим; 0 - пора вернуть музыку (удержание снято); иначе через сколько мс спросить снова. */
+    /** null - not holding; 0 - time to resume music (hold released); otherwise in how many ms to ask again. */
     fun resumeInMs(now: Long): Long? {
         if (!held) return null
         val deadline = heldSince + maxMs
@@ -80,11 +80,11 @@ class AssistantMusicHold(
     }
 
     companion object {
-        /** Тишина после речи: AA рвёт фразу на куски, следующий вопрос открывает микрофон за ~0,5 с. */
+        /** Silence after speech: AA splits a phrase into pieces, the next question opens the microphone within ~0.5 s. */
         const val TAIL_MS = 1_500L
-        /** Микрофон закрылся, а речи нет (помощник молча открыл приложение): возвращаем. */
+        /** The microphone closed and there is no speech (the assistant silently opened an app): resume. */
         const val NO_SPEECH_MS = 8_000L
-        /** Потолок удержания: микрофон завис или речь не кончается. */
+        /** Hold ceiling: the microphone hung or the speech does not end. */
         const val MAX_MS = 60_000L
     }
 }

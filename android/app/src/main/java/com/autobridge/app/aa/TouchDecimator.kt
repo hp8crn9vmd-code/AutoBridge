@@ -1,11 +1,11 @@
 package com.autobridge.app.aa
 
 /**
- * Прореживание MOVE одного пальца (настройка [TouchDecimation]). ГУ вроде VW CNS2 Delphi шлёт до ~70 событий в секунду,
- * видео идёт до 30 к/с, лишние точки AA не показывает. Из подряд идущих одиночных MOVE уходит каждый every-й, считая
- * с первого после последнего другого события. Пропущенный MOVE держим как отложенный: любое другое событие (DOWN, UP,
- * второй палец, MOVE с координатами второго пальца) сначала досылает его, потому что последняя точка перед отпусканием
- * пальца не должна теряться. Синхронный, без таймеров.
+ * Decimation of single-finger MOVE (the [TouchDecimation] setting). HUs like VW CNS2 Delphi send up to ~70 events per second,
+ * video runs up to 30 fps, AA does not show the extra points. Of consecutive single MOVEs every every-th goes out, counting
+ * from the first after the last other event. A skipped MOVE is held as pending: any other event (DOWN, UP,
+ * second finger, MOVE with second finger coordinates) first flushes it, because the last point before the finger
+ * is lifted must not be lost. Synchronous, no timers.
  */
 class TouchDecimator(
     private val sink: (action: Int, x: Int, y: Int, px: Int, py: Int) -> Unit,
@@ -13,8 +13,8 @@ class TouchDecimator(
     private class Ev(val action: Int, val x: Int, val y: Int, val px: Int, val py: Int)
 
     private val lock = Any()
-    private var count = 0                      // одиночных MOVE с последнего другого события
-    private var pending: Ev? = null            // последний пропущенный MOVE
+    private var count = 0                      // single MOVEs since the last other event
+    private var pending: Ev? = null            // the last skipped MOVE
 
     fun onTouch(action: Int, x: Int, y: Int, px: Int, py: Int, every: Int) = synchronized(lock) {
         val single = (action and 0xFF) == AapMessages.TOUCH_MOVE && px == 0 && py == 0 && action ushr 8 == 0
@@ -32,7 +32,7 @@ class TouchDecimator(
         }
     }
 
-    /** Сессия закрыта: счётчик и отложенный MOVE сбрасываем. */
+    /** Session closed: the counter and the pending MOVE are reset. */
     fun reset() = synchronized(lock) {
         count = 0
         pending = null

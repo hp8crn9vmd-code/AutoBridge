@@ -1,8 +1,8 @@
 package com.autobridge.app.aa
 
-/** Состояние звонка телефона (на устройстве - PhoneCalls поверх TelephonyManager; в JVM-тестах - заглушка). */
+/** Phone call state (on the device - PhoneCalls over TelephonyManager; in JVM tests - a stub). */
 interface CallStateSource {
-    /** Подписка: [onState] получает TelephonyManager.CALL_STATE_* (0 IDLE, 1 RINGING, 2 OFFHOOK). false = не вышло (нет разрешения). */
+    /** Subscription: [onState] gets TelephonyManager.CALL_STATE_* (0 IDLE, 1 RINGING, 2 OFFHOOK). false = failed (no permission). */
     fun start(onState: (Int) -> Unit): Boolean
 
     fun stop()
@@ -13,10 +13,10 @@ interface CallStateSource {
     }
 
     companion object {
-        /** API, с которого TelephonyCallback требует READ_PHONE_STATE; ниже PhoneStateListener работает без разрешения. */
+        /** The API from which TelephonyCallback requires READ_PHONE_STATE; below it PhoneStateListener works without permission. */
         const val PERMISSION_SDK = 31
 
-        /** Слушать ли телефонию: флажок «Сообщать ГУ о звонках» включён и (на API 31+) выдан READ_PHONE_STATE. */
+        /** Whether to listen to telephony: the "Tell the HU about calls" checkbox is on and (on API 31+) READ_PHONE_STATE is granted. */
         fun shouldListen(enabled: Boolean, sdk: Int, permissionGranted: Boolean) =
             enabled && (sdk < PERMISSION_SDK || permissionGranted)
 

@@ -15,37 +15,37 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * AA H.264 -> MediaCodec-декодер (вывод на Surface) -> Surface входа энкодера AVC Baseline -> CarLife.
- * Нулевое копирование через Surface. Энкодер живёт от start() до stop() (вся CarLife-сессия) и сам
- * повторяет последний кадр раз в 100 мс на статичной картинке (KEY_REPEAT_PREVIOUS_FRAME_AFTER, как
- * MD Baidu: core/screen/video/Recorder.java:1364), поэтому ГУ не остаётся без кадров. Декодер создаётся
- * лениво на первом IDR AA и пересоздаётся при новом SPS или resetDecoder().
+ * AA H.264 -> MediaCodec decoder (output to a Surface) -> input Surface of an AVC Baseline encoder -> CarLife.
+ * Zero copy through the Surface. The encoder lives from start() to stop() (the whole CarLife session) and itself
+ * repeats the last frame every 100 ms on a static picture (KEY_REPEAT_PREVIOUS_FRAME_AFTER, like
+ * Baidu MD: core/screen/video/Recorder.java:1364), so the HU is never left without frames. The decoder is created
+ * lazily on the first AA IDR and recreated on a new SPS or resetDecoder().
  *
- * feedFrame/feedConfig/resetDecoder не блокируют вызывающую нить (нить AA под монитором моста): кладут в
- * [FeedQueue], а createDecoder, dequeueInputBuffer и queueInputBuffer выполняет нить aa-trans-feed.
- * Очередь на [FeedQueue.DEFAULT_MAX_FRAMES] кадров (~0,5 с при 30 fps: пока создаётся декодер, 80-300 мс, кадры копятся, а не
- * теряются); при переполнении кадры теряются до следующего IDR, мост получает onNeedAaKeyFrame.
- * Колбэки [out] не зовутся под lock. "nofeedthread" в tuning - старый синхронный путь на нити вызывающего.
+ * feedFrame/feedConfig/resetDecoder do not block the calling thread (the AA thread under the bridge monitor): they put into
+ * [FeedQueue], and createDecoder, dequeueInputBuffer and queueInputBuffer run on the aa-trans-feed thread.
+ * The queue holds [FeedQueue.DEFAULT_MAX_FRAMES] frames (~0.5 s at 30 fps: while the decoder is created, 80-300 ms, frames pile up instead of
+ * being lost); on overflow frames are lost until the next IDR, the bridge gets onNeedAaKeyFrame.
+ * The [out] callbacks are not called under lock. "nofeedthread" in tuning - the old synchronous path on the caller's thread.
  */
 class AaTranscoder(
     private val width: Int,
     private val height: Int,
-    /** Начальная целевая частота: KEY_FRAME_RATE энкодера и гейт GL-реле; дальше меняется через [setTargetFps]. */
+    /** Initial target rate: the encoder's KEY_FRAME_RATE and the GL relay gate; later changed via [setTargetFps]. */
     private val fps: Int,
     private val bitrate: Int,
     private val out: TranscodeOutput,
     private val log: (String) -> Unit = { AppLog.i(it, false) },
-    /** Эксперименты: "vbr", "repeat=NNN" (мкс), "iqpmin=NN" (QP I-кадра, API 31+), "norealtime", "nolowlat", "nobase", "nofeedthread". */
+    /** Experiments: "vbr", "repeat=NNN" (us), "iqpmin=NN" (I-frame QP, API 31+), "norealtime", "nolowlat", "nobase", "nofeedthread". */
     private val tuning: String = "",
-    /** Размер кадра AA на входе (подсказка декодеру) и вырезаемая из него часть; по умолчанию вход = выход, без кропа. */
+    /** Input AA frame size (a hint to the decoder) and the part cut from it; by default input = output, no crop. */
     private val srcWidth: Int = width,
     private val srcHeight: Int = height,
     private val crop: VideoCrop = VideoCrop.NONE,
-    /** Энкодер как у Baidu (MediaFormatUtils :41-60): Baseline, level 256 (AVCLevel3), VBR, I-frame 1 с, повтор кадра 100 мс; fps и битрейт задаёт вызывающий. */
+    /** Encoder as in Baidu (MediaFormatUtils :41-60): Baseline, level 256 (AVCLevel3), VBR, I-frame 1 s, frame repeat 100 ms; fps and bitrate set by the caller. */
     private val baidu: Boolean = false,
     /** Virtual display -> GL -> one encoder. No decoder or compressed-input thread is created. */
     private val directSurface: Boolean = false,
-    /** Кодек, выбранный лестницей (ADR 0088); null - выбор по объявлениям (DesktopEncoderSupport). */
+    /** The codec chosen by the ladder (ADR 0088); null - choice by declarations (DesktopEncoderSupport). */
     private val preferredEncoder: String? = null,
     /** Validate the requested ceiling even when thermal protection starts the encoder at a lower rate. */
     private val capabilityFps: Int = fps,
@@ -71,7 +71,7 @@ class AaTranscoder(
     private var lastGated = 0L
     @Volatile private var target = fps
     @Volatile private var curBitrate = bitrate
-    private var bitrateMode = -1                       // режим, с которым сконфигурирован энкодер (-1 = не задан/неизвестен)
+    private var bitrateMode = -1                       // the mode the encoder is configured with (-1 = not set/unknown)
     @Volatile private var bitrateFailed = false
     private var encThread: Thread? = null
     @Volatile private var running = false
@@ -83,24 +83,24 @@ class AaTranscoder(
     private var decoder: Dec? = null
     private var sps: ByteArray? = null
     private var pps: ByteArray? = null
-    private var decoderCfg: ByteArray? = null          // SPS+PPS, с которыми создан текущий декодер
+    private var decoderCfg: ByteArray? = null          // SPS+PPS the current decoder was created with
     private var cfgStale = false
     private var needIdr = true
 
-    // нить кормления: вся работа с декодером уезжает с нити AA сюда
+    // feed thread: all decoder work moves here from the AA thread
     private val threaded = !directSurface && !tuning.contains("nofeedthread")
     private val queue = FeedQueue()
     private var feedThread: Thread? = null
 
-    /** Итог обработки кадра под lock; колбэки [out] зовёт вызывающий код уже после выхода из lock. */
+    /** Result of processing a frame under lock; the caller calls the [out] callbacks after leaving the lock. */
     private sealed class Outcome {
         object None : Outcome()
-        object Skip : Outcome()                      // кадр пропущен, колбэк не нужен
+        object Skip : Outcome()                      // frame skipped, no callback needed
         object NeedIdr : Outcome()
         class Error(val msg: String) : Outcome()
     }
 
-    // статистика окна
+    // window statistics
     private val inTimes = ConcurrentHashMap<Long, Long>()
     private val winIn = AtomicLong()
     private val winDecoded = AtomicLong()
@@ -126,7 +126,7 @@ class AaTranscoder(
         encoderName = c.name
         var configured = false
         var lastErr: Exception? = null
-        // Baidu-формат: сначала с level 256, при отказе без него (с записью в лог), дальше обычная лесенка
+        // Baidu format: first with level 256, on refusal without it (with a log entry), then the usual ladder
         val levels = if (baidu) listOf(BAIDU_WITH_LEVEL, BAIDU_NO_LEVEL, 0, 1, 2) else listOf(0, 1, 2)
         for ((attempt, level) in levels.withIndex()) {
             try {
@@ -162,7 +162,7 @@ class AaTranscoder(
             inSurface = c.createInputSurface()
             c.start()
         } catch (e: Exception) {
-            // кодек и Surface ещё не в полях: stop() их не увидит, аппаратный энкодер освобождаем здесь
+            // the codec and Surface are not in the fields yet: stop() will not see them, the hardware encoder is released here
             try {
                 inSurface?.release()
             } catch (_: Exception) {
@@ -175,7 +175,7 @@ class AaTranscoder(
         }
         surface = inSurface
         encoder = c
-        // режим битрейта: CBR/VBR принимают PARAMETER_KEY_VIDEO_BITRATE на лету, CQ - нет; на уровне 2 режим не задавался
+        // bitrate mode: CBR/VBR accept PARAMETER_KEY_VIDEO_BITRATE on the fly, CQ does not; on level 2 the mode was not set
         bitrateMode = try {
             c.inputFormat.getInteger(MediaFormat.KEY_BITRATE_MODE)
         } catch (_: Exception) {
@@ -183,11 +183,11 @@ class AaTranscoder(
         }
         if (iQpMin != null) logQpSupport(c)
         if (directSurface || !tuning.contains("nogl")) {
-            // декодер -> GL-реле -> Surface энкодера: реле перерисовывает последний кадр на статике (>= 10 fps)
+            // decoder -> GL relay -> encoder Surface: the relay redraws the last frame on static content (>= 10 fps)
             try {
                 relay = GlRelay(surface!!, width, height, REDRAW_IDLE_MS, log, srcWidth, srcHeight, crop, target, limitHighFps = directSurface, fixedPacer = directSurface && pacer30).also { it.start() }
-                // VirtualDisplay/Compose рендерит в эту поверхность: для CR-V просим композитор отдавать кадры
-                // в темпе target fps, как ровный поток декодера AA, а не 60 Гц с дроблением гейтом.
+                // VirtualDisplay/Compose renders into this surface: for CR-V we ask the compositor to deliver frames
+                // at the target fps pace, like the even AA decoder stream, not 60 Hz chopped by the gate.
                 if (pacer30) relay?.let { applyInputFrameRate(it, target) }
             } catch (e: Exception) {
                 if (directSurface) {
@@ -202,7 +202,7 @@ class AaTranscoder(
         }
         if (relay == null && !crop.isNone) log("транскодер: !!!!!! без GL-реле кроп невозможен, кадр AA будет сжат целиком")
         running = true
-        // Диагностика CR-V 2026: пишем ровно выход энкодера (Annex-B) и PTS, если включён маркер.
+        // CR-V 2026 diagnostics: write the exact encoder output (Annex-B) and PTS if the marker is on.
         dump?.close()
         dump = VideoDump.open(dumpTag ?: if (directSurface) "desktop" else "aa").also {
             it?.event("start ${width}x$height fps=$fps bitrate=$bitrate encoder=$encoderName direct=$directSurface")
@@ -221,7 +221,7 @@ class AaTranscoder(
         log("транскодер: энкодер $encoderName ${width}x$height (вход ${if (directSurface) "Surface DeX, одно кодирование" else "AA"} ${srcWidth}x$srcHeight${if (crop.isNone) "" else ", кроп $crop"}) ${fps}fps ${bitrate / 1000}kbps ($encoderNote, $modeNote)")
     }
 
-    /** Для калибровки Honda 20772122: принял ли энкодер QP I-кадра и какие QP-параметры он вообще знает. */
+    /** For calibrating Honda 20772122: whether the encoder accepted the I-frame QP and which QP parameters it knows at all. */
     private fun logQpSupport(c: MediaCodec) {
         if (Build.VERSION.SDK_INT < 31) {
             log("транскодер: QP I-кадра (iqpmin=$iQpMin) нужен API 31+, на этом устройстве не задан")
@@ -241,10 +241,10 @@ class AaTranscoder(
 
     override val targetFps: Int get() = target
 
-    /** Целевая частота на лету: только гейт GL-реле, кодек не пересоздаётся (KEY_FRAME_RATE остаётся начальным). */
+    /** Target rate on the fly: only the GL relay gate, the codec is not recreated (KEY_FRAME_RATE stays the initial one). */
     override fun setTargetFps(fps: Int) {
-        // объявления кодека осторожнее железа (см. DesktopEncoderSupport.encoderName): не объявлено - только запись в лог,
-        // кодек уже работает, частоту ведёт гейт GL-реле
+        // codec declarations are more cautious than the hardware (see DesktopEncoderSupport.encoderName): not declared - only a log entry,
+        // the codec already works, the GL relay gate drives the rate
         if (directSurface && fps > maxOf(capabilityFps, target)) runCatching { DesktopEncoderSupport.requireSupported(
             checkNotNull(encoder) { "Энкодер рабочего стола ещё не создан" }.codecInfo, width, height, fps, curBitrate) }
             .onFailure { log("транскодер: ${width}x$height@$fps не объявлен кодеком, частоту меняю всё равно") }
@@ -262,9 +262,9 @@ class AaTranscoder(
     }
 
     /**
-     * Только desktop: сообщаем композитору темп источника для поверхности, в которую рендерит VirtualDisplay.
-     * Без этого поверхность живёт на 60 Гц, а гейт режет её до 30 fps с неровными интервалами.
-     * Ошибка не критична: вендорный композитор может не поддержать подсказку.
+     * Desktop only: tell the compositor the source pace for the surface VirtualDisplay renders into.
+     * Without this the surface lives at 60 Hz, and the gate cuts it to 30 fps with uneven intervals.
+     * The error is not critical: a vendor compositor may not support the hint.
      */
     private fun applyInputFrameRate(r: GlRelay, fps: Int) {
         if (!directSurface || fps <= 0 || Build.VERSION.SDK_INT < 30) return
@@ -277,7 +277,7 @@ class AaTranscoder(
 
     override val currentBitrate: Int get() = curBitrate
 
-    /** Битрейт на лету через setParameters (без пересоздания). CQ или исключение кодека: один раз в лог, дальше не пробуем. */
+    /** Bitrate on the fly via setParameters (no recreation). CQ or a codec exception: logged once, not tried again. */
     override fun setBitrate(bps: Int) {
         if (bitrateFailed || bps == curBitrate) return
         val c = encoder ?: return
@@ -314,11 +314,11 @@ class AaTranscoder(
         f.setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
         f.setInteger(MediaFormat.KEY_FRAME_RATE, fps)
         f.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-        // как у Baidu (Recorder.java:1364, MediaFormatUtils.java:48): на статичном экране кадр повторяется раз в 100 мс
+        // as in Baidu (Recorder.java:1364, MediaFormatUtils.java:48): on a static screen the frame is repeated every 100 ms
         val repeat = Regex("""repeat=(\d+)""").find(tuning)?.groupValues?.get(1)?.toLong() ?: REPEAT_AFTER_US
         f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, repeat)
-        // Honda 20772122: минимальный QP I-кадра, чтобы IDR не раздувался (битрейт его размер не держит); только с первой попытки,
-        // отказ вендорного ключа не должен валить лесенку уровней
+        // Honda 20772122: minimum I-frame QP so the IDR does not bloat (bitrate does not bound its size); only on the first attempt,
+        // a refusal of the vendor key must not break the level ladder
         if (withQp && Build.VERSION.SDK_INT >= 31) iQpMin?.let { f.setInteger(MediaFormat.KEY_VIDEO_QP_I_MIN, it) }
         if (level == BAIDU_WITH_LEVEL || level == BAIDU_NO_LEVEL) {
             f.setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
@@ -331,8 +331,8 @@ class AaTranscoder(
         }
         if (level <= 1 && !tuning.contains("nobase")) {
             f.setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
-            // VBR: на растворении логотипа AA в карты CBR c2.qti выдавал P-кадры до 129 КБ (~4x к исходнику AA, ~850 КБ за 0,3 с)
-            // и ГУ рисовало полосы; VBR на том же потоке держит пики до ~40 КБ при той же картинке (transcode_test, 12.10.2026)
+            // VBR: while the AA logo dissolved into the map, CBR c2.qti produced P-frames up to 129 KB (~4x the AA source, ~850 KB in 0.3 s)
+            // and the HU drew stripes; VBR on the same stream keeps peaks to ~40 KB with the same picture (transcode_test, 12.10.2026)
             f.setInteger(
                 MediaFormat.KEY_BITRATE_MODE,
                 if (tuning.contains("cbr")) {
@@ -350,9 +350,9 @@ class AaTranscoder(
         return f
     }
 
-    // ---------------- вход AA ----------------
+    // ---------------- AA input ----------------
 
-    /** Не блокирует: в режиме нити кладёт в очередь, разбор SPS/PPS делает нить кормления. */
+    /** Does not block: in thread mode it queues, SPS/PPS parsing is done by the feed thread. */
     override fun feedConfig(annexB: ByteArray) {
         if (directSurface) return
         if (threaded) queue.post(FeedItem.Config(annexB)) else processConfig(annexB)
@@ -365,13 +365,13 @@ class AaTranscoder(
             val changed = sps?.contentEquals(s) != true || pps?.contentEquals(p) != true
             sps = s
             pps = p
-            if (changed && decoder != null) cfgStale = true     // декодер пересоздастся на следующем IDR
+            if (changed && decoder != null) cfgStale = true     // the decoder will be recreated on the next IDR
         }
     }
 
     /**
-     * Не блокирует (O(1)): в режиме нити кладёт в очередь. Очередь полна -> кадр теряется, пока не придёт IDR,
-     * мост получает onNeedAaKeyFrame один раз на эпизод. Колбэк зовётся на нити вызывающего, не под lock.
+     * Does not block (O(1)): in thread mode it queues. Queue full -> the frame is lost until an IDR arrives,
+     * the bridge gets onNeedAaKeyFrame once per episode. The callback is called on the caller's thread, not under lock.
      */
     override fun feedFrame(annexB: ByteArray, ptsUs: Long) {
         if (directSurface) return
@@ -395,7 +395,7 @@ class AaTranscoder(
         }
     }
 
-    /** Колбэки по итогу обработки; только вне lock. */
+    /** Callbacks for the processing result; only outside the lock. */
     private fun report(o: Outcome) {
         when (o) {
             Outcome.NeedIdr -> out.onNeedAaKeyFrame()
@@ -404,7 +404,7 @@ class AaTranscoder(
         }
     }
 
-    /** Кормит декодер одним кадром (создаёт его на IDR). Под lock, колбэков [out] не зовёт - итог возвращает. */
+    /** Feeds one frame to the decoder (creates it on an IDR). Under lock, does not call the [out] callbacks - returns the result. */
     private fun processFrame(f: FeedItem.Frame): Outcome = synchronized(lock) {
         val annexB = f.annexB
         val ptsUs = f.ptsUs
@@ -412,7 +412,7 @@ class AaTranscoder(
         if (decoder == null || (cfgStale && idr)) {
             if (!idr) {
                 winDrop.incrementAndGet()
-                return Outcome.Skip                  // декодеру нужен IDR для старта
+                return Outcome.Skip                  // the decoder needs an IDR to start
             }
             val created = createDecoder(annexB)
             if (created !== Outcome.None) return created
@@ -428,7 +428,7 @@ class AaTranscoder(
             return Outcome.Error("декодер: dequeueInputBuffer: ${e.message}")
         }
         if (idx < 0) {
-            // декодер не успевает: кадр потерян, дальше P нельзя - ждём IDR от AA
+            // the decoder cannot keep up: frame lost, no P from now on - waiting for an IDR from AA
             winDrop.incrementAndGet()
             needIdr = true
             return Outcome.NeedIdr
@@ -436,14 +436,14 @@ class AaTranscoder(
         val buf = d.codec.getInputBuffer(idx)
         if (buf == null || buf.capacity() < annexB.size) {
             d.codec.queueInputBuffer(idx, 0, 0, ptsUs, 0)
-            // кадр потерян, как и без входного буфера: P после него декодер испортит - ждём IDR от AA
+            // frame lost, same as without an input buffer: P after it would corrupt the decoder - waiting for an IDR from AA
             winDrop.incrementAndGet()
             needIdr = true
             return Outcome.NeedIdr
         }
         buf.clear()
         buf.put(annexB)
-        inTimes[ptsUs] = f.atNs                      // от прихода из AA: ожидание в очереди кормления входит в задержку декодера
+        inTimes[ptsUs] = f.atNs                      // since arrival from AA: waiting in the feed queue counts toward decoder latency
         if (inTimes.size > 256) inTimes.keys.take(128).forEach { inTimes.remove(it) }
         try {
             d.codec.queueInputBuffer(idx, 0, annexB.size, ptsUs, 0)
@@ -454,13 +454,13 @@ class AaTranscoder(
         }
     }
 
-    /** Нить кормления: берёт из очереди кадры и команды, всё с декодером делает здесь. */
+    /** Feed thread: takes frames and commands from the queue and does all decoder work here. */
     private fun feedLoop() {
         try {
             while (true) {
                 val item = queue.take(500) ?: if (running) continue else break
                 if (item is FeedItem.Stop) break
-                if (!running) continue               // остановка: декодер уже не трогаем, выходим по Stop или таймауту
+                if (!running) continue               // stopping: the decoder is no longer touched, exit on Stop or timeout
                 try {
                     when (item) {
                         is FeedItem.Frame -> report(processFrame(item))
@@ -473,12 +473,12 @@ class AaTranscoder(
                 }
             }
         } finally {
-            // любой выход (Stop, таймаут после running=false, необработанное исключение): декодер освобождает владевшая им нить
+            // any exit (Stop, timeout after running=false, unhandled exception): the thread that owned the decoder releases it
             synchronized(lock) { releaseDecoderLocked() }
         }
     }
 
-    /** Создаёт декодер по SPS/PPS (из CODEC_CONFIG или из самого IDR). Под lock. None = создан. */
+    /** Creates the decoder from SPS/PPS (from CODEC_CONFIG or from the IDR itself). Under lock. None = created. */
     private fun createDecoder(idrFrame: ByteArray): Outcome {
         releaseDecoderLocked()
         var s = sps
@@ -505,7 +505,7 @@ class AaTranscoder(
                 try {
                     c.configure(f, surf, null, 0)
                 } catch (e: Exception) {
-                    // без low-latency/priority (не все декодеры принимают)
+                    // without low-latency/priority (not all decoders accept them)
                     c.reset()
                     val f2 = MediaFormat.createVideoFormat(MIME, srcWidth, srcHeight)
                     f2.setByteBuffer("csd-0", ByteBuffer.wrap(s))
@@ -514,7 +514,7 @@ class AaTranscoder(
                 }
                 c.start()
             } catch (e: Exception) {
-                // декодер ещё не в поле decoder: releaseDecoderLocked() его не освободит
+                // the decoder is not in the decoder field yet: releaseDecoderLocked() will not release it
                 try {
                     c.release()
                 } catch (_: Exception) {
@@ -562,7 +562,7 @@ class AaTranscoder(
         }
     }
 
-    /** Не блокирует: в режиме нити команда встаёт в очередь после уже принятых кадров, те до сброса и обработаются. */
+    /** Does not block: in thread mode the command queues after already accepted frames, which are processed before the reset. */
     override fun resetDecoder() {
         if (directSurface) return
         if (threaded) queue.post(FeedItem.Reset) else processReset()
@@ -597,7 +597,7 @@ class AaTranscoder(
         inTimes.clear()
     }
 
-    // ---------------- выход энкодера ----------------
+    // ---------------- encoder output ----------------
 
     private fun encodeLoop(c: MediaCodec) {
         val info = MediaCodec.BufferInfo()
@@ -637,7 +637,7 @@ class AaTranscoder(
         }
     }
 
-    /** Средний QP большого IDR; ключа может не быть (API < 33 или энкодер его не отдаёт) - тогда молча пропускаем. */
+    /** Average QP of a large IDR; the key may be missing (API < 33 or the encoder does not report it) - then silently skipped. */
     private fun logIdrQp(c: MediaCodec, idx: Int, size: Int) {
         if (Build.VERSION.SDK_INT < 33) return
         val qp = runCatching { c.getOutputFormat(idx).getInteger(MediaFormat.KEY_VIDEO_QP_AVERAGE) }.getOrNull() ?: return
@@ -738,11 +738,11 @@ class AaTranscoder(
         const val REPEAT_AFTER_US = 100_000L
         const val QP_LOG_IDR_BYTES = 450_000
 
-        /** Попытки configure в Baidu-формате: с KEY_LEVEL=AVCLevel3 (256) и без него. */
+        /** configure attempts in Baidu format: with KEY_LEVEL=AVCLevel3 (256) and without it. */
         private const val BAIDU_WITH_LEVEL = -2
         private const val BAIDU_NO_LEVEL = -1
 
-        /** Реле перерисовывает последний кадр, если новых нет столько мс (как repeat-previous-frame-after у Baidu). */
+        /** The relay redraws the last frame if there are no new ones for this many ms (like Baidu's repeat-previous-frame-after). */
         const val REDRAW_IDLE_MS = 100L
     }
 }

@@ -3,10 +3,10 @@ package com.autobridge.app.aa
 import com.autobridge.app.R
 
 /**
- * Настройка «Двойное касание от ГУ» (раздел для разработчиков): отбрасывать ли повторный DOWN в той же точке без UP.
- * Honda (h725, h864) шлёт DOWN, DOWN, UP с разрывом 1–70 мс. Авто = любая ГУ, но только повтор не позже
- * [AUTO_WINDOW_MS]: у ГУ, теряющей UP, следующий тап в ту же точку приходит позже и проходит.
- * Всегда = без окна, Выключен = не трогать. Сессия читает значение на каждое событие.
+ * The "Double touch from the HU" setting (developer section): whether to drop a repeated DOWN at the same point without UP.
+ * Honda (h725, h864) sends DOWN, DOWN, UP with a 1–70 ms gap. Auto = any HU, but only a repeat no later than
+ * [AUTO_WINDOW_MS]: on an HU that loses UP, the next tap at the same point comes later and passes.
+ * Always = no window, Off = leave alone. The session reads the value on every event.
  */
 enum class DupDownFilter(val titleRes: Int) {
     AUTO(R.string.dup_down_auto),
@@ -17,10 +17,10 @@ enum class DupDownFilter(val titleRes: Int) {
         val DEFAULT = AUTO
         const val AUTO_WINDOW_MS = 150L
 
-        /** По имени из prefs; неизвестное/пустое = по умолчанию. */
+        /** By name from prefs; unknown/empty = default. */
         fun parse(key: String?): DupDownFilter = values().firstOrNull { it.name == key } ?: DEFAULT
 
-        /** Отбросить ли DOWN: [sameHeld] — прошлый DOWN той же точки ещё не отпущен, [sinceDownMs] — сколько прошло. */
+        /** Whether to drop the DOWN: [sameHeld] - the previous DOWN of the same point is not released yet, [sinceDownMs] - how long ago. */
         fun drop(mode: DupDownFilter, sameHeld: Boolean, sinceDownMs: Long): Boolean = sameHeld && when (mode) {
             ON -> true
             OFF -> false

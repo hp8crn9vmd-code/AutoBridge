@@ -1,9 +1,9 @@
 package com.autobridge.app.aa
 
 /**
- * Пальцы CarLife-тача -> касания AA (до двух пальцев): индексы MotionEvent ГУ, id пальцев для AA, пересчёт координат
- * кадра ГУ в кадр AA через [VideoGeometry.mapTouch], подавление дубля DOWN у Honda Vezel. Вынесено из [AaBridgeCore]
- * без изменения логики и строк лога (ADR 0109); всё внешнее приходит лямбдами.
+ * CarLife touch fingers -> AA touches (up to two fingers): HU MotionEvent indices, finger ids for AA, conversion of coordinates
+ * from the HU frame to the AA frame via [VideoGeometry.mapTouch], suppression of the Honda Vezel duplicate DOWN. Moved out of [AaBridgeCore]
+ * without changing logic or log strings (ADR 0109); everything external comes as lambdas.
  */
 internal class TouchFingers(
     private val log: (String, Boolean) -> Unit,
@@ -12,10 +12,10 @@ internal class TouchFingers(
     private val geometry: () -> VideoGeometry,
     private val desktopInput: () -> Boolean,
     private val hondaVezel: () -> Boolean,
-    /** DOWN / POINTER_DOWN: время последнего действия пользователя на ГУ. */
+    /** DOWN / POINTER_DOWN: time of the last user action on the HU. */
     private val onUserInput: (Long) -> Unit,
 ) {
-    /** Палец CarLife-тача: id для AA и последние координаты кадра ГУ. */
+    /** A CarLife touch finger: id for AA and the last HU frame coordinates. */
     private class Finger(val id: Int, var x: Int, var y: Int) {
         fun set(nx: Int, ny: Int) {
             x = nx
@@ -24,19 +24,19 @@ internal class TouchFingers(
     }
 
     private val lock = Any()
-    private var lastDownMs = NEVER          // под lock: время последнего DOWN, для дубля Vezel
+    private var lastDownMs = NEVER          // under lock: time of the last DOWN, for the Vezel duplicate
     private var dupDowns = 0
 
-    /** Активные пальцы в порядке индекса MotionEvent ГУ: x,y TOUCH_ACTION - индекс 0, pointerx/pointery - индекс 1. */
+    /** Active fingers in HU MotionEvent index order: x,y of TOUCH_ACTION - index 0, pointerx/pointery - index 1. */
     private val fingers = ArrayList<Finger>(2)
 
-    /** Новый AA (или его нет): пальцы прежнего забыты; [update] меняет peer под той же блокировкой. */
+    /** A new AA (or none): the previous fingers are forgotten; [update] changes the peer under the same lock. */
     fun reset(update: () -> Unit) = synchronized(lock) {
         update()
         fingers.clear()
     }
 
-    /** CarLife закрыт: в рабочем столе незавершённый жест снимается CANCEL, пальцы забыты. */
+    /** CarLife closed: on the desktop an unfinished gesture is cancelled with CANCEL, fingers forgotten. */
     fun cancelOnClose() = synchronized(lock) {
         if (desktopInput() && fingers.isNotEmpty()) peer()?.let { sendFingers(it, 3, 0, "CANCEL") }
         fingers.clear()
@@ -64,7 +64,7 @@ internal class TouchFingers(
                 fingers.clear()
             }
             AapMessages.TOUCH_DOWN -> {
-                // Vezel шлёт каждый DOWN дважды через 1-25 мс; в Desktop дубль становится CANCEL+DOWN = двойной тап
+                // Vezel sends every DOWN twice 1-25 ms apart; on the Desktop the duplicate becomes CANCEL+DOWN = a double tap
                 val now = clockMs()
                 if (hondaVezel() && desktopInput() && AaBridgeCore.isDuplicateDown(fingers.singleOrNull()?.let { it.x to it.y },
                         now - lastDownMs, x, y)) {
@@ -78,7 +78,7 @@ internal class TouchFingers(
                 sendFingers(p, act, 0, name)
             }
             AapMessages.TOUCH_MOVE -> {
-                if (fingers.isEmpty()) fingers.add(Finger(0, x, y))   // DOWN потерян: как раньше, один палец id 0
+                if (fingers.isEmpty()) fingers.add(Finger(0, x, y))   // DOWN lost: as before, one finger id 0
                 fingers[0].set(x, y)
                 if (fingers.size > 1 && second) fingers[1].set(px, py)
                 sendFingers(p, act, 0, name)
@@ -106,8 +106,8 @@ internal class TouchFingers(
                 sendFingers(p, act, idx, name)
                 fingers.removeAt(idx)
             }
-            else -> {                                              // UP последнего пальца
-                if (fingers.size > 1) {                            // POINTER_UP потерян: сначала снимаем второй палец
+            else -> {                                              // UP of the last finger
+                if (fingers.size > 1) {                            // POINTER_UP lost: first lift the second finger
                     sendFingers(p, AapMessages.TOUCH_POINTER_UP, 1, "POINTER_UP")
                     fingers.removeAt(1)
                 }
@@ -119,7 +119,7 @@ internal class TouchFingers(
         }
     }
 
-    /** Все активные пальцы -> AA одним событием; лог как до мультитача для одного пальца. */
+    /** All active fingers -> AA as one event; the log as before multitouch for a single finger. */
     private fun sendFingers(p: AaPeer, act: Int, index: Int, name: String) {
         val mode = geometry()
         val points = fingers.map { f ->
@@ -143,7 +143,7 @@ internal class TouchFingers(
     private companion object {
         const val NEVER = Long.MIN_VALUE / 4
 
-        /** action&255 TOUCH_ACTION, которые уходят в AA (у AA те же коды PointerAction). */
+        /** TOUCH_ACTION action&255 values that go to AA (AA has the same PointerAction codes). */
         val TOUCH_NAMES = mapOf(
             AapMessages.TOUCH_DOWN to "DOWN", AapMessages.TOUCH_UP to "UP", AapMessages.TOUCH_MOVE to "MOVE",
             AapMessages.TOUCH_POINTER_DOWN to "POINTER_DOWN", AapMessages.TOUCH_POINTER_UP to "POINTER_UP",

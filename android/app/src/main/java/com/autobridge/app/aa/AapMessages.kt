@@ -1,11 +1,11 @@
 package com.autobridge.app.aa
 
 /**
- * Номера каналов и действий касания из протокола Android Auto. Стек AA удалён (`cf9000b`, ADR 0107/0108), но ядро
- * моста по-прежнему называет ими свои аудиоканалы и действия касания ГУ (совпадают с MotionEvent).
+ * Channel and touch action numbers from the Android Auto protocol. The AA stack is removed (`cf9000b`, ADR 0107/0108), but the bridge core
+ * still uses them for its audio channels and HU touch actions (they match MotionEvent).
  */
 object AapMessages {
-    // --- каналы (headunit-revived Channel.kt) ---
+    // --- channels (headunit-revived Channel.kt) ---
     const val CH_CONTROL = 0
     const val CH_SENSOR = 1
     const val CH_VIDEO = 2
@@ -25,7 +25,7 @@ object AapMessages {
 
     fun channelName(chan: Int) = CHANNEL_NAMES[chan] ?: "CH$chan"
 
-    // --- касание: действия как у MotionEvent ---
+    // --- touch: actions as in MotionEvent ---
     const val TOUCH_DOWN = 0
     const val TOUCH_UP = 1
     const val TOUCH_MOVE = 2

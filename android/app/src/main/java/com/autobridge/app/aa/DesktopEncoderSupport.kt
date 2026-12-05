@@ -30,14 +30,14 @@ object DesktopEncoderSupport {
             select(encoders.map { info -> Candidate(info.name) { w, h, rate, bps -> supports(info, w, h, rate, bps) } },
                 width, height, fps, bitrate)
         } catch (e: IllegalArgumentException) {
-            // Объявления кодеков осторожнее железа: портрет 1080x1728 на 60 к/с «не поддержан», а configure проходит
-            // (заглушка того же размера через createEncoderByType шла). Берём первый AVC-энкодер с Surface -
-            // configure сам скажет, если размер правда не по силам.
+            // Codec declarations are more cautious than the hardware: portrait 1080x1728 at 60 fps is "not supported", yet configure succeeds
+            // (a placeholder of the same size via createEncoderByType worked). Take the first AVC encoder with a Surface -
+            // configure itself will say if the size is truly too much.
             relaxed(encoders, width, height) ?: throw e
         }
     }
 
-    /** Энкодер с входом Surface: сначала тот, что объявляет сам размер (без частоты и битрейта), иначе первый. */
+    /** Encoder with Surface input: first the one that declares the size itself (without rate and bitrate), otherwise the first one. */
     private fun relaxed(encoders: List<MediaCodecInfo>, width: Int, height: Int): String? {
         val surface = encoders.filter { info ->
             runCatching { MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface in info.getCapabilitiesForType(MIME).colorFormats }

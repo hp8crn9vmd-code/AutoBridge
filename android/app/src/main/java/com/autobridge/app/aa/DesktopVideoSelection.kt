@@ -11,28 +11,28 @@ object DesktopGeometryPolicy {
     const val MAX_HEIGHT = 1080
     const val MIN_DENSITY = 96
     const val MAX_DENSITY = 640
-    /** Портретный рабочий стол (h921: Tucson NX4 HSAE с прошивкой на весь экран просит 960×1138). */
+    /** Portrait desktop (h921: Tucson NX4 HSAE with full-screen firmware asks for 960×1138). */
     const val PORTRAIT_MIN_WIDTH = 480
     const val PORTRAIT_MAX_WIDTH = 1080
     const val PORTRAIT_MAX_HEIGHT = 1920
-    /** Сторона запроса больше этой - мусор в INIT, а не экран: не уменьшаем, берём 1280×720. */
+    /** A requested side larger than this is garbage in INIT, not a screen: do not shrink, take 1280×720. */
     const val SANE_SIDE = 4096
 
-    /** Горизонтальный размер. DeX и отдельные экраны пускают только его. */
+    /** Landscape size. DeX and separate displays accept only this. */
     fun accepts(width: Int, height: Int): Boolean =
         width in MIN_WIDTH..MAX_WIDTH && height in MIN_HEIGHT..MAX_HEIGHT &&
             width >= height && width % 2 == 0 && height % 2 == 0
 
     /**
-     * Портретный размер, который просит ГУ, вписанный в пределы портретного стола (пропорция сохраняется, стороны чётные);
-     * null - запрос не портретный или после вписывания вне пределов. Honda e:NS1: вертикальный экран, 1280×720 занимал
-     * только его часть.
+     * The portrait size the HU asks for, fitted into the portrait desktop limits (aspect preserved, even sides);
+     * null - the request is not portrait or is out of limits after fitting. Honda e:NS1: portrait screen, 1280×720 took
+     * only part of it.
      */
     fun fitPortrait(width: Int, height: Int, encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): Pair<Int, Int>? {
         if (width <= 0 || height <= width) return null
         var scale = minOf(1.0, PORTRAIT_MAX_WIDTH.toDouble() / width, PORTRAIT_MAX_HEIGHT.toDouble() / height)
-        // энкодер телефона может не кодировать высокий кадр (часто высота ≤ 1088): уменьшаем с той же пропорцией,
-        // пока не возьмёт; не взял и на минимальной ширине - null, стол идёт горизонтальным, как раньше
+        // the phone's encoder may not encode a tall frame (height often ≤ 1088): shrink with the same aspect
+        // until it accepts; if it does not even at the minimum width - null, the desktop goes landscape as before
         while (true) {
             val w = (width * scale).roundToInt() and 1.inv()
             val h = (height * scale).roundToInt() and 1.inv()
@@ -43,9 +43,9 @@ object DesktopGeometryPolicy {
     }
 
     /**
-     * Горизонтальный размер больше предела стола (2240×976 и т.п., ADR 0102): уменьшаем с той же пропорцией до
-     * 1920×1080 и под энкодер, а не берём 1280×720 с чужой пропорцией. null - запрос не горизонтальный, уже в пределах
-     * или после уменьшения ниже минимума.
+     * A landscape size larger than the desktop limit (2240×976 etc., ADR 0102): shrink with the same aspect to
+     * 1920×1080 and to fit the encoder, rather than take 1280×720 with a different aspect. null - the request is not landscape, already within limits
+     * or below the minimum after shrinking.
      */
     fun fitLandscape(width: Int, height: Int, encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): Pair<Int, Int>? {
         if (height <= 0 || width < height || width > SANE_SIDE || accepts(width, height)) return null
@@ -64,7 +64,7 @@ object DesktopGeometryPolicy {
         width in PORTRAIT_MIN_WIDTH..PORTRAIT_MAX_WIDTH && height in (width + 2)..PORTRAIT_MAX_HEIGHT &&
             width % 2 == 0 && height % 2 == 0
 
-    /** Свой рабочий стол на виртуальном дисплее: горизонталь или портрет. */
+    /** Our own desktop on a virtual display: landscape or portrait. */
     fun acceptsNative(width: Int, height: Int): Boolean = accepts(width, height) || acceptsPortrait(width, height)
 
     fun requireDimensions(width: Int, height: Int) {
@@ -82,14 +82,14 @@ object DesktopGeometryPolicy {
         require(density in MIN_DENSITY..MAX_DENSITY) { "Плотность рабочего стола должна быть от $MIN_DENSITY до $MAX_DENSITY DPI" }
     }
     /**
-     * Авто: короткая сторона ~576 dp, не меньше 160 dpi. При 600+ dp Gboard считает экран планшетом и делит
-     * клавиатуру пополам, её настройка «Разделённая клавиатура» на это не влияет (стенд 04.11: 1280×720 при 160 -
-     * пополам, при 200, 213 и 240 - целая). 480 -> 160, 720 -> 200, 900 -> 250, 1080 -> 300. Наш лаунчер свёрстан
-     * в пикселях и от плотности не зависит; крупнее становятся клавиатура, системные окна и чужие приложения.
+     * Auto: short side ~576 dp, at least 160 dpi. At 600+ dp Gboard treats the screen as a tablet and splits
+     * the keyboard in half, its "Split keyboard" setting has no effect on this (bench 04.11: 1280×720 at 160 -
+     * split, at 200, 213 and 240 - whole). 480 -> 160, 720 -> 200, 900 -> 250, 1080 -> 300. Our launcher is laid out
+     * in pixels and does not depend on density; the keyboard, system windows and other apps get larger.
      */
     fun density(height: Int): Int = (160.0 * height / 576).roundToInt().coerceIn(160, MAX_DENSITY)
 
-    /** По короткой стороне: у портрета это ширина (960×1152 -> 267, как 960 по высоте). */
+    /** By the short side: for portrait it is the width (960×1152 -> 267, like 960 in height). */
     fun density(width: Int, height: Int): Int = density(minOf(width, height))
 }
 
@@ -129,14 +129,14 @@ data class NativeDesktopGeometry(
 class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: Int,
     val customWidth: Int = 1600, val customHeight: Int = 900,
     val bitrate: Int = DesktopVideoQuality.DEFAULT_BITRATE_BPS,
-    /** Горизонтальный выбор, но ГУ просит портрет: берём размер ГУ (иначе горизонтальный кадр занимает часть экрана). */
+    /** Landscape choice, but the HU asks for portrait: take the HU's size (otherwise a landscape frame takes part of the screen). */
     val followPortraitHu: Boolean = false) {
     init {
         if (densityOverride != 0) DesktopGeometryPolicy.requireDensity(densityOverride)
         if (resolution == DesktopResolution.CUSTOM) DesktopGeometryPolicy.requireNativeDimensions(customWidth, customHeight)
         require(bitrate in 1..DesktopVideoQuality.BITRATE_CEILING_BPS) { "Некорректный битрейт рабочего стола $bitrate" }
     }
-    /** Ручная плотность (0 - пропорциональная); сессия меняет её на плотность из профиля экрана (ADR 0090) до INIT_DONE. */
+    /** Manual density (0 - proportional); the session changes it to the density from the screen profile (ADR 0090) before INIT_DONE. */
     @Volatile var densityOverride: Int = densityOverride
         set(value) {
             if (value != 0) DesktopGeometryPolicy.requireDensity(value)
@@ -147,8 +147,8 @@ class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: 
         else NativeDesktopGeometry(resolution.width, resolution.height, bitrate)
     @Synchronized fun resolve(width: Int = 0, height: Int = 0,
         encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): NativeDesktopGeometry = selected ?: run {
-        // портрет (свой или по ГУ) - только в размере, который кодирует энкодер телефона (иначе «Не удалось создать Surface»)
-        // «Авто» берёт портрет ГУ только как есть (в пределах), но и его уменьшает под энкодер
+        // portrait (own or per HU) - only in a size the phone's encoder can encode (otherwise "Failed to create Surface")
+        // "Auto" takes the HU's portrait only as is (within limits), but still shrinks it to fit the encoder
         val portrait = if (followPortraitHu || (resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.acceptsPortrait(width, height)))
             DesktopGeometryPolicy.fitPortrait(width, height, encoderSupports) else null
         val result = when {
@@ -166,9 +166,9 @@ class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: 
 
     companion object {
         /**
-         * Размер дисплея рабочего стола из настройки «Видео» AA ([video] - то, что там показано, уже с учётом
-         * перекодирования): тот же outW×outH. Размер вне пределов виртуального дисплея (2240×976 и т.п.) - Авто:
-         * как просит магнитола, при невалидном INIT 1280×720.
+         * Desktop display size from AA's "Video" setting ([video] - what is shown there, already accounting for
+         * transcoding): the same outW×outH. A size outside the virtual display limits (2240×976 etc.) - Auto:
+         * as the head unit asks, 1280×720 on an invalid INIT.
          */
         fun forAaVideo(video: VideoGeometry, densityOverride: Int): DesktopVideoSelection =
             if (DesktopGeometryPolicy.acceptsNative(video.outW, video.outH))

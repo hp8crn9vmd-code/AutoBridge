@@ -1,9 +1,9 @@
 package com.autobridge.app.aa
 
 /**
- * Режим моста: что ГУ получает по CarLife. ANDROID_AUTO - мост к серверу ГУ Android Auto (в AutoBridge выключен),
- * DESKTOP - свой рабочий стол на виртуальном экране телефона (нужна активация с ПК, Android 13+).
- * Режим снимается на подключение (хост и сессия), а не читается на лету.
+ * Bridge mode: what the HU gets over CarLife. ANDROID_AUTO - bridge to the Android Auto HU server (disabled in AutoBridge),
+ * DESKTOP - our own desktop on the phone's virtual display (needs activation from a PC, Android 13+).
+ * The mode is taken at connection (host and session), not read on the fly.
  */
 enum class BridgeMode(val key: String) {
     ANDROID_AUTO("aa"),
@@ -11,27 +11,27 @@ enum class BridgeMode(val key: String) {
 
     companion object {
         /**
-         * AutoBridge: Android Auto отключён, единственный режим - свой рабочий стол (DESKTOP).
-         * Код AA пока остаётся (рабочий стол использует общие части AaBridgeCore), удаляется поэтапно.
+         * AutoBridge: Android Auto is disabled, the only mode is our own desktop (DESKTOP).
+         * The AA code stays for now (the desktop uses shared parts of AaBridgeCore) and is removed in stages.
          */
         const val AA_ENABLED = false
 
-        /** AutoBridge: режим по умолчанию - свой рабочий стол (AA выключен, см. AA_ENABLED). */
+        /** AutoBridge: the default mode is our own desktop (AA disabled, see AA_ENABLED). */
         val DEFAULT = DESKTOP
 
-        /** Trusted-дисплеи и права активации есть с Android 13; ниже режим DESKTOP недоступен. */
+        /** Trusted displays and activation permissions exist since Android 13; below that DESKTOP mode is unavailable. */
         const val DESKTOP_MIN_SDK = 33
 
-        /** По ключу из prefs; неизвестное/пустое = по умолчанию. */
+        /** By key from prefs; unknown/empty = default. */
         fun parse(key: String?): BridgeMode = values().firstOrNull { it.key == key } ?: DEFAULT
 
         fun desktopSupported(sdk: Int) = sdk >= DESKTOP_MIN_SDK
 
-        /** Режим, который реально применяется: DESKTOP на Android ниже 13 трактуется как Android Auto. */
+        /** The mode actually applied: DESKTOP on Android below 13 is treated as Android Auto. */
         fun effective(stored: BridgeMode, sdk: Int): BridgeMode =
             if (stored == DESKTOP && !desktopSupported(sdk)) ANDROID_AUTO else stored
 
-        /** Живой хост (grace после обрыва USB) годится новой сессии только того же режима. */
+        /** A live host (grace after a USB break) suits a new session only of the same mode. */
         fun hostReusable(hostMode: BridgeMode, wanted: BridgeMode) = hostMode == wanted
     }
 }

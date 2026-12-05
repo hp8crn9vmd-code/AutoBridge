@@ -3,12 +3,12 @@ package com.autobridge.app.aa
 import java.io.ByteArrayOutputStream
 
 /**
- * Кроп без перекодирования (h529, идея Димы): поля кадра AA отрезает декодер ГУ по frame_crop_* в SPS.
- * SPS разбирается до frame_cropping_flag, новые смещения пишутся заново, хвост (VUI) копируется побитно.
- * Остальные NAL потока не трогаются.
+ * Crop without transcoding (h529, a tester's idea): the HU decoder cuts the AA frame margins by frame_crop_* in the SPS.
+ * The SPS is parsed up to frame_cropping_flag, the new offsets are written anew, the tail (VUI) is copied bit by bit.
+ * Other NALs of the stream are left alone.
  */
 object SpsCrop {
-    /** Геометрия SPS в пикселях: кодированный кадр, смещения кропа и единица кропа по осям. */
+    /** SPS geometry in pixels: the coded frame, crop offsets and crop unit per axis. */
     data class Info(
         val codedW: Int, val codedH: Int,
         val left: Int, val right: Int, val top: Int, val bottom: Int,
@@ -22,18 +22,18 @@ object SpsCrop {
 
     class Result(val sps: ByteArray, val before: Info, val after: Info)
 
-    /** SPS не разобрался или кроп в него не ложится; сообщение идёт в лог. */
+    /** The SPS could not be parsed or the crop does not fit in it; the message goes to the log. */
     class SpsException(message: String) : Exception(message)
 
     private val HIGH_PROFILES = setOf(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135)
 
-    /** Разбор до кропа: позиция бита frame_cropping_flag в RBSP и геометрия. */
+    /** Parsing up to the crop: the bit position of frame_cropping_flag in the RBSP and the geometry. */
     private class Parsed(val rbsp: ByteArray, val cropFlagPos: Int, val afterCropPos: Int, val info: Info)
 
-    /** nal - SPS без стартового кода, с байтом заголовка NAL. */
+    /** nal - SPS without the start code, with the NAL header byte. */
     fun parse(nal: ByteArray): Info = parseInternal(nal).info
 
-    /** Прибавить к кропу SPS поля в пикселях (каждое кратно единице кропа). */
+    /** Add margins in pixels to the SPS crop (each a multiple of the crop unit). */
     fun rewrite(nal: ByteArray, addL: Int, addR: Int, addT: Int, addB: Int): Result {
         val p = parseInternal(nal)
         val i = p.info
@@ -59,8 +59,8 @@ object SpsCrop {
     }
 
     /**
-     * SPS без кропа: декодер отдаёт кадр кодированного размера (1920x1088 вместо 1920x1080). Декодирование кроп не меняет,
-     * поэтому картинка та же, плюс скрытые строки. Без кропа - тот же массив.
+     * SPS without a crop: the decoder outputs a frame of the coded size (1920x1088 instead of 1920x1080). Decoding does not change the crop,
+     * so the picture is the same plus hidden lines. Without a crop - the same array.
      */
     fun uncrop(nal: ByteArray): ByteArray {
         val p = parseInternal(nal)
@@ -77,7 +77,7 @@ object SpsCrop {
         return addEmulationPrevention(w.toByteArray())
     }
 
-    /** Применить transform к каждому SPS (тип 7) в access unit с 4-байтными стартовыми кодами; без SPS - тот же массив. */
+    /** Apply transform to every SPS (type 7) in an access unit with 4-byte start codes; without SPS - the same array. */
     fun mapSps(au: ByteArray, transform: (ByteArray) -> ByteArray): ByteArray {
         val starts = ArrayList<Int>()
         var i = 0
@@ -105,7 +105,7 @@ object SpsCrop {
         val rbsp = removeEmulationPrevention(nal)
         val r = BitReader(rbsp)
         try {
-            r.skip(8)                                   // заголовок NAL
+            r.skip(8)                                   // NAL header
             val profile = r.u(8)
             r.skip(16)                                  // constraint flags, level_idc
             r.ue()                                      // seq_parameter_set_id
@@ -165,7 +165,7 @@ object SpsCrop {
         }
     }
 
-    /** Убрать байты 0x03 из последовательностей 00 00 03. */
+    /** Remove 0x03 bytes from 00 00 03 sequences. */
     fun removeEmulationPrevention(d: ByteArray): ByteArray {
         val out = ByteArrayOutputStream(d.size)
         var zeros = 0
@@ -181,7 +181,7 @@ object SpsCrop {
         return out.toByteArray()
     }
 
-    /** Вставить 0x03 после 00 00, если следующий байт <= 3. */
+    /** Insert 0x03 after 00 00 if the next byte is <= 3. */
     fun addEmulationPrevention(d: ByteArray): ByteArray {
         val out = ByteArrayOutputStream(d.size + 4)
         var zeros = 0
@@ -226,7 +226,7 @@ object SpsCrop {
             return if (k and 1 == 1) (k + 1) / 2 else -(k / 2)
         }
 
-        /** Позиция последней единицы (rbsp_stop_one_bit). */
+        /** Position of the last one bit (rbsp_stop_one_bit). */
         fun lastOneBit(): Int? {
             for (p in d.size * 8 - 1 downTo 0) if (bitAt(p) == 1) return p
             return null
@@ -254,7 +254,7 @@ object SpsCrop {
             for (k in len - 1 downTo 0) bit(((x ushr k) and 1).toInt())
         }
 
-        /** Скопировать биты [from, to) из src. */
+        /** Copy bits [from, to) from src. */
         fun copy(src: ByteArray, from: Int, to: Int) {
             for (p in from until to) bit((src[p ushr 3].toInt() ushr (7 - (p and 7))) and 1)
         }

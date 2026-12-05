@@ -1,29 +1,29 @@
 package com.autobridge.app.aa
 
 /**
- * PCM музыки AA (48 кГц, стерео) перед отправкой в CarLife MEDIA: эквалайзер, ресэмпл под частоту MEDIA INIT и лог
- * смены настроек (EQ, частота, размер пакета). Вынесено из [AaBridgeCore] без изменения логики и строк лога (ADR 0109);
- * зовётся под блокировкой ядра.
+ * AA music PCM (48 kHz, stereo) before sending to CarLife MEDIA: equalizer, resampling to the MEDIA INIT rate and logging
+ * of settings changes (EQ, rate, packet size). Moved out of [AaBridgeCore] without changing logic or log strings (ADR 0109);
+ * called under the core lock.
  */
 internal class MediaPcmChain(
     private val log: (String, Boolean) -> Unit,
-    /** Настройки эквалайзера читаются на каждом буфере: меняются из UI на лету. */
+    /** Equalizer settings are read on every buffer: they change from the UI on the fly. */
     private val eq: () -> EqSettings,
 ) {
-    private var resampler: MusicResampler? = null    // null при 48000: PCM идёт как есть
+    private var resampler: MusicResampler? = null    // null at 48000: PCM goes as is
     private var rateLogged = SOURCE_RATE
     private var chunkLogged = CarlifeAudio.MAX_CHUNK
     private val equalizer = Equalizer(SOURCE_RATE, 2)
     private var eqLogged: EqSettings? = null
 
-    /** Новая CarLife-сессия: лог частоты и пакета заново, хвост ресэмплера сброшен. */
+    /** New CarLife session: rate and packet log anew, resampler tail reset. */
     fun newSession() {
         rateLogged = SOURCE_RATE
         chunkLogged = CarlifeAudio.MAX_CHUNK
         resampler?.reset()
     }
 
-    /** MEDIA INIT с частотой [rate]: каждый новый INIT - поток с чистого листа. [why] - причина не-48 кГц для лога. */
+    /** MEDIA INIT at [rate]: every new INIT is a stream from scratch. [why] - the reason for non-48 kHz, for the log. */
     fun onInit(rate: Int, why: () -> String) {
         resampler = if (rate == SOURCE_RATE) null else resampler?.takeIf { it.outRate == rate }?.also { it.reset() } ?: MusicResampler(rate)
         if (rate != SOURCE_RATE && rate != rateLogged) {
@@ -32,7 +32,7 @@ internal class MediaPcmChain(
         rateLogged = rate
     }
 
-    /** Эквалайзер (на месте, в [pcm]) и ресэмпл; пустой результат - ресэмплер копит вход, отправлять нечего. */
+    /** Equalizer (in place, in [pcm]) and resampling; an empty result - the resampler buffers its input, nothing to send. */
     fun process(pcm: ByteArray): ByteArray {
         val e = eq()
         if (e != eqLogged) {
@@ -44,7 +44,7 @@ internal class MediaPcmChain(
         return resampler?.process(pcm) ?: pcm
     }
 
-    /** Размер пакета MEDIA из настройки: в лог при смене. */
+    /** MEDIA packet size from the setting: logged on change. */
     fun noteChunk(chunkMax: Int) {
         if (chunkMax != chunkLogged) {
             chunkLogged = chunkMax

@@ -1,8 +1,8 @@
 package com.autobridge.app.aa
 
 /**
- * Куда уходят подсказки навигатора рабочего стола (свой хост Car App, теневая AA): мост рабочего стола (AaBridgeCore),
- * дальше штатный MetaRelay -> NAVI_NEXT_TURN_INFO на ГУ. Ставит BridgeService на время сеанса рабочего стола.
+ * Where desktop navigator prompts go (our own Car App host, shadow AA): the desktop bridge (AaBridgeCore),
+ * then the regular MetaRelay -> NAVI_NEXT_TURN_INFO to the HU. BridgeService sets it for the duration of a desktop session.
  */
 object DesktopNavHints {
     @Volatile var target: AaMetaSink? = null

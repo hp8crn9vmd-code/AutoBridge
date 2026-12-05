@@ -1,22 +1,22 @@
 package com.autobridge.app.aa
 
-/** Срез видео-очереди CarLife для статистики моста (CarlifeLink.videoStats). */
+/** A snapshot of the CarLife video queue for the bridge statistics (CarlifeLink.videoStats). */
 class LinkVideoStats(
-    /** Скорость слива очереди в USB, байт/с (0 = ещё не измерена). */
+    /** Queue drain rate into USB, bytes/s (0 = not measured yet). */
     val drainBytesPerSec: Double,
-    /** Байты видео в очереди / скорость слива, мс. */
+    /** Video bytes in the queue / drain rate, ms. */
     val backlogMs: Long,
     val queueFrames: Int,
     val queueBytes: Long,
 )
 
 /**
- * Скорость слива видео-очереди в USB: байты видеокадров за время записи (write+flush) в окнах ~1 с, сглаживание EWMA.
- * Время берём по записи ВСЕХ пакетов (звук и команды делят канал с видео), байты - только видео: получается
- * реальная пропускная способность канала для видео при текущем миксе. Пишет одна нить (writer), читают любые.
+ * Video queue drain rate into USB: video frame bytes over the write time (write+flush) in ~1 s windows, EWMA smoothing.
+ * Time is taken from writing ALL packets (audio and commands share the channel with video), bytes - video only: this gives
+ * the real channel throughput for video at the current mix. One thread (writer) writes, any thread reads.
  */
 class DrainMeter(private val windowMs: Long = WINDOW_MS) {
-    /** Байт/с, 0 = пока не измерено. */
+    /** Bytes/s, 0 = not measured yet. */
     @Volatile var bytesPerSec = 0.0
         private set
 
@@ -42,33 +42,33 @@ class DrainMeter(private val windowMs: Long = WINDOW_MS) {
     private companion object {
         const val WINDOW_MS = 1000L
         const val ALPHA = 0.5
-        const val MIN_BUSY_NS = 50_000_000L     // в окне почти не писали: оценка шумная, прежнюю не трогаем
+        const val MIN_BUSY_NS = 50_000_000L     // almost nothing was written in the window: the estimate is noisy, the previous one is left alone
         const val NEVER = Long.MIN_VALUE
     }
 }
 
-/** Предел видео-очереди CarLife и пересчёт её длины во время. Чистые функции. */
+/** CarLife video queue limit and conversion of its length to time. Pure functions. */
 object VideoQueueLimit {
     const val MAX_FRAMES = 30
     const val MAX_BACKLOG_MS = 500L
 
-    /** Пока слив не измерен. */
+    /** Until the drain is measured. */
     const val UNMEASURED_MAX_BYTES = 512 * 1024L
 
-    /** Нижняя граница лимита по байтам: при очень медленном сливе один IDR не должен считаться переполнением сам по себе. */
+    /** Lower bound of the byte limit: with a very slow drain a single IDR must not count as an overflow by itself. */
     const val MIN_BYTES = 64 * 1024L
 
-    /** Сколько после переполнения оно учитывается как давление на битрейт и каким бэклогом (см. [policyBacklogMs]). */
+    /** How long after an overflow it counts as pressure on the bitrate and with what backlog (see [policyBacklogMs]). */
     const val OVERFLOW_HOLD_MS = 1500L
     const val OVERFLOW_BACKLOG_MS = 1000.0
 
-    /** Бэклог очереди в мс; 0, пока слив не измерен. */
+    /** Queue backlog in ms; 0 until the drain is measured. */
     fun backlogMs(queueBytes: Long, drainBytesPerSec: Double): Long =
         if (drainBytesPerSec > 0) (queueBytes * 1000 / drainBytesPerSec).toLong() else 0L
 
     /**
-     * Очередь переполнена: уже стоящих в ней видеокадров больше 30 или их байт больше ~500 мс слива. Новый кадр в счёт
-     * не идёт: в пустую очередь всегда принимается любой кадр (IDR на 160 КБ), иначе ГУ не получил бы ни одного.
+     * The queue is full: more than 30 video frames already waiting or their bytes exceed ~500 ms of drain. The new frame is not
+     * counted: an empty queue always accepts any frame (a 160 KB IDR), otherwise the HU would not get a single one.
      */
     fun overflow(queueFrames: Int, queueBytes: Long, drainBytesPerSec: Double): Boolean {
         if (queueFrames > MAX_FRAMES) return true
@@ -77,19 +77,19 @@ object VideoQueueLimit {
     }
 
     /**
-     * Бэклог для политики битрейта. Сам предел очереди срезает бэклог (кадры при переполнении не попадают в очередь,
-     * бэклог пилит от нуля до IDR), и EWMA такой пилы не дотягивает до 300 мс. Поэтому недавнее переполнение
-     * ([sinceOverflowMs] < [OVERFLOW_HOLD_MS]) считается бэклогом не меньше [OVERFLOW_BACKLOG_MS].
+     * Backlog for the bitrate policy. The queue limit itself cuts the backlog (frames are not queued on overflow,
+     * the backlog saws from zero to an IDR), and the EWMA of such a saw does not reach 300 ms. So a recent overflow
+     * ([sinceOverflowMs] < [OVERFLOW_HOLD_MS]) counts as a backlog of at least [OVERFLOW_BACKLOG_MS].
      */
     fun policyBacklogMs(realMs: Long, sinceOverflowMs: Long): Double =
         if (sinceOverflowMs in 0 until OVERFLOW_HOLD_MS) maxOf(realMs.toDouble(), OVERFLOW_BACKLOG_MS) else realMs.toDouble()
 }
 
-/** Ограничитель запросов IDR у энкодера при переполнении очереди: не чаще раза в [minIntervalMs]. */
+/** Limiter of encoder IDR requests on queue overflow: no more than once every [minIntervalMs]. */
 class IdrThrottle(private val minIntervalMs: Long = MIN_INTERVAL_MS) {
     private var lastMs = NEVER
 
-    /** true = запрос можно слать (время запоминается); false = ждём уже запрошенный или ближайший естественный IDR. */
+    /** true = the request may be sent (the time is remembered); false = wait for the already requested or the nearest natural IDR. */
     fun tryRequest(nowMs: Long): Boolean {
         if (lastMs != NEVER && nowMs - lastMs < minIntervalMs) return false
         lastMs = nowMs

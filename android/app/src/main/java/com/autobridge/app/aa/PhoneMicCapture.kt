@@ -9,9 +9,9 @@ import android.media.MediaRecorder
 import com.autobridge.app.AppLog
 
 /**
- * Микрофон телефона (запасной источник для AA): AudioRecord VOICE_RECOGNITION, 16 кГц моно PCM16.
- * Блоки по 2048 сэмплов (4096 Б). Нужно разрешение RECORD_AUDIO; в фоне Android 11+ молча отдаёт тишину,
- * поэтому в лог идёт пик сигнала первых блоков: нулевой пик = система глушит микрофон.
+ * Phone microphone (fallback source for AA): AudioRecord VOICE_RECOGNITION, 16 kHz mono PCM16.
+ * Blocks of 2048 samples (4096 B). Needs the RECORD_AUDIO permission; in the background Android 11+ silently returns silence,
+ * so the signal peak of the first blocks is logged: a zero peak = the system mutes the microphone.
  */
 class PhoneMicCapture(private val ctx: Context) : PhoneMic {
     @Volatile private var rec: AudioRecord? = null
@@ -69,11 +69,11 @@ class PhoneMicCapture(private val ctx: Context) : PhoneMic {
         var blocks = 0
         var total = 0L
         var peakAll = 0
-        // нить живёт, пока rec - её запись: после stop() и сразу start() (повторный open) running снова true,
-        // и по одному флагу старая нить крутила бы остановленный AudioRecord, не освобождая его
+        // the thread lives while rec is its recording: after stop() and an immediate start() (a repeated open) running is true again,
+        // and with a single flag the old thread would spin on a stopped AudioRecord without releasing it
         while (running && rec === r) {
             val n = r.read(buf, 0, buf.size)
-            if (rec !== r) break               // stop() во время read: хвост остановленной записи не отдаём
+            if (rec !== r) break               // stop() during read: the tail of the stopped recording is not delivered
             if (n <= 0) {
                 if (n < 0 && running) AppLog.i("MIC phone: read вернул $n, останавливаюсь", true)
                 if (n < 0) break
@@ -100,7 +100,7 @@ class PhoneMicCapture(private val ctx: Context) : PhoneMic {
         AppLog.i("MIC phone: поток записи закончен: блоков $blocks, $total Б, максимальный пик $peakAll", true)
     }
 
-    /** Не ждёт нить записи (её sink может стоять на блокировке роутера): нить сама отпустит AudioRecord. */
+    /** Does not wait for the recording thread (its sink may be blocked on the router lock): the thread releases AudioRecord itself. */
     @Synchronized
     override fun stop() {
         running = false

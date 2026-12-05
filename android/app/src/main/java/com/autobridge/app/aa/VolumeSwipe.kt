@@ -1,10 +1,10 @@
 package com.autobridge.app.aa
 
 /**
- * Громкость двумя пальцами у правого края (рабочий стол, Vezel без крутилки). Два пальца легли в правую полосу
- * ([ZONE] ширины кадра ГУ) - жест наш: уже переданное касание отменяется ([onCancel]), дальше до отпускания всех
- * пальцев события в рабочий стол не идут. Каждые [STEP] высоты кадра хода вверх - шаг громче, вниз - тише ([onStep]).
- * Позиция - среднее по двум пальцам, после POINTER_UP шаги не считаются. Синхронный, без таймеров.
+ * Two-finger volume at the right edge (desktop, Vezel without a knob). Two fingers landed in the right strip
+ * ([ZONE] of the HU frame width) - the gesture is ours: the already forwarded touch is cancelled ([onCancel]), after that until all
+ * fingers are lifted events do not go to the desktop. Every [STEP] of frame height moved up - a step louder, down - quieter ([onStep]).
+ * The position is the average of the two fingers, after POINTER_UP steps are not counted. Synchronous, no timers.
  */
 class VolumeSwipe(
     private val onCancel: () -> Unit,
@@ -17,7 +17,7 @@ class VolumeSwipe(
     private var anchorY = 0
     private var stepPx = 1
 
-    /** true - событие съедено жестом и дальше не идёт. w, h - кадр ГУ. */
+    /** true - the event was eaten by the gesture and goes no further. w, h - the HU frame. */
     fun onTouch(action: Int, x: Int, y: Int, px: Int, py: Int, w: Int, h: Int, enabled: Boolean): Boolean = synchronized(lock) {
         val act = action and 0xFF
         val second = px != 0 || py != 0
@@ -34,7 +34,7 @@ class VolumeSwipe(
             }
             State.ACTIVE, State.DRAIN -> {
                 when (act) {
-                    AapMessages.TOUCH_DOWN -> {                 // UP потерян: новое касание уже не жест
+                    AapMessages.TOUCH_DOWN -> {                 // UP lost: a new touch is no longer a gesture
                         state = State.IDLE
                         return false
                     }
@@ -53,13 +53,13 @@ class VolumeSwipe(
         }
     }
 
-    /** Сессия закрыта: жест сбрасываем. */
+    /** Session closed: reset the gesture. */
     fun reset() = synchronized(lock) { state = State.IDLE }
 
     companion object {
-        /** Правая полоса кадра, где должны лечь оба пальца. */
+        /** The right strip of the frame where both fingers must land. */
         const val ZONE = 0.3f
-        /** Ход на один шаг громкости, доля высоты кадра. */
+        /** Travel for one volume step, fraction of the frame height. */
         const val STEP = 1f / 12
     }
 }

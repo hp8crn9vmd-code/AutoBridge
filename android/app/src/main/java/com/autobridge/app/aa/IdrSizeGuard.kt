@@ -1,20 +1,20 @@
 package com.autobridge.app.aa
 
 /**
- * Honda 20772122 (h1235): ГУ сбрасывает USB после IDR ≥ ~605 КиБ, битрейт размер IDR не держит. IDR больше [limit]
- * в ГУ не уходит: запрашиваем новый, P-кадры без опорного IDR выбрасываем, пока не придёт IDR, который влезает.
+ * Honda 20772122 (h1235): the HU resets USB after an IDR ≥ ~605 KiB, the bitrate does not bound IDR size. An IDR larger than [limit]
+ * does not go to the HU: request a new one, P-frames without a reference IDR are dropped until an IDR that fits arrives.
  */
 class IdrSizeGuard(private val limit: Int) {
     enum class Verdict { SEND, DROP_REQUEST_IDR, DROP }
 
     private var waiting = false
 
-    /** Сколько P-кадров выброшено за последний режим ожидания; читать сразу после выхода из него. */
+    /** How many P-frames were dropped during the last wait; read right after leaving it. */
     var lastDroppedP = 0
         private set
     private var droppedP = 0
 
-    /** true, если предыдущее решение вывело из режима ожидания (пришёл IDR, который влез). */
+    /** true if the previous decision ended the wait (an IDR that fits arrived). */
     var justRecovered = false
         private set
 

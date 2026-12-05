@@ -3,10 +3,10 @@ package com.autobridge.app.aa
 import com.autobridge.app.R
 
 /**
- * Экспериментальная настройка «Тишина перед подсказкой» (раздел для разработчиков): сколько миллисекунд нулей мост
- * шлёт в CarLife сразу после TTS_INIT, чтобы ГУ успела открыть звук до начала речи. Авто = 400 мс на VW
- * (20082120/20082122/20082134, h222), на остальных ГУ нет; подсказки в канале VR - 400 мс на всех ГУ (ADR 0078).
- * Явное значение действует на любой ГУ и оба канала, «Нет» = выключено. Мост читает значение на каждый INIT.
+ * Experimental "Silence before prompt" setting (developer section): how many milliseconds of zeros the bridge
+ * sends to CarLife right after TTS_INIT so the HU can open audio before speech starts. Auto = 400 ms on VW
+ * (20082120/20082122/20082134, h222), none on other HUs; prompts on the VR channel - 400 ms on all HUs (ADR 0078).
+ * An explicit value applies to any HU and both channels, "None" = off. The bridge reads the value on every INIT.
  */
 enum class TtsPreroll(val titleRes: Int, val ms: Int?) {
     AUTO(R.string.tpreroll_auto, null),
@@ -18,7 +18,7 @@ enum class TtsPreroll(val titleRes: Int, val ms: Int?) {
     companion object {
         val DEFAULT = AUTO
 
-        /** По имени из prefs; неизвестное/пустое = по умолчанию. */
+        /** By name from prefs; unknown/empty = default. */
         fun parse(key: String?): TtsPreroll = values().firstOrNull { it.name == key } ?: DEFAULT
     }
 }

@@ -1,18 +1,18 @@
 package com.autobridge.app.aa
 
 /**
- * Настройки рабочего стола своей для каждого экрана ГУ (этап 5, ADR 0090).
+ * Desktop settings per HU screen (stage 5, ADR 0090).
  *
- * Экран узнаём по HU_INFO/STATISTIC_INFO и размеру из VIDEO_ENCODER_INIT ([EncoderMemory.key]): планшет в портрете,
- * e:NS1 и вторая машина - разные экраны. Общие настройки (то, что показывает экран настроек) всегда принадлежат
- * последнему подключённому экрану: правки без машины относятся к нему же.
+ * The screen is identified by HU_INFO/STATISTIC_INFO and the size from VIDEO_ENCODER_INIT ([EncoderMemory.key]): a tablet in portrait,
+ * e:NS1 and a second car are different screens. The shared settings (what the settings screen shows) always belong to
+ * the last connected screen: edits without a car apply to it.
  *
- * При входе экрана K:
- * - K тот же, что в прошлый раз: общие настройки и есть его, просто запоминаем их;
- * - другой экран: общие настройки уходят в профиль прошлого экрана; если K уже знаком - его профиль становится
- *   общими настройками; если новый - он стартует с текущих общих (в них уже выбранный пресет машины: пресет только старт).
+ * When screen K comes in:
+ * - K is the same as last time: the shared settings are its own, just remember them;
+ * - a different screen: the shared settings go to the previous screen's profile; if K is already known its profile becomes
+ *   the shared settings; if it is new it starts from the current shared ones (they already contain the chosen car preset: a preset is only a start).
  *
- * Чистый класс поверх строкового хранилища: тестируется на JVM.
+ * A pure class over a string store: tested on the JVM.
  */
 class ScreenProfiles(private val kv: Kv) {
     interface Kv {
@@ -20,7 +20,7 @@ class ScreenProfiles(private val kv: Kv) {
         fun put(key: String, value: String?)
     }
 
-    /** Что применить к сеансу и что вышло из памяти. */
+    /** What to apply to the session and what dropped out of memory. */
     data class Entry(val settings: Map<String, String>, val restored: Boolean, val changed: Boolean)
 
     fun enter(key: String, label: String, current: Map<String, String>): Entry {
@@ -35,7 +35,7 @@ class ScreenProfiles(private val kv: Kv) {
         return Entry(use, restored = stored != null, changed = use != current)
     }
 
-    /** Последний подключённый экран (его название); null - ещё ни одного. */
+    /** The last connected screen (its name); null - none yet. */
     fun lastLabel(): String? = kv.get(LAST)?.let { kv.get(label(it)) ?: it }
 
     fun known(): List<String> = order()
@@ -46,7 +46,7 @@ class ScreenProfiles(private val kv: Kv) {
 
     private fun order(): List<String> = kv.get(ORDER)?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
 
-    /** Не больше [MAX] экранов: самый давний забывается. */
+    /** No more than [MAX] screens: the oldest is forgotten. */
     private fun remember(key: String) {
         val list = (order() - key) + key
         val drop = list.dropLast(MAX)
@@ -77,9 +77,9 @@ class ScreenProfiles(private val kv: Kv) {
     }
 }
 
-/** Сессия спрашивает у памяти экранов, с какими настройками идти этому экрану; NONE - как раньше, общие. */
+/** The session asks the screen memory which settings this screen should use; NONE - as before, the shared ones. */
 interface ScreenMemory {
-    /** Настройки для экрана [key]; null - памяти нет. */
+    /** Settings for screen [key]; null - no memory. */
     fun enter(key: String, label: String): ScreenSettings?
 
     companion object {
@@ -89,10 +89,10 @@ interface ScreenMemory {
     }
 }
 
-/** То, что из профиля экрана действует на видео сеанса. */
+/** What from the screen profile affects the session video. */
 data class ScreenSettings(
     val fps: FpsSetting,
-    /** 0 - пропорциональная плотность. */
+    /** 0 - proportional density. */
     val density: Int,
     val limitedRange: Boolean,
     val restored: Boolean,

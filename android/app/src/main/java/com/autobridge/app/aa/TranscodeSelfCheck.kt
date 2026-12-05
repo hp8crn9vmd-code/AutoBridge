@@ -10,37 +10,37 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Самопроверка транскодера без AA и USB: `--es cmd transcode_test`. Берёт самый крупный aa-*.h264 (сырой Annex-B от AA, кладётся в getExternalFilesDir через adb push),
- * гонит его через декодер -> энкодер ~10 с (30 fps, посреди пауза 3 с без входных кадров: энкодер обязан
- * повторять кадр) и логирует кадры на входе/выходе, fps, первые NAL выхода, задержку.
+ * Transcoder self-test without AA and USB: `--es cmd transcode_test`. Takes the largest aa-*.h264 (raw Annex-B from AA, placed in getExternalFilesDir via adb push),
+ * runs it through decoder -> encoder for ~10 s (30 fps, with a 3 s pause without input frames in the middle: the encoder must
+ * repeat the frame) and logs input/output frames, fps, the first output NALs, latency.
  *
- * Строка настроек идёт extra-ом `opts` (в AaTranscoder уходит как tuning) и разбирается по подстрокам. Токены самой проверки
- * (в транскодер не передаются): `slowout=NN`, `resetevery=NN`, `burst`, `nopause`, `placeholder`, `phonly`.
- * Остальное (`nogl`, `nobase`, `cbr`, `norealtime`, `nolowlat`) уходит в транскодер как есть.
+ * The options string comes as the `opts` extra (passed to AaTranscoder as tuning) and is parsed by substrings. The test's own tokens
+ * (not passed to the transcoder): `slowout=NN`, `resetevery=NN`, `burst`, `nopause`, `placeholder`, `phonly`.
+ * The rest (`nogl`, `nobase`, `cbr`, `norealtime`, `nolowlat`) goes to the transcoder as is.
  *
- * Как и мост, проверка после потери кадра (onNeedAaKeyFrame) и после resetDecoder() перестаёт подавать P-кадры
- * и подаёт ближайший IDR из файла с SPS/PPS.
+ * Like the bridge, after a frame loss (onNeedAaKeyFrame) and after resetDecoder() the test stops feeding P-frames
+ * and feeds the nearest IDR from the file with SPS/PPS.
  *
- * Запуск (лог в AppLog, `adb logcat -s AutoBridge` или файл лога приложения; ищи `transcode_test`):
+ * Running (log in AppLog, `adb logcat -s AutoBridge` or the app log file; look for `transcode_test`):
  * ```
  * adb shell am start -n com.autobridge.app/.MainActivity --es cmd transcode_test
- * # медленный слив в ГУ / занятый монитор моста: onEncoderFrame спит 20 мс (петля энкодер -> GL -> декодер -> вход).
- * # Ждём: нет остановки, кадры выхода идут (реже), есть потери и запросы IDR
+ * # slow drain to the HU / busy bridge monitor: onEncoderFrame sleeps 20 ms (loop encoder -> GL -> decoder -> input).
+ * # Expect: no stall, output frames flow (less often), there are losses and IDR requests
  * adb shell am start -n com.autobridge.app/.MainActivity --es cmd transcode_test --es opts "slowout=20"
  * adb shell am start -n com.autobridge.app/.MainActivity --es cmd transcode_test --es opts "slowout=80"
- * # resetDecoder() с другой нити раз в 700 мс (как START после PAUSE). Ждём: декодер пересоздаётся на следующем IDR, выход возобновляется
+ * # resetDecoder() from another thread every 700 ms (like START after PAUSE). Expect: the decoder is recreated on the next IDR, output resumes
  * adb shell am start -n com.autobridge.app/.MainActivity --es cmd transcode_test --es opts "resetevery=700"
- * # пачки: 10 кадров без задержки, пауза 330 мс (переполнение очереди кормления). Ждём: потери и восстановление по IDR, без зависания
+ * # bursts: 10 frames without delay, a 330 ms pause (feed queue overflow). Expect: losses and recovery on IDR, no hang
  * adb shell am start -n com.autobridge.app/.MainActivity --es cmd transcode_test --es opts "burst"
- * # всё вместе
+ * # everything together
  * adb shell am start -n com.autobridge.app/.MainActivity --es cmd transcode_test --es opts "slowout=30 resetevery=900 burst"
  * ```
- * Сторожок: выход энкодера молчит > 3 с вне запланированной паузы -> `!!!!!! выход энкодера молчит N с`.
- * В конце ИТОГ2 и проверка нитей `aa-trans-*` / `aa-gl-relay` через 2 с после stop().
+ * Watchdog: encoder output silent > 3 s outside the planned pause -> `!!!!!! выход энкодера молчит N с`.
+ * At the end ИТОГ2 and a check of the `aa-trans-*` / `aa-gl-relay` threads 2 s after stop().
  */
 object TranscodeSelfCheck {
     private const val TOTAL_MS = 10_000L
-    private const val PAUSE_AT_FRAME = 90          // после 3 с при 30 fps
+    private const val PAUSE_AT_FRAME = 90          // after 3 s at 30 fps
     private const val PAUSE_MS = 3_000L
     private const val FRAME_MS = 33L
     private const val BURST_FRAMES = 10
@@ -71,7 +71,7 @@ object TranscodeSelfCheck {
             return
         }
 
-        // токены самой проверки; в транскодер уходит строка без них
+        // the test's own tokens; the transcoder gets the string without them
         val slowOutMs = Regex("""slowout=(\d+)""").find(tuning)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val resetEveryMs = Regex("""resetevery=(\d+)""").find(tuning)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val burst = Regex("""\bburst\b""").containsMatchIn(tuning)
@@ -80,8 +80,8 @@ object TranscodeSelfCheck {
             AppLog.i("transcode_test: режим: slowout=$slowOutMs мс, resetevery=$resetEveryMs мс, burst=$burst; в транскодер tuning='$tcTuning'")
         }
 
-        // выход энкодера как он уходит на ГУ (SPS/PPS склеены только с первым IDR, как в AaBridge.onEncoderFrame):
-        // enc-out.h264 рядом, смотреть ffmpeg на ПК
+        // encoder output as it goes to the HU (SPS/PPS glued only to the first IDR, as in AaBridge.onEncoderFrame):
+        // enc-out.h264 alongside, view with ffmpeg on a PC
         val dump = File(dir, "enc-out.h264").outputStream().buffered()
         var dumpGotIdr = false
 
@@ -94,8 +94,8 @@ object TranscodeSelfCheck {
             @Volatile var pauseStartFrames = -1L
             @Volatile var pauseEndFrames = -1L
             @Volatile var errors = 0
-            @Volatile var gotIdr = false               // как AaBridge.gotIdr: false -> P-кадры не подаём, ждём IDR из файла
-            @Volatile var lastFrameMs = 0L             // время последнего кадра выхода (0 - ещё не было)
+            @Volatile var gotIdr = false               // like AaBridge.gotIdr: false -> P-frames are not fed, waiting for an IDR from the file
+            @Volatile var lastFrameMs = 0L             // time of the last output frame (0 - none yet)
             @Volatile var maxGapMs = 0L
             @Volatile var silentReported = false
 
@@ -109,7 +109,7 @@ object TranscodeSelfCheck {
                 if (prev > 0 && now - prev > maxGapMs) maxGapMs = now - prev
                 lastFrameMs = now
                 silentReported = false
-                if (slowOutMs > 0) Thread.sleep(slowOutMs)      // медленный слив в ГУ / занятый монитор моста
+                if (slowOutMs > 0) Thread.sleep(slowOutMs)      // slow drain to the HU / busy bridge monitor
                 if (frames.getAndIncrement() == 0L) {
                     val c = csd
                     firstNals = AnnexB.nalTypes(if (c != null) AnnexB.glue(c, data) else data)
@@ -136,7 +136,7 @@ object TranscodeSelfCheck {
         }
 
         val out = Out()
-        // "placeholder": параллельно второй энкодер заглушки, как в живой сессии (VideoSource + транскодер)
+        // "placeholder": a second placeholder encoder in parallel, as in a live session (VideoSource + transcoder)
         val ph = if (tuning.contains("placeholder")) try {
             com.autobridge.app.VideoSource(1280, 720, 30, 4_000_000, object : com.autobridge.app.VideoSource.Listener {
                 override fun onConfig(csd: ByteArray) {}
@@ -160,7 +160,7 @@ object TranscodeSelfCheck {
             AppLog.e("transcode_test: транскодер не создан", e)
             return
         }
-        var dropSum = 0L                                // "потеряно" из statsLine (окна сбрасываются при каждом вызове)
+        var dropSum = 0L                                // "lost" from statsLine (the windows are reset on every call)
         fun stats(): String {
             val s = t.statsLine()
             dropSum += Regex("""потеряно (\d+)""").find(s)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
@@ -170,19 +170,19 @@ object TranscodeSelfCheck {
         t.requestSyncFrame()
         val t0 = SystemClock.elapsedRealtime()
         var fed = 0
-        var skippedP = 0                                // P-кадры файла, не поданные из-за ожидания IDR
+        var skippedP = 0                                // P-frames of the file not fed because of waiting for an IDR
         var idx = firstIdr
         var pauseStartMs = -1L
         val pauseEndMs = AtomicLong(-1L)
         var lastStats = t0
         val inPause = AtomicBoolean(false)
-        val active = AtomicBoolean(true)                // вспомогательные нити работают, пока идёт подача
+        val active = AtomicBoolean(true)                // helper threads run while feeding is going on
         val resets = AtomicInteger()
-        val resetGen = AtomicInteger()                  // счётчик reset-ов: подающая нить по нему узнаёт, что надо ждать IDR
+        val resetGen = AtomicInteger()                  // reset counter: the feeding thread learns from it that it must wait for an IDR
         val silentEpisodes = AtomicInteger()
         val maxSilentMs = AtomicLong()
 
-        // сторожок: выход энкодера молчит > 3 с вне запланированной паузы
+        // watchdog: encoder output silent > 3 s outside the planned pause
         val watch = Thread({
             try {
                 while (active.get()) {
@@ -202,7 +202,7 @@ object TranscodeSelfCheck {
             }
         }, "transcode-test-watch").also { it.isDaemon = true; it.start() }
 
-        // resetevery: resetDecoder() с другой нити, как мост на START после PAUSE
+        // resetevery: resetDecoder() from another thread, like the bridge on START after PAUSE
         val resetter = if (resetEveryMs > 0) Thread({
             try {
                 while (active.get()) {
@@ -232,26 +232,26 @@ object TranscodeSelfCheck {
                 AppLog.i("transcode_test: пауза кончилась: за ${(pauseEnd - pauseStartMs) / 1000.0} с энкодер выдал ${out.pauseEndFrames - out.pauseStartFrames} кадров = %.1f fps".format((out.pauseEndFrames - out.pauseStartFrames) * 1000.0 / (pauseEnd - pauseStartMs)))
             }
             val gen = resetGen.get()
-            if (gen != seenGen) {                       // был reset: до ближайшего IDR из файла P не подаём
+            if (gen != seenGen) {                       // there was a reset: no P until the nearest IDR from the file
                 seenGen = gen
                 out.gotIdr = false
             }
-            if (idx >= aus.size) idx = firstIdr          // конец файла: по кругу с IDR
+            if (idx >= aus.size) idx = firstIdr          // end of file: loop around from an IDR
             val au = aus[idx++]
             if (out.gotIdr) {
                 t.feedFrame(au.data, fed * 33_333L)
                 fed++
             } else if (au.idr) {
-                // первый IDR после старта/потери кадра/reset: SPS/PPS из конфига, если в самом кадре их нет (после reset транскодер их забыл)
+                // the first IDR after start/frame loss/reset: SPS/PPS from the config if the frame itself does not have them (after a reset the transcoder forgot them)
                 val types = AnnexB.nalTypes(au.data)
                 val payload = if (AnnexB.startsWithSps(au.data) && 8 in types) au.data else AnnexB.glue(cfg, au.data)
-                out.gotIdr = true                        // до feedFrame: он может сам позвать onNeedAaKeyFrame
+                out.gotIdr = true                        // before feedFrame: it may call onNeedAaKeyFrame itself
                 t.feedFrame(payload, fed * 33_333L)
                 fed++
                 t.requestSyncFrame()
             } else {
                 skippedP++
-                continue                                 // IDR в дампе AA раз в ~минуту: к нему шагаем без задержки, как мост по сокету
+                continue                                 // an IDR in the AA dump about once a minute: step to it without delay, like the bridge over the socket
             }
             if (SystemClock.elapsedRealtime() - lastStats >= 5000) {
                 AppLog.i("transcode_test: ${stats()}")

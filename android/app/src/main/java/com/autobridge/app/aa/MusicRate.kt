@@ -3,8 +3,8 @@ package com.autobridge.app.aa
 import com.autobridge.app.R
 
 /**
- * Настройка «Частота музыки»: Авто (48 кГц, для ГУ Hyundai CN7 - 32 кГц) или фиксированная для любой ГУ.
- * Мост фиксирует частоту в момент MEDIA INIT, поэтому смена действует со следующего INIT (подключение или новый трек).
+ * The "Music sample rate" setting: Auto (48 kHz, 32 kHz for the Hyundai CN7 HU) or fixed for any HU.
+ * The bridge fixes the rate at MEDIA INIT, so a change takes effect from the next INIT (connection or a new track).
  */
 enum class MusicRate(val titleRes: Int, val hz: Int?) {
     AUTO(R.string.mrate_auto, null),
@@ -17,7 +17,7 @@ enum class MusicRate(val titleRes: Int, val hz: Int?) {
     companion object {
         val DEFAULT = AUTO
 
-        /** По имени из prefs; неизвестное/пустое = по умолчанию. */
+        /** By name from prefs; unknown/empty = default. */
         fun parse(key: String?): MusicRate = values().firstOrNull { it.name == key } ?: DEFAULT
     }
 }

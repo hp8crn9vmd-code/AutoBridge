@@ -1,9 +1,9 @@
 package com.autobridge.app.aa
 
 /**
- * Модель ГУ, которая показывает кадры с постоянной частотой [fps] без пропусков (по своим часам или по счётчику кадров).
- * Тогда каждый кадр сверх [fps] в секунду остаётся в очереди навсегда, а уходит очередь только в паузах потока.
- * Счёт задержки этой модели в логе сравнивается с замером на экране: совпадают - ГУ устроена так.
+ * A model of an HU that shows frames at a constant rate [fps] without skipping (by its own clock or by frame counter).
+ * Then every frame beyond [fps] per second stays in the queue forever, and the queue drains only in stream pauses.
+ * This model's latency count in the log is compared with an on-screen measurement: if they match, the HU works this way.
  */
 class GuQueueModel(val fps: Int = 30) {
     private var level = 0.0
@@ -18,7 +18,7 @@ class GuQueueModel(val fps: Int = 30) {
         if (ms > maxMs) maxMs = ms
     }
 
-    /** Задержка показа последнего кадра в модели: кадры в очереди перед ним, мс. */
+    /** Display latency of the last frame in the model: frames queued before it, ms. */
     fun delayMs(nowMs: Long): Long {
         decay(nowMs)
         return ((level - 1.0).coerceAtLeast(0.0) * 1000 / fps).toLong()
@@ -28,7 +28,7 @@ class GuQueueModel(val fps: Int = 30) {
         maxMs = 0
     }
 
-    /** ГУ сбросила декодер (новая CarLife-сессия, IDR от AA после потери): очередь пуста. */
+    /** The HU reset its decoder (new CarLife session, IDR from AA after a loss): the queue is empty. */
     fun reset() {
         level = 0.0
         last = Long.MIN_VALUE
@@ -41,8 +41,8 @@ class GuQueueModel(val fps: Int = 30) {
 }
 
 /**
- * Разбор SPS для лога. ГУ без bitstream_restriction может держать в DPB до MaxDpbFrames уровня кадров перед
- * выводом (C.4.5.3, «bumping»); max_num_reorder_frames = 0 разрешает выводить кадр сразу после декодирования.
+ * SPS parsing for the log. An HU without bitstream_restriction may hold up to the level's MaxDpbFrames frames in the DPB before
+ * output (C.4.5.3, "bumping"); max_num_reorder_frames = 0 allows outputting a frame right after decoding.
  */
 object SpsVui {
     class Info(
@@ -59,7 +59,7 @@ object SpsVui {
 
     private val HIGH_PROFILES = setOf(100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135)
 
-    /** nal - SPS без стартового кода. */
+    /** nal - SPS without the start code. */
     fun parse(nal: ByteArray): Info {
         require(nal.isNotEmpty() && nal[0].toInt() and 0x1F == 7) { "не SPS" }
         val rbsp = SpsCrop.removeEmulationPrevention(nal)
@@ -137,7 +137,7 @@ object SpsVui {
         repeat(cpbCnt) {
             r.ue(); r.ue(); r.skip(1)
         }
-        r.skip(20)                                      // 4 поля по 5 бит
+        r.skip(20)                                      // 4 fields of 5 bits
     }
 
     private fun skipScalingList(r: SpsBits, size: Int) {
@@ -150,7 +150,7 @@ object SpsVui {
     }
 }
 
-/** Чтение битов RBSP (u(n), ue, se) для разбора SPS в лог. */
+/** RBSP bit reading (u(n), ue, se) for SPS parsing into the log. */
 internal class SpsBits(private val d: ByteArray) {
     var pos = 0
 
