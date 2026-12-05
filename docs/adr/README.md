@@ -152,3 +152,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0121 | [USB session drop with the cable in: reopening the accessory](0121-usb-reopen.md) | accepted |
 | 0122 | [Heavy `aa/` refactor — after the car test](0122-aabridge-split-deferred.md) | accepted |
 | 0123 | [Emulator 2.4.0: recovers like a real head unit](0123-emulator-resilience.md) | accepted |
+| 0124 | [Emulator: no CarLife while ADB owns the USB link, no heartbeat before the phone speaks](0124-emulator-adb-and-first-message.md) | accepted |
