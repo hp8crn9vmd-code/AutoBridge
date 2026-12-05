@@ -37,10 +37,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Одна сессия хоста с одним навигатором. Порядок как у хоста AA: bind -> getAppInfo -> onHandshakeCompleted ->
- * onAppCreate -> onAppStart -> onAppResume, каждый шаг после ответа на предыдущий (иначе «Lifecycle is not at least
- * created»); getManager("app") -> getTemplate. Поверхность - через ISurfaceCallback из setSurfaceCallback.
- * Всё - на потоке [h]; бинды отвечают на binder-потоках и перекладывают работу на [h].
+ * One host session with one navigator. Order as in the AA host: bind -> getAppInfo -> onHandshakeCompleted ->
+ * onAppCreate -> onAppStart -> onAppResume, each step after the reply to the previous one (otherwise "Lifecycle is not at least
+ * created"); getManager("app") -> getTemplate. Surface - via ISurfaceCallback from setSurfaceCallback.
+ * Everything on thread [h]; binds reply on binder threads and move the work to [h].
  */
 internal class CarAppSession(
     private val app: Context,
@@ -55,7 +55,7 @@ internal class CarAppSession(
         fun onToast(s: CarAppSession, text: CharSequence)
     }
 
-    /** Что хост отдаёт приложению сейчас (пишет CarAppHost, только поток h). */
+    /** What the host is giving the app now (written by CarAppHost, thread h only). */
     class View(
         val surface: Surface?, val w: Int, val h: Int, val dpi: Int, val night: Boolean?,
         val visible: Box, val stable: Box,
@@ -67,7 +67,7 @@ internal class CarAppSession(
     private var carApp: ICarApp? = null
     private var appManager: IAppManager? = null
     private var surfaceCb: ISurfaceCallback? = null
-    /** Поверхность, отданная приложению, и с какими размерами/dpi. */
+    /** The surface handed to the app, and with what sizes/dpi. */
     private var delivered: SurfaceContainerKey? = null
     private var sentVisible: Box? = null
     private var sentStable: Box? = null
@@ -76,11 +76,11 @@ internal class CarAppSession(
     private var navigating = false
     private var deaths = ArrayDeque<Long>()
     private val touch = CarTouch()
-    /** Поколение бинда: ответы старого подключения после переподключения - мимо. */
+    /** Bind generation: replies of an old connection after reconnecting are ignored. */
     private var gen = 0
-    /** Последний залогированный шаблон (класс и текст сообщения) - в лог только смена. */
+    /** The last logged template (class and message text) - only changes are logged. */
     private var lastTemplateLog: String? = null
-    /** Что уже попало в лог из вызовов приложения с binder-потоков: по разу за сессию. */
+    /** What has already been logged from app calls on binder threads: once per session. */
     private val hostTypesLogged = ConcurrentHashMap.newKeySet<String>()
     private val locationLogged = AtomicBoolean(false)
 
@@ -88,7 +88,7 @@ internal class CarAppSession(
 
     private fun log(line: String) = AppLog.i("CARAPP ${target.pkg}: $line", false)
 
-    // --- управление (поток h) ---
+    // --- control (thread h) ---
 
     fun start() {
         val c = object : ServiceConnection {
@@ -99,7 +99,7 @@ internal class CarAppSession(
                 h.post { if (!stopped) disconnected() }
             }
             override fun onBindingDied(name: ComponentName) {
-                // force-stop или обновление пакета: этот бинд больше не оживёт, биндимся заново
+                // force-stop or package update: this bind will not come back, bind again
                 h.post { if (!stopped && conn === this) rebind() }
             }
         }
@@ -116,8 +116,8 @@ internal class CarAppSession(
         if (ok) conn = c else refuse(CarAppRefusal.BIND)
     }
 
-    /** Порядок важен: сначала забрать поверхность, иначе процесс приложения переживает хост и рисует в мёртвую
-     *  поверхность, а новая сессия висит на заставке (2ГИС, 04.11). */
+    /** Order matters: take the surface away first, otherwise the app process outlives the host and draws into a dead
+     *  surface, and the new session hangs on the splash (2GIS, 04.11). */
     fun stop() {
         if (stopped) return
         stopped = true
@@ -159,7 +159,7 @@ internal class CarAppSession(
         } catch (e: Exception) { log("касание не ушло: ${e.javaClass.simpleName}") }
     }
 
-    /** Intent приложению (маршрут от ассистента: ACTION_NAVIGATE + geo:); сессия ещё не поднялась - отдадим после onAppResume. */
+    /** Intent to the app (route from the assistant: ACTION_NAVIGATE + geo:); session not up yet - handed over after onAppResume. */
     fun newIntent(i: Intent) {
         val a = carApp
         if (a == null || !ready) { pendingIntent = i; log("onNewIntent отложен до готовности"); return }
@@ -168,8 +168,8 @@ internal class CarAppSession(
         runCatching { a.onNewIntent(i, done("onNewIntent")) }
             .onSuccess { log("onNewIntent ${i.action} ${i.dataString}") }
             .onFailure { log("onNewIntent упал: ${it.javaClass.simpleName}") }
-        // Яндекс Навигатор строит маршрут по следующему getTemplate корневого экрана (сигнал «экран готов» без
-        // повтора, декомпиляция 05.11), а сам invalidate не зовёт: просим шаблон ещё раз.
+        // Yandex Navigator builds the route on the next getTemplate of the root screen (the "screen ready" signal without
+        // a repeat, decompiled 05.11), and does not call invalidate itself: ask for the template again.
         for (ms in TEMPLATE_AFTER_INTENT_MS) h.postDelayed({ if (g == gen && !stopped) pullTemplate(g) }, ms)
     }
     private var pendingIntent: Intent? = null
@@ -179,7 +179,7 @@ internal class CarAppSession(
         runCatching { m.onBackPressed(done("onBackPressed")) }.onFailure { log("назад упал: ${it.javaClass.simpleName}") }
     }
 
-    // --- жизненный цикл приложения ---
+    // --- app lifecycle ---
 
     private fun connected(a: ICarApp) {
         val g = ++gen
@@ -188,7 +188,7 @@ internal class CarAppSession(
         sentConfig = null; ready = false; lastTemplateLog = null
         var answered = false
         h.postDelayed({ if (g == gen && !answered) { log("getAppInfo: нет ответа"); refuse(CarAppRefusal.NO_APP_INFO) } }, APP_INFO_TIMEOUT_MS)
-        // рукопожатие или create/start/resume без ответа - иначе пустая карта навсегда и окно не откроется
+        // handshake or create/start/resume without a reply - otherwise an empty map forever and the window will not open
         h.postDelayed({ if (g == gen && !ready) { log("не поднялся за ${READY_TIMEOUT_MS / 1000} с"); refuse(CarAppRefusal.CREATE) } }, READY_TIMEOUT_MS)
         try {
             a.getAppInfo(callback(g, "getAppInfo", onFail = { answered = true; refuse(CarAppRefusal.NO_APP_INFO) }) { r ->
@@ -205,7 +205,7 @@ internal class CarAppSession(
 
     private fun handshake(g: Int, a: ICarApp, level: Int) {
         try {
-            // HostValidator приложения отвечает здесь: отказ = навигатор не пускает чужой хост
+            // the app's HostValidator answers here: refusal = the navigator does not allow a foreign host
             a.onHandshakeCompleted(Bundleable.create(HandshakeInfo(app.packageName, level)),
                 callback(g, "handshake", onFail = { refuse(CarAppRefusal.HANDSHAKE) }) {
                     val v = view
@@ -233,7 +233,7 @@ internal class CarAppSession(
         })
     }
 
-    /** Процесс приложения умер (MIUI режет :androidauto_*): BIND_AUTO_CREATE поднимет сервис заново, сессия - с нуля. */
+    /** The app process died (MIUI kills :androidauto_*): BIND_AUTO_CREATE will restart the service, the session - from scratch. */
     private fun disconnected() {
         log("отключён")
         lost()
@@ -242,7 +242,7 @@ internal class CarAppSession(
 
     private fun rebind() {
         log("бинд умер, привязываюсь заново")
-        // смерть уже посчитал onServiceDisconnected; без него (сервис не успел подключиться) - считаем здесь
+        // the death was already counted by onServiceDisconnected; without it (the service did not manage to connect) - count it here
         if (carApp != null) { lost(); if (noteDeath()) return }
         conn?.let { runCatching { app.unbindService(it) } }
         conn = null
@@ -256,7 +256,7 @@ internal class CarAppSession(
         events.onTemplate(this, null)
     }
 
-    /** Ещё одна смерть приложения; true - падает слишком часто, сессии отказано. */
+    /** One more app death; true - crashes too often, the session is refused. */
     private fun noteDeath(): Boolean {
         val now = SystemClock.uptimeMillis()
         deaths.addLast(now)
@@ -281,7 +281,7 @@ internal class CarAppSession(
             smallestScreenWidthDp = minOf(screenWidthDp, screenHeightDp)
         }
         densityDpi = dpi
-        // День/ночь: тему AutoBridge не копируем (2ГИС днём был тёмным). null - UNDEFINED, решает сам навигатор.
+        // Day/night: the AutoBridge theme is not copied (2GIS was dark in the daytime). null - UNDEFINED, the navigator decides.
         val night = when (v?.night) {
             true -> Configuration.UI_MODE_NIGHT_YES
             false -> Configuration.UI_MODE_NIGHT_NO
@@ -293,7 +293,7 @@ internal class CarAppSession(
 
     private fun configKey(v: View) = "${v.w}x${v.h}@${v.dpi} night=${v.night}"
 
-    // --- поверхность и области ---
+    // --- surface and areas ---
 
     private fun deliverSurface() {
         val cb = surfaceCb ?: return
@@ -302,7 +302,7 @@ internal class CarAppSession(
         val s = v?.surface?.takeIf { it.isValid && v.w > 0 && v.h > 0 }
         val want = s?.let { SurfaceContainerKey(it, v.w, v.h, v.dpi) }
         try {
-            // та же Surface с новым размером или dpi (карточка <-> весь экран, масштаб): приложению - как новая
+            // the same Surface with a new size or dpi (card <-> full screen, scale): for the app - as a new one
             if (delivered != null && delivered != want) releaseSurface()
             if (want != null && delivered == null) {
                 cb.onSurfaceAvailable(Bundleable.create(SurfaceContainer(want.surface, want.w, want.h, want.dpi)), done("onSurfaceAvailable"))
@@ -330,7 +330,7 @@ internal class CarAppSession(
 
     private fun Box.rect() = Rect(left, top, right, bottom)
 
-    // --- шаблоны ---
+    // --- templates ---
 
     private fun pullTemplate(g: Int) {
         val m = appManager ?: return
@@ -343,7 +343,7 @@ internal class CarAppSession(
         } catch (e: Exception) { log("getTemplate упал: ${e.javaClass.simpleName}") }
     }
 
-    /** Класс шаблона в лог при смене (у MessageTemplate - и текст): видно, если навигатор застрял на «Нет доступа к местоположению». */
+    /** Template class logged on change (for MessageTemplate - the text too): visible if the navigator is stuck on "No location access". */
     private fun logTemplate(t: TemplateWrapper?) {
         val tpl = t?.template ?: return
         val line = buildString {
@@ -355,12 +355,12 @@ internal class CarAppSession(
         log("шаблон $line")
     }
 
-    // --- навигация -> подсказки на ГУ ---
+    // --- navigation -> hints on the HU ---
 
     private fun endNavigation() {
         if (!navigating) return
         navigating = false
-        sink { it.onNavStatus(0) } // иначе ГУ держит последнюю стрелку
+        sink { it.onNavStatus(0) } // otherwise the HU keeps the last arrow
     }
 
     private var lastTripLog = 0L
@@ -394,7 +394,7 @@ internal class CarAppSession(
 
     private fun text(t: CarText?): String = t?.toCharSequence()?.toString().orEmpty()
 
-    // --- то, что приложение зовёт у хоста (binder-потоки -> h) ---
+    // --- what the app calls on the host (binder threads -> h) ---
 
     private val host = object : ICarHost.Stub() {
         override fun startCarApp(intent: Intent?) { log("startCarApp $intent - не поддерживаем") }
@@ -449,14 +449,14 @@ internal class CarAppSession(
         }
     }
 
-    // --- ответы приложения ---
+    // --- app replies ---
 
     private fun failText(r: Bundleable?): String = runCatching {
         val f = r?.get()
         if (f is FailureResponse) "type=${f.errorType} ${f.stackTrace.lineSequence().take(3).joinToString(" | ")}" else f.toString()
     }.getOrNull() ?: "?"
 
-    /** Ответ на шаг: дальше - на потоке h и только если подключение то же ([g]). */
+    /** Reply to a step: continue on thread h and only if the connection is the same ([g]). */
     private fun callback(g: Int, what: String, quiet: Boolean = false, onFail: (() -> Unit)? = null, next: (Bundleable?) -> Unit) =
         object : IOnDoneCallback.Stub() {
             override fun onSuccess(r: Bundleable?) {

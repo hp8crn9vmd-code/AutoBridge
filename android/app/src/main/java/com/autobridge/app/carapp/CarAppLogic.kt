@@ -5,34 +5,34 @@ import com.autobridge.app.aa.AaMeta
 import kotlin.math.roundToInt
 
 /*
- * Чистая JVM-логика своего хоста Car App Library: без Android-типов, считается в тестах.
- * Сам хост - CarAppHost / CarAppSession, поиск навигаторов - CarAppCatalog.
+ * Pure JVM logic of our own Car App Library host: no Android types, computed in tests.
+ * The host itself is CarAppHost / CarAppSession, navigator discovery is CarAppCatalog.
  */
 
-/** Прямоугольник в px поверхности навигатора (android.graphics.Rect в JVM-тестах пустой). */
+/** Rectangle in navigator surface px (android.graphics.Rect is empty in JVM tests). */
 data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val width: Int get() = right - left
     val height: Int get() = bottom - top
 }
 
 /**
- * Области карты для приложения (onVisibleAreaChanged / onStableAreaChanged), как у хоста AA.
- * visible - карта без наших карточек (манёвр, прибытие, панели слева); stable - ещё без полос кнопок.
- * Инвариант: visible != stable. Равные области 2ГИС (libv4android, MapWidget*::calculatePosition) понимает как
- * «хост ничего не рисует» и прячет спидометр с камерами и мини-карту.
+ * Map areas for the app (onVisibleAreaChanged / onStableAreaChanged), like the AA host.
+ * visible - the map without our cards (maneuver, arrival, left panels); stable - also without button strips.
+ * Invariant: visible != stable. 2GIS (libv4android, MapWidget*::calculatePosition) reads equal areas as
+ * "the host draws nothing" and hides the speedometer with cameras and the mini-map.
  */
 object CarAreas {
-    /** Доля высоты, на которую stable ниже visible, если полос кнопок нет (проверено на стенде 04.11). */
+    /** Fraction of the height by which stable is below visible when there are no button strips (verified on the stand 04.11). */
     const val MIN_TOP_SHARE = 0.15f
 
     /**
-     * [leftPx] - сколько px слева занято нашими карточками/панелью, [rightPx] - полоса кнопок справа,
-     * [topPx] - полоса сверху над картой. Всё в px поверхности; лишнее обрезается по размеру.
+     * [leftPx] - how many px on the left are taken by our cards/panel, [rightPx] - button strip on the right,
+     * [topPx] - strip above the map. All in surface px; the excess is clipped to the size.
      */
     fun of(w: Int, h: Int, leftPx: Int, rightPx: Int, topPx: Int): Pair<Box, Box> =
         of(Box(0, 0, w, h), leftPx, rightPx, topPx)
 
-    /** То же внутри [frame] - части поверхности, которую видно (карточка показывает вырезку полноэкранной карты). */
+    /** The same inside [frame] - the visible part of the surface (the card shows a crop of the full-screen map). */
     fun of(frame: Box, leftPx: Int, rightPx: Int, topPx: Int): Pair<Box, Box> {
         val w = frame.width
         val h = frame.height
@@ -40,15 +40,15 @@ object CarAreas {
         val left = leftPx.coerceIn(0, w - 1)
         val right = (w - rightPx.coerceAtLeast(0)).coerceIn(left + 1, w)
         val top = topPx.coerceIn(0, h - 2)
-        // stable ниже visible: равные области 2ГИС понимает как «хост ничего не рисует»
+        // stable below visible: 2GIS reads equal areas as "the host draws nothing"
         val stableTop = (top + (h * MIN_TOP_SHARE).roundToInt()).coerceIn(top + 1, h - 1)
         val x = frame.left
         val y = frame.top
-        // кнопки - всегда на экране: вне и visible (иначе лимит и мини-карта 2ГИС уходят под них, стенд 04.11)
+        // buttons are always on screen: outside visible too (otherwise the 2GIS limit and mini-map go under them, stand 04.11)
         return Box(x + left, y + top, x + right, y + h) to Box(x + left, y + stableTop, x + right, y + h)
     }
 
-    /** Вырезка размера карточки [cw]x[ch] из центра поверхности [w]x[h]; карточка больше - вся поверхность. */
+    /** Crop of card size [cw]x[ch] from the center of surface [w]x[h]; card larger - the whole surface. */
     fun crop(w: Int, h: Int, cw: Int, ch: Int): Box {
         val x = ((w - cw) / 2).coerceAtLeast(0)
         val y = ((h - ch) / 2).coerceAtLeast(0)
@@ -56,28 +56,28 @@ object CarAreas {
     }
 
     /**
-     * Касание окна навигатора [viewW]x[viewH] в координаты поверхности [w]x[h]: на весь экран окно растягивает
-     * поверхность, в карточке на главном показывает вырезку [crop] 1:1 (h1045: плашка стала живой, как у YouTube).
+     * Touch in navigator window [viewW]x[viewH] to surface coordinates [w]x[h]: full screen the window stretches
+     * the surface, in the home-screen card it shows the crop [crop] 1:1 (h1045: the tile became live, like YouTube's).
      */
     fun touch(x: Float, y: Float, viewW: Int, viewH: Int, w: Int, h: Int, crop: Box?): Pair<Float, Float> =
         if (crop == null || crop.width <= 0 || crop.height <= 0) x * w / viewW to y * h / viewH
         else crop.left + x * crop.width / viewW to crop.top + y * crop.height / viewH
 
-    /** Пока рендер не сообщил свою геометрию: как в пробнике (карточки слева 36 %, кнопки справа 10 %, stable ниже на 15 %). */
+    /** Until the renderer reports its geometry: as in the probe (cards on the left 36 %, buttons on the right 10 %, stable 15 % lower). */
     fun default(w: Int, h: Int): Pair<Box, Box> =
         of(w, h, (w * 0.36f).roundToInt(), (w * 0.10f).roundToInt(), 0)
 }
 
 /**
- * Карточки манёвра и прибытия в плашке навигатора на главном (h1045: в режимах 2 и 4 окон их не было вовсе).
- * Множитель к полноэкранным размерам: карточки занимают не больше [SHARE] ширины плашки слева. Если так текст
- * мельчает ниже [MIN_SCALE] (узкая плашка 2:1), карточки встают на всю ширину плашки сверху и снизу.
+ * Maneuver and arrival cards in the navigator tile on the home screen (h1045: in 2- and 4-window modes they were missing entirely).
+ * Multiplier to the full-screen sizes: cards take no more than [SHARE] of the tile width on the left. If the text gets
+ * smaller than [MIN_SCALE] that way (narrow 2:1 tile), the cards take the full tile width at the top and bottom.
  */
 object CarTileFit {
     const val SHARE = 0.55f
     const val MIN_SCALE = 0.6f
 
-    /** [tileW] - ширина плашки, [cardW] - самая широкая карточка, [gap] - отступ, оба при множителе 1. (множитель, узкая) */
+    /** [tileW] - tile width, [cardW] - the widest card, [gap] - spacing, both at multiplier 1. (multiplier, narrow) */
     fun scale(tileW: Int, cardW: Int, gap: Int): Pair<Float, Boolean> {
         if (tileW <= 0 || cardW <= 0) return 1f to false
         val side = minOf(1f, tileW * SHARE / cardW)
@@ -86,27 +86,27 @@ object CarTileFit {
     }
 }
 
-/** Числа Configuration для приложения: размер в dp, плотность. */
+/** Configuration numbers for the app: size in dp, density. */
 object CarConfigMath {
     const val MIN_DPI = 80
     const val MAX_DPI = 640
 
     /**
-     * База ступеней «Масштаба карты», постоянная. Не плотность дисплея рабочего стола: та растёт с его высотой
-     * (200 на 720, чтобы клавиатура не делилась), и ступень, выбранная юзером, поплыла бы.
+     * Base for the "Map scale" steps, constant. Not the desktop display density: that grows with its height
+     * (200 at 720 so the keyboard does not split), and the step chosen by the user would drift.
      */
     const val BASE_DPI = 160
 
-    /** dpi поверхности навигатора: BASE_DPI × ступень масштаба карты. */
+    /** Navigator surface dpi: BASE_DPI × map scale step. */
     fun dpi(scale: Float): Int =
         (BASE_DPI * (if (scale > 0f) scale else 1f)).roundToInt().coerceIn(MIN_DPI, MAX_DPI)
 
     fun dp(px: Int, dpi: Int): Int = if (px <= 0 || dpi <= 0) 0 else px * 160 / dpi
 
     /**
-     * Ступени «Масштаба карты» к плотности окна: Мельче / Авто / Крупнее / Ещё крупнее (макет SettingsNav: ×0,75 / ×1 /
-     * ×1,25 / ×1,5 от «Авто»). Потолок «Ещё крупнее» - BASE_DPI (160 dpi на 1280×720, Егор 04.11 на стенде),
-     * «Авто» = 160 / 1,5 ≈ 107.
+     * "Map scale" steps to window density: Smaller / Auto / Larger / Even larger (SettingsNav mockup: ×0.75 / ×1 /
+     * ×1.25 / ×1.5 of "Auto"). The "Even larger" ceiling is BASE_DPI (160 dpi at 1280×720, the owner 04.11 on the stand),
+     * "Auto" = 160 / 1.5 ≈ 107.
      */
     val STEPS = floatArrayOf(0.5f, 2f / 3f, 5f / 6f, 1f)
     const val AUTO_STEP = 1
@@ -115,24 +115,24 @@ object CarConfigMath {
 }
 
 /**
- * Навигаторы, которые читают dpi («Масштаб карты») только при старте сессии: при смене ступени сессию перезапускаем.
- * Яндекс Навигатор и Яндекс Карты: стенд 04.11, dpi 107 -> 160 -> 80 (Карты 107 -> 240 -> 80 -> 240) на одной сессии
- * карту не меняли, после перезапуска - меняли.
+ * Navigators that read dpi ("Map scale") only at session start: the session is restarted when the step changes.
+ * Yandex Navigator and Yandex Maps: stand 04.11, dpi 107 -> 160 -> 80 (Maps 107 -> 240 -> 80 -> 240) within one session
+ * did not change the map, after a restart - they did.
  */
 object CarScaleRestart {
     val PACKAGES = setOf("ru.yandex.yandexnavi", "ru.yandex.yandexmaps")
     fun needed(pkg: String?): Boolean = pkg != null && pkg in PACKAGES
 }
 
-/** Отказ хоста или приложения: навигатор показываем обычным окном. */
+/** Host or app refusal: show the navigator as a regular window. */
 enum class CarAppRefusal { BIND, PERMISSION, NO_APP_INFO, API_LEVEL, HANDSHAKE, CREATE, FINISHED, DIED }
 
-/** Что знаем о навигаторе на Car App Library. */
+/** What we know about a Car App Library navigator. */
 data class CarAppTarget(val pkg: String, val service: String, val versionCode: Long, val permission: String?)
 
 /**
- * Вердикт «не поддерживается» по пакету и его versionCode: без него reconcile окна перебиндивал бы приложение на
- * каждом проходе. Обновление приложения (новый versionCode) даёт ему ещё попытку.
+ * "Not supported" verdict per package and its versionCode: without it the window reconcile would rebind the app on
+ * every pass. An app update (new versionCode) gives it another try.
  */
 class CarAppVerdicts {
     private val refused = HashMap<String, Pair<Long, CarAppRefusal>>()
@@ -142,22 +142,22 @@ class CarAppVerdicts {
     @Synchronized fun clear(pkg: String) { refused.remove(pkg) }
 }
 
-/** Выбор сервиса навигатора из ответа queryIntentServices (action CarAppService + категория NAVIGATION). */
+/** Picking the navigator service from the queryIntentServices answer (action CarAppService + category NAVIGATION). */
 object CarAppPick {
-    /** Первый сервис каждого пакета; свой пакет - мимо (мы хост, не приложение). */
+    /** The first service of each package; our own package is skipped (we are the host, not the app). */
     fun targets(found: List<CarAppTarget>, ownPkg: String): Map<String, CarAppTarget> =
         found.filter { it.pkg != ownPkg }.groupBy { it.pkg }.mapValues { it.value.first() }
 
-    /** API, на котором говорим с приложением: его latest, но не выше нашего; null - его min выше нашего. */
+    /** The API we speak to the app with: its latest, but no higher than ours; null - its min is higher than ours. */
     fun apiLevel(appMin: Int?, appLatest: Int?, hostLatest: Int): Int? {
         if (appMin != null && appMin > hostLatest) return null
         return minOf(appLatest ?: appMin ?: 1, hostLatest).coerceAtLeast(1)
     }
 }
 
-/** Trip Car App Library -> подсказки CarLife (та же таблица, что для AA 0x8006). */
+/** Car App Library Trip -> CarLife hints (the same table as for AA 0x8006). */
 object CarTrip {
-    // Distance.UNIT_*: константы Car App Library, продублированы, чтобы считать без её классов
+    // Distance.UNIT_*: Car App Library constants, duplicated to compute without its classes
     const val UNIT_METERS = 1
     const val UNIT_KILOMETERS = 2
     const val UNIT_KILOMETERS_P1 = 3
@@ -207,9 +207,9 @@ object CarTrip {
 }
 
 /**
- * Касание окна навигатора -> onClick / onScroll / onScale приложения (h1216). Протяжка начинается после [SLOP] px;
- * два пальца - щипок: onScale с отношением расстояния между пальцами к прошлому событию (как ScaleGestureDetector);
- * двойной тап - приближение в [DOUBLE_TAP_ZOOM] раза в точке тапа. После щипка тап не засчитывается.
+ * Touch in the navigator window -> the app's onClick / onScroll / onScale (h1216). A drag starts after [SLOP] px;
+ * two fingers - pinch: onScale with the ratio of the finger distance to the previous event (like ScaleGestureDetector);
+ * double tap - zoom in by [DOUBLE_TAP_ZOOM] at the tap point. A tap after a pinch does not count.
  */
 class CarTouch(private val now: () -> Long = System::currentTimeMillis) {
     sealed interface Out
@@ -223,18 +223,18 @@ class CarTouch(private val now: () -> Long = System::currentTimeMillis) {
     private var lastY = 0f
     private var dragging = false
     private var down = false
-    /** В жесте были два пальца: тапа уже не будет. */
+    /** The gesture had two fingers: there will be no tap. */
     private var pinched = false
-    /** Расстояние между пальцами на прошлом событии щипка; 0 - ещё не задано (пальцы слишком близко). */
+    /** Distance between fingers at the previous pinch event; 0 - not set yet (fingers too close). */
     private var span = 0f
     private var lastTapAt = 0L
     private var lastTapX = 0f
     private var lastTapY = 0f
 
-    /** Один палец (action как у MotionEvent: 0 DOWN, 1 UP, 2 MOVE, 3 CANCEL). */
+    /** One finger (action as in MotionEvent: 0 DOWN, 1 UP, 2 MOVE, 3 CANCEL). */
     fun feed(action: Int, x: Float, y: Float): Out? = feed(action, 0, floatArrayOf(x), floatArrayOf(y))
 
-    /** action как у MotionEvent (0/1/2/3, 5 POINTER_DOWN, 6 POINTER_UP), [index] - палец 5/6, координаты всех пальцев. */
+    /** action as in MotionEvent (0/1/2/3, 5 POINTER_DOWN, 6 POINTER_UP), [index] - finger for 5/6, coordinates of all fingers. */
     fun feed(action: Int, index: Int, xs: FloatArray, ys: FloatArray): Out? {
         if (xs.isEmpty() || xs.size != ys.size) return null
         return when (action) {
@@ -247,7 +247,7 @@ class CarTouch(private val now: () -> Long = System::currentTimeMillis) {
             }
             6 -> {
                 if (down) {
-                    // палец, который остался: следующий MOVE не должен дёрнуть карту
+                    // the finger that remains: the next MOVE must not jerk the map
                     val keep = if (xs.size >= 2 && index == 0) 1 else 0
                     anchor(xs[keep], ys[keep]); span = 0f
                 }
@@ -278,7 +278,7 @@ class CarTouch(private val now: () -> Long = System::currentTimeMillis) {
         return Scale((xs[0] + xs[1]) / 2, (ys[0] + ys[1]) / 2, s / prev)
     }
 
-    /** Расстояние между первыми двумя пальцами; ближе [MIN_SPAN] (ГУ кладёт второй палец в точку первого) - 0. */
+    /** Distance between the first two fingers; closer than [MIN_SPAN] (the HU puts the second finger at the first one's point) - 0. */
     private fun spanOf(xs: FloatArray, ys: FloatArray): Float {
         if (xs.size < 2) return 0f
         val s = kotlin.math.hypot(xs[1] - xs[0], ys[1] - ys[0])
@@ -299,7 +299,7 @@ class CarTouch(private val now: () -> Long = System::currentTimeMillis) {
         const val MIN_SPAN = 20f
         const val DOUBLE_TAP_MS = 300L
         const val DOUBLE_TAP_SLOP = 60f
-        /** Двойной тап отдаём обычным onScale ×2: так его понимает любое приложение, без договорённостей о -1. */
+        /** Double tap is passed as a regular onScale ×2: any app understands it that way, no agreements about -1. */
         const val DOUBLE_TAP_ZOOM = 2f
     }
 }

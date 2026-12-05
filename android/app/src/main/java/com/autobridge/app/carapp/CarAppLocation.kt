@@ -5,11 +5,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 
 /**
- * Геолокация навигатора на Car App Library. Под нашим хостом без «Разрешить в любом режиме» его NavigationService не
- * может перейти в foreground с типом location, и GPS нет (стенд, h1029): курсор не появляется, маршрут не ведётся.
+ * Location for the Car App Library navigator. Under our host without "Allow all the time" its NavigationService cannot
+ * go foreground with the location type, and there is no GPS (stand, h1029): no cursor, the route is not followed.
  */
 data class CarAppLocation(val fine: Boolean, val coarse: Boolean, val background: Boolean) {
-    /** Строка для лога сессии. */
+    /** Line for the session log. */
     fun describe() = "fine=$fine coarse=$coarse фон=$background"
 
     companion object {

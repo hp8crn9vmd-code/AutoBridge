@@ -1,21 +1,21 @@
 package com.autobridge.app.carapp
 
 /**
- * Маршрут, который ассистент отдал приложению диплинком, - в geo:-uri для CarContext.ACTION_NAVIGATE: так хост AA
- * передаёт навигатору «поехали туда» от Ассистента (ADR 0026). Без android.net.Uri - для юнит-тестов.
+ * The route the assistant handed to the app via deep link - into a geo: uri for CarContext.ACTION_NAVIGATE: that is how the AA host
+ * passes "go there" from the Assistant to the navigator (ADR 0026). Without android.net.Uri - for unit tests.
  */
 object RouteIntent {
     const val ACTION_NAVIGATE = "androidx.car.app.action.NAVIGATE"
 
-    /** geo:lat,lon из диплинка маршрута; null - не маршрут или нет координат. */
+    /** geo:lat,lon from the route deep link; null - not a route or no coordinates. */
     fun geoFor(uri: String?): String? {
         if (uri.isNullOrBlank()) return null
         val scheme = uri.substringBefore(':').lowercase()
         val q = query(uri)
         val point = when (scheme) {
-            // Яндекс Навигатор: yandexnavi://build_route_on_map?lat_to=..&lon_to=..
+            // Yandex Navigator: yandexnavi://build_route_on_map?lat_to=..&lon_to=..
             "yandexnavi" -> pair(q["lat_to"], q["lon_to"])
-            // Яндекс Карты: rtext=from~to, последняя точка "lat,lon"; Google Карты от Gemini - googleMapsDir
+            // Yandex Maps: rtext=from~to, the last point "lat,lon"; Google Maps from Gemini - googleMapsDir
             "yandexmaps", "https", "http" -> q["rtext"]?.substringAfterLast('~')?.let(::latLon) ?: googleMapsDir(uri)
             "geo" -> latLon(uri.substringAfter(':').substringBefore('?')) ?: q["q"]?.let(::latLon)
             "google.navigation" -> (q["q"] ?: uri.substringAfter(':').removePrefix("q=")).let(::latLon)
@@ -29,8 +29,8 @@ object RouteIntent {
     private val DIR_POINT = Regex("!1d(-?[0-9.]+)!2d(-?[0-9.]+)")
 
     /**
-     * Gemini открывает Google Карты ссылкой google.com/maps/dir//<куда>/data=...!1d<долгота>!2d<широта>... (стенд 07.11):
-     * последняя пара !1d!2d - точка назначения. Других путей и ссылок без координат не берём.
+     * Gemini opens Google Maps with the link google.com/maps/dir//<destination>/data=...!1d<longitude>!2d<latitude>... (stand 07.11):
+     * the last !1d!2d pair is the destination. Other paths and links without coordinates are not taken.
      */
     private fun googleMapsDir(uri: String): Pair<Double, Double>? {
         val path = uri.substringAfter("://").substringBefore('?')

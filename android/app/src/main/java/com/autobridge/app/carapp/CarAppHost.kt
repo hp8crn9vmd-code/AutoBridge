@@ -9,11 +9,11 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.R
 
 /**
- * AutoBridge - хост Car App Library для навигатора рабочего стола: карта приложения рисуется прямо в поверхность окна
- * навигатора в его размер, шаблоны (манёвр, кнопки, списки) рисует лаунчер, маршрут из updateTrip уходит на ГУ
- * подсказками ([com.autobridge.app.aa.DesktopNavHints]). Навигатор любой, лишь бы на Car App Library
- * ([CarAppCatalog]); отказ хоста или приложения - навигатор открывается обычным окном.
- * Одна сессия за раз, всё на своём потоке; вызовы - с любого потока.
+ * AutoBridge is a Car App Library host for the desktop navigator: the app's map is drawn straight into the surface of the navigator
+ * window at its size, templates (maneuver, buttons, lists) are drawn by the launcher, the route from updateTrip goes to the HU
+ * as hints ([com.autobridge.app.aa.DesktopNavHints]). Any navigator, as long as it is on the Car App Library
+ * ([CarAppCatalog]); a host or app refusal - the navigator opens as a regular window.
+ * One session at a time, everything on its own thread; calls - from any thread.
  */
 object CarAppHost {
     enum class Status { IDLE, CONNECTING, READY, REFUSED }
@@ -23,50 +23,50 @@ object CarAppHost {
     private lateinit var app: Context
     private var session: CarAppSession? = null
 
-    /** Пакет навигатора, с которым работает хост; null - хост выключен. */
+    /** Package of the navigator the host works with; null - host off. */
     @Volatile var pkg: String? = null
         private set
     @Volatile var status = Status.IDLE
         private set
-    /** Последний шаблон приложения (рисует лаунчер); null - ещё нет или сессия оборвалась. */
+    /** The app's last template (drawn by the launcher); null - none yet or the session dropped. */
     @Volatile var template: TemplateWrapper? = null
         private set
     @Volatile var toast: CharSequence? = null
         private set
-    /** Последний шаблон для отрисовки лаунчером; null - шаблона нет. */
+    /** The last template for the launcher to draw; null - no template. */
     @Volatile var ui: CarUi? = null
         private set
     private var mapper: CarUiMapper? = null
 
-    /** Изменились status / template / toast. Зовётся на потоке хоста. */
+    /** status / template / toast changed. Called on the host thread. */
     @Volatile var onChange: (() -> Unit)? = null
-    /** Навигатор отказал (пакет): показать его окном. Зовётся на потоке хоста. */
+    /** The navigator refused (package): show it as a window. Called on the host thread. */
     @Volatile var onRefused: ((String) -> Unit)? = null
 
-    // что отдаём приложению; только поток h
+    // what we give the app; thread h only
     private var surface: Surface? = null
     private var sw = 0
     private var sh = 0
     private var scale = 1f
     /**
-     * Ночь для навигатора; null - UI_MODE_NIGHT_UNDEFINED: день/ночь решает сам навигатор по своим настройкам (Егор 04.11:
-     * фар в CarLife нет, CHANGE_MD_THEME ГУ не шлют). Стенд 04.11: 2ГИС с темой «авто» при UNDEFINED берёт тему телефона.
+     * Night for the navigator; null - UI_MODE_NIGHT_UNDEFINED: the navigator decides day/night by its own settings (the owner 04.11:
+     * CarLife has no headlights signal, HUs do not send CHANGE_MD_THEME). Stand 04.11: 2GIS with the "auto" theme takes the phone theme on UNDEFINED.
      */
     private var night: Boolean? = null
     private var areas: Triple<Int, Int, Int>? = null
 
-    /** cmd car_host_off / car_host: навигаторы на Car App Library - обычным окном (сравнить на стенде). */
+    /** cmd car_host_off / car_host: Car App Library navigators as a regular window (to compare on the stand). */
     @Volatile var enabled = true
 
-    /** «Подсказки на приборке» навигатора (настройка лаунчера, h800): false - этот пакет окном, как на телефоне. */
+    /** The navigator's "Hints on the cluster" (launcher setting, h800): false - this package as a window, like on the phone. */
     @Volatile var allowFor: (String) -> Boolean = { true }
 
-    /** cmd car_dump: писать шаблоны целиком в лог (для разбора новых навигаторов). */
+    /** cmd car_dump: write full templates to the log (to study new navigators). */
     @Volatile var dumpTemplates = false
 
     private fun log(line: String) = AppLog.i("CARAPP $line", false)
 
-    /** Поднять хост для [target]; тот же пакет уже поднят - ничего. Прежний навигатор закрывается полностью. */
+    /** Bring up the host for [target]; if the same package is already up - nothing. The previous navigator is closed completely. */
     fun start(ctx: Context, target: CarAppTarget) {
         h.post {
             app = ctx.applicationContext
@@ -88,7 +88,7 @@ object CarAppHost {
 
     fun stop() {
         h.post {
-            // после отказа сессии уже нет, но pkg и REFUSED надо снять
+            // after a refusal there is no session anymore, but pkg and REFUSED must be cleared
             session?.stop()
             session = null
             pkg = null; template = null; toast = null; ui = null
@@ -96,53 +96,53 @@ object CarAppHost {
         }
     }
 
-    /** Поверхность окна навигатора в px; null - окна нет. dpi от ступени масштаба, не от дисплея (CarConfigMath.BASE_DPI). */
+    /** Navigator window surface in px; null - no window. dpi comes from the scale step, not from the display (CarConfigMath.BASE_DPI). */
     fun setSurface(s: Surface?, w: Int, hgt: Int) {
         h.post { surface = s; sw = w; sh = hgt; push() }
     }
 
     /**
-     * Что лаунчер рисует поверх карты, px поверхности: [leftPx] карточки/панель слева, [rightPx] полоса кнопок справа,
-     * [topPx] полоса сверху. null - по умолчанию ([CarAreas.default]).
+     * What the launcher draws over the map, in surface px: [leftPx] cards/panel on the left, [rightPx] button strip on the right,
+     * [topPx] strip at the top. null - default ([CarAreas.default]).
      */
     fun setAreas(leftPx: Int, rightPx: Int, topPx: Int) { h.post { areas = Triple(leftPx, rightPx, topPx); push() } }
 
     /**
-     * Карточка на главном показывает вырезку [crop] полноэкранной поверхности 1:1; null - навигатор на весь экран.
-     * Размер поверхности при этом не меняется: пересдача той же Surface с новым размером вешает 2ГИС (его заставка
-     * берёт lockCanvas, пока движок в другом процессе ещё держит на ней EGL; стенд 04.11).
+     * The card on the home screen shows a crop [crop] of the full-screen surface 1:1; null - navigator full screen.
+     * The surface size does not change: re-handing the same Surface with a new size hangs 2GIS (its splash
+     * takes lockCanvas while the engine in another process still holds EGL on it; stand 04.11).
      */
     fun setCrop(crop: Box?) { h.post { if (this.crop != crop) { this.crop = crop; push() } } }
     private var crop: Box? = null
 
-    /** Наши карточки в карточке на главном: [leftPx] слева или [topPx] сверху, кнопки карты [rightPx] справа; px вырезки. */
+    /** Our cards inside the home-screen card: [leftPx] on the left or [topPx] at the top, map buttons [rightPx] on the right; crop px. */
     fun setCropAreas(leftPx: Int, topPx: Int, rightPx: Int) {
         h.post { val v = Triple(leftPx, rightPx, topPx); if (cropAreas != v) { cropAreas = v; push() } }
     }
     private var cropAreas = Triple(0, 0, 0)
 
-    /** cmd car_night: true/false - ночь/день от хоста, null - как в настройках навигатора. */
+    /** cmd car_night: true/false - night/day from the host, null - as in the navigator settings. */
     fun setNight(value: Boolean?) { h.post { if (night != value) { night = value; push() } } }
 
-    /** Множитель «Масштаба карты» (1 = «Авто»). */
+    /** "Map scale" multiplier (1 = "Auto"). */
     fun setScale(value: Float) { h.post { if (scale != value) { scale = value; push() } } }
-    /** Сохранённый «Масштаб карты» навигатора (пакет -> множитель); берётся при старте сессии. */
+    /** Saved "Map scale" of the navigator (package -> multiplier); taken at session start. */
     @Volatile var scaleFor: ((String) -> Float)? = null
 
-    /** Касание окна навигатора: все пальцы, координаты уже в поверхности; [index] - палец POINTER_DOWN/UP. */
+    /** Touch in the navigator window: all fingers, coordinates already in the surface; [index] - the POINTER_DOWN/UP finger. */
     fun touch(action: Int, index: Int, xs: FloatArray, ys: FloatArray) { h.post { session?.touch(action, index, xs, ys) } }
 
-    /** «Назад» хоста: приложение само решает, что закрыть. */
+    /** Host "Back": the app decides itself what to close. */
     fun back() { h.post { session?.back() } }
 
-    /** Intent навигатору хоста (маршрут от Алисы); хост не поднят - false, и intent не ушёл. */
+    /** Intent to the host navigator (route from Alice); host not up - false, and the intent did not go out. */
     fun newIntent(i: android.content.Intent): Boolean {
         if (pkg == null) return false
         h.post { session?.newIntent(i) ?: log("onNewIntent: сессии нет") }
         return true
     }
 
-    /** cmd car_click --ei i N: нажать N-й кликабельный элемент текущего шаблона. */
+    /** cmd car_click --ei i N: press the N-th clickable element of the current template. */
     fun click(i: Int) { h.post { CarTemplateDump.click(i) } }
 
     private fun push() { session?.update(view()) }
@@ -155,7 +155,7 @@ object CarAppHost {
     private fun view(): CarAppSession.View {
         val c = crop
         val (visible, stable) = when {
-            c != null -> CarAreas.of(c, cropAreas.first, cropAreas.second, cropAreas.third) // в карточке - манёвр, прибытие, кнопки карты
+            c != null -> CarAreas.of(c, cropAreas.first, cropAreas.second, cropAreas.third) // in the card - maneuver, arrival, map buttons
             else -> areas?.let { (l, r, t) -> CarAreas.of(sw, sh, l, r, t) } ?: CarAreas.default(sw, sh)
         }
         return CarAppSession.View(surface, sw, sh, CarConfigMath.dpi(scale), night, visible, stable)
@@ -184,7 +184,7 @@ object CarAppHost {
             if (s !== session) return
             template = t
             ui = runCatching { mapper?.map(t?.template) }.onFailure { log("шаблон не разобран: ${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
-            // рефлексия по всему дереву - только для разбора на стенде, NavigationTemplate приходит каждую секунду
+            // reflection over the whole tree - only for study on the stand, NavigationTemplate arrives every second
             if (dumpTemplates) CarTemplateDump.collect(t, ::log)
             onChange?.invoke()
         }

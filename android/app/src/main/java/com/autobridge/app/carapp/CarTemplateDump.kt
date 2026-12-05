@@ -12,14 +12,14 @@ import java.lang.reflect.Modifier
 import java.util.IdentityHashMap
 
 /**
- * Отладка хоста на стенде: шаблон целиком (поля моделей рефлексией) в лог и клики по номеру (cmd car_click), пока
- * лаунчер не рисует шаблоны сам. Только поток хоста.
+ * Host debugging on the stand: the full template (model fields via reflection) to the log and clicks by number (cmd car_click), until
+ * the launcher draws templates itself. Host thread only.
  */
 internal object CarTemplateDump {
     private val clicks = mutableListOf<OnClickDelegate>()
     private var lastKey = ""
 
-    /** Собрать кликабельные элементы; [log] не null - написать дамп, если шаблон поменялся не только цифрами. */
+    /** Collect clickable elements; [log] not null - write a dump if the template changed in more than numbers. */
     fun collect(w: TemplateWrapper?, log: ((String) -> Unit)?) {
         clicks.clear()
         val t = w?.template ?: return
@@ -27,7 +27,7 @@ internal object CarTemplateDump {
         walk(t, 0, sb, IdentityHashMap())
         if (log == null) return
         val s = sb.toString()
-        val key = s.replace(Regex("\\d+"), "#") // NavigationTemplate приходит каждую секунду: метры и секунды - не новость
+        val key = s.replace(Regex("\\d+"), "#") // NavigationTemplate arrives every second: meters and seconds are not news
         if (key == lastKey) return
         lastKey = key
         log("шаблон ${t.javaClass.simpleName} (кликов ${clicks.size}):")
@@ -74,7 +74,7 @@ internal object CarTemplateDump {
         }
     }
 
-    /** Значение-лист одной строкой; "" - пропустить; null - раскрывать дальше. */
+    /** Leaf value as one line; "" - skip; null - expand further. */
     private fun leaf(v: Any?): String? = when (v) {
         null -> ""
         is String -> "\"$v\""

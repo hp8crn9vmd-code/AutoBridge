@@ -4,27 +4,27 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /*
- * Что рисует лаунчер поверх карты навигатора: шаблон Car App Library, переведённый в простые значения
- * (CarUiMapper). Здесь - только модель и чистые правила, без Android-типов: считается в JVM-тестах.
- * Компоновка - как в AA, по макету NavHost.dc.html (утверждён Егором 04.11).
+ * What the launcher draws over the navigator map: a Car App Library template translated into simple values
+ * (CarUiMapper). Here - only the model and pure rules, no Android types: computed in JVM tests.
+ * Layout - as in AA, following the NavHost.dc.html mockup (approved by the owner 04.11).
  */
 
-/** Нажатие на элемент шаблона: уходит приложению на потоке хоста. */
+/** Press on a template element: goes to the app on the host thread. */
 fun interface CarClick { fun send() }
 
 /**
- * Иконка приложения. [key] - стабильный ключ для кэша картинок, [load] - достать картинку (android.graphics.Bitmap
- * в рантайме; в тестах не зовётся). [standard] - стандартная иконка хоста (CarIcon.TYPE_BACK и т.п.), 0 - своя.
+ * App icon. [key] - stable key for the image cache, [load] - fetch the image (android.graphics.Bitmap
+ * at runtime; not called in tests). [standard] - standard host icon (CarIcon.TYPE_BACK etc.), 0 - custom.
  */
 class CarImage(val key: String, val standard: Int, val tint: CarTint?, val load: () -> Any?)
 
-/** CarColor: тип стандартного цвета или свой (argb день/ночь). Рисуется только в стиле «как в приложении». */
+/** CarColor: standard color type or custom (argb day/night). Drawn only in the "as in the app" style. */
 data class CarTint(val type: Int, val color: Int, val colorDark: Int)
 
 class CarAction(
     val title: String,
     val icon: CarImage?,
-    /** Action.TYPE_*: 65538 APP_ICON, 65539 BACK, 65540 PAN, 1 - своя кнопка. */
+    /** Action.TYPE_*: 65538 APP_ICON, 65539 BACK, 65540 PAN, 1 - custom button. */
     val type: Int,
     val primary: Boolean,
     val enabled: Boolean,
@@ -36,12 +36,12 @@ class CarToggle(val checked: Boolean, val enabled: Boolean, val change: ((Boolea
 
 class CarRow(
     val title: String,
-    /** Строки под заголовком, спаны расстояний и времени уже подставлены. */
+    /** Lines under the title, distance and time spans already substituted. */
     val texts: List<String>,
     val image: CarImage?,
     val toggle: CarToggle?,
     val browsable: Boolean,
-    /** Номер метки на карте (Row.numericDecoration), 0 - нет. */
+    /** Map marker number (Row.numericDecoration), 0 - none. */
     val number: Int,
     val click: CarClick?,
 )
@@ -49,7 +49,7 @@ class CarRow(
 class CarGridItem(val title: String, val text: String, val image: CarImage?, val loading: Boolean, val click: CarClick?)
 
 class CarManeuver(
-    /** Иконка манёвра от самого приложения (2ГИС шлёт PNG 64×64); null - рисуем свою по [type]. */
+    /** Maneuver icon from the app itself (2GIS sends a 64×64 PNG); null - draw our own by [type]. */
     val icon: CarImage?,
     val type: Int,
     val distance: String,
@@ -60,27 +60,27 @@ class CarManeuver(
 class CarEta(val arrival: String, val time: String, val distance: String, val timeColor: CarTint?)
 
 sealed interface CarUi {
-    /** Карта с маршрутом или без: манёвр слева вверху, прибытие слева внизу, действия справа. */
+    /** Map with or without a route: maneuver top left, arrival bottom left, actions on the right. */
     class Nav(
         val maneuver: CarManeuver?,
         val eta: CarEta?,
         val loading: Boolean,
-        /** Верхний ряд справа - действия с иконками. */
+        /** Top row on the right - actions with icons. */
         val actions: List<CarAction>,
-        /** «Завершить»: действие без иконки, рисуется крестиком в карточке прибытия. */
+        /** "End": an action without an icon, drawn as a cross in the arrival card. */
         val end: CarAction?,
         val mapActions: List<CarAction>,
         val background: CarTint?,
     ) : CarUi
 
-    /** Панель слева поверх карты: список мест, варианты маршрута, карточка места / настройки (Pane). */
+    /** Panel on the left over the map: place list, route options, place card / settings (Pane). */
     class Panel(
         val title: String,
         val back: CarAction?,
         val rows: List<CarRow>,
         val selected: Int,
         val select: ((Int) -> Unit)?,
-        /** Кнопки внизу панели: «Позвонить», «В путь» (primary - акцентом). */
+        /** Buttons at the bottom of the panel: "Call", "Go" (primary - with accent). */
         val buttons: List<CarAction>,
         val actions: List<CarAction>,
         val mapActions: List<CarAction>,
@@ -88,12 +88,12 @@ sealed interface CarUi {
         val empty: String,
     ) : CarUi
 
-    /** Сетка на всё окно без карты. */
-    /** [actions] - кнопки шапки справа (Яндекс: значок поиска с полем ввода, «История»). */
+    /** Grid over the whole window without a map. */
+    /** [actions] - header buttons on the right (Yandex: search icon with an input field, "History"). */
     class Grid(val title: String, val back: CarAction?, val items: List<CarGridItem>, val loading: Boolean,
         val actions: List<CarAction> = emptyList()) : CarUi
 
-    /** Поиск на всё окно: строка ввода, история/подсказки строками, клавиатура ГУ. */
+    /** Full-window search: input line, history/suggestions as rows, HU keyboard. */
     class Search(
         val hint: String,
         val initial: String,
@@ -105,17 +105,17 @@ sealed interface CarUi {
         val submitted: ((String) -> Unit)?,
     ) : CarUi
 
-    /** Шаблон, который мы не рисуем: карта без наших элементов, в лог - имя. */
+    /** A template we do not draw: map without our elements, the name goes to the log. */
     class Unknown(val name: String) : CarUi
 }
 
-/** Единицы для подписей; из ресурсов лаунчера (ru/en). */
+/** Units for labels; from the launcher resources (ru/en). */
 class CarUnits(val m: String, val km: String, val ft: String, val mi: String, val yd: String, val min: String, val h: String)
 
 object CarFormat {
     /**
-     * Distance как его задумало приложение: displayDistance в displayUnit (UNIT_KILOMETERS_P1 - с одним знаком после
-     * запятой). Дробная часть через запятую, как в 2ГИС и макете («4,3 км»).
+     * Distance as the app intended: displayDistance in displayUnit (UNIT_KILOMETERS_P1 - with one digit after
+     * the decimal point). The fraction uses a comma, as in 2GIS and the mockup ("4,3 km").
      */
     fun distance(value: Double, unit: Int, u: CarUnits): String {
         val (text, name) = when (unit) {
@@ -137,7 +137,7 @@ object CarFormat {
         return if (tenths % 10 == 0) (tenths / 10).toString() else "${tenths / 10},${kotlin.math.abs(tenths % 10)}"
     }
 
-    /** «10 мин», «1 ч 5 мин», «2 ч»; меньше минуты - «1 мин». Отрицательное (неизвестно) - пусто. */
+    /** "10 min", "1 h 5 min", "2 h"; less than a minute - "1 min". Negative (unknown) - empty. */
     fun duration(seconds: Long, u: CarUnits): String {
         if (seconds < 0) return ""
         val minutes = ((seconds + 59) / 60).coerceAtLeast(1)
@@ -150,14 +150,14 @@ object CarFormat {
         }
     }
 
-    /** Время прибытия «ЧЧ:ММ» (или «Ч:ММ» при 12 ч) в часовом поясе, который прислало приложение. */
+    /** Arrival time "HH:MM" (or "H:MM" in 12 h) in the time zone the app sent. */
     fun clock(epochMillis: Long, zoneOffsetSeconds: Int, twelveHour: Boolean = false): String {
         val local = Math.floorMod(epochMillis / 1000 + zoneOffsetSeconds, 86_400L)
         return com.autobridge.app.launcher.ClockFormat.format((local / 3600).toInt(), (local % 3600 / 60).toInt(), twelveHour)
     }
 }
 
-/** Как раскладывать действия NavigationTemplate (одинаково для любого навигатора). */
+/** How to lay out NavigationTemplate actions (the same for any navigator). */
 object CarActions {
     const val TYPE_CUSTOM = 1
     const val TYPE_APP_ICON = 65538
@@ -165,14 +165,14 @@ object CarActions {
     const val TYPE_PAN = 65540
 
     /**
-     * «Завершить» - последнее действие actionStrip без иконки, но с подписью (2ГИС: «Завершить»; так же у Google Карт
-     * в AA). Рисуется крестиком в карточке прибытия; остальные - кругами справа вверху.
+     * "End" - the last actionStrip action without an icon but with a label (2GIS: "Завершить"; Google Maps does the same
+     * in AA). Drawn as a cross in the arrival card; the others - as circles top right.
      */
     fun <T> splitEnd(actions: List<T>, hasIcon: (T) -> Boolean, title: (T) -> String): Pair<List<T>, T?> {
         val end = actions.lastOrNull { !hasIcon(it) && title(it).isNotBlank() } ?: return actions to null
         return actions.filter { it !== end } to end
     }
 
-    /** PAN (перетаскивание карты) у нас - жест по карте, кнопка не нужна. */
+    /** PAN (map dragging) is a gesture on the map for us, no button needed. */
     fun <T> visibleMapActions(actions: List<T>, type: (T) -> Int): List<T> = actions.filter { type(it) != TYPE_PAN }
 }

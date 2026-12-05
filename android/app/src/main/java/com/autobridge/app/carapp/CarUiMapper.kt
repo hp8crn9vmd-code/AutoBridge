@@ -34,8 +34,8 @@ import androidx.core.graphics.drawable.IconCompat
 import com.autobridge.app.AppLog
 
 /**
- * Шаблон Car App Library -> [CarUi]. Только поток хоста: клики и колбэки уходят приложению через его делегаты,
- * [post] перекладывает их на поток хоста. Неизвестные шаблоны - [CarUi.Unknown] (карта без наших элементов).
+ * Car App Library template -> [CarUi]. Host thread only: clicks and callbacks go to the app through its delegates,
+ * [post] moves them to the host thread. Unknown templates - [CarUi.Unknown] (map without our elements).
  */
 internal class CarUiMapper(private val app: Context, private val units: CarUnits, private val post: (() -> Unit) -> Unit) {
 
@@ -44,12 +44,12 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
         is NavigationTemplate -> nav(t)
         is PlaceListNavigationTemplate -> panel(title(t.header, t.title), back(t.header, t.headerAction), t.itemList, emptyList(),
             t.actionStrip?.actions, t.mapActionStrip?.actions, t.isLoading)
-        // «В путь» обзора маршрута - всегда главная кнопка, как у AA (2ГИС не ставит ей FLAG_PRIMARY)
+        // Route overview "Go" is always the main button, as in AA (2GIS does not set FLAG_PRIMARY on it)
         is RoutePreviewNavigationTemplate -> panel(title(t.header, t.title), back(t.header, t.headerAction), t.itemList,
             listOfNotNull(t.navigateAction), t.actionStrip?.actions, t.mapActionStrip?.actions, t.isLoading, primaryButtons = true)
         is MapTemplate -> mapTemplate(t)
-        // кнопки шапки: вход в поле поиска (значок) и «История». Яндекс шлёт их дважды - в шапке (новые хосты) и в
-        // actionStrip (старые), берём шапку, actionStrip - только без неё
+        // header buttons: entry into the search field (icon) and "History". Yandex sends them twice - in the header (new hosts) and in
+        // actionStrip (old ones); take the header, actionStrip - only without it
         is GridTemplate -> CarUi.Grid(title(t.header, t.title), back(t.header, t.headerAction),
             t.singleList?.items.orEmpty().filterIsInstance<GridItem>().map(::gridItem), t.isLoading,
             (t.header?.endHeaderActions?.takeIf { it.isNotEmpty() } ?: t.actionStrip?.actions.orEmpty()).map(::action))
@@ -60,7 +60,7 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
         else -> CarUi.Unknown(t.javaClass.simpleName)
     }
 
-    // --- шаблоны ---
+    // --- templates ---
 
     private fun nav(t: NavigationTemplate): CarUi.Nav {
         val ri = t.navigationInfo as? RoutingInfo
@@ -90,7 +90,7 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
     ): CarUi.Panel {
         val sel = list?.onSelectedDelegate
         return CarUi.Panel(
-            // selectedIndex без делегата выбора - просто 0 по умолчанию (Яндекс: подсвечивались «Мои места»)
+            // selectedIndex without a selection delegate is just the default 0 (Yandex: "My places" was highlighted)
             title, back, list?.items.orEmpty().filterIsInstance<Row>().map(::row), if (sel != null) list.selectedIndex else -1,
             sel?.let { d -> { i: Int -> post { log("выбор $i"); runCatching { d.sendSelected(i, done("выбор $i")) } } } },
             buttons.map { action(it, primaryButtons) }, actions.orEmpty().map(::action),
@@ -99,9 +99,9 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
     }
 
     /**
-     * Карта приложения + контент поверх (Car App API 7). Яндекс Навигатор строит на нём главный экран («Мои места»,
-     * «История поездок»), списки мест и выдачу категорий; кнопки (поиск, настройки) - в actionStrip, зум - в mapController.
-     * Без него оверлей пустой и кнопок нет (стенд 04.11).
+     * App map + content on top (Car App API 7). Yandex Navigator builds its home screen on it ("My places",
+     * "Trip history"), place lists and category results; buttons (search, settings) - in actionStrip, zoom - in mapController.
+     * Without it the overlay is empty and there are no buttons (stand 04.11).
      */
     private fun mapWithContent(t: MapWithContentTemplate): CarUi? {
         val actions = t.actionStrip?.actions
@@ -124,7 +124,7 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
             strip.orEmpty().map(::action), CarActions.visibleMapActions(mapActions.orEmpty()) { it.type }.map(::action), t.isLoading, "")
     }
 
-    /** Сообщение с кнопками (Яндекс без геолокации: «Доступ к местоположению», «В телефон»). */
+    /** Message with buttons (Yandex without location: "Location access", "To phone"). */
     private fun message(t: MessageTemplate, actions: List<Action>?, mapActions: List<Action>?): CarUi.Panel {
         val msg = CarRow(text(t.message), emptyList(), image(t.icon), null, false, 0, null)
         return CarUi.Panel(title(t.header, t.title), back(t.header, t.headerAction), listOf(msg), -1, null,
@@ -143,7 +143,7 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
         )
     }
 
-    // --- части ---
+    // --- parts ---
 
     private fun eta(e: TravelEstimate?): CarEta? {
         e ?: return null
@@ -165,7 +165,7 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
         click = click(a.onClickDelegate, "действие ${text(a.title).ifEmpty { a.type.toString() }}"),
     )
 
-    /** BACK / APP_ICON без своей картинки - стандартная иконка хоста. */
+    /** BACK / APP_ICON without its own image - standard host icon. */
     private fun standardIcon(type: Int): CarImage? = when (type) {
         CarActions.TYPE_BACK -> CarImage("std:back", CarIcon.TYPE_BACK, null) { null }
         CarActions.TYPE_APP_ICON -> CarImage("std:app", CarIcon.TYPE_APP_ICON, null) { null }
@@ -197,8 +197,8 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
     private fun tint(c: CarColor?): CarTint? = c?.takeIf { it.type != CarColor.TYPE_DEFAULT }?.let { CarTint(it.type, it.color, it.colorDark) }
 
     /**
-     * CarText с подставленными спанами: DistanceSpan/DurationSpan в CarText - заглушки поверх символа, сам текст
-     * без них теряет «4,3 км  •  10 мин». CarIconSpan пропускаем.
+     * CarText with spans substituted: DistanceSpan/DurationSpan in CarText are placeholders over a character, the text itself
+     * loses "4,3 km  •  10 min" without them. CarIconSpan is skipped.
      */
     fun text(t: CarText?): String {
         val cs = t?.toCharSequence() ?: return ""
@@ -226,7 +226,7 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
         return sb.toString().trim()
     }
 
-    /** Ключ кэша - по содержимому: шаблон с теми же иконками приходит заново каждую секунду. */
+    /** Cache key by content: a template with the same icons arrives again every second. */
     private fun image(ic: CarIcon?): CarImage? {
         ic ?: return null
         val inner: IconCompat? = ic.icon
@@ -248,7 +248,7 @@ internal class CarUiMapper(private val app: Context, private val units: CarUnits
     }
 
     private fun render(inner: IconCompat): Bitmap? = runCatching {
-        // картинку приложения - как есть: через Drawable она пересэмплируется по плотности и мылится
+        // the app's image as is: through a Drawable it is resampled by density and gets blurry
         if (inner.type == IconCompat.TYPE_BITMAP) inner.bitmap?.let { return it }
         val d = inner.loadDrawable(app) ?: return null
         val w = d.intrinsicWidth.takeIf { it > 0 } ?: 96

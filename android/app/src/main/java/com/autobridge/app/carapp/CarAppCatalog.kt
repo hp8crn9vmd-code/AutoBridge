@@ -6,9 +6,9 @@ import android.content.pm.PackageManager
 import com.autobridge.app.AppLog
 
 /**
- * Навигаторы на Car App Library: сервис с action CarAppService и категорией NAVIGATION (queries в манифесте).
- * Вендоров не перечисляем - годится любой. Отказ хоста или приложения запоминается в [verdicts], тогда навигатор
- * показывается обычным окном.
+ * Navigators on the Car App Library: a service with action CarAppService and category NAVIGATION (queries in the manifest).
+ * Vendors are not listed - any one works. A host or app refusal is remembered in [verdicts], then the navigator
+ * is shown as a regular window.
  */
 object CarAppCatalog {
     const val ACTION = "androidx.car.app.CarAppService"
@@ -16,7 +16,7 @@ object CarAppCatalog {
 
     val verdicts = CarAppVerdicts()
 
-    /** Все навигаторы на Car App Library по пакетам, включая отказавшие. */
+    /** All Car App Library navigators by package, including those that refused. */
     fun navigators(ctx: Context): Map<String, CarAppTarget> {
         val pm = ctx.packageManager
         val found = try {
@@ -34,7 +34,7 @@ object CarAppCatalog {
         return CarAppPick.targets(targets, ctx.packageName)
     }
 
-    /** Навигатор [pkg], если он на Car App Library и не отказал нам в этой версии; иначе null (окно). */
+    /** Navigator [pkg] if it is on the Car App Library and has not refused us in this version; otherwise null (window). */
     fun usable(ctx: Context, pkg: String): CarAppTarget? {
         val t = navigators(ctx)[pkg] ?: return null
         if (verdicts.refusal(t) != null) return null
