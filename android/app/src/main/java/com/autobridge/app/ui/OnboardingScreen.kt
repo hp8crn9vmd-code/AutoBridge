@@ -21,36 +21,36 @@ import com.autobridge.app.dex.DexPrefs
 import com.autobridge.app.dex.PhoneActivation
 
 /**
- * Онбординг (Onboarding.dc.html) и чеклист готовности. Первый шаг - выбор режима, дальше путь зависит от него
- * (OnboardingPath): Android Auto - прежние десять шагов из Readiness.STEPS, свой лаунчер - режим разработчика, активация и общие шаги.
- * При первом запуске уже выполненные шаги (определяются автоматически или отмечены вручную) пропускаются, при повторном
- * прохождении показываются все. В конце - чеклист со статусом каждого пункта; тот же чеклист открывается из Настроек.
+ * Onboarding (Onboarding.dc.html) and the readiness checklist. The first step is mode selection, then the path depends on it
+ * (OnboardingPath): Android Auto - the old ten steps from Readiness.STEPS, own launcher - developer mode, activation and the common steps.
+ * On the first launch already completed steps (detected automatically or marked manually) are skipped, on a repeat
+ * run all are shown. At the end - a checklist with the status of each item; the same checklist opens from Settings.
  */
 class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAtChecklist: Boolean, startAt: StepId? = null) : Screen(host) {
     private val root = ctx.vbox()
     override val view: View get() = root
     private val ui = UiPrefs(ctx)
     private val aa = AaPrefs(ctx)
-    /** Шаг выбора режима: только если Android Auto включён в сборке (в AutoBridge выключен, режим один). */
+    /** Mode selection step: only if Android Auto is enabled in the build (off in AutoBridge, one mode). */
     private val desktopOk = BridgeMode.AA_ENABLED && BridgeMode.desktopSupported(Build.VERSION.SDK_INT)
 
-    /** Режим, по которому строится путь: сохранённый в настройках, при отладке шагом лаунчера - лаунчер. */
+    /** The mode the path is built for: saved in settings; when debugging with the launcher step - the launcher. */
     private var chosen = OnboardingPath.modeFor(BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT), startAt)
     private var queue: List<StepInfo>
     private var pos = 0
 
-    /** Блок активации живёт между перерисовками шага: идущая попытка и введённые порты не теряются. */
+    /** The activation block lives across step redraws: a running attempt and entered ports are not lost. */
     private var activation: PhoneActivationBlock? = null
     private var renderedReady = false
     private var renderedBusy = false
     private var renderedLabel = ""
     private var checklist = false
 
-    /** Шаг открыт из чеклиста: после него возвращаемся в чеклист. */
+    /** The step was opened from the checklist: return to the checklist after it. */
     private var single: StepInfo? = null
     private var shownDone = false
 
-    /** Машина, отмеченная на шаге выбора, но ещё не применённая. */
+    /** The car marked on the selection step but not yet applied. */
     private var carChoice: CarPreset? = null
 
     init {
@@ -63,25 +63,25 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
     private fun buildQueue(keep: StepId?): List<StepInfo> =
         OnboardingPath.queue(chosen, desktopOk, showAll, { Readiness.isDone(ctx, it) }, keep).map { Readiness.info(it) }
 
-    /** Строки чеклиста: шаги выбранного пути без выбора режима. */
+    /** Checklist rows: steps of the selected path without mode selection. */
     private fun checklistSteps(): List<StepInfo> = OnboardingPath.full(chosen, false).map { Readiness.info(it) }
 
     override fun tick() {
         val block = activation ?: return
         if (checklist || current()?.id != StepId.ACTIVATE) return
         block.refresh()
-        if (block.ready && !renderedReady) { next(); return }      // активация прошла, пока шаг был открыт: идём дальше сами
+        if (block.ready && !renderedReady) { next(); return }      // activation succeeded while the step was open: move on by ourselves
         if (block.ready != renderedReady || PhoneActivation.busy != renderedBusy || block.activateLabel != renderedLabel) render()
     }
 
     override fun onShow() {
-        // вернулись из системных настроек: статус мог измениться
+        // returned from system settings: the status may have changed
         if (checklist) render() else if (current() != null && Readiness.isDone(ctx, current()!!.id) != shownDone) render()
     }
 
     override fun onPermissionResult() {
         val s = current() ?: return
-        if (!checklist && s.id == StepId.ACTIVATE) { activation?.onPermissionResult(); return }      // render() потерял бы ожидание разрешения
+        if (!checklist && s.id == StepId.ACTIVATE) { activation?.onPermissionResult(); return }      // render() would lose the permission wait
         if (!checklist && Readiness.isDone(ctx, s.id) && (s.id == StepId.NOTIF || s.id == StepId.MIC)) next() else render()
     }
 
@@ -90,7 +90,7 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
             checklist -> { ui.onboardingDone = true; return false }
             single != null -> { single = null; checklist = true; render() }
             pos > 0 -> { pos--; render() }
-            else -> { ui.onboardingDone = true; return false }      // вышли из онбординга сами: больше не навязываем
+            else -> { ui.onboardingDone = true; return false }      // the user left onboarding themselves: no longer forced
         }
         return true
     }
@@ -122,10 +122,10 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
         }
     }
 
-    /** Полоса «Шаг n из N» с точками. */
+    /** "Step n of N" bar with dots. */
     private fun renderProgress(s: StepInfo) {
         val c = ctx
-        // из чеклиста номер считается по полному пути, иначе по очереди (выполненные шаги в ней уже пропущены)
+        // from the checklist the number is counted over the full path, otherwise over the queue (completed steps are already skipped there)
         val ids = if (single != null) OnboardingPath.full(chosen, desktopOk) else queue.map { it.id }
         val (n, total) = OnboardingPath.progress(ids, s.id)
         root.pad(c, 20, 20, 20, 24)
@@ -147,15 +147,15 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
         renderProgress(s)
         renderTitle(s)
 
-        // прокручивается только картинка и текст, заголовок остаётся на месте
+        // only the picture and text scroll, the title stays in place
         val body = c.vbox().apply {
-            // с подсказкой макет компактнее: текст целиком виден без прокрутки
+            // with a hint the mockup is more compact: the whole text is visible without scrolling
             val compact = s.hint != null
             addView(c.stepMockCard(Mocks.build(c, s.id), compact), lp(MATCH, WRAP).margins(c, 0, 4, 0, 0))
-            val text = c.vbox(10).apply { pad(c, 0, 18, 0, 36) }     // нижний отступ больше затемнения края: конец текста не тонет в fade
+            val text = c.vbox(10).apply { pad(c, 0, 18, 0, 36) }     // bottom padding larger than the edge fade: the end of the text does not drown in the fade
             if (done) text.addView(c.doneChip(c.getString(R.string.onb_done_chip)), lp(WRAP, WRAP))
             text.addView(c.numberedList(s.listItems(c)), lp(MATCH, WRAP))
-            // В пути лаунчера уведомления нужны прежде всего для кода сопряжения активации.
+            // On the launcher path notifications are needed primarily for the activation pairing code.
             val hint = if (s.id == StepId.NOTIF && chosen == BridgeMode.DESKTOP) R.string.step_notif_hint_launcher else s.hint
             hint?.let { text.addView(c.stepHint(c.getString(it)), lp(MATCH, WRAP)) }
             addView(text, lp(MATCH, WRAP))
@@ -174,7 +174,7 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
         root.addView(buttons, lp(MATCH, WRAP))
     }
 
-    /** Первый шаг: Android Auto или свой лаунчер. Выбор пишется в тот же режим моста, что переключатель в «Режиме». */
+    /** First step: Android Auto or own launcher. The choice is written to the same bridge mode as the toggle in "Mode". */
     private fun renderMode(s: StepInfo) {
         val c = ctx
         shownDone = Readiness.isDone(c, s.id)
@@ -214,16 +214,16 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
         }
         if (chosen != m) {
             chosen = m
-            queue = buildQueue(StepId.MODE)      // хвост очереди зависит от режима
+            queue = buildQueue(StepId.MODE)      // the tail of the queue depends on the mode
             pos = queue.indexOfFirst { it.id == StepId.MODE }.coerceAtLeast(0)
         }
         render()
     }
 
     /**
-     * Шаг активации лаунчера: статус, макет, пункты и поля ручного ввода ведёт PhoneActivationBlock (тот же поток, что в «Режиме»),
-     * заголовок и кнопки - как у остальных шагов. Внизу «Активировать» (во время попытки «Отмена») и «Ввести порт и код вручную».
-     * Когда активация прошла, пока шаг открыт, онбординг идёт дальше сам (tick); если шаг открыт уже активированным - «Дальше».
+     * Launcher activation step: status, mockup, items and manual input fields are handled by PhoneActivationBlock (the same flow as in "Mode"),
+     * title and buttons - as in the other steps. At the bottom "Activate" ("Cancel" during an attempt) and "Enter port and code manually".
+     * When activation succeeds while the step is open, onboarding moves on by itself (tick); if the step is opened already activated - "Next".
      */
     private fun renderActivate(s: StepInfo) {
         val c = ctx
@@ -260,8 +260,8 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
     }
 
     /**
-     * Последний шаг: какая у вас машина. Выпадашка только показывает настройки машины, «Применить» пишет их (AaPrefs.applyCar),
-     * «Пропустить» (для опытных) ничего не трогает и ставит ручную отметку шага.
+     * Last step: which car you have. The dropdown only shows the car's settings, "Apply" writes them (AaPrefs.applyCar),
+     * "Skip" (for experienced users) touches nothing and sets a manual step mark.
      */
     private fun renderCar(s: StepInfo) {
         val c = ctx
@@ -307,17 +307,17 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
         root.addView(buttons, lp(MATCH, WRAP))
     }
 
-    /** Прокрутка с затемнением края: видно, что текст продолжается. */
+    /** Scrolling with an edge fade: it shows that the text continues. */
     private fun fadingScroll(content: View) = ScrollView(ctx).apply {
         overScrollMode = View.OVER_SCROLL_NEVER
         isVerticalFadingEdgeEnabled = true
         setFadingEdgeLength(ctx.dp(24))
         isVerticalScrollBarEnabled = true
-        isScrollbarFadingEnabled = true     // постоянная полоса ложится на правый край карточки-иллюстрации; хвост текста и так виден по затемнению
+        isScrollbarFadingEnabled = true     // the persistent bar lies on the right edge of the illustration card; the text tail is visible from the fade anyway
         addView(content)
     }
 
-    /** Заголовок шага под строкой «Шаг n из N»: вне прокрутки. */
+    /** Step title under the "Step n of N" line: outside the scroll. */
     private fun renderTitle(s: StepInfo) {
         val c = ctx
         root.addView(
@@ -336,9 +336,9 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
             StepId.BLUETOOTH -> Readiness.openBluetoothSettings(c)
             StepId.LOCATION -> Readiness.openLocationSettings(c)
             StepId.FIRST -> { ui.setManualDone(s.id.key, true); next() }
-            StepId.CAR -> next()      // свои кнопки в renderCar
+            StepId.CAR -> next()      // own buttons in renderCar
             StepId.DEVMODE -> Readiness.openDeviceInfo(c)
-            StepId.MODE, StepId.ACTIVATE -> {}      // свои кнопки в renderMode / renderActivate
+            StepId.MODE, StepId.ACTIVATE -> {}      // own buttons in renderMode / renderActivate
         }
     }
 
@@ -374,7 +374,7 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
             host.requestPermissions(arrayOf(p), 1)
             return
         }
-        // системный диалог уже был (или SDK < 33): включаем в настройках уведомлений приложения
+        // the system dialog has already been shown (or SDK < 33): enable in the app's notification settings
         c.startActivity(
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
@@ -383,7 +383,7 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
     private fun requestMic() {
         val c = ctx
         if (!firstAsk(Manifest.permission.RECORD_AUDIO) && !host.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
-            Readiness.appDetails(c)     // отказано насовсем: разрешить можно только в карточке приложения
+            Readiness.appDetails(c)     // denied permanently: it can only be allowed in the app info
             return
         }
         markAsked(Manifest.permission.RECORD_AUDIO)
@@ -394,7 +394,7 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
 
     private fun markAsked(p: String) = ui.setManualDone("asked_$p", true)
 
-    // --- чеклист ---
+    // --- checklist ---
 
     private fun renderChecklist() {
         val c = ctx

@@ -18,16 +18,16 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.R
 
 /**
- * Одноразовое окно «Отказ от спецвозможностей» для тех, кто обновился до 2.6.0: службы спецвозможностей больше нет,
- * сервер ГУ включают вручную. Новички узнают это из онбординга, им окно не нужно.
+ * One-time "Accessibility removal" window for those who updated to 2.6.0: the accessibility service is gone,
+ * the HU server is enabled manually. Newcomers learn this from onboarding, they do not need the window.
  */
 object UpgradeNotice {
     enum class Launch { NONE, ONBOARDING, NOTICE_30, NOTICE, NOTICE_40 }
 
     /**
-     * Обычное открытие приложения: что показать, не больше одного окна за запуск. Сначала окно 3.0 ([Upgrade30Notice]),
-     * окно 2.6.0 (если его ещё не видели) - при следующем запуске, окно 4.0 ([Upgrade40Notice]) - после них: старые
-     * объявления не вытесняются новым. Флаг «показано» ставится в каждом случае (см. MainActivity).
+     * Normal app opening: what to show, no more than one window per launch. First the 3.0 window ([Upgrade30Notice]),
+     * the 2.6.0 window (if not seen yet) - on the next launch, the 4.0 window ([Upgrade40Notice]) - after them: old
+     * announcements are not displaced by a new one. The "shown" flag is set in every case (see MainActivity).
      */
     fun onLaunch(onboardingDone: Boolean, v30Shown: Boolean, noticeShown: Boolean, v40Shown: Boolean): Launch = when {
         !onboardingDone -> Launch.ONBOARDING
@@ -50,7 +50,7 @@ object UpgradeNotice {
         dialog.show()
     }
 
-    /** Поля вокруг панели: по бокам 16 dp, сверху и снизу 24 dp, чтобы на коротком экране панель не липла к краям. */
+    /** Margins around the panel: 16 dp on the sides, 24 dp top and bottom, so the panel does not stick to the edges on a short screen. */
     private fun content(c: Context, dialog: Dialog): View {
         val panel = object : LinearLayout(c) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -86,7 +86,7 @@ object UpgradeNotice {
             lp(MATCH, WRAP),
         )
 
-        // Прокручивается всё содержимое, кнопка «Понятно» остаётся внизу панели, вне прокрутки.
+        // All content scrolls, the "Got it" button stays at the bottom of the panel, outside the scroll.
         val scroll = ScrollView(c).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -115,7 +115,7 @@ object UpgradeNotice {
         )
     }
 
-    /** Блок «Плюсы» / «Минусы»; withNotif = под последним пунктом картинка-карточка уведомления. */
+    /** "Pros" / "Cons" block; withNotif = a notification card picture under the last item. */
     private fun section(c: Context, head: Int, fg: Int, bg: Int, icon: Int, items: List<Int>, withNotif: Boolean): View {
         val box = c.vbox(6)
         box.addView(
@@ -148,7 +148,7 @@ object UpgradeNotice {
         }
     }
 
-    /** Картинка: карточка уведомления «Android Auto Developer» в шторке. Только для вида, нажатий нет. */
+    /** Picture: the "Android Auto Developer" notification card in the shade. For show only, no taps. */
     private fun notifCard(c: Context): View {
         val night = c.isNight
         val title = if (night) Color.WHITE else Color.parseColor("#1B1B1B")
@@ -172,7 +172,7 @@ object UpgradeNotice {
                 lp(0, WRAP, 1f),
             )
         }
-        // Запас под тень: иначе её обрежет прокрутка.
+        // Room for the shadow: otherwise the scroll clips it.
         return FrameLayout(c).apply {
             clipChildren = false
             pad(c, 3, 2, 3, 6)

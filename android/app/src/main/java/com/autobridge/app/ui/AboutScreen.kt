@@ -12,7 +12,7 @@ import com.autobridge.app.R
 import com.autobridge.app.about.About
 import com.autobridge.app.about.OpenSource
 
-/** «О приложении»: авторы (имя и ник в Telegram, без ссылки) и сторонние открытые лицензии (тап открывает полный текст). Данные - [About]. */
+/** "About": authors (name and Telegram handle, no link) and third-party open-source licenses (tap opens the full text). Data - [About]. */
 class AboutScreen(host: MainActivity) : Screen(host) {
     override val view: View
 
@@ -39,7 +39,7 @@ class AboutScreen(host: MainActivity) : Screen(host) {
         view = scaffold(c, c.getString(R.string.about_title), { host.back() }, body)
     }
 
-    /** Строка карточки: название и подпись слева, значок справа; нажатие на всю строку. Без [onClick] строка не нажимается. */
+    /** Card row: title and subtitle on the left, icon on the right; the whole row is tappable. Without [onClick] the row is not tappable. */
     private fun row(title: String, sub: String, iconRes: Int?, onClick: (() -> Unit)?): View {
         val c = ctx
         return c.hbox(14).apply {
@@ -58,7 +58,7 @@ class AboutScreen(host: MainActivity) : Screen(host) {
         }
     }
 
-    /** Полный текст лицензии в окне с прокруткой; «Страница проекта» открывает проект в браузере. */
+    /** Full license text in a scrolling window; "Project page" opens the project in the browser. */
     private fun showLicense(lic: OpenSource) {
         val c = ctx
         val text = About.reflow(About.readText(c, lic.asset)).ifEmpty { c.getString(R.string.about_license_unavailable) }

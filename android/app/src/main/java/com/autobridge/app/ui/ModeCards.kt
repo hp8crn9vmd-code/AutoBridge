@@ -8,11 +8,11 @@ import android.widget.RadioButton
 import com.autobridge.app.AppTheme
 import com.autobridge.app.R
 
-/** Части шага «Выберите режим» (OnboardingMode.dc.html). */
+/** Parts of the "Choose a mode" step (OnboardingMode.dc.html). */
 
 /**
- * Карточка-радио режима. Выбранная: фон pric, обводка 2dp pri, иконка на pri. [chips] - плашки под описанием
- * (названия лаунчеров), у Android Auto их нет.
+ * Mode radio card. Selected: pric background, 2dp pri outline, icon on pri. [chips] - badges under the description
+ * (launcher names), Android Auto has none.
  */
 fun Context.modeCard(iconRes: Int, title: String, body: String, chips: List<String>, selected: Boolean, onPick: () -> Unit): View {
     val c = this
@@ -63,7 +63,7 @@ fun Context.modeCard(iconRes: Int, title: String, body: String, chips: List<Stri
     }
 }
 
-/** Блок «Внимание» (warnc / onwarnc) со значком-треугольником. */
+/** "Attention" block (warnc / onwarnc) with a triangle icon. */
 fun Context.modeWarning(title: String, body: String, risk: String): View {
     val c = this
     return hbox(12).apply {

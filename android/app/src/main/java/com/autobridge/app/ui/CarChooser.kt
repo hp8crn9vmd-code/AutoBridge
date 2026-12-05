@@ -15,11 +15,11 @@ import com.autobridge.app.aa.CarPreset
 import com.autobridge.app.aa.CarSettings
 
 /**
- * Выбор машины: поле-выпадашка (список CarPreset раскрывается прямо под полем, его ширины) и под ним карточка «Будет применено» с названием каждой настройки.
- * Строки карточки фиксированной высоты, при выборе меняются только значения: ничего не прыгает.
- * Последний шаг онбординга (в настройках раздела нет). Сам ничего не пишет, только сообщает выбор в [onPick];
- * применяет экран по своей кнопке «Применить».
- * [withOther] - последним пунктом «Моей машины нет в списке» (выбор null, настройки не трогаются).
+ * Car selection: a dropdown field (the CarPreset list opens right under the field, at its width) and below it a "Will be applied" card with the name of each setting.
+ * Card rows have a fixed height, only values change on selection: nothing jumps.
+ * The last onboarding step (no settings section for it). Writes nothing itself, only reports the choice to [onPick];
+ * the screen applies it with its own "Apply" button.
+ * [withOther] - "My car is not in the list" as the last item (selection null, settings untouched).
  */
 class CarChooser(val ctx: Context, private val withOther: Boolean, private val onPick: (CarPreset?) -> Unit) {
     private val fieldValue = ctx.text("", 17f, 500).apply {
@@ -31,7 +31,7 @@ class CarChooser(val ctx: Context, private val withOther: Boolean, private val o
     private val field: LinearLayout
     private val opts: List<CarPreset?> = CarPreset.values().toList() + if (withOther) listOf(null) else emptyList()
 
-    /** false - ещё ничего не выбрано (поле «Выберите машину», значения «—»). */
+    /** false - nothing selected yet ("Choose a car" field, values "—"). */
     var hasChoice = false
         private set
     var choice: CarPreset? = null
@@ -74,7 +74,7 @@ class CarChooser(val ctx: Context, private val withOther: Boolean, private val o
         show(null, has = false)
     }
 
-    /** Показать выбор (без вызова [onPick]). */
+    /** Show a selection (without calling [onPick]). */
     fun show(p: CarPreset?, has: Boolean = true) {
         val c = ctx
         hasChoice = has
@@ -93,14 +93,14 @@ class CarChooser(val ctx: Context, private val withOther: Boolean, private val o
         for ((v, t) in values.zip(texts)) v.text = t
     }
 
-    /** Раскрытое поле: рамка цвета акцента той же толщины (ничего не сдвигается), шеврон вверх. */
+    /** Expanded field: accent-colored border of the same thickness (nothing shifts), chevron up. */
     private fun setOpen(open: Boolean) {
         val c = ctx
         field.background = c.rippleBg(c.shape(c.clr(R.color.surf), 16, c.clr(if (open) R.color.acc else R.color.line), 1.5f), 16)
         chevron.rotation = c.chevronRotation(open)
     }
 
-    /** Список под полем: шириной с поле, до ~6 строк, дальше прокрутка; нажатие мимо закрывает. */
+    /** List under the field: as wide as the field, up to ~6 rows, then scrolling; tapping outside closes it. */
     private fun openList() {
         val c = ctx
         val popup = ListPopupWindow(c)
@@ -127,7 +127,7 @@ class CarChooser(val ctx: Context, private val withOther: Boolean, private val o
         }
     }
 
-    /** Строка списка: выбранная залита pric, начертание у всех одно (не прыгает). */
+    /** List row: the selected one is filled with pric, the typeface is the same for all (no jumping). */
     private inner class Adapter : BaseAdapter() {
         override fun getCount() = opts.size
 
@@ -156,12 +156,12 @@ class CarChooser(val ctx: Context, private val withOther: Boolean, private val o
     private companion object {
         const val ITEM_DP = 48
 
-        /** Подписи строк «Будет применено», в порядке [settingNames]. */
+        /** Labels of the "Will be applied" rows, in [settingNames] order. */
         val LABELS = listOf(R.string.car_label_mode, R.string.set_resolution, R.string.set_fps, R.string.set_music_rate)
     }
 }
 
-/** Названия настроек, как в разделах «Видео» и «Звук»: режим, разрешение, кадры, музыка. */
+/** Setting names, as in the "Video" and "Sound" sections: mode, resolution, frame rate, music. */
 private fun Context.settingNames(s: CarSettings): List<String> = listOf(
     getString(if (s.transcode) R.string.set_transcode_title else R.string.set_direct_title),
     getString(s.videoMode.effective(s.transcode).titleRes),

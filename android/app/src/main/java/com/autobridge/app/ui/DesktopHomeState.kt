@@ -13,10 +13,10 @@ import com.autobridge.app.dex.PhoneActivationState
 import com.autobridge.app.dex.VdmDesktop
 import java.util.Locale
 
-/** Главный экран в режиме «Свой лаунчер»: тот же скелет, что у Android Auto (HomeState), но свои этапы, тексты и кнопки. */
+/** Home screen in "Own launcher" mode: the same skeleton as Android Auto (HomeState), but its own stages, texts and buttons. */
 enum class DesktopPhase { ACTIVATE, WAITING, RECOVERING, ERROR, WORKING }
 
-/** Кнопки внизу экрана, сверху вниз. */
+/** Buttons at the bottom of the screen, top to bottom. */
 enum class DesktopButton { ACTIVATE, STOP, DIAG }
 
 data class DesktopHomeState(
@@ -30,26 +30,26 @@ data class DesktopHomeState(
 )
 
 class DesktopInputs(
-    /** Активация READY: без неё рабочий стол не стартует. */
+    /** READY activation: the desktop does not start without it. */
     val activationReady: Boolean,
-    /** Ключ adb уже принят телефоном: повторной активации код не нужен. */
+    /** The adb key has already been accepted by the phone: reactivation needs no code. */
     val paired: Boolean,
-    /** Сервис моста работает (CarLifeState.running). */
+    /** The bridge service is running (CarLifeState.running). */
     val bridgeRunning: Boolean,
-    /** Рабочий стол на виртуальном дисплее запущен (DexState.running). */
+    /** The desktop on the virtual display is running (DexState.running). */
     val desktopRunning: Boolean,
-    /** DexState.status сейчас - строка восстановления (desk_recovering). */
+    /** DexState.status is currently a recovery line (desk_recovering). */
     val recovering: Boolean,
     val status: String,
     val error: String?,
     val wireless: Boolean = false,
-    /** Размер видео текущей сессии («1280×720»). */
+    /** Video size of the current session ("1280×720"). */
     val videoRes: String = "1280×720",
-    /** Подпись выбранного лаунчера на экране машины. */
+    /** Label of the selected launcher on the car screen. */
     val desktopName: String = "AutoBridge",
-    /** Звук идёт по каналу CarLife (захват работает и в нём не тишина); иначе - Bluetooth магнитолы. */
+    /** Audio goes over the CarLife channel (capture works and is not silent); otherwise - head unit Bluetooth. */
     val usbAudio: Boolean = false,
-    /** Android 17 без «Отладки по USB»: экран машины будет гаснуть с телефоном (VdmDesktop.usbDebugMissing). */
+    /** Android 17 without "USB debugging": the car screen will turn off with the phone (VdmDesktop.usbDebugMissing). */
     val needUsbDebug: Boolean = false,
 )
 
@@ -64,7 +64,7 @@ object DesktopHomeLogic {
     private val CARLIFE_WIFI = UiText.raw("CarLife 2.0 · Wi-Fi")
     private val ACTIVE = UiText.res(R.string.home_desk_st_active)
 
-    /** Порядок проверки: активация, ошибка, восстановление, работает, ждём. */
+    /** Check order: activation, error, recovery, running, waiting. */
     fun compute(i: DesktopInputs): DesktopHomeState = when {
         !i.activationReady -> state(
             DesktopPhase.ACTIVATE, Tone.PRI, HeroIcon.KEY, UiText.res(R.string.home_desk_title_activate),
@@ -79,7 +79,7 @@ object DesktopHomeLogic {
             ),
             listOf(DesktopButton.ACTIVATE),
         )
-        // настоящее восстановление error сбрасывает (BridgeService), а оборванное оставляет и его, и строку «(1/2)…»: тогда это ошибка
+        // a real recovery resets error (BridgeService), while an interrupted one leaves both it and the "(1/2)…" line: then it is an error
         i.error != null -> state(
             DesktopPhase.ERROR, Tone.ERR, HeroIcon.ALERT, UiText.res(R.string.home_desk_title_error), UiText.raw(i.error),
             listOf(
@@ -87,7 +87,7 @@ object DesktopHomeLogic {
                 if (i.bridgeRunning) StageState.DONE to (if (i.wireless) CARLIFE_WIFI else CARLIFE) else StageState.PEND to NONE,
                 StageState.ERR to UiText.res(R.string.home_desk_st_error), StageState.PEND to NONE, StageState.PEND to NONE,
             ),
-            // «Остановить» только пока сессия жива
+            // "Stop" only while the session is alive
             if (i.bridgeRunning) listOf(DesktopButton.DIAG, DesktopButton.STOP) else listOf(DesktopButton.DIAG),
         )
         i.recovering && i.bridgeRunning -> state(
@@ -106,12 +106,12 @@ object DesktopHomeLogic {
                 StageState.DONE to ACTIVE,
                 StageState.DONE to (if (i.wireless) CARLIFE_WIFI else CARLIFE),
                 StageState.DONE to UiText.raw(i.desktopName),
-                StageState.DONE to UiText.raw("⁦${i.videoRes}⁩"), // LTR-изоляция: в RTL не «720×1280»
+                StageState.DONE to UiText.raw("⁦${i.videoRes}⁩"), // LTR isolation: in RTL not "720×1280"
                 StageState.DONE to UiText.raw(if (!i.usbAudio) "Bluetooth" else if (i.wireless) "Wi-Fi" else "USB"),
             ),
             listOf(DesktopButton.STOP),
         )
-        // сервис уже поднят (кабель есть), рабочий стол ещё стартует: не просим кабель, который уже воткнут
+        // the service is already up (cable present), the desktop is still starting: do not ask for a cable that is already plugged in
         i.bridgeRunning -> state(
             DesktopPhase.WAITING, Tone.PRI, HeroIcon.PLUG, UiText.res(R.string.home_title_connecting),
             UiText.res(R.string.home_desk_sub_starting),
@@ -138,12 +138,12 @@ object DesktopHomeLogic {
     ) = DesktopHomeState(phase, tone, icon, title, sub, LABELS.zip(stages), buttons)
 }
 
-/** Сборка DesktopInputs из DexState / CarLifeState / DelegatedDesktopAccess; вызывается с главной нити. */
+/** Building DesktopInputs from DexState / CarLifeState / DelegatedDesktopAccess; called from the main thread. */
 object DesktopHomeStatus {
-    /** Строки desk_recovering всех языков: сервис моста пишет статус в своей локали, экран может быть в другой. */
+    /** desk_recovering strings of all languages: the bridge service writes the status in its locale, the screen may be in another. */
     private var recoveringTexts: Set<String>? = null
 
-    /** Подпись лаунчера по сохранённому «пакет/класс»; PackageManager не дёргаем на каждый тик. */
+    /** Launcher label by the saved "package/class"; PackageManager is not queried on every tick. */
     private var labelFor: Pair<String, String>? = null
 
     fun inputs(ctx: Context): DesktopInputs {

@@ -26,8 +26,8 @@ import com.autobridge.app.aa.BridgeMode
 import com.autobridge.app.update.Updater
 
 /**
- * Главный экран «Готов к поездке» (Main.dc.html): шесть состояний, этапы, кнопки; сверху плашка обновления.
- * В режиме «Свой лаунчер» тот же скелет с другими этапами, текстами и кнопками (DesktopHomeLogic).
+ * "Ready to drive" home screen (Main.dc.html): six states, stages, buttons; an update banner at the top.
+ * In "Own launcher" mode the same skeleton with other stages, texts and buttons (DesktopHomeLogic).
  */
 class HomeScreen(host: MainActivity) : Screen(host) {
     private val root = ctx.vbox()
@@ -38,12 +38,12 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private val heroBox = ctx.vbox(14)
     private val stagesBox = ctx.vbox()
     private val footer = ctx.vbox(4)
-    /** Карточка «Видео: просит ГУ / применено / измерено» (VideoReport); скрыта без сеанса. */
+    /** "Video: HU asks / applied / measured" card (VideoReport); hidden without a session. */
     private val reportCard = ctx.card(24).apply { visibility = View.GONE }
     private var lastReport: com.autobridge.app.VideoReport? = null
     private var lastDesk: DesktopHomeState? = null
     private var desktopMode = false
-    /** Плашка «Свой лаунчер» справа от названия; видна только в режиме DESKTOP. */
+    /** "Own launcher" badge to the right of the title; visible only in DESKTOP mode. */
     private val modeChip: TextView = ctx.text(ctx.getString(R.string.bm_own_launcher), 12f, 600, ctx.clr(R.color.on2)).apply {
         background = ctx.shape(ctx.clr(R.color.surf2), 8)
         pad(ctx, 8, 3, 8, 3)
@@ -55,7 +55,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     init {
         val c = ctx
         val header = c.hbox().apply {
-            // логотип, «AutoBridge» и шестерёнка не зеркалятся в RTL (Егор 07.11, по макету арабской версии)
+            // the logo, "AutoBridge" and the gear are not mirrored in RTL (the owner 07.11, per the Arabic mockup)
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             pad(c, 20, 8, 8, 0)
             val chip = FrameLayout(c).apply {
@@ -94,7 +94,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         tick()
     }
 
-    /** Режим, который реально применяется (на Android ниже 13 «Свой лаунчер» - это Android Auto); плашка в шапке по нему. */
+    /** The mode actually applied (below Android 13 "Own launcher" is Android Auto); the header badge follows it. */
     private fun syncMode() {
         desktopMode = BridgeMode.effective(AaPrefs(ctx).bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.DESKTOP
         modeChip.visibility = if (desktopMode) View.VISIBLE else View.GONE
@@ -124,7 +124,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         renderReport(r)
     }
 
-    /** Три столбца: что просила машина, что применено, что идёт на деле; ниже - расхождения словами. */
+    /** Three columns: what the car asked for, what was applied, what is actually running; below - discrepancies in words. */
     private fun renderReport(r: com.autobridge.app.VideoReport?) {
         val c = ctx
         reportCard.removeAllViews()
@@ -165,7 +165,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         }
     }
 
-    /** Плашка «Доступна версия X»: не во время подключения к машине; крестик прячет её до следующей версии. */
+    /** "Version X available" banner: not while connecting to the car; the cross hides it until the next version. */
     private fun refreshUpdate() {
         val c = ctx
         val rel = if (CarLifeState.running) null else Updater.banner(c)
@@ -212,7 +212,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         renderDesktop(st)
     }
 
-    /** «Свой лаунчер»: герой-карточка и этапы те же, что у Android Auto, кнопки внизу свои. */
+    /** "Own launcher": the hero card and stages are the same as Android Auto, the bottom buttons are its own. */
     private fun renderDesktop(st: DesktopHomeState) {
         val c = ctx
         onHide()
@@ -230,13 +230,13 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         }
     }
 
-    /** Тот же поток, что у шага ACTIVATE онбординга и блока в «Режиме»: PhoneActivationBlock без показа (embedded), кнопка здесь. */
+    /** The same flow as the onboarding ACTIVATE step and the block in "Mode": PhoneActivationBlock without display (embedded), the button is here. */
     private fun activate() {
         val block = activation ?: PhoneActivationBlock(host, embedded = true).also { activation = it }
         block.activateNow()
     }
 
-    /** Герой-карточка: тон, значок в кружке, заголовок в одну строку, подзаголовок и необязательная строка [note]. */
+    /** Hero card: tone, icon in a circle, single-line title, subtitle and an optional [note] line. */
     private fun renderHero(tone: Tone, icon: HeroIcon, title: String, sub: String, note: String?) {
         val c = ctx
         val night = c.isNight
@@ -259,7 +259,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             HeroIcon.ALERT -> R.drawable.ic_alert
             HeroIcon.KEY -> R.drawable.ic_key
         }
-        // слева значок в кружке, справа заголовок в одну строку; подзаголовок ниже на всю ширину
+        // icon in a circle on the left, single-line title on the right; subtitle below at full width
         heroBox.addView(c.hbox(12).apply {
             addView(FrameLayout(c).apply {
                 background = c.oval(c.clr(fgRes))
@@ -285,7 +285,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     }
 
 
-    /** Строка ресурса с <b>: жирное рисуем шрифтом приложения (Golos 700), а не синтетическим BOLD. */
+    /** Resource string with <b>: bold is drawn with the app font (Golos 700), not synthetic BOLD. */
     private fun boldText(res: Int): CharSequence {
         val c = ctx
         val out = SpannableString(c.getText(res))

@@ -47,40 +47,40 @@ import com.autobridge.app.link.diag.NetProbe
 import com.autobridge.app.link.wifi.HotspotDetect
 
 /**
- * Раздел настроек «По воздуху» (этап 3 плана, ADR 0104): перенесён из SettingsSectionScreen без изменения поведения.
- * Живёт только в экране раздела WIRELESS; экран зовёт [card], [refresh], [onHide], [onPermissionResult].
+ * "Over the air" settings section (plan stage 3, ADR 0104): moved from SettingsSectionScreen without behavior changes.
+ * Lives only in the WIRELESS section screen; the screen calls [card], [refresh], [onHide], [onPermissionResult].
  */
 internal class WirelessSettings(private val host: MainActivity) {
     private val ctx: Context get() = host
-    /** Корень раздела «По воздуху» (только у SettingsSection.WIRELESS) и то, что в нём нарисовано сейчас. */
+    /** Root of the "Over the air" section (only for SettingsSection.WIRELESS) and what is drawn in it now. */
     private var wlRoot: LinearLayout? = null
     private var wlShown: WlView? = null
-    /** «Сменить» нажато: показываем выбор способа, режим меняется только нажатием на карточку. */
+    /** "Change" pressed: show the method choice, the mode changes only by tapping a card. */
     private var wlChoosing = false
     private var wlNoPermission = false
     private var wlAwaitingPermission = false
-    /** Запрос разрешений был от старта бокса (BLUETOOTH_CONNECT + Wi-Fi). */
+    /** The permission request came from a box start (BLUETOOTH_CONNECT + Wi-Fi). */
     private var wlAwaitingBox = false
     private var wlAwaitingCarPermission = false
-    /** Нажато «Выбрать бокс»: когда бокс появится в CarProfile, стартуем его сами. */
+    /** "Choose box" pressed: when the box appears in CarProfile, start it ourselves. */
     private var wlPickingBox = false
     private var wlBtNear = false
     private var wlBtBusy = false
     private var wlBtAt = 0L
     private var wlHotspotUp = false
     private var wlHotspotAt = 0L
-    /** Запрос разрешений был от «Прошить бокс» / «Вернуть заводскую»; это цель прошивки. */
+    /** The permission request came from "Flash the box" / "Restore factory"; this is the flashing target. */
     private var wlAwaitingFlash: BoxFlasher.Target? = null
     private var wlKeepOn = false
     private var wlCwSsid: EditText? = null
     private var wlCwPass: EditText? = null
-    /** Введённое в поля, пока экран перестраивается (смена этапа не должна стирать набранное). */
+    /** What was typed into the fields while the screen rebuilds (a stage change must not erase input). */
     private var wlCwDraftSsid: String? = null
     private var wlCwDraftPass: String? = null
     private var wlCwResult: TextView? = null
     private var wlCwResultText = ""
     private var wlCwResultColor = R.color.on2
-    /** Запрос сети машины из «Сохранить и проверить»; null - проверки нет. */
+    /** Car network request from "Save and check"; null - no check. */
     private var wlCwCheck: CarNetwork? = null
     private val cwHandler = Handler(Looper.getMainLooper())
 
@@ -99,11 +99,11 @@ internal class WirelessSettings(private val host: MainActivity) {
         }
         if (wlAwaitingCarPermission) {
             wlAwaitingCarPermission = false
-            CarPairing.start(host)      // без разрешения выбор всё равно возможен, refreshWireless предупредит
+            CarPairing.start(host)      // without permission selection is still possible, refreshWireless will warn
         }
         if (wlAwaitingBox) {
             wlAwaitingBox = false
-            startBoxService()           // при частичном отказе всё равно пробуем — упадёт с понятным логом
+            startBoxService()           // on partial denial try anyway — it will fail with a clear log
         }
         wlAwaitingFlash?.let {
             wlAwaitingFlash = null
@@ -119,22 +119,22 @@ internal class WirelessSettings(private val host: MainActivity) {
         return root
     }
 
-    /** Нарисованное: модель экрана и тексты, которых в ней нет. Равные значения - перерисовка не нужна. */
+    /** What is drawn: the screen model and texts that are not in it. Equal values - no redraw needed. */
     private data class WlView(
         val s: WlScreen,
-        /** Имя машины, сети (SSID) или бокса для строки «запомнено». */
+        /** Name of the car, network (SSID) or box for the "remembered" row. */
         val name: String,
         val wireless: String?,
         val warn: String,
         val noPermission: Boolean,
         val result: Boolean,
-        /** Имя прошитого бокса для строки «Бокс прошит · имя»; null - неизвестно. */
+        /** Name of the flashed box for the "Box flashed · name" row; null - unknown. */
         val flashedName: String?,
-        /** Прошивальщик идёт (или показывает итог): вместо шагов настройки рисуем его карточку. */
+        /** The flasher is running (or showing the result): draw its card instead of the setup steps. */
         val fl: FlView?,
     )
 
-    /** Что прошивальщик показывает: смена любого поля - перерисовка. */
+    /** What the flasher shows: a change in any field - redraw. */
     private data class FlView(
         val step: BoxFlasher.Step,
         val progress: Int,
@@ -174,7 +174,7 @@ internal class WirelessSettings(private val host: MainActivity) {
                 wlHotspotUp = HotspotDetect.isUp(c)
             }
         }
-        if (BoxFlasher.step == BoxFlasher.Step.DONE) BoxFlasher.reset()      // итог - сам экран: ряд «прошит» (после отката - «не прошит»)
+        if (BoxFlasher.step == BoxFlasher.Step.DONE) BoxFlasher.reset()      // the result is the screen itself: the "flashed" row (after rollback - "not flashed")
         val prefs = WlModePrefs(c)
         val fl = if (mode == WlMode.BOX && BoxFlasher.step != BoxFlasher.Step.IDLE) {
             FlView(BoxFlasher.step, BoxFlasher.progress, BoxFlasher.target, BoxFlasher.boxName, BoxFlasher.wrong)
@@ -185,12 +185,12 @@ internal class WirelessSettings(private val host: MainActivity) {
         val warn = when {
             (mode != WlMode.P2P && mode != WlMode.BOX) || s.kind == WlKind.CHOOSE || s.kind == WlKind.STATE -> ""
             !CarPairing.available(c) -> c.getString(R.string.wl_car_unavailable)
-            // без BLUETOOTH_CONNECT (31+) система не доставляет ACL выбранной машины: триггер молчит
+            // without BLUETOOTH_CONNECT (31+) the system does not deliver ACL of the selected car: the trigger is silent
             car.isSet && !carBtGranted() -> c.getString(R.string.wl_car_no_permission)
             else -> ""
         }
         val name = when (mode) {
-            WlMode.CAR_WIFI -> cw.ssid.orEmpty()      // SSID на экране показываем, в логи и отчёт он не уходит
+            WlMode.CAR_WIFI -> cw.ssid.orEmpty()      // the SSID is shown on screen, it does not go into logs and the report
             else -> if (car.isSet) car.btName ?: car.btMac.orEmpty() else ""
         }
         val v = WlView(
@@ -249,7 +249,7 @@ internal class WirelessSettings(private val host: MainActivity) {
             WlMain.HOTSPOT_ON -> R.string.wl_btn_hotspot_on
             WlMain.OPEN_WIFI -> R.string.wl_btn_open_wifi
         }
-        // высота кнопок задаётся явно: pill с WRAP сжимается до высоты текста
+        // button height is set explicitly: a pill with WRAP shrinks to the text height
         if (label != null) {
             root.addView(c.primaryButton(c.getString(label), heightDp = 60, sp = 17f).apply { setOnClickListener { onWlMain(s.main) } },
                 lp(MATCH, c.dp(60)))
@@ -301,7 +301,7 @@ internal class WirelessSettings(private val host: MainActivity) {
 
     private fun wlModeName(m: WlMode): Int = WL_MODES.first { it.mode == m }.title
 
-    /** Выбор способа: четыре карточки, текущая подсвечена, внизу плашка про кабель. */
+    /** Method choice: four cards, the current one highlighted, a cable banner at the bottom. */
     private fun buildChoose(root: LinearLayout, current: WlMode) {
         val c = ctx
         root.addView(c.text(c.getString(R.string.wl_choose_title), 20f, 600), lp(MATCH, WRAP).margins(c, 8, 8, 8, 6))
@@ -334,7 +334,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         }, lp(MATCH, WRAP).margins(c, 0, 8, 0, 0))
     }
 
-    /** Верхняя строка «Способ подключения · название · Сменить». */
+    /** Top row "Connection method · name · Change". */
     private fun modeRow(mode: WlMode, locked: Boolean = false): View {
         val c = ctx
         return c.hbox(14).apply {
@@ -356,7 +356,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         }
     }
 
-    /** «Настройте один раз»: шаги по способам, для Wi-Fi машины - два поля. */
+    /** "Set up once": steps per method, for the car's Wi-Fi - two fields. */
     private fun setupCard(mode: WlMode, flashed: Boolean = false): View {
         val c = ctx
         val card = c.vbox(16).apply {
@@ -379,7 +379,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         val steps = when (mode) {
             WlMode.P2P -> listOf(R.string.wl_p2p_s1, R.string.wl_p2p_s2, R.string.wl_p2p_s3)
             WlMode.HOTSPOT -> listOf(R.string.wl_hs_s1, R.string.wl_hs_s2)
-            // в Wi-Fi бокса приложение входит само; у прошитого бокс уже вставлен, «Прошейте» не нужно
+            // the app joins the box Wi-Fi itself; for a flashed box it is already plugged in, "Flash" is not needed
             else -> if (flashed) listOf(R.string.wl_box_s2, R.string.wl_box_s4)
             else listOf(R.string.wl_box_s1, R.string.wl_box_sflash, R.string.wl_box_s2, R.string.wl_box_s4)
         }
@@ -399,7 +399,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         return card
     }
 
-    /** Строка с зелёной галкой и текстом, без действий. */
+    /** Row with a green check and text, no actions. */
     private fun okRow(text: String): View {
         val c = ctx
         return c.hbox(12).apply {
@@ -414,7 +414,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         }
     }
 
-    /** «Машина/Сеть/Бокс запомнены · имя · Забыть». */
+    /** "Car/Network/Box remembered · name · Forget". */
     private fun deviceRow(mode: WlMode, name: String): View {
         val c = ctx
         val label = when (mode) {
@@ -448,7 +448,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         layoutParams = LinearLayout.LayoutParams(ctx.dp(sizeDp), ctx.dp(sizeDp))
     }
 
-    /** Карточка состояния: точка и заголовок, подсказка движка, ступеньки. */
+    /** State card: dot and title, engine hint, steps. */
     private fun statusCard(s: WlScreen, v: WlView): View {
         val c = ctx
         val card = c.vbox(14).apply {
@@ -501,7 +501,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         return stepRowOf(c.getString(label), state, right)
     }
 
-    /** Ступенька с готовым текстом: кружок состояния, подпись, справа (по желанию) предупреждение. */
+    /** A step with ready text: state circle, label, optional warning on the right. */
     private fun stepRowOf(label: String, state: WlStepState, right: String?): View {
         val c = ctx
         val icon: View = when (state) {
@@ -536,7 +536,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         }
     }
 
-    /** Бокс выбран и ждёт: компактная карточка, подключение идёт само. */
+    /** Box selected and waiting: a compact card, connection happens by itself. */
     private fun boxWaitCard(): View {
         val c = ctx
         return c.hbox(14).apply {
@@ -570,7 +570,7 @@ internal class WirelessSettings(private val host: MainActivity) {
     private fun onWlSecondary(m: WlSecondary) {
         when (m) {
             WlSecondary.ALREADY_FLASHED -> {
-                WlModePrefs(ctx).boxFlashed = true      // через веб прошитость не узнать: верим человеку
+                WlModePrefs(ctx).boxFlashed = true      // whether it is flashed cannot be learned via the web: trust the user
                 refreshWireless()
             }
             WlSecondary.RESTORE_STOCK -> onFlashStart(BoxFlasher.Target.STOCK)
@@ -578,7 +578,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         }
     }
 
-    /** Остановить сервис, если он что-то ждёт или держит: смена способа и забытое устройство не должны оставлять его работать вхолостую. */
+    /** Stop the service if it is waiting for or holding something: a method change and a forgotten device must not leave it idling. */
     private fun stopIfRunning() {
         if (CarLifeState.wlStage != WlStage.OFF) Actions.stopBridge(ctx)
     }
@@ -596,7 +596,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         refreshWireless()
     }
 
-    /** «Забыть» в строке: машина и бокс лежат в CarProfile, сеть машины - в CarWifi. */
+    /** "Forget" in the row: car and box live in CarProfile, the car network - in CarWifi. */
     private fun onWlForget(mode: WlMode) {
         if (mode == WlMode.CAR_WIFI) {
             onCarWifiForget()
@@ -619,7 +619,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_TEXT or
             if (password) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-        typeface = ctx.sans(400)      // setInputType для пароля сам ставит моноширинный
+        typeface = ctx.sans(400)      // setInputType for a password sets monospace by itself
     }
 
     private fun showCwResult(text: String, color: Int = R.color.on2) {
@@ -630,12 +630,12 @@ internal class WirelessSettings(private val host: MainActivity) {
             setTextColor(ctx.clr(color))
             visibility = View.VISIBLE
         }
-        refreshWireless()      // в вариантах «сеть запомнена» строка результата появляется перерисовкой
+        refreshWireless()      // in the "network remembered" variants the result row appears via redraw
     }
 
     /**
-     * «Сохранить и проверить»: запрос сети машины с переднего плана, чтобы человек увидел и одобрил системный диалог (из фона
-     * его не показать). Это только одобрение/проверка: через 5 с после входа запрос снимаем, дальше его держит сервис.
+     * "Save and check": request the car network from the foreground so the user sees and approves the system dialog (it cannot
+     * be shown from the background). This is only approval/check: 5 s after joining the request is released, from then on the service holds it.
      */
     private fun onCarWifiSave() {
         val ssid = wlCwSsid?.text?.toString().orEmpty()
@@ -690,7 +690,7 @@ internal class WirelessSettings(private val host: MainActivity) {
     private fun carBtGranted() =
         Build.VERSION.SDK_INT < 31 || ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
-    /** На Android 12+ перед выбором просим BLUETOOTH_CONNECT (имя устройства, доставка ACL); отказ выбор не блокирует. */
+    /** On Android 12+ ask for BLUETOOTH_CONNECT before selection (device name, ACL delivery); a refusal does not block selection. */
     private fun onCarPick() {
         if (!carBtGranted()) {
             wlAwaitingCarPermission = true
@@ -701,19 +701,19 @@ internal class WirelessSettings(private val host: MainActivity) {
     }
 
     /**
-     * На Android 17+ без ACCESS_LOCAL_NETWORK LAN режется молча: сначала спрашиваем, старт - в onPermissionResult.
-     * BLUETOOTH_CONNECT (Android 12+) и «Устройства поблизости» (Wi-Fi Direct) - для ветки A, без них беспровод всё равно стартует.
+     * On Android 17+ without ACCESS_LOCAL_NETWORK the LAN is silently blocked: ask first, start - in onPermissionResult.
+     * BLUETOOTH_CONNECT (Android 12+) and "Nearby devices" (Wi-Fi Direct) - for branch A, without them wireless still starts.
      */
     private fun onWirelessStart() {
         wlNoPermission = false
         val ask = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 37 && NetProbe.localNetworkGranted(ctx) != "granted") ask += Manifest.permission.ACCESS_LOCAL_NETWORK
         if (!carBtGranted()) ask += Manifest.permission.BLUETOOTH_CONNECT
-        // ветка A: вход в Wi-Fi Direct-группу ГУ; без него беспровод стартует, но только веткой B
+        // branch A: joining the HU's Wi-Fi Direct group; without it wireless starts, but only via branch B
         val p2p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
         if (ctx.checkSelfPermission(p2p) != PackageManager.PERMISSION_GRANTED) {
             ask += p2p
-            // Android 12 молча отклоняет FINE без COARSE в том же запросе
+            // Android 12 silently rejects FINE without COARSE in the same request
             if (p2p == Manifest.permission.ACCESS_FINE_LOCATION) ask += Manifest.permission.ACCESS_COARSE_LOCATION
         }
         if (ask.isNotEmpty()) {
@@ -729,10 +729,10 @@ internal class WirelessSettings(private val host: MainActivity) {
         ctx.startForegroundService(Intent(ctx, BridgeService::class.java).setAction(BridgeService.ACTION_WIFI_B))
     }
 
-    /** Старт бокса: после выбора бокса (само) и кнопкой «Подключить». */
+    /** Box start: after choosing the box (automatically) and via the "Connect" button. */
     private fun onBoxStart() {
         AppLog.i("старт бокса из настроек")
-        // BLUETOOTH_CONNECT (RFCOMM к боксу) + «Устройства поблизости» (вход в Wi-Fi бокса)
+        // BLUETOOTH_CONNECT (RFCOMM to the box) + "Nearby devices" (joining the box Wi-Fi)
         val ask = ArrayList<String>()
         if (!carBtGranted()) ask += Manifest.permission.BLUETOOTH_CONNECT
         val wifi = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
@@ -748,7 +748,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         startBoxService()
     }
 
-    /** Разрешения прошивки: вход в Wi-Fi бокса и локальная сеть (панель на 192.168.1.101); Bluetooth не нужен. */
+    /** Flashing permissions: joining the box Wi-Fi and local network (panel at 192.168.1.101); Bluetooth not needed. */
     private fun flashPermissions(): List<String> {
         val ask = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 37 && NetProbe.localNetworkGranted(ctx) != "granted") ask += Manifest.permission.ACCESS_LOCAL_NETWORK
@@ -763,7 +763,7 @@ internal class WirelessSettings(private val host: MainActivity) {
     private fun onFlashStart(target: BoxFlasher.Target) {
         AppLog.i("прошивка бокса из настроек: $target")
         wlNoPermission = false
-        stopIfRunning()      // мост бокса дерётся за ту же сеть
+        stopIfRunning()      // the box bridge fights for the same network
         val ask = flashPermissions()
         if (ask.isNotEmpty()) {
             wlAwaitingFlash = target
@@ -781,7 +781,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         if (on) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    // --- карточка прошивальщика ---
+    // --- flasher card ---
 
     private fun buildFlasher(root: LinearLayout, fl: FlView) {
         val c = ctx
@@ -861,7 +861,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         }
     }
 
-    /** Карточка прошивальщика: точка и заголовок, подсказка; ступеньки и прочее дописывает вызывающий. */
+    /** Flasher card: dot and title, hint; steps and the rest are added by the caller. */
     private fun flCard(dot: Int, title: String, sub: String): LinearLayout {
         val c = ctx
         return c.vbox(14).apply {
@@ -877,7 +877,7 @@ internal class WirelessSettings(private val host: MainActivity) {
         }
     }
 
-    /** «Нужен / Этот бокс» по строкам Чип, Прошивка, Версия, Wi-Fi. Пустое - «не отвечает». */
+    /** "Required / This box" by rows Chip, Firmware, Version, Wi-Fi. Empty - "not responding". */
     private fun wrongTable(fl: FlView): View {
         val c = ctx
         val w = fl.wrong.orEmpty()
@@ -904,16 +904,16 @@ internal class WirelessSettings(private val host: MainActivity) {
     }
 
     private companion object {
-        /** Лот бокса на AliExpress, проверенный в Vezel (AK3918AN, прошивка suding). */
+        /** The AliExpress box listing verified in a Vezel (AK3918AN, suding firmware). */
         const val BOX_BUY_URL = "https://ali.click/49vws1a"
-        /** Тот же код, что MainActivity.REQ_LOCAL_NETWORK: результат попадает в её лог. */
+        /** The same code as MainActivity.REQ_LOCAL_NETWORK: the result goes to its log. */
         const val REQ_LOCAL_NETWORK = 37
-        /** BLUETOOTH_CONNECT перед выбором машины (38 занят диалогом CDM, CarPairing.REQ_CAR_PAIR). */
+        /** BLUETOOTH_CONNECT before car selection (38 is taken by the CDM dialog, CarPairing.REQ_CAR_PAIR). */
         const val REQ_CAR_BT = 39
-        /** Проверка Wi-Fi машины из настроек: сколько ждём одобрения и входа, и сколько держим сеть после входа. */
+        /** Car Wi-Fi check from settings: how long to wait for approval and joining, and how long to hold the network after joining. */
         const val CW_CHECK_TIMEOUT_MS = 60_000L
         const val CW_CHECK_HOLD_MS = 5_000L
-        /** Как часто спрашиваем Bluetooth запомненного устройства и состояние точки доступа: тик экрана 500 мс для этого часто. */
+        /** How often to query Bluetooth of the remembered device and the hotspot state: the 500 ms screen tick is too frequent for this. */
         const val WL_POLL_MS = 3_000L
         class WlModeInfo(val mode: WlMode, val title: Int, val sub: Int, val icon: Int)
         val WL_MODES = listOf(

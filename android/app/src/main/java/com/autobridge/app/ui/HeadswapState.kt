@@ -1,6 +1,6 @@
 package com.autobridge.app.ui
 
-/** Общие значения главного экрана (герой-карточка и этапы), их использует DesktopHomeLogic. */
+/** Shared home screen values (hero card and stages), used by DesktopHomeLogic. */
 enum class Phase { OFF, WAITING, CONNECTED, RECONNECTING, PARKED, ERROR }
 
 enum class StageState { DONE, ACTIVE, PAUSE, ERR, TODO, PEND }

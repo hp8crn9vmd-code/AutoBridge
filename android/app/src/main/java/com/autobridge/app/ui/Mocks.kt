@@ -13,9 +13,9 @@ import android.widget.LinearLayout
 import com.autobridge.app.R
 
 /**
- * Иллюстрации-схемы для шагов онбординга: «что где нажать» (Onboarding.dc.html). Только рисунок, ничего не нажимается.
- * Цвета из темы приложения; синий системного UI Android (переключатели, галочки) - литералами, как в макете.
- * «Размытие» - полупрозрачные полоски цвета line, на API 31+ ещё и RenderEffect.
+ * Diagram illustrations for onboarding steps: "what to tap where" (Onboarding.dc.html). Drawing only, nothing is tappable.
+ * Colors from the app theme; the blue of the Android system UI (toggles, checkmarks) as literals, as in the mockup.
+ * "Blur" - semi-transparent bars of the line color, plus RenderEffect on API 31+.
  */
 object Mocks {
     private val SYS_BLUE = Color.parseColor("#3B7BEA")
@@ -31,18 +31,18 @@ object Mocks {
         StepId.MIC -> ctx.vbox(10).apply { addView(ctx.micDialog(), lp(MATCH, WRAP)) }
         StepId.BLUETOOTH -> ctx.vbox(8).apply { ctx.bluetoothRows().forEach { addView(it, lp(MATCH, WRAP)) } }
         StepId.LOCATION -> ctx.vbox(8).apply { ctx.locationRows().forEach { addView(it, lp(MATCH, WRAP)) } }
-        /** Шаг выбора машины рисует свой список (OnboardingScreen.renderCar), схемы нет. */
+        /** The car selection step draws its own list (OnboardingScreen.renderCar), no diagram. */
         StepId.CAR -> ctx.vbox()
         StepId.FIRST -> ctx.vbox(10).apply { addView(ctx.usbDialog(), lp(MATCH, WRAP)) }
-        /** Шаг выбора режима рисует свои карточки (OnboardingScreen.renderMode), схемы нет. */
+        /** The mode selection step draws its own cards (OnboardingScreen.renderMode), no diagram. */
         StepId.MODE -> ctx.vbox()
         StepId.DEVMODE -> aboutPhone(ctx)
         StepId.ACTIVATE -> developerOptions(ctx)
     }
 
-    // --- элементы макетов ---
+    // --- mockup elements ---
 
-    /** Стрелка прокрутки вниз: шток затухает сверху (прозрачный -> акцент), внизу наконечник. */
+    /** Scroll-down arrow: the shaft fades from the top (transparent -> accent), the tip at the bottom. */
     private fun Context.scrollArrow(): View {
         val acc = clr(R.color.acc)
         return FrameLayout(this).apply {
@@ -59,9 +59,9 @@ object Mocks {
         }
     }
 
-    // --- системные окна ---
+    // --- system windows ---
 
-    /** Шторка с уведомлением AutoBridge (шаг уведомлений). */
+    /** Notification shade with the AutoBridge notification (notifications step). */
     private fun Context.shade(): View {
         val c = this
         return vbox(8).apply {
@@ -110,7 +110,7 @@ object Mocks {
         }
     }
 
-    /** Сведения о приложении: «Контроль активности: Нет ограничений» с синей галочкой. */
+    /** App info: "Activity control: No restrictions" with a blue checkmark. */
     private fun Context.activityControl(): View {
         val c = this
         return vbox(6).apply {
@@ -133,7 +133,7 @@ object Mocks {
         }
     }
 
-    /** Список «Автозапуск» Xiaomi с включённым AutoBridge (только на Xiaomi). */
+    /** Xiaomi "Autostart" list with AutoBridge enabled (Xiaomi only). */
     private fun Context.autostartList(): View {
         val c = this
         return card(16).apply {
@@ -157,7 +157,7 @@ object Mocks {
         }
     }
 
-    /** Запрос разрешения на микрофон: кнопка «При использовании приложения» обведена. */
+    /** Microphone permission request: the "While using the app" button is outlined. */
     private fun Context.micDialog(): View {
         val c = this
         return vbox(8).apply {
@@ -200,7 +200,7 @@ object Mocks {
         }
     }
 
-    /** Системное окно Bluetooth: переключатель, подключённая магнитола, размытая строка. */
+    /** System Bluetooth window: toggle, connected head unit, blurred row. */
     private fun Context.bluetoothRows(): List<View> {
         val c = this
         val toggle = hbox().apply {
@@ -241,7 +241,7 @@ object Mocks {
         return listOf(toggle, headUnit, ghost)
     }
 
-    /** Системное окно геолокации: переключатель «Включить геолокацию» обведён, ниже размытые строки. */
+    /** System location window: the "Use location" toggle outlined, blurred rows below. */
     private fun Context.locationRows(): List<View> {
         val c = this
         val toggle = hbox(12).apply {
@@ -272,7 +272,7 @@ object Mocks {
         return listOf(toggle, ghosts)
     }
 
-    /** Запрос «Открыть AutoBridge для USB-аксессуара»: галочка «По умолчанию» и ОК. */
+    /** "Open AutoBridge for the USB accessory" request: the "Use by default" checkbox and OK. */
     private fun Context.usbDialog(): View {
         val c = this
         return vbox(14).apply {
@@ -313,8 +313,8 @@ object Mocks {
     }
 
     /**
-     * Экран «Для разработчиков» для шага активации в «Режиме»: заголовок, обведённая строка «Отладка по Wi-Fi»
-     * с включённым переключателем, под ней «Подключить устройство с кодом сопряжения» и размытая строка.
+     * "Developer options" screen for the activation step in "Mode": title, outlined "Wireless debugging" row
+     * with the toggle on, below it "Pair device with pairing code" and a blurred row.
      */
     fun developerOptions(ctx: Context): View = ctx.developerRows().let { rows ->
         ctx.vbox(8).apply { rows.forEach { addView(it, lp(MATCH, WRAP)) } }
@@ -347,8 +347,8 @@ object Mocks {
     }
 
     /**
-     * Экран «О телефоне» для шага режима разработчика: обведённая строка «Номер сборки» с подписью для Xiaomi,
-     * рукой и меткой ×7; выше и ниже размытые строки.
+     * "About phone" screen for the developer mode step: outlined "Build number" row with a Xiaomi label,
+     * a hand and a ×7 mark; blurred rows above and below.
      */
     fun aboutPhone(ctx: Context): View = ctx.aboutRows().let { rows ->
         ctx.vbox(8).apply { rows.forEach { addView(it, lp(MATCH, WRAP)) } }
@@ -381,16 +381,16 @@ object Mocks {
         return listOf(title, ghost(62), build, ghost(48))
     }
 
-    // --- кирпичики ---
+    // --- building blocks ---
 
-    /** Полоска-«строка текста» шириной pct процентов (размытие рисуется полупрозрачной полоской цвета line). */
+    /** A "text line" bar pct percent wide (blur is drawn as a semi-transparent bar of the line color). */
     private fun Context.bar(pct: Int, heightDp: Int = 10): View = hbox().apply {
         weightSum = 100f
         addView(View(this@bar).apply { background = shape(clr(R.color.line), heightDp / 2) }, LinearLayout.LayoutParams(0, dp(heightDp), pct.toFloat()))
         addView(View(this@bar), LinearLayout.LayoutParams(0, dp(heightDp), (100 - pct).toFloat()))
     }
 
-    /** Полупрозрачность и, на API 31+, настоящее размытие. */
+    /** Semi-transparency and, on API 31+, real blur. */
     private fun <T : View> T.blurred(alphaValue: Float, blurDp: Float): T = apply {
         alpha = alphaValue
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -404,7 +404,7 @@ object Mocks {
         pad(this@badge, 12, vPadDp, 12, vPadDp)
     }
 
-    /** Включённый переключатель системного UI Android (синий, как в макете). */
+    /** An enabled Android system UI toggle (blue, as in the mockup). */
     private fun Context.sysSwitch(): View = FrameLayout(this).apply {
         background = shape(SYS_BLUE, 14)
         addView(

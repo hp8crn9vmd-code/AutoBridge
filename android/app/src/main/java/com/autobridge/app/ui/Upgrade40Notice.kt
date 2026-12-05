@@ -16,8 +16,8 @@ import com.autobridge.app.MainActivity
 import com.autobridge.app.R
 
 /**
- * Одноразовое окно «Свой лаунчер на магнитоле» для тех, кто обновился до 4.0: новый режим, Android Auto по умолчанию.
- * Новички выбирают режим в онбординге, им окно не нужно. Когда показывать - см. [UpgradeNotice.onLaunch].
+ * One-time "Own launcher on the head unit" window for those who updated to 4.0: a new mode, Android Auto by default.
+ * Newcomers choose the mode in onboarding, they do not need the window. When to show - see [UpgradeNotice.onLaunch].
  */
 object Upgrade40Notice {
     fun show(act: MainActivity) {
@@ -32,7 +32,7 @@ object Upgrade40Notice {
         dialog.show()
     }
 
-    /** Поля вокруг панели: по бокам 16 dp, сверху и снизу 24 dp, чтобы на коротком экране панель не липла к краям. */
+    /** Margins around the panel: 16 dp on the sides, 24 dp top and bottom, so the panel does not stick to the edges on a short screen. */
     private fun content(act: MainActivity, dialog: Dialog): View {
         val c: Context = act
         val panel = object : LinearLayout(c) {
@@ -70,7 +70,7 @@ object Upgrade40Notice {
         )
         body.addView(whereBlock(c), lp(MATCH, WRAP))
 
-        // Прокручивается всё содержимое, кнопки остаются внизу панели, вне прокрутки.
+        // All content scrolls, the buttons stay at the bottom of the panel, outside the scroll.
         val scroll = ScrollView(c).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -85,7 +85,7 @@ object Upgrade40Notice {
             c.linkButton(c.getString(R.string.u40_try), 44, 15f).apply {
                 setOnClickListener {
                     dialog.dismiss()
-                    // то же, что `--es cmd onboarding --es step mode`: онбординг сразу с выбора режима
+                    // the same as `--es cmd onboarding --es step mode`: onboarding starting right at mode selection
                     act.showOnboarding(rerun = true, startAt = StepId.MODE)
                 }
             },
@@ -98,7 +98,7 @@ object Upgrade40Notice {
         }
     }
 
-    /** Плашка «4.0» и заголовок. */
+    /** "4.0" badge and title. */
     private fun titleRow(c: Context): View = c.hbox(12).apply {
         addView(
             FrameLayout(c).apply {
@@ -119,7 +119,7 @@ object Upgrade40Notice {
         )
     }
 
-    /** Блок с заголовком секции и пунктами в кружках с иконкой; цвет заголовка тот же, что у кружков. */
+    /** A block with a section title and items in circles with icons; the title color is the same as the circles. */
     private fun section(c: Context, head: Int, fg: Int, bg: Int, icon: Int, items: List<Int>): View {
         val box = c.vbox(6)
         box.addView(heading(c, head, fg), lp(MATCH, WRAP))
@@ -143,7 +143,7 @@ object Upgrade40Notice {
         addView(c.text(text, 14f).apply { lineHeight = c.dp(19) }, lp(0, WRAP, 1f))
     }
 
-    /** Путь в настройках и картинка переключателя режима. */
+    /** Path in settings and a picture of the mode toggle. */
     private fun whereBlock(c: Context): View {
         val box = c.vbox(6)
         box.addView(c.text(c.getString(R.string.u40_where), 12f, 400, c.clr(R.color.on2)), lp(MATCH, WRAP))
@@ -151,7 +151,7 @@ object Upgrade40Notice {
         return box
     }
 
-    /** Картинка: переключатель «Режим» из настроек (Segmented) с выбранным Android Auto. Только для вида, нажатий нет. */
+    /** Picture: the "Mode" toggle from settings (Segmented) with Android Auto selected. For show only, no taps. */
     private fun modeSwitchPicture(c: Context): View = c.hbox().apply {
         background = c.shape(0, 22, c.clr(R.color.line), 1.5f)
         clipToOutline = true

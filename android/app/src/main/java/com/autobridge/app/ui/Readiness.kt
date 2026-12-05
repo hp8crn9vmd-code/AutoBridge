@@ -16,15 +16,15 @@ import com.autobridge.app.R
 import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.dex.DelegatedDesktopAccess
 
-/** Всё, что надо включить перед поездкой: порядок, тексты, автоопределение «уже сделано». Общее для онбординга и чеклиста. */
+/** Everything to enable before a trip: order, texts, "already done" autodetection. Shared by onboarding and the checklist. */
 enum class StepId(val key: String) {
-    /** Выбор режима (был: Android Auto или свой лаунчер). В AutoBridge режим один, шаг не показывается. */
+    /** Mode selection (was: Android Auto or own launcher). AutoBridge has one mode, the step is not shown. */
     MODE("mode"),
 
-    /** Только для своего лаунчера: режим разработчика Android (нужен «Отладке по Wi-Fi»). */
+    /** Own launcher only: Android developer mode (needed for "Wireless debugging"). */
     DEVMODE("devmode"),
 
-    /** Только для своего лаунчера: активация AutoBridge через «Отладку по Wi-Fi» (PhoneActivationBlock). */
+    /** Own launcher only: AutoBridge activation via "Wireless debugging" (PhoneActivationBlock). */
     ACTIVATE("activate"),
     NOTIF("notif"),
     BACKGROUND("background"),
@@ -33,13 +33,13 @@ enum class StepId(val key: String) {
     LOCATION("location"),
     FIRST("first"),
 
-    /** Выбор машины: проверенные сообществом настройки (CarPreset). Последний шаг; опытные пропускают. */
+    /** Car selection: community-verified settings (CarPreset). The last step; experienced users skip it. */
     CAR("car"),
 }
 
 /**
- * Тексты шага - id ресурсов (hint/extra могут отсутствовать). Тело шага - либо пронумерованный список (string-array [list]),
- * либо абзац ([body], шаг выбора машины). В строки превращает UI: ctx.getString, список - через [listItems].
+ * Step texts - resource ids (hint/extra may be missing). The step body is either a numbered list (string-array [list]),
+ * or a paragraph ([body], car selection step). Turned into strings by the UI: ctx.getString, the list - via [listItems].
  */
 class StepInfo(
     val id: StepId,
@@ -50,10 +50,10 @@ class StepInfo(
     val primary: Int,
     val extra: Int?,
     val skip: Int,
-    /** Короткое название для чеклиста. */
+    /** Short name for the checklist. */
     val short: Int,
 ) {
-    /** Пункты списка; на шаге фона пункты про «Автозапуск» (3-4) есть только на Xiaomi. */
+    /** List items; on the background step the "Autostart" items (3-4) exist only on Xiaomi. */
     fun listItems(ctx: Context, xiaomi: Boolean = Readiness.isXiaomi()): List<String> {
         val all = list?.let { ctx.resources.getStringArray(it).toList() } ?: return emptyList()
         return if (id == StepId.BACKGROUND && !xiaomi) all.take(2) else all
@@ -92,7 +92,7 @@ object Readiness {
         ),
     )
 
-    /** Шаги выбора режима и пути лаунчера: в [STEPS] их нет, чтобы чеклист и путь Android Auto остались прежними. */
+    /** Mode selection and launcher path steps: not in [STEPS], so the checklist and the Android Auto path stay as before. */
     val EXTRA_STEPS: List<StepInfo> = listOf(
         StepInfo(
             StepId.MODE, R.string.step_mode_title, null, R.string.step_mode_subtitle, null,
@@ -102,7 +102,7 @@ object Readiness {
             StepId.DEVMODE, R.string.step_devmode_title, R.array.step_devmode_list, null, R.string.step_devmode_hint,
             R.string.step_devmode_primary, null, R.string.onb_already_done, R.string.step_devmode_short,
         ),
-        // заголовок и кнопки рисует PhoneActivationBlock; список и подсказку блок берёт отсюда
+        // title and buttons are drawn by PhoneActivationBlock; the block takes the list and hint from here
         StepInfo(
             StepId.ACTIVATE, R.string.pa_title, R.array.step_activate_list, null, R.string.step_activate_hint,
             R.string.pa_button, null, R.string.onb_later, R.string.step_activate_short,
@@ -116,13 +116,13 @@ object Readiness {
         return m.contains("xiaomi") || m.contains("redmi") || m.contains("poco")
     }
 
-    /** true/false - определено автоматически; null - определить нельзя (только ручная отметка «Уже сделано»). */
+    /** true/false - detected automatically; null - cannot be detected (only a manual "Already done" mark). */
     fun auto(ctx: Context, id: StepId): Boolean? = when (id) {
         StepId.NOTIF -> ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled() &&
             (Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
         StepId.MIC -> ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         StepId.BACKGROUND -> batteryOk(ctx)
-        StepId.CAR -> if (AaPrefs(ctx).carPreset != null) true else null      // пропуск - ручная отметка
+        StepId.CAR -> if (AaPrefs(ctx).carPreset != null) true else null      // skip - manual mark
         StepId.DEVMODE -> devSettingsEnabled(ctx)
         StepId.ACTIVATE -> DelegatedDesktopAccess.isReady(ctx)
         StepId.LOCATION -> try {
@@ -133,21 +133,21 @@ object Readiness {
         else -> null
     }
 
-    /** Режим разработчика включён (семь нажатий на «Номер сборки»). */
+    /** Developer mode is on (seven taps on "Build number"). */
     fun devSettingsEnabled(ctx: Context): Boolean =
         Settings.Global.getInt(ctx.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
 
     fun batteryOk(ctx: Context): Boolean =
         ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
 
-    /** Выполнено: автоопределение, а где его нет - ручная отметка. Фон на Xiaomi требует ещё и ручной отметки. */
+    /** Completed: autodetection, and where there is none - a manual mark. Background on Xiaomi also requires a manual mark. */
     fun isDone(ctx: Context, id: StepId): Boolean {
         val ui = UiPrefs(ctx)
         if (id == StepId.BACKGROUND) return batteryOk(ctx) && (!isXiaomi() || ui.isManualDone(id.key))
         return auto(ctx, id) ?: ui.isManualDone(id.key)
     }
 
-    // --- действия кнопок ---
+    // --- button actions ---
 
     fun appDetails(ctx: Context) {
         ctx.startActivity(
@@ -172,7 +172,7 @@ object Readiness {
         }
     }
 
-    /** Автозапуск Xiaomi (Безопасность); не вышло - карточка приложения. */
+    /** Xiaomi Autostart (Security); failing that - the app info. */
     fun openXiaomiAutostart(ctx: Context) {
         try {
             ctx.startActivity(
@@ -193,7 +193,7 @@ object Readiness {
 
     fun openBluetoothSettings(ctx: Context) = openSettings(ctx, Settings.ACTION_BLUETOOTH_SETTINGS)
 
-    /** «О телефоне»: там «Номер сборки». */
+    /** "About phone": "Build number" is there. */
     fun openDeviceInfo(ctx: Context) = openSettings(ctx, Settings.ACTION_DEVICE_INFO_SETTINGS)
 
     private fun openSettings(ctx: Context, action: String) {

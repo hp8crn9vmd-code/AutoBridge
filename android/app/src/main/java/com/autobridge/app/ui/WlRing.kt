@@ -7,7 +7,7 @@ import android.graphics.RectF
 import android.view.View
 import com.autobridge.app.R
 
-/** Кольцо «идёт сейчас» в «По воздуху»: три четверти pri, четверть surf2 (как в макете). Не вращается. */
+/** "In progress" ring in "Over the air": three quarters pri, a quarter surf2 (as in the mockup). Does not rotate. */
 class WlRing(ctx: Context) : View(ctx) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rect = RectF()

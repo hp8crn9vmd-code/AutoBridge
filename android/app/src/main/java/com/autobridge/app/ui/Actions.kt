@@ -19,12 +19,12 @@ import com.autobridge.app.aa.PhoneMicCapture
 import com.autobridge.app.aa.TranscodeSelfCheck
 
 /**
- * Действия, которые раньше жили прямо в MainActivity (кнопки UI и команды intent):
- * сканирование USB, старт/стоп сервиса моста, запуск сервера ГУ, диагностика.
+ * Actions that used to live directly in MainActivity (UI buttons and intent commands):
+ * USB scan, bridge service start/stop, HU server start, diagnostics.
  */
 object Actions {
 
-    /** Сканировать: показать и залогировать все поля аксессуара; без разрешения запросить; с разрешением запустить сервис. */
+    /** Scan: show and log all accessory fields; without permission - request it; with permission - start the service. */
     fun scan(ctx: Context, reason: String) {
         val usb = ctx.getSystemService(UsbManager::class.java)
         AppLog.i("сканирование ($reason)")
@@ -66,7 +66,7 @@ object Actions {
 
     fun transcodeTest(ctx: Context, opts: String) = TranscodeSelfCheck.run(ctx, opts)
 
-    /** Проверка микрофона телефона без машины: 2 с AudioRecord, в лог сколько байт (ждём около 64000) и пик. */
+    /** Phone microphone check without a car: 2 s of AudioRecord, log how many bytes (around 64000 expected) and the peak. */
     fun micTest(ctx: Context) {
         val app = ctx.applicationContext
         Thread({

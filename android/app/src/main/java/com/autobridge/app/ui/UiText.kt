@@ -3,8 +3,8 @@ package com.autobridge.app.ui
 import android.content.Context
 
 /**
- * Текст для пользователя без Context: ресурс + аргументы формата, либо готовая строка (например, сообщение исключения).
- * Чистая логика (HomeLogic, Readiness) отдаёт UiText, в строку его превращает UI или уведомление через [get].
+ * Text for the user without a Context: a resource + format arguments, or a ready string (e.g. an exception message).
+ * Pure logic (HomeLogic, Readiness) returns UiText, the UI or a notification turns it into a string via [get].
  */
 sealed class UiText {
     data class Res(val id: Int, val args: List<Any> = emptyList()) : UiText()
@@ -24,7 +24,7 @@ sealed class UiText {
 
         fun raw(text: String): UiText = Raw(text)
 
-        /** Аргумент может сам быть UiText: резолвится тем же контекстом. */
+        /** An argument may itself be UiText: resolved with the same context. */
         private fun Any.resolve(ctx: Context): Any = if (this is UiText) get(ctx) else this
     }
 }

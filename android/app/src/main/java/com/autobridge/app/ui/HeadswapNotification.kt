@@ -17,8 +17,8 @@ import com.autobridge.app.R
 import com.autobridge.app.dex.DexState
 
 /**
- * Уведомление foreground-сервиса по Notification.dc.html: заголовок = состояние, текст = этапы, действие «Стоп».
- * Сервис только вызывает build(); пока он работает, тикер раз в секунду обновляет уведомление, если состояние изменилось.
+ * Foreground service notification per Notification.dc.html: title = state, text = stages, action "Stop".
+ * The service only calls build(); while it runs, a ticker updates the notification once a second if the state changed.
  */
 object HeadswapNotification {
     private val handler = Handler(Looper.getMainLooper())
@@ -32,7 +32,7 @@ object HeadswapNotification {
         return n
     }
 
-    /** Статус рабочего стола и действие «Стоп». */
+    /** Desktop status and the "Stop" action. */
     private fun desktopText(): String = DexState.error ?: "${DexState.status} · ${CarLifeState.status}"
 
     private fun desktopFrom(ctx: Context, channel: String): Notification {
@@ -84,7 +84,7 @@ object HeadswapNotification {
     }
 }
 
-/** Кнопка «Стоп» в уведомлении: пометить остановку пользователем и отдать сервису ACTION_STOP. */
+/** The "Stop" button in the notification: mark a user stop and send ACTION_STOP to the service. */
 class StopReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Actions.stopBridge(context)

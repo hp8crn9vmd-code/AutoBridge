@@ -21,8 +21,8 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Раздел «Эквалайзер» (этап 3 плана, ADR 0104): перенесён из SettingsSectionScreen без изменения поведения.
- * [body] - тело экрана раздела, сюда добавляются строки, как раньше.
+ * "Equalizer" section (plan stage 3, ADR 0104): moved from SettingsSectionScreen without behavior changes.
+ * [body] - the section screen body, rows are added here as before.
  */
 internal class EqualizerSection(private val ctx: Context, private val aa: AaPrefs, private val body: LinearLayout) {
     private val eqPresetBtns = ArrayList<Pair<TextView, EqPreset>>()
@@ -36,7 +36,7 @@ internal class EqualizerSection(private val ctx: Context, private val aa: AaPref
         val c = ctx
         eqUsbNote = note(c.getString(R.string.eq_usb_only), R.color.warn)
         body.addView(c.sectionTitle(c.getString(R.string.eq_presets)))
-        // каждая кнопка отдельная пилюля, по две в ряд
+        // each button is a separate pill, two per row
         val grid = c.vbox(8)
         for (row in EQ_PRESETS.chunked(2)) {
             val line = c.hbox(8)
@@ -80,7 +80,7 @@ internal class EqualizerSection(private val ctx: Context, private val aa: AaPref
         refresh()
     }
 
-    /** Строка «подпись | слайдер | значение в дБ»; onChange только от пальца. */
+    /** Row "label | slider | value in dB"; onChange only from a finger. */
     private fun eqSliderRow(label: String, min: Int, max: Int, onChange: (Int) -> Unit): Triple<View, SeekBar, TextView> {
         val c = ctx
         val value = c.text("", 14f, 500, c.clr(R.color.on2)).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
@@ -100,7 +100,7 @@ internal class EqualizerSection(private val ctx: Context, private val aa: AaPref
             })
         }
         val row = c.hbox(4).apply {
-            layoutDirection = View.LAYOUT_DIRECTION_LTR      // частоты и ползунок физически слева направо
+            layoutDirection = View.LAYOUT_DIRECTION_LTR      // frequencies and slider physically left to right
             pad(c, 16, 0, 16, 0)
             if (label.isNotEmpty()) addView(c.text(label, 14f, 500).apply { maxLines = 1 }, c.lpDp(c.dp(64), 44))
             addView(bar, c.lpDp(0, 44, 1f))
@@ -116,11 +116,11 @@ internal class EqualizerSection(private val ctx: Context, private val aa: AaPref
         return ctx.getString(R.string.eq_khz, nf.format(f / 1000.0))
     }
 
-    /** Знак и число в изоляции LTR (U+2066..U+2069): в RTL строке знак не уезжает на другую сторону числа. */
+    /** Sign and number in LTR isolation (U+2066..U+2069): in an RTL line the sign does not move to the other side of the number. */
     private fun dbLabel(v: Int): String =
         ctx.getString(R.string.eq_db, "\u2066" + (if (v > 0) "+$v" else if (v < 0) "−${-v}" else "0") + "\u2069")
 
-    /** Любое движение слайдера = «Свой»; его значения запоминаются отдельно. */
+    /** Any slider movement = "Custom"; its values are remembered separately. */
     private fun applyCustomEq(s: EqSettings) {
         aa.eq = s
         aa.eqCustom = s

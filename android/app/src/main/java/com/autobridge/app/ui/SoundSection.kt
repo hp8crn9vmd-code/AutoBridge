@@ -19,9 +19,9 @@ import com.autobridge.app.dex.DelegatedDesktopAccess
 import com.autobridge.app.dex.DesktopAudioAccess
 
 /**
- * Раздел настроек «Звук» (этап 3 плана, ADR 0104): звук по USB, вход в эквалайзер, подсказки навигации, частота
- * музыки, микрофон и звонки. Перенесён из SettingsSectionScreen без изменения поведения; общие для экрана вещи
- * (подпись [note] и поле-выпадашка [pickField]) приходят от него.
+ * "Sound" settings section (plan stage 3, ADR 0104): audio over USB, equalizer entry, navigation prompts, music sample
+ * rate, microphone and calls. Moved from SettingsSectionScreen without behavior changes; things shared by the screen
+ * (the [note] label and the [pickField] dropdown field) come from it.
  */
 internal class SoundSection(
     private val host: MainActivity,
@@ -85,8 +85,8 @@ internal class SoundSection(
     private var usbAudioRow: ToggleRow? = null
 
     /**
-     * ADR 0025: один переключатель на оба режима. На рабочем столе захват звука даёт только активация с ним включённым -
-     * если активировали при выключенном (или в бете 7, где звук был только по Bluetooth), подсказываем повторить.
+     * ADR 0025: one toggle for both modes. On the desktop, audio capture is granted only by activation with it enabled -
+     * if activated while it was off (or in beta 7, where audio was Bluetooth only), suggest repeating it.
      */
     fun refreshUsbAudio() {
         val row = usbAudioRow ?: return
@@ -95,7 +95,7 @@ internal class SoundSection(
         row.subView?.text = ctx.getString(if (reactivate) R.string.set_usb_audio_desktop else R.string.set_usb_audio_sub)
     }
 
-    /** Включение просит READ_PHONE_STATE (API 31+); результат - в onPermissionResult. */
+    /** Enabling requests READ_PHONE_STATE (API 31+); the result is in onPermissionResult. */
     private fun onCallsToggle(on: Boolean) {
         aa.callsToHu = on
         if (!on || callsPermissionGranted()) return
@@ -107,7 +107,7 @@ internal class SoundSection(
         Build.VERSION.SDK_INT < CallStateSource.PERMISSION_SDK ||
             ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
 
-    /** Отказ в «Телефон»: флажок возвращаем в выкл. */
+    /** "Phone" denied: the checkbox goes back to off. */
     fun onPermissionResult() {
         if (!callsAwaitingPermission) return
         callsAwaitingPermission = false
@@ -117,7 +117,7 @@ internal class SoundSection(
         callsRow?.setChecked(false)
     }
 
-    /** Строка «Эквалайзер · пресет ›» под «Звук по USB»: открывает экран EQ; без звука по USB затемнена. */
+    /** "Equalizer · preset ›" row under "Audio over USB": opens the EQ screen; dimmed without audio over USB. */
     private fun eqEntry(): View {
         val c = ctx
         val sub = c.text("", 14f, 400, c.clr(R.color.on2))
@@ -152,7 +152,7 @@ internal class SoundSection(
     private fun refreshMusicRate() {
         musicPick?.value?.text = ctx.getString(aa.musicRate.titleRes)
     }
-    /** Поле «Частота музыки». */
+    /** "Music sample rate" field. */
     private fun musicRateField(): SettingsSectionScreen.PickField {
         val rates = MusicRate.values()
         return pickField(ctx.getString(R.string.set_music_rate), { rates.map { ctx.getString(it.titleRes) } }, { rates.indexOf(aa.musicRate) }) {
@@ -185,9 +185,9 @@ internal class SoundSection(
         note.visibility = if (missing) View.VISIBLE else View.GONE
     }
 
-    // --- марка автомобиля (на экране «Режим», в режиме Android Auto) ---
+    // --- car make (on the "Mode" screen, in Android Auto mode) ---
     private companion object {
-        /** READ_PHONE_STATE при включении «Сообщать ГУ о звонках»; тот же код, что MainActivity.REQ_PHONE_STATE (лог результата). */
+        /** READ_PHONE_STATE when enabling "Report calls to the HU"; the same code as MainActivity.REQ_PHONE_STATE (result logging). */
         const val REQ_PHONE_STATE = 40
     }
 }
