@@ -80,13 +80,8 @@ class MainActivity : Activity() {
         root = FrameLayout(this)
         window.setDecorFitsSystemWindows(false)
         root.setOnApplyWindowInsetsListener { v, ins ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val b = ins.getInsets(WindowInsets.Type.systemBars())
-                v.setPadding(b.left, b.top, b.right, b.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                v.setPadding(ins.systemWindowInsetLeft, ins.systemWindowInsetTop, ins.systemWindowInsetRight, ins.systemWindowInsetBottom)
-            }
+            val b = ins.getInsets(WindowInsets.Type.systemBars())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
             ins
         }
         setContentView(root)

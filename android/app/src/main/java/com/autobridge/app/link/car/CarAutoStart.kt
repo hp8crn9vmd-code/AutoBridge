@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import com.autobridge.app.AppLog
 import com.autobridge.app.BridgeService
 import com.autobridge.app.BuildConfig
@@ -55,7 +54,7 @@ object CarAutoStart {
     /** The same ones the "Connect" button asks for: BLUETOOTH_CONNECT (31+) and joining the box Wi-Fi. */
     private fun permissionsGranted(ctx: Context): Boolean {
         fun ok(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
-        val wifi = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+        val wifi = Manifest.permission.NEARBY_WIFI_DEVICES
         return (ok(Manifest.permission.BLUETOOTH_CONNECT)) && ok(wifi)
     }
 }

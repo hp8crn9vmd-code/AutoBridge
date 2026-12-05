@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
-import android.os.Build
 import android.os.Bundle
 import com.autobridge.app.ui.Actions
 import com.autobridge.app.ui.UiPrefs
@@ -31,10 +30,5 @@ class UsbAttachActivity : Activity() {
         finish()
     }
 
-    @Suppress("DEPRECATION")
-    private fun accessory(i: Intent?): UsbAccessory? = when {
-        i == null -> null
-        Build.VERSION.SDK_INT >= 33 -> i.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
-        else -> i.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
-    }
+    private fun accessory(i: Intent?): UsbAccessory? = i?.getParcelableExtra(UsbManager.EXTRA_ACCESSORY, UsbAccessory::class.java)
 }

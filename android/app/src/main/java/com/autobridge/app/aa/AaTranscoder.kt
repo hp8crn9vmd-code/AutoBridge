@@ -3,7 +3,6 @@ package com.autobridge.app.aa
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
@@ -223,10 +222,6 @@ class AaTranscoder(
 
     /** For calibrating Honda 20772122: whether the encoder accepted the I-frame QP and which QP parameters it knows at all. */
     private fun logQpSupport(c: MediaCodec) {
-        if (Build.VERSION.SDK_INT < 31) {
-            log("транскодер: QP I-кадра (iqpmin=$iQpMin) нужен API 31+, на этом устройстве не задан")
-            return
-        }
         val got = runCatching { c.inputFormat.getInteger(MediaFormat.KEY_VIDEO_QP_I_MIN) }.getOrNull()
         val vendor = runCatching { c.supportedVendorParameters.filter { it.contains("qp", ignoreCase = true) } }.getOrNull()
         log("транскодер: KEY_VIDEO_QP_I_MIN запрошен $iQpMin, в inputFormat ${got ?: "нет"}; vendor-параметры с qp: ${vendor ?: "?"}")
@@ -267,7 +262,7 @@ class AaTranscoder(
      * The error is not critical: a vendor compositor may not support the hint.
      */
     private fun applyInputFrameRate(r: GlRelay, fps: Int) {
-        if (!directSurface || fps <= 0 || Build.VERSION.SDK_INT < 30) return
+        if (!directSurface || fps <= 0) return
         runCatching {
             r.inputSurface.setFrameRate(fps.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
         }.onFailure {
@@ -319,7 +314,7 @@ class AaTranscoder(
         f.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, repeat)
         // Honda 20772122: minimum I-frame QP so the IDR does not bloat (bitrate does not bound its size); only on the first attempt,
         // a refusal of the vendor key must not break the level ladder
-        if (withQp && Build.VERSION.SDK_INT >= 31) iQpMin?.let { f.setInteger(MediaFormat.KEY_VIDEO_QP_I_MIN, it) }
+        if (withQp) iQpMin?.let { f.setInteger(MediaFormat.KEY_VIDEO_QP_I_MIN, it) }
         if (level == BAIDU_WITH_LEVEL || level == BAIDU_NO_LEVEL) {
             f.setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
             f.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)

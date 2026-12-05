@@ -89,12 +89,10 @@ object CarPairing {
             WLog.ev(WLog.TRIGGER, "pair-cancel", "code" to resultCode)
             return
         }
-        if (Build.VERSION.SDK_INT >= 33) {
-            val info = data.getParcelableExtra(CompanionDeviceManager.EXTRA_ASSOCIATION, AssociationInfo::class.java)
-            if (info != null) {
-                saveFromInfo(ctx, info)
-                return
-            }
+        val info = data.getParcelableExtra(CompanionDeviceManager.EXTRA_ASSOCIATION, AssociationInfo::class.java)
+        if (info != null) {
+            saveFromInfo(ctx, info)
+            return
         }
         val dev = device(data)
         if (dev == null) {

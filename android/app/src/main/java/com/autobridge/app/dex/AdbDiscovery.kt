@@ -206,7 +206,7 @@ internal class AdbDiscovery(
         AppLog.i("PHONE discovery resolve failed ${error.javaClass.simpleName}")
     }
     private fun key(kind: AdbService, info: NsdServiceInfo): String {
-        val network = if (Build.VERSION.SDK_INT >= 33) networkKey(info) else "legacy"
+        val network = networkKey(info)
         return "${kind.name}:$network:${info.serviceName}"
     }
     @RequiresApi(33) private fun networkKey(info: NsdServiceInfo) = info.network?.networkHandle?.toString() ?: "default"

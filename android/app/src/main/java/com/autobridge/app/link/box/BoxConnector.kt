@@ -10,7 +10,6 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
-import android.os.Build
 import com.autobridge.app.link.car.CarMac
 import com.autobridge.app.link.diag.WLog
 import java.net.InetSocketAddress
@@ -122,7 +121,6 @@ class BoxConnector(
 
     /** Join the box Wi-Fi via WifiNetworkSpecifier; return the bound Network. */
     private fun joinWifi(ssid: String, psk: String): Network {
-        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "режим бокса: нужен Android 10+" }
         val spec = WifiNetworkSpecifier.Builder().setSsid(ssid).setWpa2Passphrase(psk).build()
         val req = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)

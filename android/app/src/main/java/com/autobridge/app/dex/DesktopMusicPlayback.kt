@@ -9,7 +9,6 @@ import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -64,7 +63,7 @@ internal object DesktopMusicPlayback {
         val app = context
         if (link.owner === owner && receivingVideo()) link.markReady() // The first frame may arrive between polls.
         val pause = app != null && link.pauseOnClose(owner, capturing, stopRequested) &&
-            allowed(app) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            allowed(app)
         if (!link.close(owner, SystemClock.elapsedRealtime())) return@onMain
         ready = null
         audioReady = null
@@ -77,8 +76,6 @@ internal object DesktopMusicPlayback {
         // A failed retry may replace the working session before USB reports physical detach.
         // Consume the service's proof before any Binder call so the old link cannot resume or pause twice.
         if (link.serviceOwner !== serviceOwner || !allowed(app)) return@onMain
-        // The selected media-key session API is Android 13+, like the whole delegated access.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@onMain
         if (receivingVideo()) link.markReady() // The first frame may arrive between readiness polls.
         if (!link.consumePhysicalDetach(serviceOwner, SystemClock.elapsedRealtime())) {
             AppLog.i("DESKTOP MUSIC: no pause on physical USB detach (desktop was not ready)", false); return@onMain
@@ -222,9 +219,7 @@ internal object DesktopMusicPlayback {
         if (old != null && listener != null) runCatching { old.unregisterCallback(listener) }
         val manager = mediaManager
         sessionsListener?.let { runCatching { manager?.removeOnActiveSessionsChangedListener(it) } }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            selectedListener?.let { runCatching { manager?.removeOnMediaKeyEventSessionChangedListener(it) } }
-        }
+        selectedListener?.let { runCatching { manager?.removeOnMediaKeyEventSessionChangedListener(it) } }
         mediaManager = null; sessionsListener = null; selectedListener = null
     }
     private fun cancelPending(reason: String) {

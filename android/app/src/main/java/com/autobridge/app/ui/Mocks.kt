@@ -5,7 +5,6 @@ import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -390,13 +389,11 @@ object Mocks {
         addView(View(this@bar), LinearLayout.LayoutParams(0, dp(heightDp), (100 - pct).toFloat()))
     }
 
-    /** Semi-transparency and, on API 31+, real blur. */
+    /** Semi-transparency and real blur. */
     private fun <T : View> T.blurred(alphaValue: Float, blurDp: Float): T = apply {
         alpha = alphaValue
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val px = blurDp * resources.displayMetrics.density
-            setRenderEffect(RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP))
-        }
+        val px = blurDp * resources.displayMetrics.density
+        setRenderEffect(RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP))
     }
 
     private fun Context.badge(s: String, sp: Float, vPadDp: Int) = text(s, sp, 700, clr(R.color.onpri)).apply {

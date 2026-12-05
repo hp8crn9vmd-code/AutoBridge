@@ -41,7 +41,7 @@ object VoiceType {
         val local = onDevice && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)
         if (!local && !SpeechRecognizer.isRecognitionAvailable(ctx)) { fail("распознавание речи недоступно", -1); return }
         val r = runCatching {
-            if (local && android.os.Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+            if (local) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
             else SpeechRecognizer.createSpeechRecognizer(ctx)
         }.getOrElse { fail("${it.javaClass.simpleName}: ${it.message}", -1); return }
         recognizer = r

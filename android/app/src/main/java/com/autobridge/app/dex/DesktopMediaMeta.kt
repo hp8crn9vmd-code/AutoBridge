@@ -8,7 +8,6 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -77,7 +76,7 @@ internal object DesktopMediaMeta {
         try {
             val manager = ctx.getSystemService(MediaSessionManager::class.java)
             val sessions = manager.getActiveSessions(null).filter { it.packageName != ctx.packageName }
-            val preferred = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) manager.mediaKeyEventSessionPackageName else null
+            val preferred = manager.mediaKeyEventSessionPackageName
             val c = MusicLogic.pickSession(sessions, { it.packageName }, { it.playbackState?.state == PlaybackState.STATE_PLAYING }, preferred)
             if (c?.packageName != lastPkg) {
                 lastPkg = c?.packageName

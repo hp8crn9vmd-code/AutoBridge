@@ -112,8 +112,7 @@ class LauncherActivity : ComponentActivity() {
         visible = true
         connected = ownsDisplay()
         LauncherKnob.resumed(this)
-        val wb = if (android.os.Build.VERSION.SDK_INT >= 30)
-            runCatching { windowManager.currentWindowMetrics.bounds.flattenToString() }.getOrNull() else null
+        val wb = runCatching { windowManager.currentWindowMetrics.bounds.flattenToString() }.getOrNull()
         AppLog.i("LAUNCHER активность на экране, дисплей=${currentDisplayId()} окно=$wb multiWindow=$isInMultiWindowMode", false)
         LauncherModel.reloadCatalog() // an app may have been installed or removed while running
         window.insetsController?.apply {

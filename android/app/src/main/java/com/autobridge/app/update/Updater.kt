@@ -478,9 +478,7 @@ class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-        @Suppress("DEPRECATION")
-        val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-        else intent.getParcelableExtra(Intent.EXTRA_INTENT)
+        val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
         Updater.onInstallStatus(context, status, message, confirm)
     }
 }

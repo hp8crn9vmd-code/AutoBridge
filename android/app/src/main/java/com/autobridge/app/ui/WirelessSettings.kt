@@ -710,12 +710,8 @@ internal class WirelessSettings(private val host: MainActivity) {
         if (Build.VERSION.SDK_INT >= 37 && NetProbe.localNetworkGranted(ctx) != "granted") ask += Manifest.permission.ACCESS_LOCAL_NETWORK
         if (!carBtGranted()) ask += Manifest.permission.BLUETOOTH_CONNECT
         // branch A: joining the HU's Wi-Fi Direct group; without it wireless starts, but only via branch B
-        val p2p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
-        if (ctx.checkSelfPermission(p2p) != PackageManager.PERMISSION_GRANTED) {
-            ask += p2p
-            // Android 12 silently rejects FINE without COARSE in the same request
-            if (p2p == Manifest.permission.ACCESS_FINE_LOCATION) ask += Manifest.permission.ACCESS_COARSE_LOCATION
-        }
+        val p2p = Manifest.permission.NEARBY_WIFI_DEVICES
+        if (ctx.checkSelfPermission(p2p) != PackageManager.PERMISSION_GRANTED) ask += p2p
         if (ask.isNotEmpty()) {
             wlAwaitingPermission = true
             host.requestPermissions(ask.toTypedArray(), REQ_LOCAL_NETWORK)
@@ -735,10 +731,9 @@ internal class WirelessSettings(private val host: MainActivity) {
         // BLUETOOTH_CONNECT (RFCOMM to the box) + "Nearby devices" (joining the box Wi-Fi)
         val ask = ArrayList<String>()
         if (!carBtGranted()) ask += Manifest.permission.BLUETOOTH_CONNECT
-        val wifi = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+        val wifi = Manifest.permission.NEARBY_WIFI_DEVICES
         if (ctx.checkSelfPermission(wifi) != PackageManager.PERMISSION_GRANTED) {
             ask += wifi
-            if (wifi == Manifest.permission.ACCESS_FINE_LOCATION) ask += Manifest.permission.ACCESS_COARSE_LOCATION
         }
         if (ask.isNotEmpty()) {
             wlAwaitingBox = true
@@ -752,10 +747,9 @@ internal class WirelessSettings(private val host: MainActivity) {
     private fun flashPermissions(): List<String> {
         val ask = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 37 && NetProbe.localNetworkGranted(ctx) != "granted") ask += Manifest.permission.ACCESS_LOCAL_NETWORK
-        val wifi = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+        val wifi = Manifest.permission.NEARBY_WIFI_DEVICES
         if (ctx.checkSelfPermission(wifi) != PackageManager.PERMISSION_GRANTED) {
             ask += wifi
-            if (wifi == Manifest.permission.ACCESS_FINE_LOCATION) ask += Manifest.permission.ACCESS_COARSE_LOCATION
         }
         return ask
     }

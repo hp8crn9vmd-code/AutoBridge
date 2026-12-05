@@ -7,7 +7,6 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiNetworkSpecifier
-import android.os.Build
 import android.os.PatternMatcher
 import com.autobridge.app.link.car.WlModePrefs
 import com.autobridge.app.link.diag.WLog
@@ -282,7 +281,6 @@ object BoxFlasher {
 
     /** Join the box Wi-Fi: the system network picker dialog. Dialog closed or time out - state [onNone] without an error. */
     private fun join(my: Int, onNone: Step): Link {
-        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val l = request(cm, 60_000)
         link?.close()
@@ -311,20 +309,11 @@ object BoxFlasher {
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)      // the box AP has no internet
             .setNetworkSpecifier(spec).build()
         val l = Link(cm)
-        val cb = if (Build.VERSION.SDK_INT >= 31) {
-            object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
-                override fun onAvailable(network: Network) = l.onAvail(network)
-                override fun onLost(network: Network) = l.onLost(network)
-                override fun onUnavailable() { l.unavailable = true }
-                override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = l.onCaps(c)
-            }
-        } else {
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) = l.onAvail(network)
-                override fun onLost(network: Network) = l.onLost(network)
-                override fun onUnavailable() { l.unavailable = true }
-                override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = l.onCaps(c)
-            }
+        val cb = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+            override fun onAvailable(network: Network) = l.onAvail(network)
+            override fun onLost(network: Network) = l.onLost(network)
+            override fun onUnavailable() { l.unavailable = true }
+            override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = l.onCaps(c)
         }
         l.cb = cb
         cm.requestNetwork(req, cb, timeoutMs)

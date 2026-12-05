@@ -12,7 +12,6 @@ import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pManager
 import android.net.wifi.WpsInfo
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.autobridge.app.AppLog
@@ -75,7 +74,7 @@ class P2pJoin(
     fun owns(a: InetAddress): Boolean = iface?.contains(a) == true
 
     fun hasPermission(): Boolean {
-        val p = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+        val p = Manifest.permission.NEARBY_WIFI_DEVICES
         return ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     }
 

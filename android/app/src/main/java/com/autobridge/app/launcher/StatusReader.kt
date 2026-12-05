@@ -52,7 +52,7 @@ internal object StatusReader {
         )
     }
 
-    /** App language: ctx here is applicationContext, on Android 10-12 it knows the chosen language only via [AppLocale.wrap]. */
+    /** App language: ctx here is applicationContext; [AppLocale.wrap] adds Western digits for Arabic. */
     private fun appLocale(ctx: Context): Locale = AppLocale.wrap(ctx).resources.configuration.locales[0]
 
     private fun weekday(d: DayOfWeek, locale: Locale): String =

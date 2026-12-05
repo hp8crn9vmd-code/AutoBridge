@@ -575,7 +575,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         if (shownLang(ctx) == tag && AppLocale.get(ctx) != AppLocale.SYSTEM) return
         AppLocale.set(ctx, tag)
         refreshLang()
-        if (AppLocale.needsRecreate) host.recreate()      // on 33+ the system recreates the activity
     }
 
     private fun refreshLang() {

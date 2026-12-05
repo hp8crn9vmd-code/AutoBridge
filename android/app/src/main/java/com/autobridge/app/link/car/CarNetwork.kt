@@ -8,7 +8,6 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.autobridge.app.link.diag.WLog
@@ -384,23 +383,19 @@ class CarNetwork(ctx: Context, private val onState: (CarNetState) -> Unit = {}) 
         lp.linkAddresses.firstOrNull { it.address is Inet4Address }?.address?.hostAddress
 
     private fun gateway(lp: LinkProperties): String? {
-        if (Build.VERSION.SDK_INT >= 30) {
-            val dhcp = lp.dhcpServerAddress
-            if (dhcp is Inet4Address) return dhcp.hostAddress
-        }
+        val dhcp = lp.dhcpServerAddress
+        if (dhcp is Inet4Address) return dhcp.hostAddress
         return lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress
     }
 
     private fun logStaConcurrency() {
         if (staLogged) return
         staLogged = true
-        val v = if (Build.VERSION.SDK_INT >= 31) {
-            try {
-                app.getSystemService(WifiManager::class.java).isStaConcurrencyForLocalOnlyConnectionsSupported.toString()
-            } catch (e: Exception) {
-                e.javaClass.simpleName
-            }
-        } else "n/a"
+        val v = try {
+            app.getSystemService(WifiManager::class.java).isStaConcurrencyForLocalOnlyConnectionsSupported.toString()
+        } catch (e: Exception) {
+            e.javaClass.simpleName
+        }
         WLog.ev(NET, "sta-concurrency", "local" to v)
     }
 
