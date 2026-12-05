@@ -9,20 +9,20 @@ import java.util.Locale
 
 /**
  * App UI language: "system" (default), "en" or "ar" (the APK ships only these, `localeFilters`).
- * Арабский применяется с расширением «-u-nu-latn» (западные цифры 0–9, как в остальном интерфейсе и на ГУ);
- * [get] возвращает «ar» (сравнение по language).
+ * Arabic is applied with the "-u-nu-latn" extension (Western digits 0–9, as in the rest of the UI and on the head unit);
+ * [get] returns "ar" (compared by language).
  * A Chinese system language still selects the Chinese app catalog ([usesChineseApps]); the UI falls back to English.
- * Android 13+: системный per-app язык (LocaleManager, виден и в системных настройках, см. res/xml/locales_config.xml).
- * Android 10–12: выбор хранится в prefs, контексты activity/сервисов оборачиваются через [wrap] в attachBaseContext.
+ * Android 13+: the system per-app language (LocaleManager, also visible in system settings, see res/xml/locales_config.xml).
+ * Android 10–12: the choice is stored in prefs; activity/service contexts are wrapped via [wrap] in attachBaseContext.
  */
 object AppLocale {
     const val SYSTEM = "system"
-    val TAGS = listOf(SYSTEM, "en", "ar")      // AutoBridge: только английский и арабский
+    val TAGS = listOf(SYSTEM, "en", "ar")      // AutoBridge: English and Arabic only
 
     private const val PREFS = "app_locale"
     private const val KEY = "tag"
 
-    /** Текущий выбор: на 33+ из LocaleManager (его могли сменить в системных настройках), ниже из prefs. */
+    /** The current choice: on 33+ from LocaleManager (it may have been changed in system settings), below from prefs. */
     fun get(ctx: Context): String {
         if (Build.VERSION.SDK_INT >= 33) {
             val list = ctx.getSystemService(LocaleManager::class.java).applicationLocales
@@ -33,7 +33,7 @@ object AppLocale {
         return stored(ctx)
     }
 
-    /** Сменить язык. На 33+ система сама пересоздаёт activity; ниже вызывающий делает recreate(). */
+    /** Change the language. On 33+ the system recreates the activity itself; below that the caller does recreate(). */
     fun set(ctx: Context, tag: String) {
         val t = if (tag in TAGS) tag else SYSTEM
         if (Build.VERSION.SDK_INT >= 33) {
@@ -43,23 +43,23 @@ object AppLocale {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, t).apply()
     }
 
-    /** Языки, при которых лаунчер прячет русские сервисы: навигаторы Google Карты и Waze, без Я.Музыки (h1003). */
+    /** Languages for which the launcher hides Russian services: navigators Google Maps and Waze, without Yandex Music (h1003). */
     private val GLOBAL_APPS_LANGS = setOf("ar", "fr", "zh")
 
     /**
-     * Language тега, а не весь тег: на Android 10–12 в prefs лежит «zh-CN», и без разбора китайский интерфейс
-     * не попадал ни в глобальную ветку, ни в китайскую. Фикс из форка TNTfish/headswap.
+     * The tag's language rather than the whole tag: on Android 10–12 prefs held "zh-CN", and without parsing the Chinese UI
+     * fell into neither the global branch nor the Chinese one. A fix from the TNTfish/headswap fork.
      */
     internal fun languageOf(tag: String?): String? = tag?.let { Locale.forLanguageTag(it).language }
 
     internal fun usesGlobalAppsForLanguage(tag: String?): Boolean = languageOf(tag) in GLOBAL_APPS_LANGS
 
-    /** Китайский интерфейс: навигаторы только Amap и Amap Auto (Егор 16.11), остальное - как в глобальной ветке. */
+    /** Chinese UI: only the Amap and Amap Auto navigators (the owner 16.11), the rest as in the global branch. */
     internal fun usesChineseAppsForLanguage(tag: String?): Boolean = languageOf(tag) == "zh"
 
     /**
-     * Язык интерфейса (выбран явно или «Системный» - язык системы). Без IPC: на 33+ per-app язык уже в конфигурации
-     * контекста, ниже - выбор из prefs или язык системы.
+     * The UI language (chosen explicitly, or "System" = the system language). No IPC: on 33+ the per-app language is already in the context
+     * configuration; below that, the choice from prefs or the system language.
      */
     private fun uiLanguage(ctx: Context): String? {
         if (Build.VERSION.SDK_INT >= 33) return ctx.resources.configuration.locales[0]?.language
@@ -67,25 +67,25 @@ object AppLocale {
         return if (t == SYSTEM) android.content.res.Resources.getSystem().configuration.locales[0]?.language else t
     }
 
-    /** Интерфейс на языке из [GLOBAL_APPS_LANGS]. */
+    /** The UI is in a language from [GLOBAL_APPS_LANGS]. */
     fun usesGlobalApps(ctx: Context): Boolean = usesGlobalAppsForLanguage(uiLanguage(ctx))
 
-    /** Китайский интерфейс ([usesChineseAppsForLanguage]); он же и глобальный. */
+    /** Chinese UI ([usesChineseAppsForLanguage]); it is also global. */
     fun usesChineseApps(ctx: Context): Boolean = usesChineseAppsForLanguage(uiLanguage(ctx))
 
-    /** Нужен ли ручной recreate() после [set]. */
+    /** Whether a manual recreate() is needed after [set]. */
     val needsRecreate: Boolean get() = Build.VERSION.SDK_INT < 33
 
-    /** Тег для системы: у арабского принудительно латинские цифры. */
+    /** The tag for the system: Arabic gets Latin digits forced. */
     private fun applyTag(tag: String): String = if (tag == "ar") "ar-u-nu-latn" else tag
 
     private fun stored(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, SYSTEM) ?: SYSTEM
 
     /**
-     * Контекст с выбранным языком для Android 10–12 (на 33+ система уже подставила per-app язык). На любом API
-     * арабский без системы цифр получает западные цифры ([latnDigits]); остальное на 33+ возвращается как есть.
-     * Использовать в attachBaseContext и там, где строки берутся из applicationContext.
+     * A context with the chosen language for Android 10–12 (on 33+ the system has already put in the per-app language). On any API
+     * Arabic without a numbering system gets Western digits ([latnDigits]); the rest on 33+ is returned as is.
+     * Use in attachBaseContext and wherever strings come from applicationContext.
      */
     fun wrap(base: Context): Context {
         val tag = if (Build.VERSION.SDK_INT >= 33) SYSTEM else stored(base)
@@ -97,8 +97,8 @@ object AppLocale {
     }
 
     /**
-     * Арабский без явной системы цифр (системный язык ar-SA или per-app «ar» из системных настроек Android 13+)
-     * дал бы восточно-арабские цифры в getString(%d) - возвращаем ту же локаль с «nu=latn». Иначе null.
+     * Arabic without an explicit numbering system (the system language ar-SA or per-app "ar" from Android 13+ system settings)
+     * would give Eastern Arabic digits in getString(%d) - return the same locale with "nu=latn". Otherwise null.
      */
     private fun latnDigits(l: Locale?): Locale? {
         if (l == null || l.language != "ar" || l.getUnicodeLocaleType("nu") != null) return null

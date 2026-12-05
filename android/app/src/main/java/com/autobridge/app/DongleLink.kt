@@ -10,8 +10,8 @@ import com.autobridge.app.link.diag.NetProbe
 import com.autobridge.app.link.diag.WLog
 
 /**
- * Режим «свисток» из [BridgeService] (ADR 0109, порция 6): слушатель :7250 и приём стика в сессию.
- * Состояние сервиса - лямбдами. Всё на главной нити, accept - на нити слушателя.
+ * Dongle mode from [BridgeService] (ADR 0109, portion 6): the :7250 listener and taking the stick into a session.
+ * Service state via lambdas. Everything on the main thread, accept on the listener thread.
  */
 internal class DongleLink(
     private val ctx: Context,
@@ -22,14 +22,14 @@ internal class DongleLink(
     private val failStart: () -> Unit,
     private val startSession: (CarTransport) -> Unit,
 ) {
-    /** Слушаем :7250, пока не Стоп; живёт и между сессиями, сервис в это время не гасим. Только главная нить. */
+    /** Listen on :7250 until Stop; it lives between sessions too, and the service is not stopped meanwhile. Main thread only. */
     private var listener: DongleListener? = null
-    /** Режим свистка включён. */
+    /** Dongle mode is on. */
     val on: Boolean get() = listener != null
 
     /**
-     * Свисток: слушаем :7250 на всех интерфейсах (точку доступа раздаёт телефон, стик подключается к её шлюзу).
-     * Слушатель живёт до Стопа и переживает сессии: после обрыва стик подключается заново.
+     * Dongle: listen on :7250 on all interfaces (the phone runs the hotspot, the stick connects to its gateway).
+     * The listener lives until Stop and survives sessions: after a drop the stick connects again.
      */
     fun start() {
         if (listener != null) {
@@ -56,7 +56,7 @@ internal class DongleLink(
         AppLog.i("сервис: свисток, слушаю :${DongleListener.PORT}")
     }
 
-    /** Режим свистка выключен (Стоп, сервис гасится). Принятый сокет остаётся сессии. Только главная нить. */
+    /** Dongle mode is off (Stop, the service is stopping). The accepted socket stays with the session. Main thread only. */
     fun stop(why: String) {
         val l = listener ?: return
         listener = null
@@ -66,10 +66,10 @@ internal class DongleLink(
         WLog.ev(WLog.TCP, "dongle-stop", "why" to why)
     }
 
-    /** Стик подключился (нить main). Занято или режим уже выключен: сокет закрываем. */
+    /** The stick connected (main thread). Busy or the mode is already off: close the socket. */
     private fun onSocket(from: DongleListener, sock: java.net.Socket, attempt: Int = 0) {
         val peer = sock.inetAddress?.hostAddress ?: "?"
-        // Слушатель только что закрыл старый сокет свистка: даём старой сессии до 3 с закрыться
+        // The listener has just closed the old dongle socket: give the old session up to 3 s to close
         if (hasSession() && listener === from && !stopRequested() && attempt < DONGLE_REPLACE_TRIES) {
             main.postDelayed({ onSocket(from, sock, attempt + 1) }, DONGLE_REPLACE_STEP_MS)
             return
@@ -85,7 +85,7 @@ internal class DongleLink(
         }
         val transport = try {
             StreamTransport(sock.getInputStream(), sock.getOutputStream(), TransportCaps.USB_TCP, "Свисток $peer", closeFd = { sock.close() })
-        } catch (e: java.io.IOException) {      // стик успел отвалиться между accept и этим местом
+        } catch (e: java.io.IOException) {      // the stick dropped off between accept and this point
             AppLog.i("сервис: свисток $peer отвалился до старта сессии: ${e.message}")
             sock.close()
             return
@@ -94,10 +94,10 @@ internal class DongleLink(
         startSession(transport)
     }
 
-    /** Сессия закрылась (нить main): слушатель свистка живёт дальше, снова ждём стик. */
+    /** The session closed (main thread): the dongle listener lives on, we wait for the stick again. */
     fun onSessionClosed(reason: String) {
         if (listener != null && !stopRequested()) {
-            // свисток: ServerSocket живёт дальше, стик подключится заново; сервис не гасим
+            // dongle: the ServerSocket lives on, the stick will connect again; the service is not stopped
             CarLifeState.wireless = ctx.getString(R.string.dongle_state_waiting, DongleListener.PORT)
             CarLifeState.status = CarLifeState.wireless!!
             WLog.ev(WLog.TCP, "dongle-rearm", "after" to reason)

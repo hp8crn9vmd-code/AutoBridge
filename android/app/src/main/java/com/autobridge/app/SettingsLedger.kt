@@ -1,13 +1,13 @@
 package com.autobridge.app
 
 /**
- * Журнал настроек сессии (этап 07, ADR 0112): для каждой настройки четыре значения - что просили (настройка
- * пользователя), что поддерживает ГУ, что применено, что измерено. Видео берётся из [VideoReport], остальное пишут места,
- * где решение принимается. Очищается в начале каждой сессии. «-» - значения нет или не меряется.
+ * The session settings journal (stage 07, ADR 0112): four values per setting - what was asked (the user's
+ * setting), what the head unit supports, what was applied, what was measured. Video comes from [VideoReport], the rest is written where
+ * the decision is made. Cleared at the start of every session. "-" - no value or not measured.
  */
 object SettingsLedger {
     data class Row(val name: String, val requested: String, val supported: String, val applied: String, val measured: String = "-") {
-        /** Одна строка для лога, по-английски: её читают и инструменты. */
+        /** One line for the log, in English: tools read it too. */
         fun logLine(): String = "SETTING $name requested=$requested supported=$supported applied=$applied measured=$measured"
     }
 
@@ -15,13 +15,13 @@ object SettingsLedger {
 
     @Synchronized fun reset() = rows.clear()
 
-    /** Запомнить строку и вернуть её строку лога (пишет вызывающий: в тестах без Android). */
+    /** Remember the line and return its log line (the caller writes it: in tests without Android). */
     @Synchronized fun record(row: Row): String {
         rows[row.name] = row
         return row.logLine()
     }
 
-    /** Строки видео из отчёта сессии; null - видео ещё не стартовало. */
+    /** The video lines from the session report; null - video has not started yet. */
     fun videoRows(r: VideoReport?, requestedRes: String, requestedFps: String): List<Row> {
         if (r == null) return emptyList()
         fun size(w: Int, h: Int) = if (w > 0 && h > 0) "${w}x$h" else "-"
@@ -35,7 +35,7 @@ object SettingsLedger {
 
     @Synchronized fun rows(): List<Row> = rows.values.toList()
 
-    /** Таблица для отчёта: видео, затем записанные строки. */
+    /** The table for the report: video, then the recorded lines. */
     fun table(video: List<Row>): String = buildString {
         val all = video + rows()
         if (all.isEmpty()) {

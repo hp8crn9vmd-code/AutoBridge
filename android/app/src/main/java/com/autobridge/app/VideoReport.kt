@@ -1,27 +1,27 @@
 package com.autobridge.app
 
 /**
- * Видео сеанса в трёх столбцах (этап 2 плана, ADR 0087): что просила ГУ, что мост применил, что ушло на деле.
- * Чистые данные: собирает [CarLifeSession], показывает главный экран телефона и строка «ПРОВЕРКА» в логе.
+ * Session video in three columns (stage 2 of the plan, ADR 0087): what the head unit asked, what the bridge applied, what actually went out.
+ * Pure data: [CarLifeSession] collects it, the phone home screen and the «ПРОВЕРКА» log line show it.
  */
 data class VideoReport(
     val reqW: Int = 0, val reqH: Int = 0, val reqFps: Int = 0,
     val appW: Int = 0, val appH: Int = 0, val appFps: Int = 0, val appKbps: Int = 0,
-    /** Имя кодека MediaCodec; null - энкодер ещё не создан. */
+    /** The MediaCodec codec name; null - the encoder is not created yet. */
     val encoder: String? = null,
-    /** Сейчас идёт заглушка (экран «AutoBridge»), а не рабочий стол. */
+    /** The placeholder ("AutoBridge" screen) is running now, not the desktop. */
     val placeholder: Boolean = true,
-    /** Измерено за последнее окно; -1 - ещё не мерили. */
+    /** Measured over the last window; -1 - not measured yet. */
     val measFps: Double = -1.0, val measKbps: Int = -1,
     val dropped: Long = 0, val backlogMs: Long = 0,
-    /** Самая долгая запись в ГУ за окно, мс (этап 4): долгий write - ссылка слабеет до обрыва. */
+    /** The longest write to the head unit over the window, ms (stage 4): a long write - the link weakens before it breaks. */
     val maxWriteMs: Long = 0,
-    /** Почему рабочий стол остановлен (текст моста); null - ошибок нет. */
+    /** Why the desktop stopped (the bridge text); null - no errors. */
     val error: String? = null,
 ) {
     enum class Note { SIZE_DIFFERS, FPS_CAPPED, FPS_LOW, DROPS, BACKLOG, LINK_SLOW, PLACEHOLDER, ERROR }
 
-    /** Расхождения, которые стоит показать человеку; пусто - применено то, что просили, и так и идёт. */
+    /** Discrepancies worth showing to a person; empty - what was asked was applied and runs so. */
     fun notes(): List<Note> = buildList {
         if (error != null) add(Note.ERROR)
         if (reqW > 0 && reqH > 0 && appW > 0 && (appW != reqW || appH != reqH)) add(Note.SIZE_DIFFERS)
@@ -33,7 +33,7 @@ data class VideoReport(
         if (placeholder && error == null && appW > 0) add(Note.PLACEHOLDER)
     }
 
-    /** Одна строка для лога, по-английски, чтобы её читали и инструменты. */
+    /** One line for the log, in English, so that tools read it too. */
     fun logLine(): String =
         "VIDEO CHECK requested=${reqW}x$reqH@$reqFps applied=${appW}x$appH@$appFps ${appKbps}kbps " +
             "encoder=${encoder ?: "-"} source=${if (placeholder) "placeholder" else "desktop"} " +
@@ -41,13 +41,13 @@ data class VideoReport(
             "dropped=$dropped backlog=${backlogMs}ms write=${maxWriteMs}ms notes=${notes().joinToString(",")}${error?.let { " error=$it" } ?: ""}"
 
     companion object {
-        /** Ниже этой доли от применённой частоты - «идёт медленнее, чем задано». */
+        /** Below this share of the applied rate - "runs slower than set". */
         const val FPS_LOW_RATIO = 0.8
         const val BACKLOG_MS = 300L
-        /** Запись дольше - ГУ (или кабель/Wi-Fi) не успевает принимать. */
+        /** A longer write - the head unit (or the cable/Wi-Fi) cannot keep up receiving. */
         const val LINK_SLOW_MS = 500L
 
-        /** Частота и битрейт за окно; окно короче 500 мс не меряем (-1). */
+        /** Rate and bitrate over the window; a window shorter than 500 ms is not measured (-1). */
         fun measure(frames: Long, bytes: Long, windowMs: Long): Pair<Double, Int> =
             if (windowMs < 500) -1.0 to -1
             else frames * 1000.0 / windowMs to (bytes * 8 / windowMs).toInt()

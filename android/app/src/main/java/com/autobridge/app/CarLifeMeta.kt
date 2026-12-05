@@ -10,8 +10,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Метаданные AA -> CarLife из [CarLifeSession] (ADR 0109, порция 9): MEDIA_INFO с обложкой, MEDIA_PROGRESS_BAR,
- * NAVI_NEXT_TURN_INFO со стрелкой. Отправка, флаг закрытия и таймер - от сессии.
+ * AA -> CarLife metadata from [CarLifeSession] (ADR 0109, portion 9): MEDIA_INFO with the cover, MEDIA_PROGRESS_BAR,
+ * NAVI_NEXT_TURN_INFO with the arrow. Sending, the close flag and the timer come from the session.
  */
 internal class CarLifeMeta(
     private val cfg: SessionConfig,
@@ -22,19 +22,19 @@ internal class CarLifeMeta(
     private val sendCmd: (Int, ByteArray?) -> Unit,
 ) {
     private val metaExec = Executors.newSingleThreadExecutor { r -> Thread(r, "cl-meta").also { it.isDaemon = true } }
-    private var lastArtSrc: ByteArray? = null          // только нить cl-meta
+    private var lastArtSrc: ByteArray? = null          // the cl-meta thread only
     private var lastArtJpeg = ByteArray(0)
-    private var mediaInfoSeq = 0                        // только нить cl-meta: номер последнего MEDIA_INFO для повтора X9
+    private var mediaInfoSeq = 0                        // the cl-meta thread only: the number of the last MEDIA_INFO for the X9 repeat
     private val turnIcons = HashMap<Int, ByteArray>()
     @Volatile private var metaMusicOffLogged = false
 
-    /** Сессия закрыта: задачи cl-meta больше не нужны. */
+    /** The session is closed: cl-meta tasks are no longer needed. */
     fun shutdownNow() {
         metaExec.shutdownNow()
     }
 
-    // Все три сообщения идут через одну нить metaExec: порядок MEDIA_INFO -> PROGRESS сохраняется, а перекодирование
-    // обложки и рисование стрелки не держат монитор моста (зовут из нити AA-сессии под ним).
+    // All three messages go through one metaExec thread: the MEDIA_INFO -> PROGRESS order is kept, and cover re-encoding
+    // and arrow drawing do not hold the bridge monitor (they are called from the AA session thread under it).
 
     private fun metaSubmit(what: String, task: () -> Unit): Boolean {
         if (closed.get()) return false
@@ -65,8 +65,8 @@ internal class CarLifeMeta(
                 art.contentEquals(lastArtSrc) -> lastArtJpeg
                 else -> {
                     val t = SystemClock.elapsedRealtime()
-                    // Mazda 20622111 (h359): пакет > ~16 КиБ вешает USB, обложка 24 КБ убила сессию через 3 с после картинки;
-                    // Bon-Auto 20362105 (h1063) под тем же лимитом
+                    // Mazda 20622111 (h359): a packet > ~16 KiB hangs USB; a 24 KB cover killed the session 3 s after the picture;
+                    // Bon-Auto 20362105 (h1063) is under the same limit
                     val limit = MetaImages.artLimit(cfg.metaArt16k || bridge.huSemidriveX9, smallPackets())
                     val j = MetaImages.albumJpeg(art, limit) ?: ByteArray(0)
                     AppLog.i("метаданные: обложка ${PbText.blob(art)} -> ${PbText.blob(j)} за ${SystemClock.elapsedRealtime() - t} мс", ui = false)
@@ -78,8 +78,8 @@ internal class CarLifeMeta(
             val pb = Msgs.mediaInfo(info, jpeg)
             sendCmd(Msg.MEDIA_INFO, pb)
             val seq = ++mediaInfoSeq
-            // SEMIDRIVE X9 (CR-V 6, ADR 0067): иконку на приборке обновляет только второй MEDIA_INFO; повтор через cl-meta
-            // и только если новее ничего не ушло - иначе копия старого трека легла бы поверх нового
+            // SEMIDRIVE X9 (CR-V 6, ADR 0067): the cluster icon updates only on the second MEDIA_INFO; the repeat goes via cl-meta
+            // and only if nothing newer has gone out, otherwise a copy of the old track would land on top of the new one
             if (bridge.huSemidriveX9) try {
                 sched.schedule({
                     metaSubmit("MEDIA_INFO повтор") { if (seq == mediaInfoSeq) sendCmd(Msg.MEDIA_INFO, pb) }
@@ -96,7 +96,7 @@ internal class CarLifeMeta(
 
     private var hondaRoadLogged = false
 
-    /** Honda (channel 2077xxxx/2083xxxx): roadName под ≤24 клетки / ≤31 Б, иначе приборка отбрасывает строку. Остальные ГУ - без изменений. */
+    /** Honda (channel 2077xxxx/2083xxxx): roadName within ≤24 cells / ≤31 B, otherwise the cluster drops the line. Other head units unchanged. */
     private fun fitRoad(info: NaviTurnInfo): NaviTurnInfo {
         if (!bridge.huHonda) return info
         if (!hondaRoadLogged) {
@@ -113,7 +113,7 @@ internal class CarLifeMeta(
         if (!cfg.metaNavi) return false
         val sent = fitRoad(info)
         return metaSubmit("NAVI_NEXT_TURN_INFO") {
-            // конец маршрута (action 3) - иконка пустая, как Baidu onNaviStateChange(false)
+            // route end (action 3) - an empty icon, as Baidu onNaviStateChange(false)
             val icon = if (!cfg.naviField6.icon || info.action == 3) ByteArray(0) else turnIcons.getOrPut(info.nextTurn) {
                 MetaImages.turnIcon(info.nextTurn).also {
                     AppLog.i("метаданные: стрелка nextTurn=${info.nextTurn} ${PbText.blob(it)}", ui = false)

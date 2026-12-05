@@ -10,8 +10,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Лог в три места: logcat (тег AutoBridge), файл headswap-<timestamp>.log в getExternalFilesDir(null)
- * и кольцо последних строк для экрана. Подробности (hexdump) идут только в logcat и файл.
+ * Logging to three places: logcat (tag AutoBridge), the file headswap-<timestamp>.log in getExternalFilesDir(null)
+ * and a ring of recent lines for the screen. Details (hexdump) go only to logcat and the file.
  */
 object AppLog {
     const val TAG = "AutoBridge"
@@ -40,7 +40,7 @@ object AppLog {
         CrashLog.install(ctx)
     }
 
-    /** Строка для всех приёмников (экран тоже, если ui=true). */
+    /** A line for all sinks (the screen too, if ui=true). */
     @Synchronized
     fun i(line: String, ui: Boolean = true) {
         Log.i(TAG, line)
@@ -51,7 +51,7 @@ object AppLog {
         }
     }
 
-    /** Подробности: только logcat и файл. */
+    /** Details: logcat and the file only. */
     @Synchronized
     fun detail(text: String) {
         for (l in text.split('\n')) Log.d(TAG, l)
@@ -70,7 +70,7 @@ object AppLog {
     @Synchronized
     fun lastLines(): List<String> = ring.toList()
 
-    /** Очистить строки на экране (файл лога не трогаем). */
+    /** Clear the on-screen lines (the log file is left alone). */
     @Synchronized
     fun clearRing() = ring.clear()
 
@@ -83,9 +83,9 @@ object AppLog {
         }
     }
 
-    /** Лог одного сообщения: заголовок + hexdump первых 256 байт inner и декодированный protobuf. */
+    /** Logging one message: the header + a hexdump of the first 256 inner bytes and the decoded protobuf. */
     fun msg(dir: String, chan: Int, outerLen: Int, type: Int, len: Int, decoded: String?, inner: ByteArray, ui: Boolean = true, note: String = "") {
-        // в BT OOB-сообщениях passKey/hash/randomizer, а лог уходит пользователю в zip
+        // BT OOB messages carry passKey/hash/randomizer, and the log goes to the user in a zip
         if (type == Msg.HU_BT_OOB_INFO || type == Msg.MD_BT_OOB_INFO) {
             i("$dir ${Ch.name(chan)} ${Msg.hex(type)} ${Msg.name(type)} len=$len <скрыто>", ui)
             return

@@ -16,8 +16,8 @@ import com.autobridge.app.dex.DexState
 import com.autobridge.app.link.TransportCaps
 
 /**
- * Восстановление рабочего стола из [BridgeService] (ADR 0109, порция 7): после отказа источника при живой
- * USB-сессии поднимаем новый хост на том же ядре. Хост, сессия и создание хоста - лямбдами. Только главная нить.
+ * Desktop recovery from [BridgeService] (ADR 0109, portion 7): after the source fails while the USB session is alive,
+ * bring up a new host on the same core. The host, session and host creation via lambdas. Main thread only.
  */
 internal class DesktopRecovery(
     private val ctx: Context,
@@ -34,13 +34,13 @@ internal class DesktopRecovery(
         val reason: DesktopFailure)
     private var pending: Recovery? = null
 
-    /** Новое физическое подключение: бюджет восстановления заново; восстановление его не обновляет. */
+    /** A new physical connection: the recovery budget starts over; recovery itself does not refresh it. */
     fun newConnection() {
         cancel()
         policy.newConnection()
     }
 
-    /** Всё состояние восстановления принадлежит сервису, а не Activity. */
+    /** All recovery state belongs to the service, not the Activity. */
     private fun canRecover(current: CarLifeSession): Boolean = runCatching {
         alive() && !stopRequested() && session() === current &&
             current.transportKind == TransportCaps.USB_AOA.kind && DesktopAccess.isReady(ctx) &&
@@ -52,8 +52,8 @@ internal class DesktopRecovery(
     }.getOrDefault(false)
 
     /**
-     * h1598: VDM-хост умер вместе с adbd и уже перезапускается. Его дисплей не зависит от экрана телефона и USB,
-     * поэтому без проверок экрана, блокировки и аксессуара - иначе на vivo по Wi-Fi стол не вернётся никогда.
+     * h1598: the VDM host died together with adbd and is already restarting. Its display does not depend on the phone screen or USB,
+     * so no screen, lock or accessory checks - otherwise on vivo over Wi-Fi the desktop would never come back.
      */
     private fun canRecover(current: CarLifeSession, reason: DesktopFailure): Boolean = when (reason) {
         DesktopFailure.HELPER_UNAVAILABLE -> canRecover(current)
@@ -65,7 +65,7 @@ internal class DesktopRecovery(
 
     fun onSourceFailed(owner: BridgeHost, reason: DesktopFailure) {
         if (host() !== owner) {
-            // переподключение могло уже заменить завершённый хост: закрываем только защёлку старого, её может ждать преемник
+            // a reconnect may already have replaced the finished host: close only the old one's latch, a successor may be waiting on it
             owner.shutdown("завершение предыдущего источника")
             return
         }
@@ -76,17 +76,17 @@ internal class DesktopRecovery(
             pending = Recovery(attempt, current, owner, reason)
             AppLog.i("DESKTOP recovery planned attempt=${attempt.number}/${DesktopRecoveryPolicy.DELAYS_MS.size}; server ready, keep CarLife transport", false)
         }
-        // TerminalSource не даёт переиспользовать хост в grace ещё до этого колбэка
+        // TerminalSource prevents reusing a host in grace even before this callback
         owner.shutdown("источник рабочего стола завершился")
     }
 
-    /** Хост закрыт (нить main): его ли ждало восстановление; нет - гасим ядро, да - через паузу поднимаем новый. */
+    /** The host closed (main thread): whether recovery was waiting for it; no - stop the core, yes - bring up a new one after a pause. */
     fun onHostTornDown(owner: BridgeHost) {
         val recovery = pending
         val recovering = recovery != null && recovery.owner === owner && policy.isCurrent(recovery.attempt)
-        if (!recovering) owner.core.dispose()      // recover переиспользует ядро этого хоста
+        if (!recovering) owner.core.dispose()      // recover reuses this host's core
         if (recovery != null && recovering) {
-            // колбэк подтверждает закрытие и привилегированного производителя, и энкодера с Surface
+            // the callback confirms closing both the privileged producer and the encoder with its Surface
             DexState.error = null
             DexState.status = ctx.getString(R.string.desk_recovering, recovery.attempt.number)
             main.postDelayed({ recover(recovery) }, recovery.attempt.delayMs)
@@ -94,7 +94,7 @@ internal class DesktopRecovery(
     }
 
     private fun recover(recovery: Recovery) {
-        // ядро хоста держали ради восстановления: не вышло - гасим его нити
+        // the host core was kept for recovery: it did not work out, stop its threads
         if (!tryRecover(recovery)) recovery.owner.core.dispose()
     }
 
@@ -102,7 +102,7 @@ internal class DesktopRecovery(
         if (pending !== recovery || !policy.consume(recovery.attempt)) return false
         pending = null
         if (host() != null || session() !== recovery.session || !recovery.owner.isTornDown) return false
-        // после паузы проверяем заново: Стоп, отключение, отозванный доступ, смерть сервера или блокировка отменяют восстановление
+        // re-check after the pause: Stop, disconnect, revoked access, server death or the lock screen cancel recovery
         if (!canRecover(recovery.session, recovery.reason)) {
             DexState.error = ctx.getString(R.string.desk_recovery_stopped)
             AppLog.i("DESKTOP recovery cancelled: current session/access no longer eligible", false)

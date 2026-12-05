@@ -16,8 +16,8 @@ import com.autobridge.app.link.car.WlStage
 import com.autobridge.app.link.diag.WLog
 
 /**
- * Режим бокса из [BridgeService] (ADR 0109, порция 5): подключение к боксу, переподключение после обрыва и неудач.
- * Состояние сервиса - лямбдами. Всё на главной нити, кроме рукопожатия на нити box-connect.
+ * Box mode from [BridgeService] (ADR 0109, portion 5): connecting to the box, reconnecting after drops and failures.
+ * Service state through lambdas. Everything on the main thread except the handshake on the box-connect thread.
  */
 internal class BoxLink(
     private val ctx: Context,
@@ -29,22 +29,22 @@ internal class BoxLink(
     private val failStart: () -> Unit,
     private val startSession: (CarTransport) -> Unit,
 ) {
-    /** Режим бокса: телефон играет беспроводной AA, коннектится к боксу (BT-рукопожатие + Wi-Fi + :6733). Есть, пока идёт подключение или его сессия. */
+    /** Box mode: the phone plays wireless AA and connects to the box (BT handshake + Wi-Fi + :6733). Exists while a connect or its session runs. */
     private var box: BoxConnector? = null
     /**
-     * Бокс включён (ACTION_BOX или ACL бокса): в режиме BOX после обрыва и неудачи переподключаемся сами. Стоп и
-     * [BOX_MAX_FAILS] неудач подряд снимают до следующего ACL_CONNECTED или ACTION_BOX. Только главная нить.
+     * The box is on (ACTION_BOX or the box ACL): in BOX mode we reconnect by ourselves after drops and failures. Stop and
+     * [BOX_MAX_FAILS] failures in a row clear it until the next ACL_CONNECTED or ACTION_BOX. Main thread only.
      */
     var wanted = false
-    /** Неудачи подключения к боксу подряд; обнуляется стартом сессии, ACTION_BOX и ACTION_BOX_AUTO. Только главная нить. */
+    /** Box connect failures in a row; reset by a session start, ACTION_BOX and ACTION_BOX_AUTO. Main thread only. */
     private var fails = 0
     private val rearmTick = Runnable { rearm() }
-    /** Бокс держит сервис живым, как свисток. */
+    /** The box keeps the service alive, like the dongle. */
     val on: Boolean get() = box != null || wanted
-    /** Идёт подключение или сессия бокса. */
+    /** A box connect or session is running. */
     val connecting: Boolean get() = box != null
 
-    /** Режим бокса: на фоновой нити делаем BT-рукопожатие и Wi-Fi, затем сокет :6733 отдаём в сессию. */
+    /** Box mode: the BT handshake and Wi-Fi on a background thread, then the :6733 socket goes to the session. */
     fun start() {
         if (box != null) {
             AppLog.i("сервис: режим бокса: уже иду, повторный старт игнорирую")
@@ -52,11 +52,11 @@ internal class BoxLink(
         }
         main.removeCallbacks(rearmTick)
         clearStop()
-        // MAC из профиля - бокс только в режиме BOX; иначе там машина, ищем бокс по имени, как раньше
+        // The MAC from the profile is the box only in BOX mode; otherwise it is the car, so search the box by name as before
         val mode = WlModePrefs(ctx).mode
         val c = BoxConnector(ctx, mac = if (mode == WlMode.BOX) CarProfile(ctx).btMac else null)
         box = c
-        // NO_LINK держим через повторы, пока звено не появится: экран не мигает «жду» каждые 10 с
+        // NO_LINK is kept through retries until the link appears: the screen does not blink "waiting" every 10 s
         if (CarLifeState.wlStage != WlStage.NO_LINK) CarLifeState.wlStage = WlStage.WAIT
         CarLifeState.wireless = ctx.getString(R.string.box_connecting)
         CarLifeState.status = CarLifeState.wireless!!
@@ -69,11 +69,11 @@ internal class BoxLink(
             } catch (e: Exception) {
                 AppLog.i("режим бокса: не вышло: ${e.message}")
                 main.post {
-                    if (box !== c) return@post      // остановлен (Стоп, finish): статус не перетираем
+                    if (box !== c) return@post      // stopped (Stop, finish): do not overwrite the status
                     box = null
                     c.release()
                     fails++
-                    // NO_LINK - рукопожатие дало адрес, а связи нет; сорвавшееся рукопожатие - снова ждём
+                    // NO_LINK - the handshake gave an address but there is no link; a failed handshake - wait again
                     CarLifeState.wlStage = if (e is BoxNoLinkException) WlStage.NO_LINK else WlStage.WAIT
                     CarLifeState.wireless = ctx.getString(R.string.box_failed, e.message ?: "?")
                     CarLifeState.status = CarLifeState.wireless!!
@@ -83,7 +83,7 @@ internal class BoxLink(
         }, "box-connect").start()
     }
 
-    /** ACL_CONNECTED бокса (режим BOX): подключаемся сразу. Идущую сессию не трогаем, после неё переподключимся сами. */
+    /** The box's ACL_CONNECTED (BOX mode): connect at once. A running session is left alone; we reconnect by ourselves after it. */
     fun onAuto() {
         cancelAutoOff()
         wanted = true
@@ -97,9 +97,9 @@ internal class BoxLink(
     }
 
     /**
-     * После конца сессии бокса или неудачи подключения: режим BOX и бокс не остановлен человеком - переподключаемся
-     * через паузу ([WlPolicy.boxRearmMs]), Bluetooth не смотрим. После [BOX_MAX_FAILS] неудач подряд бокс выключен до
-     * следующего ACL_CONNECTED или ручного старта, сервис гасим, если больше ничего нет.
+     * After a box session ends or a connect fails: BOX mode and the box not stopped by the person - reconnect
+     * after a pause ([WlPolicy.boxRearmMs]), Bluetooth is not checked. After [BOX_MAX_FAILS] failures in a row the box is off until
+     * the next ACL_CONNECTED or a manual start; the service is stopped if nothing else is there.
      */
     fun scheduleRearm(afterSession: Boolean) {
         main.removeCallbacks(rearmTick)
@@ -111,14 +111,14 @@ internal class BoxLink(
             return
         }
         wanted = false
-        val noLink = CarLifeState.wlStage == WlStage.NO_LINK      // последняя неудача на Wi-Fi: карточку «нет Wi-Fi бокса» оставляем
-        failStart()      // finish() сбрасывает этап в OFF
+        val noLink = CarLifeState.wlStage == WlStage.NO_LINK      // the last failure was on Wi-Fi: keep the "no box Wi-Fi" card
+        failStart()      // finish() resets the stage to OFF
         CarLifeState.wlStage = if (noLink) WlStage.NO_LINK else WlStage.OFF
     }
 
     private fun rearm() {
         if (stopRequested() || hasSession() || box != null) return
-        if (!wanted || WlModePrefs(ctx).mode != WlMode.BOX) {      // режим сменили, пока ждали паузу
+        if (!wanted || WlModePrefs(ctx).mode != WlMode.BOX) {      // the mode was changed while we waited out the pause
             wanted = false
             failStart()
             return
@@ -126,7 +126,7 @@ internal class BoxLink(
         start()
     }
 
-    /** Сокет к серверу данных бокса готов (нить main). Занято/выключено — закрываем. */
+    /** The socket to the box data server is ready (main thread). Busy/off - close it. */
     private fun onSocket(from: BoxConnector, sock: java.net.Socket) {
         if (box !== from || stopRequested() || hasSession()) {
             try { sock.close() } catch (_: Exception) {}
@@ -146,11 +146,11 @@ internal class BoxLink(
             return
         }
         CarLifeState.wireless = ctx.getString(R.string.box_connected, peer)
-        CarLifeState.wlStage = WlStage.LINK      // UP - когда ГУ заговорит (CarLifeSession, HU_PROTOCOL_VERSION)
+        CarLifeState.wlStage = WlStage.LINK      // UP - when the head unit speaks (CarLifeSession, HU_PROTOCOL_VERSION)
         fails = 0
         startSession(transport)
         if (!hasSession()) {
-            // сессия не стартовала (рабочий стол не активирован, мост не поднялся): повтор упрётся в то же, бокс выключаем
+            // the session did not start (desktop not activated, the bridge did not come up): a retry would hit the same, turn the box off
             stop("нет сессии")
             wanted = false
             CarLifeState.wlStage = WlStage.OFF
@@ -158,7 +158,7 @@ internal class BoxLink(
         }
     }
 
-    /** Подключение или сессия бокса кончились (Стоп, конец сессии, уничтожение). Отпускаем сеть бокса; [wanted] не трогаем. */
+    /** A box connect or session ended (Stop, session end, destruction). Release the box network; [wanted] is left alone. */
     fun stop(why: String) {
         val c = box ?: return
         box = null
@@ -167,13 +167,13 @@ internal class BoxLink(
         WLog.ev(WLog.TCP, "box-stop", "why" to why)
     }
 
-    /** Явный старт или ACL бокса: снимаем «остановлено человеком» и счёт неудач. */
+    /** An explicit start or the box ACL: clear "stopped by the person" and the failure count. */
     fun arm() {
         wanted = true
         fails = 0
     }
 
-    /** Переподключение больше не нужно (Стоп, finish, уничтожение); подключение не трогает. */
+    /** Reconnecting is no longer needed (Stop, finish, destruction); a connect in progress is left alone. */
     fun cancelRearm() {
         wanted = false
         main.removeCallbacks(rearmTick)

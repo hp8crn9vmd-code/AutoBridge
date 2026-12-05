@@ -11,9 +11,9 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Диагностика звука телефона в логе (префикс AUDIO): выходные устройства (A2DP/SCO/USB...) и активные плееры.
- * Без разрешений: BLUETOOTH_CONNECT не нужен, видны только аудио-маршруты. Нужна, чтобы понять, кто и куда играет
- * при автоплее по BT (Mazda CX-5).
+ * Phone audio diagnostics in the log (prefix AUDIO): output devices (A2DP/SCO/USB...) and active players.
+ * No permissions: BLUETOOTH_CONNECT is not needed, only audio routes are visible. Needed to understand who plays where
+ * during BT autoplay (Mazda CX-5).
  */
 class AudioDiag {
     private var am: AudioManager? = null
@@ -22,7 +22,7 @@ class AudioDiag {
     private var lastSpeech = false
     private var lastNav = false
 
-    /** Телефон начал / перестал играть речь (active); nav - среди неё подсказка навигатора. Главный поток. */
+    /** The phone started/stopped playing speech (active); nav - a navigator prompt is among it. Main thread. */
     @Volatile var onSpeech: ((active: Boolean, nav: Boolean) -> Unit)? = null
 
     private val deviceCallback = object : AudioDeviceCallback() {
@@ -59,8 +59,8 @@ class AudioDiag {
 
     @Suppress("DEPRECATION")
     private fun logPlayers(configs: List<AudioPlaybackConfiguration>) {
-        // Ответ помощника AA на Android 16 - NAVIGATION_GUIDANCE + SPEECH (лог 30.11), Алиса - MEDIA + SPEECH (AliceVoice);
-        // сигналы SONIFICATION не речь
+        // The AA assistant's reply on Android 16 is NAVIGATION_GUIDANCE + SPEECH (log 30.11), Alice - MEDIA + SPEECH (AliceVoice);
+        // SONIFICATION signals are not speech
         val speaking = configs.filter { it.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_SPEECH }
         val speech = speaking.any { it.audioAttributes.usage in SPEECH_USAGES }
         val nav = speaking.any { it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE }

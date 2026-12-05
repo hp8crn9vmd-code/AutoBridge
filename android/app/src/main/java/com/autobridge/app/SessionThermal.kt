@@ -9,8 +9,8 @@ import com.autobridge.app.aa.ThermalThrottle
 import com.autobridge.app.link.diag.WLog
 
 /**
- * Нагрев телефона в сессии CarLife из [CarLifeSession] (ADR 0109, порция 10): опрос статуса и смена потолков fps и
- * битрейта перекодирования. Целевой fps и политика битрейта - лямбдами: сессия их меняет. Нить cl-sched (tick).
+ * Phone heat in a CarLife session from [CarLifeSession] (ADR 0109, portion 10): polling the status and changing the fps and
+ * re-encode bitrate caps. The target fps and the bitrate policy via lambdas: the session changes them. Thread cl-sched (tick).
  */
 internal class SessionThermal(
     thermal: ThermalSource,
@@ -22,12 +22,12 @@ internal class SessionThermal(
     private val monitor = ThermalMonitor(thermal)
     val throttle: ThermalThrottle get() = monitor.throttle
     private var passthroughLogged = false
-    /** Статус для итога сессии. */
+    /** The status for the session summary. */
     val statusName: String get() = ThermalMonitor.name(monitor.status)
 
     /**
-     * Раз в секунду: статус нагрева (прогноз headroom - раз в 10 с, чаще PowerManager отдаёт NaN) -> ThermalThrottle.
-     * Сменилась ступень - потолок fps и битрейта перекодирования на лету. В passthrough разгружать нечего, только лог.
+     * Once a second: the thermal status (headroom forecast every 10 s, more often PowerManager gives NaN) -> ThermalThrottle.
+     * The step changed - the fps cap and the re-encode bitrate on the fly. In passthrough there is nothing to unload, only the log.
      */
     fun check(now: Long) {
         try {
@@ -52,7 +52,7 @@ internal class SessionThermal(
         val fps = throttle.capFps(targetFps())
         val live = bridge.setTargetFps(fps)
         if (bridge.huMobisNx4c) {
-            // Mobis CCNC: битрейт энкодера не трогаем (Baidu держит фиксированный), от нагрева только потолок fps
+            // Mobis CCNC: the encoder bitrate is left alone (Baidu keeps it fixed), heat only caps fps
             AppLog.i("нагрев: ступень ${level.name} ($why): Mobis CCNC, fps $fps (цель ${targetFps()}), битрейт не меняю")
             return
         }

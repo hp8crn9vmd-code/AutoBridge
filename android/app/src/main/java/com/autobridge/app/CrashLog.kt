@@ -12,9 +12,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Почему умер процесс. Java-краш пишется в лог перехватчиком до передачи системному обработчику.
- * Нативный краш, ANR, kill по памяти перехватить нельзя: на следующем старте (SDK 30+) читаем
- * ApplicationExitInfo и пишем в новый лог все смерти, которых ещё не видели.
+ * Why the process died. A Java crash is written to the log by the handler before it goes to the system handler.
+ * A native crash, ANR or memory kill cannot be intercepted: on the next start (SDK 30+) we read
+ * ApplicationExitInfo and write to the new log all deaths not seen yet.
  */
 object CrashLog {
     private const val PREFS = "crashlog"
@@ -76,7 +76,7 @@ object CrashLog {
         prefs.edit().putLong(KEY_SEEN, list.last().timestamp).apply()
     }
 
-    /** ANR - текстовый дамп потоков; нативный краш - tombstone в protobuf (SDK 31+), из него берём печатные строки. */
+    /** ANR - a text thread dump; a native crash - a tombstone in protobuf (SDK 31+), printable strings are taken from it. */
     @TargetApi(30)
     private fun dumpTrace(x: ApplicationExitInfo) {
         val bytes = try {

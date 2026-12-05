@@ -9,8 +9,8 @@ import com.autobridge.app.aa.EncoderTry
 import com.autobridge.app.aa.VideoGeometry
 
 /**
- * Лестница энкодера рабочего стола из [CarLifeSession] (ADR 0088, ADR 0109 порция 8): выбор ступени до INIT_DONE и
- * приговор по факту. Режим сессии - лямбдой (меняется по VIDEO_INIT).
+ * The desktop encoder ladder from [CarLifeSession] (ADR 0088, ADR 0109 portion 8): choosing a step before INIT_DONE and
+ * the verdict by result. The session mode via a lambda (changes on VIDEO_INIT).
  */
 internal class DesktopEncoderLadder(
     private val encoderProbe: EncoderProbe,
@@ -18,21 +18,21 @@ internal class DesktopEncoderLadder(
     private val bridge: AaBridgeCore,
     private val mode: () -> VideoGeometry,
 ) {
-    /** Выбранная попытка лестницы и её ключ в памяти; null - лестницы не было (кодеки не перечислены). */
+    /** The chosen ladder attempt and its key in memory; null - there was no ladder (codecs not listed). */
     @Volatile var pick: EncoderTry? = null
     private var key = ""
     private var judged = false
     private var encoderAt = 0L
 
-    /** Энкодер рабочего стола (прямой Surface) создан: от этого момента ждём кадры. */
+    /** The desktop encoder (direct Surface) is created: from this moment we wait for frames. */
     fun onDesktopEncoder() {
         encoderAt = SystemClock.elapsedRealtime()
     }
 
     /**
-     * Лестница энкодера (ADR 0088): запомненное для этой ГУ - первым, дальше полный размер с частотой ниже, другой
-     * кодек, меньший размер. Каждая ступень - настоящий configure/start кодека. Не дольше [BUDGET_MS]:
-     * ГУ ждёт INIT_DONE. Ничего не поднялось - null, работаем как раньше.
+     * The encoder ladder (ADR 0088): what is remembered for this head unit first, then full size at a lower rate, another
+     * codec, a smaller size. Every step is a real configure/start of the codec. No longer than [BUDGET_MS]:
+     * the head unit waits for INIT_DONE. Nothing came up - null, we work as before.
      */
     fun climb(reqW: Int, reqH: Int, fps: Int): EncoderTry? {
         val w = mode().outW
@@ -57,8 +57,8 @@ internal class DesktopEncoderLadder(
     }
 
     /**
-     * Приговор выбранной ступени по факту: рабочий стол пошёл кадрами - запомнить для этой ГУ; остановился с ошибкой
-     * или 8 с без кадров - записать в упавшие, в следующий раз лестница её пропустит.
+     * The verdict on the chosen step by result: the desktop produced frames - remember it for this head unit; it stopped with an error
+     * or 8 s without frames - record it as failed, next time the ladder skips it.
      */
     fun judge(now: Long, measuredFps: Double) {
         val pick = pick ?: return

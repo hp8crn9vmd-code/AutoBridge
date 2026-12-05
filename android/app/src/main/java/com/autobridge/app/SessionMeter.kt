@@ -1,10 +1,10 @@
 package com.autobridge.app
 
 /**
- * Замеры этапа 2 плана (ADR 0103), чистая логика: время приходит параметром.
+ * Stage 2 measurements of the plan (ADR 0103), pure logic: time comes as a parameter.
  *
- * [TouchToFrame]: от DOWN касания ГУ до следующего кадра H.264, ушедшего в ГУ. Стол неподвижен (ADR 0097), кадры
- * идут только на изменения, поэтому это близко к «касание -> отклик на экране» со стороны телефона (без декодера ГУ).
+ * [TouchToFrame]: from a head-unit touch DOWN to the next H.264 frame sent to the head unit. The desktop is static (ADR 0097), frames
+ * go only on changes, so this is close to "touch -> on-screen response" from the phone's side (without the head-unit decoder).
  */
 class TouchToFrame(private val window: Int = 64) {
     data class Stats(val count: Int, val medianMs: Long, val p95Ms: Long, val maxMs: Long)
@@ -14,12 +14,12 @@ class TouchToFrame(private val window: Int = 64) {
     private var size = 0
     private var next = 0
 
-    /** DOWN; пока ждём кадр, новые касания замер не сдвигают. */
+    /** DOWN; while waiting for a frame, new touches do not move the measurement. */
     @Synchronized fun onTouchDown(nowMs: Long) {
         if (pendingAt == NEVER) pendingAt = nowMs
     }
 
-    /** Кадр ушёл в ГУ. Дольше [MAX_MS] - касание ничего не изменило на экране, не считаем. */
+    /** A frame went to the head unit. Longer than [MAX_MS] - the touch changed nothing on screen, not counted. */
     @Synchronized fun onFrame(nowMs: Long) {
         if (pendingAt == NEVER) return
         val d = nowMs - pendingAt
@@ -42,7 +42,7 @@ class TouchToFrame(private val window: Int = 64) {
     }
 }
 
-/** Доля процессора процесса между замерами, % одного ядра (на 8 ядрах может быть больше 100). */
+/** The process CPU share between measurements, % of one core (may exceed 100 on 8 cores). */
 class CpuMeter {
     private var lastWall = NEVER
     private var lastCpu = 0L

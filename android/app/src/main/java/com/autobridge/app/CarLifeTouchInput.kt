@@ -5,8 +5,8 @@ import com.autobridge.app.aa.AaBridgeCore
 import com.autobridge.app.aa.DupDownFilter
 
 /**
- * Касания и аппаратные кнопки ГУ -> мост (этап 3 плана, ADR 0104): перенесено из CarLifeSession без изменения
- * поведения. Вызывается с нити чтения транспорта, как раньше.
+ * Head-unit touches and hardware keys -> the bridge (stage 3 of the plan, ADR 0104): moved from CarLifeSession without changing
+ * behaviour. Called from the transport read thread, as before.
  */
 internal class CarLifeTouchInput(private val bridge: AaBridgeCore, private val touchToFrame: TouchToFrame) {
     var touchMode = "не было тачей"
@@ -21,7 +21,7 @@ internal class CarLifeTouchInput(private val bridge: AaBridgeCore, private val t
     private var singleDownMs = 0L
     private var dupDownCount = 0
 
-    /** Не писать сообщение в лог: MOVE (жестовый или TOUCH_ACTION после первых 20 событий). */
+    /** Do not log the message: MOVE (gesture or TOUCH_ACTION after the first 20 events). */
     fun quiet(m: CmdMsg): Boolean =
         m.type == Msg.TOUCH_ACTION_MOVE || (m.type == Msg.TOUCH_ACTION && touchCount > 20 && isMove(m.body))
 
@@ -46,15 +46,15 @@ internal class CarLifeTouchInput(private val bridge: AaBridgeCore, private val t
         val n = t.fingers
         if (n > 1 && maxFingers < 2) AppLog.i("== МУЛЬТИТАЧ: ГУ шлёт второй палец (action=${t.action} тело=${m.body.size} байт)")
         maxFingers = maxOf(maxFingers, n)
-        // для чек-листа щипка: сырой action, пальцы, длина тела; MOVE только при смене числа пальцев, иначе лог раздует
+        // for the pinch checklist: the raw action, fingers, body length; MOVE only when the finger count changes, otherwise the log bloats
         if (t.masked != 2 || n != lastMoveFingers) {
             AppLog.i("TOUCH action=${t.action} пальцев=$n тело=${m.body.size} байт", false)
             lastMoveFingers = if (t.masked == 2) n else 0
         }
-        // Honda (h725 Civic 20772104, h864 XR-V 20772122) шлёт каждое касание как DOWN, DOWN, UP с теми же x,y.
-        // Повтор DOWN без UP лаунчер считает вторым нажатием: «Настройки» мигают, «Назад» двойное.
-        // Авто = любая ГУ, но только повтор в окне DupDownFilter.AUTO_WINDOW_MS: у ГУ, теряющей UP, следующий
-        // тап в ту же точку приходит позже и проходит. Переопределяется в «Для разработчиков» (DupDownFilter).
+        // Honda (h725 Civic 20772104, h864 XR-V 20772122) sends every touch as DOWN, DOWN, UP with the same x,y.
+        // The launcher treats a repeated DOWN without UP as a second press: "Settings" blinks, "Back" doubles.
+        // Auto = any head unit, but only a repeat within DupDownFilter.AUTO_WINDOW_MS: on a head unit that loses UP, the next
+        // tap at the same point comes later and passes. Overridden in "For developers" (DupDownFilter).
         val dupMode = bridge.dupDownFilter()
         if (dupMode == DupDownFilter.OFF) {
             singleDownHeld = false
@@ -88,7 +88,7 @@ internal class CarLifeTouchInput(private val bridge: AaBridgeCore, private val t
     }
 
     private companion object {
-        /** action&255 тача, которые мост переводит в AA: DOWN, UP, MOVE, POINTER_DOWN, POINTER_UP. */
+        /** The touch action&255 values the bridge passes to AA: DOWN, UP, MOVE, POINTER_DOWN, POINTER_UP. */
         val TOUCH_TO_AA = setOf(0, 1, 2, 5, 6)
     }
 }

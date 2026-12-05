@@ -3,8 +3,8 @@ package com.autobridge.app
 import java.io.ByteArrayOutputStream
 
 /**
- * Минимальный protobuf (proto2) руками: нужные сообщения CarLife простые (varint и строки),
- * поэтому без protobuf-javalite и плагина. Чистая JVM-логика, без android.*.
+ * Minimal protobuf (proto2) by hand: the CarLife messages we need are simple (varints and strings),
+ * so without protobuf-javalite and the plugin. Pure JVM logic, without android.*.
  */
 class PbWriter {
     private val out = ByteArrayOutputStream()
@@ -23,7 +23,7 @@ class PbWriter {
 
     private fun tag(field: Int, wire: Int) = rawVarint(((field shl 3) or wire).toLong())
 
-    /** int32: отрицательные кодируются 10-байтным varint (знак расширяется), как в protoc. */
+    /** int32: negatives are encoded as a 10-byte varint (sign-extended), as in protoc. */
     fun int32(field: Int, v: Int): PbWriter {
         tag(field, 0)
         rawVarint(v.toLong())
@@ -44,11 +44,11 @@ class PbWriter {
     fun toByteArray(): ByteArray = out.toByteArray()
 }
 
-/** Одно поле разобранного сообщения. wire: 0 varint, 1 fixed64, 2 len-delimited, 5 fixed32. */
+/** One field of a parsed message. wire: 0 varint, 1 fixed64, 2 len-delimited, 5 fixed32. */
 class PbField(val number: Int, val wire: Int, val num: Long, val data: ByteArray?)
 
 object PbReader {
-    /** null, если байты не похожи на protobuf (обрыв, неизвестный wire type). */
+    /** null if the bytes do not look like protobuf (truncated, unknown wire type). */
     fun parse(b: ByteArray): List<PbField>? {
         val res = ArrayList<PbField>()
         var p = 0
@@ -79,7 +79,7 @@ object PbReader {
                 }
                 2 -> {
                     val l = varint() ?: return null
-                    if (l < 0 || l > b.size - p) return null     // не p + l: на мусорной длине сумма переполняется
+                    if (l < 0 || l > b.size - p) return null     // not p + l: with a garbage length the sum overflows
                     res.add(PbField(field, 2, 0, b.copyOfRange(p, p + l.toInt())))
                     p += l.toInt()
                 }
@@ -96,7 +96,7 @@ object PbReader {
         return res
     }
 
-    /** Поле как int32 (первое с таким номером). */
+    /** The field as int32 (the first with this number). */
     fun int(fields: List<PbField>, number: Int): Int? =
         fields.firstOrNull { it.number == number && it.wire == 0 }?.num?.toInt()
 
@@ -107,12 +107,12 @@ object PbReader {
         fields.filter { it.number == number }
 }
 
-/** BYTES: двоичное поле (картинка), в лог только размер и формат. */
+/** BYTES: a binary field (a picture); only size and format go to the log. */
 enum class Kind { INT, BOOL, STR, MSG, BYTES }
 
 class FieldDef(val name: String, val kind: Kind, val sub: Schema? = null)
 
-/** Описание сообщения только для красивого вывода в лог (имена полей). */
+/** A message description only for pretty log output (field names). */
 class Schema(val name: String, val fields: Map<Int, FieldDef>)
 
 private fun int(n: String) = FieldDef(n, Kind.INT)
@@ -188,14 +188,14 @@ object Schemas {
     )
     val mediaProgressBar = schema("CarlifeMediaProgressBar", 1 to int("progressBar"))
 
-    /** Поле 6: в 8.6.7 bytes turnIconData, в refs (apollo/CarProjection) int32 time; рендер по wire-type. */
+    /** Field 6: bytes turnIconData in 8.6.7, int32 time in refs (apollo/CarProjection); rendered by wire type. */
     val naviNextTurnInfo = schema(
         "CarlifeNaviNextTurnInfo",
         1 to int("action"), 2 to int("nextTurn"), 3 to str("roadName"), 4 to int("totalDistance"),
         5 to int("remainDistance"), 6 to FieldDef("time|turnIconData", Kind.BYTES)
     )
 
-    /** type сообщения -> схема тела. */
+    /** message type -> body schema. */
     val byType: Map<Int, Schema> = mapOf(
         Msg.HU_PROTOCOL_VERSION to protocolVersion,
         Msg.PROTOCOL_VERSION_MATCH_STATUS to matchStatus,
@@ -247,7 +247,7 @@ object Schemas {
     )
 }
 
-/** Текстовое представление protobuf-тела для лога. */
+/** A text representation of a protobuf body for the log. */
 object PbText {
     fun render(body: ByteArray, schema: Schema?, depth: Int = 0): String {
         if (body.isEmpty()) return "{}"
@@ -273,7 +273,7 @@ object PbText {
         return sb.append('}').toString()
     }
 
-    /** "<N Б PNG>": размер и формат по сигнатуре. */
+    /** "<N Б PNG>": size and format by signature. */
     fun blob(d: ByteArray): String {
         val kind = when {
             d.isEmpty() -> "пусто"
@@ -284,7 +284,7 @@ object PbText {
         return "<${d.size} Б $kind>"
     }
 
-    /** Строка в кавычках; непечатные байты как \xNN. */
+    /** A quoted string; non-printable bytes as \xNN. */
     fun quote(d: ByteArray): String {
         val sb = StringBuilder("\"")
         for (b in d) {
@@ -297,17 +297,17 @@ object PbText {
 }
 
 /**
- * Тач ГУ в виде CarlifeTouchAction: action как у MotionEvent (action&255 - код, action>>8 - индекс пальца),
- * второй палец в px/py (0,0 = нет). Жестовые коды сводятся к тем же action, как у Baidu CarlifeTouchManager.
+ * A head-unit touch as CarlifeTouchAction: action as in MotionEvent (action&255 - the code, action>>8 - the finger index),
+ * the second finger in px/py (0,0 = none). Gesture codes reduce to the same actions, as in Baidu CarlifeTouchManager.
  */
 data class CarlifeTouch(val action: Int, val x: Int, val y: Int, val px: Int = 0, val py: Int = 0) {
     val masked: Int get() = action and 0xFF
 
-    /** Пальцев в событии: 2, если есть координаты второго или это POINTER_DOWN/UP. */
+    /** Fingers in the event: 2 if there are second-finger coordinates or it is POINTER_DOWN/UP. */
     val fingers: Int get() = if (px != 0 || py != 0 || masked == 5 || masked == 6) 2 else 1
 
     companion object {
-        /** null - не тач (кнопки руля и пр.) или тело не разобралось. Клики/долгое нажатие -> action 3 (в AA не уходят). */
+        /** null - not a touch (steering-wheel keys etc.) or the body did not parse. Clicks/long press -> action 3 (not sent to AA). */
         fun parse(type: Int, body: ByteArray): CarlifeTouch? {
             val f = PbReader.parse(body) ?: return null
             if (type == Msg.TOUCH_ACTION) {

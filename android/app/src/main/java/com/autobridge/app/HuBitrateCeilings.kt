@@ -6,10 +6,10 @@ import com.autobridge.app.aa.BitratePolicy
 import com.autobridge.app.aa.IdrBitrateCeiling
 
 /**
- * Потолки битрейта энкодера под конкретные ГУ, которые рвут USB на больших IDR (VW ID, Pioneer RM56E8B, Mazda 20622111,
- * Bon-Auto 20362105, Honda 20772122, Mobis CCNC), и страховки по размеру ушедшего IDR. Флаги ГУ берутся из [bridge],
- * политика битрейта - текущая политика сессии ([policy]: legacy или surface). Вынесено из [CarLifeSession] без
- * изменения логики и строк лога (ADR 0109).
+ * Encoder bitrate caps for specific head units that drop USB on large IDRs (VW ID, Pioneer RM56E8B, Mazda 20622111,
+ * Bon-Auto 20362105, Honda 20772122, Mobis CCNC), and safeguards by the size of a sent IDR. Head-unit flags come from [bridge],
+ * the bitrate policy is the session's current one ([policy]: legacy or surface). Moved out of [CarLifeSession] without
+ * changing the logic or the log lines (ADR 0109).
  */
 internal class HuBitrateCeilings(
     private val bridge: AaBridgeCore,
@@ -19,9 +19,9 @@ internal class HuBitrateCeilings(
     @Volatile private var hondaIdrCutMs = NEVER_MS
 
     /**
-     * VW ID (h196): ГУ рвёт USB EIO на IDR > ~600 КиБ. Потолок перекодирования 2 Мбит/с под флагом ГУ (флаг мог прийти
-     * после старта энкодера - битрейт снижается на лету). С 4 Мбит/с сессия рвалась в первые 10-15 с, пока страховка
-     * опускала потолок; за поездку он сам сходился к 1,7 Мбит/с. Остальные ГУ не затрагиваются.
+     * VW ID (h196): the head unit drops USB with EIO on an IDR > ~600 KiB. A 2 Mbit/s re-encode cap under the head-unit flag (the flag may come
+     * after the encoder started - the bitrate is lowered on the fly). At 4 Mbit/s the session dropped in the first 10-15 s while the safeguard
+     * lowered the cap; over a drive it converged to 1.7 Mbit/s by itself. Other head units are not affected.
      */
     private fun applyVwCeiling() {
         if (!bridge.huVw20082138) return
@@ -32,9 +32,9 @@ internal class HuBitrateCeilings(
     }
 
     /**
-     * Pioneer RM56E8B (h277): ГУ рвёт USB EIO за 25-30 с на 4-5 Мбит/с, на ~2 Мбит/с прожила 195 с, стабильно только на 800 кбит/с.
-     * Потолок 1 Мбит/с под флагом ГУ (HU_INFO приходит до INIT, но потолок применяется и на лету). Тепловой потолок
-     * ([BitratePolicy.thermalCapBps]) живёт отдельно и берётся через min в update(), поэтому с ним не конфликтует.
+     * Pioneer RM56E8B (h277): the head unit drops USB with EIO within 25-30 s at 4-5 Mbit/s, lived 195 s at ~2 Mbit/s, stable only at 800 kbit/s.
+     * A 1 Mbit/s cap under the head-unit flag (HU_INFO comes before INIT, but the cap is applied on the fly too). The thermal cap
+     * ([BitratePolicy.thermalCapBps]) lives separately and is taken via min in update(), so it does not conflict with it.
      */
     private fun applyPioneerCeiling() {
         if (!bridge.huPioneerRm56) return
@@ -44,7 +44,7 @@ internal class HuBitrateCeilings(
         if (policy().current != old) bridge.setEncoderBitrate(policy().current)
     }
 
-    /** Mazda 20622111 (h238/h359): потолок 1,5 Мбит/с, чтобы IDR реже вылезали за лимит пакета ГУ. */
+    /** Mazda 20622111 (h238/h359): a 1.5 Mbit/s cap so that IDRs exceed the head unit's packet limit less often. */
     private fun applyMazda20622111Ceiling() {
         if (!bridge.huMazda20622111) return
         val old = policy().current
@@ -53,7 +53,7 @@ internal class HuBitrateCeilings(
         if (policy().current != old) bridge.setEncoderBitrate(policy().current)
     }
 
-    /** Bon-Auto 20362105 (h1111): потолок 1 Мбит/с, чтобы кадры (особенно IDR) были поменьше. */
+    /** Bon-Auto 20362105 (h1111): a 1 Mbit/s cap so that frames (especially IDRs) are smaller. */
     private fun applyBonAuto20362105Ceiling() {
         if (!bridge.huBonAuto20362105) return
         val old = policy().current
@@ -71,8 +71,8 @@ internal class HuBitrateCeilings(
     }
 
     /**
-     * Honda XR-V 2022 (channel 20772122, h1235): ГУ сбрасывает USB (EIO, VBUS пропадает) в 4 с после IDR ≥ ~605 КиБ,
-     * IDR ≤ 597 КиБ живут. Навигатор на весь экран при 8 Мбит/с VBR даёт 600-700 КиБ, на 6 Мбит/с ~440. Стартуем с 6.
+     * Honda XR-V 2022 (channel 20772122, h1235): the head unit resets USB (EIO, VBUS disappears) 4 s after an IDR ≥ ~605 KiB;
+     * IDRs ≤ 597 KiB survive. A full-screen navigator at 8 Mbit/s VBR gives 600-700 KiB, at 6 Mbit/s ~440. We start at 6.
      */
     private fun applyHonda20772122Ceiling() {
         if (!bridge.huHonda20772122) return
@@ -82,7 +82,7 @@ internal class HuBitrateCeilings(
         if (policy().current != old) bridge.setEncoderBitrate(policy().current)
     }
 
-    /** Honda 20772122: IDR > 450 КБ - потолок = min(потолок, текущий) ×0,75 (не ниже 3 Мбит/с), не чаще раза в секунду. */
+    /** Honda 20772122: IDR > 450 KB - cap = min(cap, current) ×0.75 (not below 3 Mbit/s), at most once a second. */
     private fun honda20772122KeyFrame(size: Int) {
         if (size <= AaBridgeCore.HONDA_20772122_IDR_LIMIT) return
         val now = SystemClock.elapsedRealtime()
@@ -97,13 +97,13 @@ internal class HuBitrateCeilings(
         if (policy().current != old) bridge.setEncoderBitrate(policy().current)
     }
 
-    /** Потолок fps под ГУ (Pioneer RM56E8B: 15), null = без ограничения. */
+    /** The fps cap for the head unit (Pioneer RM56E8B: 15), null = no limit. */
     fun maxFps(): Int? = if (bridge.huPioneerRm56) AaBridgeCore.PIONEER_RM56_MAX_FPS else null
 
     /**
-     * Mobis CCNC (h242): ГУ уходит в цикл START -> EIO на IDR > ~600 КБ, а IDR qti VBR на движении растёт каждую
-     * секунду (200 -> 712 КБ при 3,84 Мбит/с). Каждый IDR > 300 КБ режет битрейт энкодера ×0,7 (пол 1 Мбит/с), несколько
-     * маленьких подряд возвращают его ×1,15 ([IdrBitrateCeiling]). [apply] применяет новый битрейт к энкодеру-источнику.
+     * Mobis CCNC (h242): the head unit falls into a START -> EIO loop on IDR > ~600 KB, and the qti VBR IDR grows every
+     * second in motion (200 -> 712 KB at 3.84 Mbit/s). Every IDR > 300 KB cuts the encoder bitrate ×0.7 (floor 1 Mbit/s); several
+     * small ones in a row bring it back ×1.15 ([IdrBitrateCeiling]). [apply] applies the new bitrate to the source encoder.
      */
     fun mobisKeyFrame(size: Int, ceiling: IdrBitrateCeiling, who: String, apply: (Int) -> Unit) {
         val old = ceiling.current
@@ -126,7 +126,7 @@ internal class HuBitrateCeilings(
         }
     }
 
-    /** Страховка VW ID: IDR > 450 КБ - потолок ×0,75 (не ниже 1,5 Мбит/с), не чаще раза в секунду; кадр уже ушёл. Mobis - [mobisKeyFrame]. */
+    /** The VW ID safeguard: IDR > 450 KB - cap ×0.75 (not below 1.5 Mbit/s), at most once a second; the frame has already gone. Mobis - [mobisKeyFrame]. */
     fun onEncodedKeyFrame(size: Int) {
         if (bridge.huHonda20772122) {
             honda20772122KeyFrame(size)

@@ -1,30 +1,30 @@
 package com.autobridge.app
 
 /**
- * Подгонка roadName (NAVI_NEXT_TURN_INFO, поле 3) под приборку Honda (ГУ CarLife 1.1.0, STATISTIC_INFO channel 2077xxxx/2083xxxx,
- * HU_INFO пустой). Формулы найдены тестами на машине:
- * - S = длина строки в байтах UTF-8 до первого NUL; ГУ считает эти байты за UTF-16, поэтому видны только
- *   первые floor(S/2)-1 символов. При S >= 32 текст пустой или мусор, при S <= 31 работает.
- * - Кириллица и прочее не-ASCII рисуется полноширинной (2 клетки), ASCII - 1 клетка. Если видимая часть шире
- *   ~24 клеток, приборка отбрасывает строку целиком (остаётся прежний текст); 24 проходит, 26 и больше - нет.
- * - Хвостовые пробелы работают как паддинг (NUL не годится): «Мира» + 2 пробела показывается как «Мира».
+ * Fitting roadName (NAVI_NEXT_TURN_INFO, field 3) to the Honda cluster (head unit CarLife 1.1.0, STATISTIC_INFO channel 2077xxxx/2083xxxx,
+ * HU_INFO empty). The formulas were found by tests in the car:
+ * - S = the string length in UTF-8 bytes up to the first NUL; the head unit treats these bytes as UTF-16, so only
+ *   the first floor(S/2)-1 characters are visible. With S >= 32 the text is empty or garbage, with S <= 31 it works.
+ * - Cyrillic and other non-ASCII is drawn full-width (2 cells), ASCII 1 cell. If the visible part is wider than
+ *   ~24 cells, the cluster drops the whole line (the previous text stays); 24 passes, 26 and more do not.
+ * - Trailing spaces work as padding (NUL does not): a 4-letter name + 2 spaces shows as the 4-letter name.
  *
- * Поэтому берём самый длинный префикс, у которого ширина <= [MAX_CELLS], символов <= [MAX_CHARS] и
- * max(байты, 2*символы+2) <= [MAX_BYTES], и добиваем пробелами до S = max(байты, 2*символы+2): тогда видимы все символы префикса.
+ * So we take the longest prefix whose width is <= [MAX_CELLS], characters <= [MAX_CHARS] and
+ * max(bytes, 2*chars+2) <= [MAX_BYTES], and pad with spaces up to S = max(bytes, 2*chars+2): then all prefix characters are visible.
  */
 object HondaClusterRoad {
-    /** Максимум клеток видимой части: шире приборка строку отбрасывает целиком. */
+    /** Maximum cells of the visible part: if wider, the cluster drops the whole line. */
     const val MAX_CELLS = 24
 
-    /** Максимум видимых символов: при S = 2c+2 и S <= 31 выходит c <= 14. */
+    /** Maximum visible characters: with S = 2c+2 and S <= 31 it gives c <= 14. */
     const val MAX_CHARS = 14
 
-    /** Максимум S (байт строки до NUL): с 32 текст пустой или мусор. */
+    /** Maximum S (string bytes up to NUL): from 32 the text is empty or garbage. */
     const val MAX_BYTES = 31
 
     private const val ASCII_LIMIT = 0x80
     private const val WIDE_CELLS = 2
-    private const val UTF16_OVERHEAD = 2        // видно floor(S/2)-1 символов, значит S >= 2c+2
+    private const val UTF16_OVERHEAD = 2        // floor(S/2)-1 characters are visible, so S >= 2c+2
     private const val DIRECTION_PREFIX = "В сторону "
 
     fun fit(s: String): String {
@@ -57,7 +57,7 @@ object HondaClusterRoad {
         return head + " ".repeat(padTo - headBytes)
     }
 
-    /** Пробельные символы - в обычный пробел, управляющие и форматные (U+00AD и т.п.) - выбросить, пробелы схлопнуть, trim. */
+    /** Whitespace characters become a plain space, control and format characters (U+00AD etc.) are dropped, spaces collapsed, trim. */
     private fun normalize(s: String): String {
         val sb = StringBuilder(s.length)
         var i = 0

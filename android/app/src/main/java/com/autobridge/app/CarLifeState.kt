@@ -3,7 +3,7 @@ package com.autobridge.app
 import com.autobridge.app.aa.AaDensity
 import com.autobridge.app.aa.VideoGeometry
 
-/** Состояние для экрана; пишут сервис и сессия, читает activity (один процесс). */
+/** State for the screen; the service and the session write it, the activity reads it (one process). */
 object CarLifeState {
     @Volatile var status: String = "не запущено"
     @Volatile var accessory: String = "-"
@@ -12,48 +12,48 @@ object CarLifeState {
     @Volatile var video: String = "-"
     @Volatile var touch: String = "-"
 
-    /** Видео-режим текущей/последней сессии (фактический, с учётом passthrough); null - сессии не было. */
+    /** The video mode of the current/last session (actual, accounting for passthrough); null - there was no session. */
     @Volatile var videoMode: VideoGeometry? = null
 
-    /** Ручной DPI AA той же сессии (AaDensity.AUTO = density режима). */
+    /** The manual AA DPI of the same session (AaDensity.AUTO = the mode's density). */
     @Volatile var densityOverride: Int = AaDensity.AUTO
     @Volatile var running: Boolean = false
-    /** Видео в трёх столбцах «просила ГУ / применено / измерено» ([VideoReport]); null - сеанса с видео нет. */
+    /** Video in three columns "head unit asked / applied / measured" ([VideoReport]); null - no session with video. */
     @Volatile var report: VideoReport? = null
 
-    /** Текущая сессия идёт по Wi-Fi (TCP), а не по кабелю; false - сессии нет или она по USB. */
+    /** The current session runs over Wi-Fi (TCP), not the cable; false - no session or it is over USB. */
     @Volatile var wirelessSession: Boolean = false
 
-    /** ГУ из HU_INFO: «производитель модель» и carlifeversion (раздел «Система» лаунчера); null - ещё не приходило. */
+    /** The head unit from HU_INFO: "manufacturer model" and carlifeversion (the launcher's "System" section); null - not received yet. */
     @Volatile var huName: String? = null
     @Volatile var huCarlifeVersion: String? = null
 
-    /** STATISTIC_INFO: channel и versionName - запасное имя ГУ, когда HU_INFO пустой (Honda Vezel). */
+    /** STATISTIC_INFO: channel and versionName - a fallback head-unit name when HU_INFO is empty (Honda Vezel). */
     @Volatile var huChannel: String? = null
 
-    /** Экран ГУ, чьи настройки рабочего стола сейчас действуют (ADR 0090); null - ещё не узнан. */
+    /** The head-unit screen whose desktop settings are in effect now (ADR 0090); null - not known yet. */
     @Volatile var screenLabel: String? = null
     @Volatile var huStatVersion: String? = null
 
-    /** Последний themeModes из CHANGE_MD_THEME (0 день, 1 ночь, 2 авто); null - ГУ не присылала. Тема «Авто» лаунчера. */
+    /** The last themeModes from CHANGE_MD_THEME (0 day, 1 night, 2 auto); null - the head unit has not sent it. The launcher's "Auto" theme. */
     @Volatile var huTheme: Int? = null
 
-    /** Беспровод (бета, ветка B): что сейчас происходит, для экрана; null - режим не включён. */
+    /** Wireless (beta, branch B): what is going on now, for the screen; null - the mode is not on. */
     @Volatile var wireless: String? = null
 
-    /** Этап беспровода для экрана (пишет BridgeService, UP для бокса - CarLifeSession на HU_PROTOCOL_VERSION). */
+    /** The wireless stage for the screen (BridgeService writes it; UP for the box - CarLifeSession on HU_PROTOCOL_VERSION). */
     @Volatile var wlStage: com.autobridge.app.link.car.WlStage = com.autobridge.app.link.car.WlStage.OFF
 
-    /** Режим «свисток» включён: сервис слушает :7250 (пишет BridgeService). Статус идёт в [wireless]. */
+    /** "Dongle" mode is on: the service listens on :7250 (written by BridgeService). The status goes to [wireless]. */
     @Volatile var dongle: Boolean = false
 
-    /** Bluetooth-проба ветки A: что прислала ГУ по RFCOMM `carlife`; null - проба не запускалась. */
+    /** The branch A Bluetooth probe: what the head unit sent over the `carlife` RFCOMM; null - the probe did not run. */
     @Volatile var btProbe: String? = null
 
-    /** Авторежим беспровода: выбранная машина рядом по Bluetooth (пишет BridgeService). */
+    /** Wireless auto mode: the chosen car is near over Bluetooth (written by BridgeService). */
     @Volatile var carAuto: Boolean = false
 
-    /** Запрос сети Wi-Fi машины: idle / requesting / available / unavailable (пишет BridgeService). */
+    /** The car Wi-Fi network request: idle / requesting / available / unavailable (written by BridgeService). */
     @Volatile var carNet: String = "idle"
 
     fun resetSession() {
