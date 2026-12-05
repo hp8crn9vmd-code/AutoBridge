@@ -95,7 +95,9 @@ class HuSession(
     fun tick() {
         if (state == State.IDLE || state == State.ENDED) return
         val now = clock()
-        if (now - lastHeartbeat >= HEARTBEAT_MS) {
+        // no heartbeat before the phone's app has spoken: an AOA write blocks until the app opens the accessory, and
+        // a queue of heartbeats behind the protocol version only fills the phone's USB buffer (photo 05.12, ADR 0124)
+        if (lastPhoneAt > 0 && now - lastHeartbeat >= HEARTBEAT_MS) {
             lastHeartbeat = now
             send(Ch.VIDEO, Frames.dataInner(Msg.VIDEO_HEARTBEAT))
             stats.tx(Ch.VIDEO)

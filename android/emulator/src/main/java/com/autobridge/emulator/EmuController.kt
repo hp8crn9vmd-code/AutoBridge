@@ -81,6 +81,10 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
     private var firstPicture = false
     private val backoff = com.autobridge.emulator.proto.ReconnectBackoff()
     private var surface: Surface? = null
+    /** An ADB job over USB is running: the phone is in debug mode and must not be switched to AOA meanwhile. */
+    @Volatile private var adbBusy = false
+    /** Until then [scan] leaves the phone alone: after `tcpip` adbd restarts and the phone's USB re-enumerates. */
+    private var adbSettleUntil = 0L
     /** Wi-Fi session: phone address ("" = by beacon); null = USB. */
     private var wifiHost: String? = null
 
@@ -140,7 +144,7 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         armed = true
         wifiHost = null
         switchedAt = 0
-        log.add("── ${p.label} · channel ${p.channel} ──")
+        log.add("── ${p.label} · channel ${p.channel} · v${BuildConfig.VERSION_NAME} ──")
         scan()
     }
 
@@ -197,7 +201,12 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         if (wifi == null) {
             if (engine != null && wifiHost == null) return done("الهاتف الآن في وضع CarLife عبر USB، وADB عبر USB لا يعمل معه: أنهِ الجلسة ثم اضغط مرة أخرى، أو اختر Wi-Fi في «أوامر ADB»")
             val d = usb.deviceList.values.firstOrNull { AdbUsb.adbInterface(it) != null }
-                ?: return done(if (usb.deviceList.values.any { Aoa.looksLikePhone(it) }) "تصحيح USB غير مفعّل على الهاتف (خيارات المطوّر)" else "وصّل الهاتف بمنفذ USB")
+                ?: return done(when {
+                    usb.deviceList.values.any { Aoa.isAccessory(it) } ->
+                        "الهاتف في وضع CarLife (ملحق) وADB لا يعمل فيه: أنهِ الجلسة ثم افصل الكابل وأعد توصيله، أو اختر Wi-Fi في «أوامر ADB»"
+                    usb.deviceList.values.any { Aoa.looksLikePhone(it) } -> "تصحيح USB غير مفعّل على الهاتف (خيارات المطوّر)"
+                    else -> "وصّل الهاتف بمنفذ USB"
+                })
             if (!usb.hasPermission(d)) {
                 val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                 usb.requestPermission(d, PendingIntent.getBroadcast(ctx, 1, Intent(ACTION_PERMISSION).setPackage(ctx.packageName), flags))
@@ -214,6 +223,8 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         val shown = when (command) { is Adb.Command.Tcpip -> "tcpip ${command.port}"; is Adb.Command.Shell -> "shell ${command.line}" }
         log.add("── ADB $where: ${shown.take(120)} ──")
         reply("ADB $where: جارٍ التنفيذ…")
+        val overUsb = wifi == null
+        if (overUsb) adbBusy = true
         adbWorker.execute {
             val text = try {
                 val io = open()
@@ -247,7 +258,15 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
                 "لم ينجح ($where): ${e.message ?: e.javaClass.simpleName}"
             }
             for (line in text.lines().take(40)) log.add("ADB: $line")
-            main.post { reply(text) }
+            main.post {
+                if (overUsb) {
+                    adbBusy = false
+                    // tcpip restarts adbd: the phone drops off USB and comes back; switching it to AOA in that window
+                    // gave sessions that died after 5-13 s (photo 05.12, ADR 0124)
+                    adbSettleUntil = SystemClock.elapsedRealtime() + if (command is Adb.Command.Tcpip) ADB_RESTART_SETTLE_MS else ADB_SETTLE_MS
+                }
+                reply(text)
+            }
         }
     }
 
@@ -323,6 +342,13 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
             switchedAt = 0
         }
         val phone = devices.firstOrNull { Aoa.looksLikePhone(it) }
+        val settleLeft = adbSettleUntil - SystemClock.elapsedRealtime()
+        if (phone != null && (adbBusy || settleLeft > 0)) {
+            setPhase(Phase.WAITING_DEVICE, if (adbBusy) "أمر ADB قيد التنفيذ… CarLife بعده"
+                else "الهاتف يعيد تشغيل ADB… CarLife بعد ${(settleLeft + 999) / 1000} ث")
+            main.postDelayed(rescan, 500)
+            return
+        }
         if (phone != null) return use(phone)
         setPhase(Phase.WAITING_DEVICE, "بانتظار الهاتف على USB…")
         main.postDelayed(rescan, 1000)
@@ -461,6 +487,10 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         const val WIFI_DISCOVER_MS = 15_000
         const val WIFI_ADB_PORT = 5555
         const val SHELL_SHOWN = 2000
+        /** Pause after an ADB shell command over USB before the phone may be switched to CarLife. */
+        const val ADB_SETTLE_MS = 1_500L
+        /** After `tcpip`: adbd restarts and the phone re-enumerates on USB within a few seconds. */
+        const val ADB_RESTART_SETTLE_MS = 6_000L
 
         fun summary(s: Snapshot): String = buildString {
             append("${s.profile.label} · channel ${s.profile.channel}\n")

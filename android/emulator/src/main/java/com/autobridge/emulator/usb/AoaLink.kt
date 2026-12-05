@@ -105,7 +105,8 @@ class AoaLink(
                         Thread.sleep(WritePatience.PAUSE_MS)
                         continue
                     }
-                    throw IOException("فشلت الكتابة إلى USB (الهاتف لا يقرأ)")
+                    throw IOException(if (heard) "فشلت الكتابة إلى USB (الهاتف لا يقرأ)"
+                        else "لم يفتح تطبيق الهاتف اتصال CarLife خلال ${WritePatience.FIRST_OPEN_MS / 1000} ث: افتح AutoBridge على الهاتف وتأكد أنه مُفعّل")
                 }
                 o += n
                 left -= n

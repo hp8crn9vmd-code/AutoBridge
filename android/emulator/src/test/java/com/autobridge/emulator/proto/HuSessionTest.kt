@@ -129,8 +129,15 @@ class HuSessionTest {
         assertEquals(HuSession.State.ENDED, s.state)
     }
 
-    @Test fun heartbeatEverySecond() {
+    @Test fun noHeartbeatBeforeThePhoneSpeaks() {
         s.start()
+        sent.clear()
+        repeat(50) { now += 100; s.tick() }
+        assertEquals(0, sent.count { it.type == Msg.VIDEO_HEARTBEAT })
+    }
+
+    @Test fun heartbeatEverySecond() {
+        s.start(); mdInfo()
         sent.clear()
         repeat(25) { now += 100; s.tick() }
         assertEquals(2, sent.count { it.type == Msg.VIDEO_HEARTBEAT && it.chan == Ch.VIDEO })
