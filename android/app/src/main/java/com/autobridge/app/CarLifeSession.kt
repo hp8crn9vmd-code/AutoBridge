@@ -1,6 +1,5 @@
 package com.autobridge.app
 
-import android.os.Build
 import android.os.SystemClock
 import android.graphics.Rect
 import com.autobridge.app.aa.AaBridgeCore
@@ -9,7 +8,6 @@ import com.autobridge.app.aa.AaTranscoder
 import com.autobridge.app.aa.BitratePolicy
 import com.autobridge.app.aa.BitrateProfile
 import com.autobridge.app.aa.DesktopVideoQuality
-import com.autobridge.app.aa.DupDownFilter
 import com.autobridge.app.aa.DesktopVideoSelection
 import com.autobridge.app.aa.DesktopVideoGeometry
 import com.autobridge.app.aa.CallStateSource
@@ -131,7 +129,7 @@ class CarLifeSession(
 
     // протокол
     @Volatile private var matchSent = false
-    private val protocolHandshake = ProtocolHandshake(cfg.screenOn, ::deviceInfo)
+    private val protocolHandshake = ProtocolHandshake(cfg.screenOn, PhoneDeviceInfo::read)
     private var pendingW = 0
     private var pendingH = 0
     private var pendingFps = FPS
@@ -162,15 +160,10 @@ class CarLifeSession(
     /** brand + model + sdk из отправленного MD_INFO: ключ ветки авторизации 2.0. */
     private var mdInfoKey = ""
     private var huAuthResult: String? = null
-    private var touchMode = "не было тачей"
-    private var touchCount = 0
-    private var maxFingers = 0
-    private var lastMoveFingers = 0
-    private var singleDownHeld = false
-    private var singleDownX = -1
-    private var singleDownY = -1
-    private var singleDownMs = 0L
-    private var dupDownCount = 0
+    /** Этап 2 (ADR 0103): касание -> следующий кадр. Объявлен до [touchInput]: тот получает его в конструкторе. */
+    private val touchToFrame = TouchToFrame()
+    /** Касания и кнопки ГУ (ADR 0104). */
+    private val touchInput = CarLifeTouchInput(bridge, touchToFrame)
     private val rxByType = java.util.TreeMap<Int, Int>()
     private var huInfo: String? = null
     private var huStatistic: String? = null
@@ -322,9 +315,9 @@ class CarLifeSession(
             val note = (if (m.truncated) " [TRUNCATED declared=${m.declaredLen}]" else "") +
                 (if (m.resv != 0) " [resv=${m.resv}]" else "") +
                 (if (Schemas.byType[m.type] == null && m.body.isNotEmpty()) " [схемы нет]" else "")
-            val quiet = m.type == Msg.TOUCH_ACTION_MOVE || (m.type == Msg.TOUCH_ACTION && touchCount > 20 && isMove(m.body))
+            val quiet = touchInput.quiet(m)
             AppLog.msg("RX", chan, inner.size, m.type, m.declaredLen, decoded, inner, ui = !quiet, note = note)
-            if (chan == Ch.CMD) onCmd(m) else onTouch(m)
+            if (chan == Ch.CMD) onCmd(m) else touchInput.onTouch(m)
         } else {
             val whole = if (chan == Ch.VR) vrReassembler.feed(inner) ?: return else inner
             if (chan == Ch.VR && vrReassembler.assembled == 1 && whole !== inner) {
@@ -354,11 +347,6 @@ class CarLifeSession(
         }
         if (m.truncated || m.data.isEmpty()) return
         bridge.onCarlifeMicData(m.data)
-    }
-
-    private fun isMove(body: ByteArray): Boolean {
-        val f = PbReader.parse(body) ?: return false
-        return ((PbReader.int(f, 1) ?: -1) and 0xFF) == 2
     }
 
     // ---------------- CMD ----------------
@@ -933,8 +921,7 @@ class CarLifeSession(
     /** ГУ, которые режут/вешают USB на пакетах больше ~16 КиБ: Mazda 20622111 (h359), Bon-Auto 20362105 (h1111: IDR > ~18 КБ = каша, потом ГУ перестаёт читать). */
     private val huSmallPackets get() = bridge.huMazda20622111 || bridge.huBonAuto20362105
 
-    /** Этап 2 (ADR 0103): касание -> следующий кадр, процессор и память процесса; в лог раз в [RESOURCE_LOG_MS]. */
-    private val touchToFrame = TouchToFrame()
+    /** Этап 2 (ADR 0103): процессор и память процесса и касание -> кадр; в лог раз в [RESOURCE_LOG_MS]. */
     private val cpuMeter = CpuMeter()
     private var resourceLoggedAt = 0L
 
@@ -1439,63 +1426,6 @@ class CarLifeSession(
 
     // ---------------- TOUCH ----------------
 
-    private fun onTouch(m: CmdMsg) {
-        if (m.type == Msg.TOUCH_CAR_HARD_KEY_CODE) {
-            val code = PbReader.parse(m.body)?.let { PbReader.int(it, 1) }
-            AppLog.i("== HARD KEY keycode=$code")
-            if (code != null) bridge.onCarlifeHardKey(code)
-            return
-        }
-        val t = CarlifeTouch.parse(m.type, m.body) ?: return
-        setTouchMode(
-            if (m.type == Msg.TOUCH_ACTION) "TOUCH_ACTION (прозрачный, TRANSPARENT_SEND_TOUCH_EVENT=true)"
-            else "жестовый (отдельные коды 0x68002..0x6800D)"
-        )
-        touchCount++
-        val n = t.fingers
-        if (n > 1 && maxFingers < 2) AppLog.i("== МУЛЬТИТАЧ: ГУ шлёт второй палец (action=${t.action} тело=${m.body.size} байт)")
-        maxFingers = maxOf(maxFingers, n)
-        // для чек-листа щипка: сырой action, пальцы, длина тела; MOVE только при смене числа пальцев, иначе лог раздует
-        if (t.masked != 2 || n != lastMoveFingers) {
-            AppLog.i("TOUCH action=${t.action} пальцев=$n тело=${m.body.size} байт", false)
-            lastMoveFingers = if (t.masked == 2) n else 0
-        }
-        // Honda (h725 Civic 20772104, h864 XR-V 20772122) шлёт каждое касание как DOWN, DOWN, UP с теми же x,y.
-        // Повтор DOWN без UP лаунчер считает вторым нажатием: «Настройки» мигают, «Назад» двойное.
-        // Авто = любая ГУ, но только повтор в окне DupDownFilter.AUTO_WINDOW_MS: у ГУ, теряющей UP, следующий
-        // тап в ту же точку приходит позже и проходит. Переопределяется в «Для разработчиков» (DupDownFilter).
-        val dupMode = bridge.dupDownFilter()
-        if (dupMode == DupDownFilter.OFF) {
-            singleDownHeld = false
-        } else if (n == 1 && t.masked == 0) {
-            val now = SystemClock.elapsedRealtime()
-            val same = singleDownHeld && t.x == singleDownX && t.y == singleDownY
-            if (DupDownFilter.drop(dupMode, same, now - singleDownMs)) {
-                if (dupDownCount++ == 0) AppLog.i("TOUCH повторный DOWN без UP через ${now - singleDownMs} мс (x=${t.x} y=${t.y}) — отбрасываю, дальше молча")
-                return
-            }
-            singleDownHeld = true
-            singleDownX = t.x
-            singleDownY = t.y
-            singleDownMs = now
-        } else if (n > 1 || t.masked == 1 || t.masked == 3) {
-            singleDownHeld = false
-        }
-        // Gesture opcodes also normalize to action 3; only raw TOUCH_ACTION means CANCEL.
-        if (t.masked == 0) touchToFrame.onTouchDown(SystemClock.elapsedRealtime())
-        val desktopCancel = bridge.desktopInputEnabled && m.type == Msg.TOUCH_ACTION && t.masked == 3
-        if (t.masked in TOUCH_TO_AA || desktopCancel) bridge.onCarlifeTouch(t.action, t.x, t.y, t.px, t.py)
-        CarLifeState.touch = "$touchMode; событий=$touchCount; пальцев макс=$maxFingers; последний act=${t.action} x=${t.x} y=${t.y}" +
-            (if (n > 1) " px=${t.px} py=${t.py}" else "")
-    }
-
-    private fun setTouchMode(mode: String) {
-        if (touchMode != mode) {
-            touchMode = mode
-            AppLog.i("== РЕЖИМ ТАЧА: $mode")
-        }
-    }
-
     // ---------------- запись ----------------
 
     private fun sendCmd(type: Int, body: ByteArray?) = send(Ch.CMD, Wire.cmdInner(type, body))
@@ -1786,7 +1716,7 @@ class CarLifeSession(
         sb.append("  HU_AUTHEN_REQUEST: ${if (sawAuthRequest) "ПРИШЁЛ randomValue=$authRandom" else "не приходил"}\n")
         sb.append("  HU_AUTHEN_RESULT: ${huAuthResult ?: "не приходил"}\n")
         sb.append("  запрошенное разрешение: $requested; ответ: $chosen\n")
-        sb.append("  тач: $touchMode, событий=$touchCount\n")
+        sb.append("  тач: ${touchInput.touchMode}, событий=${touchInput.touchCount}\n")
         sb.append("  видео: кадров=$vFrames ключевых=$vKeys heartbeat=$vBeats сброшено=$vDropped\n")
         sb.append("  нагрев: статус ${thermalName(thermalStatus)}, макс. ступень ${thermalThrottle.maxLevel.name}, разгрузка ${thermalThrottle.throttledMs / 1000} с\n")
         sb.append("  HU_INFO: ${huInfo ?: "не приходил"}\n")
@@ -1796,42 +1726,9 @@ class CarLifeSession(
         AppLog.i("резюме записано в лог (сессия ${reason})")
     }
 
-    private fun deviceInfo(): DeviceInfo {
-        // SDK_INT >= 33: как в 8.6.7 врём "29"/29
-        val (sdk, sdkInt) = DeviceInfo.reportedSdk(Build.VERSION.SDK_INT)
-        return DeviceInfo(
-            os = "Android",
-            board = Build.BOARD,
-            bootloader = Build.BOOTLOADER,
-            brand = Build.BRAND,
-            cpuAbi = Build.SUPPORTED_ABIS.getOrElse(0) { "" },
-            cpuAbi2 = Build.SUPPORTED_ABIS.getOrElse(1) { "" },
-            device = Build.DEVICE,
-            display = Build.DISPLAY,
-            fingerprint = Build.FINGERPRINT,
-            hardware = Build.HARDWARE,
-            host = Build.HOST,
-            cid = Build.ID,
-            manufacturer = Build.MANUFACTURER,
-            model = Build.MODEL,
-            product = Build.PRODUCT,
-            serial = "unknown",
-            codename = Build.VERSION.CODENAME,
-            incremental = Build.VERSION.INCREMENTAL,
-            release = Build.VERSION.RELEASE,
-            sdk = sdk,
-            sdkInt = sdkInt,
-            btaddress = "unknown", // BT-адрес нам недоступен; Baidu шлёт "unknown", если не получил
-            carlifeVersion = Handshake.MD_VERSION,
-            carlifeType = Handshake.MD_TYPE_CARLIFE_APP,
-        )
-    }
-
     companion object {
         const val FPS = Handshake.DEFAULT_FPS
 
-        /** action&255 тача, которые мост переводит в AA: DOWN, UP, MOVE, POINTER_DOWN, POINTER_UP. */
-        private val TOUCH_TO_AA = setOf(0, 1, 2, 5, 6)
         private const val TTS_TX_LOGGED = 8           // TTS_DATA после INIT с временем записи в транспорт (h222)
         private const val RESOURCE_LOG_MS = 30_000L
         private const val LINK_STALL_WARN_MS = 1500L   // запись дольше - в лог «LINK WEAK» (ADR 0089)
