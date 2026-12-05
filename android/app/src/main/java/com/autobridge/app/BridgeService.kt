@@ -103,6 +103,8 @@ class BridgeService : Service() {
         get() = desktopAudioImpl ?: DesktopAudioCapture(applicationContext).also { desktopAudioImpl = it }
     private var lastSessionWasUsb = false
     private var physicalUsbDetached = false
+    /** ADR 0121: повторное открытие аксессуара после обрыва USB-сессии при вставленном кабеле. */
+    private val usbReopen = com.autobridge.app.link.UsbReopenPolicy { SystemClock.elapsedRealtime() }
     private val deskRecovery = DesktopRecovery(
         this, main,
         alive = { alive },
@@ -225,6 +227,7 @@ class BridgeService : Service() {
         if (!UsbDetachPolicy.confirmedDetached(lastSessionWasUsb, present)) return false
         if (physicalUsbDetached) return true
         physicalUsbDetached = true
+        usbReopen.reset()
         DesktopMusicPlayback.physicalDetach(this)
         deskRecovery.cancel()
         autoMode = false
@@ -992,6 +995,7 @@ class BridgeService : Service() {
         desktopUsed = true
         val isUsb = transport.caps.kind == TransportCaps.USB_AOA.kind
         lastSessionWasUsb = isUsb      // физический USB телефона: свисток и debug-TCP сюда не входят
+        if (isUsb) usbReopen.sessionStarted()
         physicalUsbDetached = false
         DexState.error = null
 
@@ -1221,6 +1225,7 @@ class BridgeService : Service() {
         box.stop("сессия закрыта")
         if (box.wanted && !stopRequested) box.scheduleRearm(afterSession = true)
         else if (wasBox) CarLifeState.wlStage = WlStage.OFF
+        if (s.transportKind == TransportCaps.USB_AOA.kind) scheduleUsbReopen()
         val h = host
         if (h == null) {
             if ((!wifiBMode && !usbToAirPending && !dongle.on && !box.on) || stopRequested) finish()
@@ -1245,6 +1250,24 @@ class BridgeService : Service() {
         }
     }
 
+    /** ADR 0121: кабель на месте, сессия упала - открыть аксессуар снова (бюджет и задержки - [usbReopen]). */
+    private fun scheduleUsbReopen() {
+        val delay = usbReopen.onClosed(stopRequested, physicalUsbDetached) ?: return
+        AppLog.i("USB: сессия закрыта при вставленном кабеле, повторное открытие через $delay мс")
+        main.removeCallbacks(usbReopenTick)
+        main.postDelayed(usbReopenTick, delay)
+    }
+
+    private val usbReopenTick = Runnable {
+        val ready = runCatching {
+            getSystemService(UsbManager::class.java).let { usb -> usb.accessoryList.orEmpty().any { usb.hasPermission(it) } }
+        }.getOrDefault(false)
+        if (usbReopen.shouldFire(stopRequested, physicalUsbDetached, session != null, ready)) {
+            AppLog.i("USB: повторно открываю аксессуар")
+            command(null)
+        }
+    }
+
     /** Partial wake lock: keep the bridge and the encoders running while the session is live. */
     private fun acquireSessionWakeLocks() {
         // таймаут 4 ч снимает lock сам, но объект остаётся: проверяем isHeld, не null
@@ -1264,6 +1287,8 @@ class BridgeService : Service() {
     }
 
     private fun finish() {
+        main.removeCallbacks(usbReopenTick)      // сервис уходит: повторное открытие аксессуара больше некому вести
+        usbReopen.reset()
         dongle.stop("finish")
         box.cancelRearm()
         box.stop("finish")
