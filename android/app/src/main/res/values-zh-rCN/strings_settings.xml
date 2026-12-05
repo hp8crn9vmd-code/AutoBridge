@@ -79,9 +79,6 @@
 
     <string name="set_cert">车机证书</string>
 
-    <string name="set_car_make">汽车品牌</string>
-    <string name="set_car_make_default">不选品牌</string>
-    <string name="set_car_make_sub">AA 退出按钮上的徽标。选择品牌后，AA 会隐藏非官方应用！</string>
 
     <string name="set_mic">麦克风</string>
     <string name="mic_car_title">车机</string>
@@ -101,21 +98,6 @@
     <string name="set_support_url">https://yegorkapomidorka.com/headswap/en/#donate</string>
     <string name="set_sec_appearance">外观</string>
     <string name="set_sec_sound">声音和麦克风</string>
-    <string name="apps_warn_banner">注意！请仅在停车时观看视频。</string>
-    <string name="apps_warn_title">视频与驾驶</string>
-    <string name="apps_warn_text">AutoBridge 不会在车辆行驶时屏蔽视频。安全由驾驶员负责：请勿在驾驶时观看视频，仅在停车时使用。</string>
-    <string name="apps_warn_ok">知道了</string>
-    <string name="apps_download">下载</string>
-    <string name="apps_open">打开</string>
-    <string name="apps_fermata_desc">手机视频、YouTube、投屏</string>
-    <string name="apps_parkedtube_desc">在车机上全屏观看 YouTube，支持俄语键盘</string>
-    <string name="apps_aabrowser_desc">在车机上全屏使用浏览器</string>
-    <string name="apps_aabrowser_req">Android 15+</string>
-    <string name="apps_unsupported">此手机无法使用：需要 Android 15 或更高版本。</string>
-    <string name="apps_hint_title">应用没有显示在 Android Auto 中？</string>
-    <string name="apps_title">观看视频的应用</string>
-    <string name="apps_hint_step1">在 Android Auto 中开启“未知来源”</string>
-    <string name="apps_hint_step2">汽车品牌设为“不选品牌”</string>
     <string name="bm_banner_on">桌面已激活</string>
     <string name="bm_banner_off">桌面未激活</string>
     <string name="set_mode">模式</string>

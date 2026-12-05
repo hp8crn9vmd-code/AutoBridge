@@ -15,16 +15,6 @@ import java.util.concurrent.CopyOnWriteArrayList
 class AaMicTest {
 
     @Test
-    fun microphoneResponseBytes() {
-        assertArrayEquals(Golden.hex("08 00 10 01"), M.micResponse(true, 1).payload)
-        assertArrayEquals(Golden.hex("08 f9ffffffffffffffff01 10 02"), M.micResponse(false, 2).payload)
-        // MicrophoneRequest от телефона: open=1, max_unacked=4
-        val f = PbReader.parse(AapPb().bool(1, true).v(4, 4).toByteArray())!!
-        assertEquals(1, PbReader.int(f, 1))
-        assertEquals(4, PbReader.int(f, 4))
-    }
-
-    @Test
     fun chunkIsTwoThousandFortyEightFramesOf128Ms() {
         assertEquals(4096, AaMicFormat.CHUNK_BYTES)
         assertEquals(128_000L, AaMicFormat.usForBytes(AaMicFormat.CHUNK_BYTES))

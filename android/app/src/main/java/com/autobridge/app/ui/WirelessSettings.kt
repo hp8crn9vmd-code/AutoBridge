@@ -1,13 +1,9 @@
 package com.autobridge.app.ui
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.graphics.Rect
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -18,49 +14,16 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupWindow
-import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
-import com.autobridge.app.AppLocale
 import com.autobridge.app.AppLog
-import com.autobridge.app.AppTheme
 import com.autobridge.app.BridgeService
-import com.autobridge.app.BuildConfig
 import com.autobridge.app.CarLifeState
 import com.autobridge.app.MainActivity
 import com.autobridge.app.R
-import com.autobridge.app.aa.AaDensity
-import com.autobridge.app.aa.AaPrefs
-import com.autobridge.app.aa.CAR_MAKES
-import com.autobridge.app.aa.CallStateSource
-import com.autobridge.app.aa.CarPreset
-import com.autobridge.app.aa.CustomVideoMode
-import com.autobridge.app.aa.EQ_BAND_MAX
-import com.autobridge.app.aa.EQ_BAND_MIN
-import com.autobridge.app.aa.EQ_FREQS
-import com.autobridge.app.aa.EQ_PREAMP_MAX
-import com.autobridge.app.aa.EQ_PREAMP_MIN
-import com.autobridge.app.aa.EqPreset
-import com.autobridge.app.aa.EqSettings
-import com.autobridge.app.aa.FpsSetting
-import com.autobridge.app.aa.MicMode
-import com.autobridge.app.aa.MusicRate
-import com.autobridge.app.aa.NavChannel
-import com.autobridge.app.aa.VideoMode
-import com.autobridge.app.desktop.DesktopAppCatalog
-import com.autobridge.app.dex.DelegatedDesktopAccess
-import com.autobridge.app.dex.DesktopAudioAccess
-import com.autobridge.app.dex.DexPrefs
-import com.autobridge.app.dex.VdmHostRestart
-import com.autobridge.app.dex.VideoRangeMode
 import com.autobridge.app.diag.DiagActions
 import com.autobridge.app.link.bt.CarBtState
 import com.autobridge.app.link.box.BoxFlasher
@@ -82,10 +45,6 @@ import com.autobridge.app.link.car.WlStepState
 import com.autobridge.app.link.car.WlTitle
 import com.autobridge.app.link.diag.NetProbe
 import com.autobridge.app.link.wifi.HotspotDetect
-import com.autobridge.app.update.UpdatePrefs
-import com.autobridge.app.update.Updater
-import java.text.NumberFormat
-import java.util.Locale
 
 /**
  * Раздел настроек «По воздуху» (этап 3 плана, ADR 0104): перенесён из SettingsSectionScreen без изменения поведения.

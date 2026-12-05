@@ -75,18 +75,6 @@ class CustomVideoModeTest {
     }
 
     @Test
-    fun portraitUsesPortraitPlates() {
-        assertLayout(960, 1280, "1080x1920", 120, 640)     // 1:1 из 1080x1920
-        assertLayout(720, 1280, "720x1280", 0, 0)
-        assertLayout(640, 960, "720x1280", 80, 320)
-        val tall = CustomVideoMode(1080, 2240)             // выше 1920: аспект вписывается в 1080x1920
-        assertEquals("1080x1920", tall.aaResolution)
-        assertEquals(1920, tall.areaH)
-        assertEquals(926, tall.areaW)
-        AapMessages.serviceDiscoveryResponse(CustomVideoMode(960, 1280).sdOptions(false))   // код 7 есть, не бросает
-    }
-
-    @Test
     fun marginsAndAreaOnGrid() {
         val plates = setOf("800x480", "1280x720", "1920x1080")
         for (w in 640..2240 step 10) {
@@ -180,13 +168,4 @@ class CustomVideoModeTest {
         assertEquals("2240×976", layout(2240, 976).outLabel)
     }
 
-    @Test
-    fun sdrUsesPlateAndMargins() {
-        val o = layout(2240, 976).sdOptions(fullAudio = false)
-        assertEquals("1920x1080", o.resolution)
-        assertEquals(244, o.marginH)
-        assertEquals(0, o.marginW)
-        assertEquals(160, o.density)
-        assertEquals(120, layout(2240, 976).sdOptions(false, 120).density)
-    }
 }

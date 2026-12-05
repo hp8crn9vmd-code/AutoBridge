@@ -1,87 +1,48 @@
 package com.autobridge.app.ui
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Rect
-import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
-import android.text.InputType
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import com.autobridge.app.AppLocale
 import com.autobridge.app.AppLog
 import com.autobridge.app.AppTheme
-import com.autobridge.app.BridgeService
 import com.autobridge.app.BuildConfig
 import com.autobridge.app.CarLifeState
 import com.autobridge.app.MainActivity
 import com.autobridge.app.R
 import com.autobridge.app.aa.AaDensity
 import com.autobridge.app.aa.AaPrefs
-import com.autobridge.app.aa.CAR_MAKES
 import com.autobridge.app.aa.CarPreset
 import com.autobridge.app.aa.CustomVideoMode
-import com.autobridge.app.aa.EQ_BAND_MAX
-import com.autobridge.app.aa.EQ_BAND_MIN
-import com.autobridge.app.aa.EQ_FREQS
-import com.autobridge.app.aa.EQ_PREAMP_MAX
-import com.autobridge.app.aa.EQ_PREAMP_MIN
 import com.autobridge.app.aa.EqPreset
-import com.autobridge.app.aa.EqSettings
 import com.autobridge.app.aa.FpsSetting
 import com.autobridge.app.aa.MicMode
 import com.autobridge.app.aa.VideoMode
-import com.autobridge.app.desktop.DesktopAppCatalog
 import com.autobridge.app.dex.DelegatedDesktopAccess
 import com.autobridge.app.dex.DexPrefs
 import com.autobridge.app.dex.VdmHostRestart
 import com.autobridge.app.dex.VideoRangeMode
-import com.autobridge.app.diag.DiagActions
-import com.autobridge.app.link.bt.CarBtState
-import com.autobridge.app.link.box.BoxFlasher
-import com.autobridge.app.link.car.CarNetwork
-import com.autobridge.app.link.car.CarPairing
 import com.autobridge.app.link.car.CarProfile
-import com.autobridge.app.link.car.CarWifi
-import com.autobridge.app.link.car.WlDot
-import com.autobridge.app.link.car.WlKind
-import com.autobridge.app.link.car.WlMain
 import com.autobridge.app.link.car.WlMode
 import com.autobridge.app.link.car.WlModePrefs
-import com.autobridge.app.link.car.WlScreen
-import com.autobridge.app.link.car.WlScreenLogic
-import com.autobridge.app.link.car.WlSecondary
-import com.autobridge.app.link.car.WlStage
-import com.autobridge.app.link.car.WlStep
-import com.autobridge.app.link.car.WlStepState
-import com.autobridge.app.link.car.WlTitle
-import com.autobridge.app.link.diag.NetProbe
-import com.autobridge.app.link.wifi.HotspotDetect
 import com.autobridge.app.update.UpdatePrefs
 import com.autobridge.app.update.Updater
-import java.text.NumberFormat
-import java.util.Locale
 
 /** Шапка «назад + заголовок» и прокручиваемое тело. */
 fun scaffold(ctx: Context, title: String, onBack: () -> Unit, body: View): LinearLayout = ctx.vbox().apply {
@@ -402,10 +363,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private val aa = AaPrefs(ctx)
     private val langRows = LinkedHashMap<String, RadioRow>()
     private val themeRows = LinkedHashMap<String, RadioRow>()
-    private var makePick: PickField? = null
     private var actHost: LinearLayout? = null
-    /** Приложения для просмотра видео: видны в режиме Android Auto. */
-    private var aaBox: LinearLayout? = null
     /** Плашка статуса активации сверху режима «Свой лаунчер». */
     private var actBanner: View? = null
     private var actBannerIcon: ImageView? = null
@@ -434,8 +392,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var densityPlus: View? = null
     private var densityAuto: TextView? = null
     private var fpsNote: TextView? = null
-    /** Карточка приложений для видео: пересобирается при каждом возврате на экран (после браузера и установщика). */
-    private var appsHost: LinearLayout? = null
     private var updStatus: TextView? = null
     private var updButton: TextView? = null
     /** Раздел «По воздуху» (этап 3 плана, ADR 0104): только у SettingsSection.WIRELESS. */
@@ -468,16 +424,13 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         sound?.refreshMic()
         eq?.refresh()
         sound?.refreshEqEntry()
-        refreshApps()
         refreshUpdate()
         wireless?.refresh()
-        if (aaBox?.visibility == View.VISIBLE) maybeShowAppsWarning()
     }
 
     override fun onHide() {
         resPopup?.dismiss()
         sound?.dismiss()
-        makePick?.dismiss()
         wireless?.onHide()
     }
 
@@ -1215,125 +1168,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         }
     }
 
-
-    /** Заголовок, поле-выпадашка «Марка автомобиля» и короткая подпись под ним. */
-    private fun carMakeBlock(): View {
-        val c = ctx
-        // «Без марки» (null) первой, остальные по алфавиту; сохраняется ключ марки (CAR_MAKES), не подпись
-        val makes = listOf<String?>(null) + CAR_MAKES.sorted()
-        val pick = PickField(c.getString(R.string.set_car_make), { makes.map { it ?: c.getString(R.string.set_car_make_default) } }, { makes.indexOf(aa.carMake) }) {
-            aa.carMake = makes[it]
-            refreshCarMake()
-        }
-        makePick = pick
-        refreshCarMake()
-        return c.vbox(6).apply {
-            addView(c.sectionTitle(c.getString(R.string.set_car_make)))
-            addView(pick.view, lp(MATCH, WRAP))
-            addView(c.text(c.getString(R.string.set_car_make_sub), 13f, 400, c.clr(R.color.on2)), lp(WRAP, WRAP).margins(c, 8, 0, 8, 0))
-        }
-    }
-
-    private fun refreshCarMake() {
-        makePick?.value?.text = aa.carMake ?: ctx.getString(R.string.set_car_make_default)
-    }
-
-    // --- приложения для просмотра видео (на экране «Режим», в режиме Android Auto) ---
-
-    /** Заголовок, предупреждение про стоянку, карточка приложений и подсказка «не отображается в АА». */
-    private fun buildAppsBox(): LinearLayout {
-        val c = ctx
-        val box = c.vbox(16)
-        box.addView(carMakeBlock())
-        box.addView(c.sectionTitle(c.getString(R.string.apps_title)))
-        box.addView(c.hbox(8).apply {
-            addView(c.icon(R.drawable.ic_alert, 18, c.clr(R.color.warn)))
-            addView(c.text(c.getString(R.string.apps_warn_banner), 14f, 400, c.clr(R.color.warn)).apply { lineHeight = c.dp(20) }, lp(0, WRAP, 1f))
-        }, lp(MATCH, WRAP).margins(c, 4, 0, 4, 0))
-        appsHost = c.card().also { box.addView(it, lp(MATCH, WRAP)) }
-        box.addView(c.vbox(10).apply {
-            addView(c.text(c.getString(R.string.apps_hint_title), 15f, 600))
-            for ((i, res) in listOf(R.string.apps_hint_step1, R.string.apps_hint_step2).withIndex()) {
-                addView(c.hbox(12).apply {
-                    addView(FrameLayout(c).apply {
-                        background = c.oval(c.clr(R.color.surf2))
-                        addView(c.text("${i + 1}", 13f, 600, c.clr(R.color.acc)), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
-                    }, c.lpDp(c.dp(24), 24))
-                    addView(c.text(c.getString(res), 14f, 400, c.clr(R.color.on2)), lp(0, WRAP, 1f))
-                }, lp(MATCH, WRAP))
-            }
-        }, lp(MATCH, WRAP).margins(c, 4, 0, 4, 0))
-        refreshApps()
-        return box
-    }
-
-    /**
-     * Строка списка: плитка с буквой, имя, описание (у каталожных, с требованием к Android; у чужих второй строки нет),
-     * справа «Открыть» (установлено) или «Скачать».
-     */
-    private fun appRow(name: CharSequence, pkg: String, app: HuApp?, installed: Boolean): View {
-        val c = ctx
-        val unsupported = !installed && app != null && HuApps.status(c, app).unsupported
-        val desc = app?.let { listOfNotNull(c.getString(it.descRes), it.reqRes?.let { r -> c.getString(r) }).joinToString(" · ") }
-        return c.hbox(16).apply {
-            minimumHeight = c.dp(72)
-            pad(c, 20, 0, 12, 0)
-            addView(FrameLayout(c).apply {
-                background = c.shape(c.clr(R.color.surf2), 12)
-                addView(c.text(name.take(1), 16f, 700, c.clr(R.color.acc)), FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
-            }, c.lpDp(c.dp(40), 40))
-            addView(c.vbox(2).apply {
-                pad(c, 0, 12, 0, 12)
-                addView(c.text(name, 16f, 500))
-                if (desc != null) addView(c.text(desc, 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(17) })
-                if (unsupported) addView(c.text(c.getString(R.string.apps_unsupported), 13f, 400, c.clr(R.color.warn)))
-            }, lp(0, WRAP, 1f))
-            when {
-                installed -> if (HuApps.launchIntent(c, pkg) != null) {
-                    addView(c.containerButton(c.getString(R.string.apps_open), heightDp = 40, sp = 15f).apply {
-                        setOnClickListener { HuApps.open(c, pkg) }
-                    }, c.lpDp(WRAP, 40))
-                }
-                !unsupported && app != null -> addView(c.outlineButton(c.getString(R.string.apps_download), heightDp = 40, sp = 15f).apply {
-                    setOnClickListener { HuApps.download(c, app) }
-                }, c.lpDp(WRAP, 40))
-            }
-        }
-    }
-
-    /** Поиск по PackageManager: зовётся при каждом возврате на экран (после браузера и установщика). Сначала установленные, потом каталог. */
-    private fun refreshApps() {
-        val host = appsHost ?: return
-        val c = ctx
-        val pm = c.packageManager
-        val sel = HuApps.detect(c)
-        host.removeAllViews()
-        val rows = ArrayList<View>()
-        sel.installed.mapNotNull { pkg ->
-            try {
-                pkg to pm.getApplicationInfo(pkg, 0).loadLabel(pm)
-            } catch (_: PackageManager.NameNotFoundException) {
-                null
-            }
-        }.sortedBy { it.second.toString().lowercase() }
-            .forEach { (pkg, label) -> rows.add(appRow(label, pkg, HuApps.CATALOG.firstOrNull { it.pkg == pkg }, true)) }
-        sel.recommended.forEach { rows.add(appRow(it.name, it.pkg, it, false)) }
-        for ((i, row) in rows.withIndex()) {
-            if (i > 0) host.addView(c.divider().apply { layoutParams = lp(MATCH, c.dp(1)).margins(c, 76) })
-            host.addView(row, lp(MATCH, WRAP))
-        }
-    }
-
-    /** Один раз за установку: видео на ходу не блокируем, ответственность на водителе. */
-    private fun maybeShowAppsWarning() {
-        if (aa.appsWarningShown) return
-        aa.appsWarningShown = true
-        AlertDialog.Builder(ctx, R.style.Theme_Headswap_Dialog)
-            .setTitle(R.string.apps_warn_title)
-            .setMessage(R.string.apps_warn_text)
-            .setPositiveButton(R.string.apps_warn_ok, null)
-            .show()
-    }
 
     // --- обновления ---
 

@@ -125,11 +125,6 @@ class AaPrefs(ctx: Context) {
         get() = FpsSetting.parse(sp.getString("fpsSetting", FpsSetting.DEFAULT.name))
         set(v) = sp.edit().putString("fpsSetting", v.name).apply()
 
-    /** Марка автомобиля для SDR вместо «Google» (CAR_MAKES); null = по умолчанию. Читается на подключение. */
-    var carMake: String?
-        get() = sp.getString("carMake", null)?.takeIf { it in CAR_MAKES }
-        set(v) = sp.edit().apply { if (v == null) remove("carMake") else putString("carMake", v) }.apply()
-
     /** Машина из раздела «Мой автомобиль» (имя CarPreset); null = не выбрана. Сам выбор только подпись, настройки пишет [applyCar]. */
     var carPreset: CarPreset?
         get() = CarPreset.parse(sp.getString("carPreset", null))
@@ -210,11 +205,6 @@ class AaPrefs(ctx: Context) {
         set(v) = sp.edit().putBoolean("videoTimeMs", v).apply()
 
 
-    /** Предупреждение про видео в движении на экране «Режим» уже показано (один раз). */
-    var appsWarningShown: Boolean
-        get() = sp.getBoolean("appsWarningShown", false)
-        set(v) = sp.edit().putBoolean("appsWarningShown", v).apply()
-
     /** Пресет эквалайзера (EqPreset.key); полосы и preamp хранятся отдельно, пресет — только подпись. */
     var eqPreset: EqPreset
         get() = EqPreset.parse(sp.getString("eqPreset", EqPreset.FLAT.key))
@@ -243,11 +233,6 @@ class AaPrefs(ctx: Context) {
     }
 }
 
-/** Марки для настройки «Марка автомобиля» (канонические английские написания). */
-val CAR_MAKES = listOf(
-    "Honda", "Mazda", "Toyota", "Nissan", "Hyundai", "Kia", "Volkswagen", "Skoda", "Ford",
-    "Chevrolet", "Mitsubishi", "Subaru", "Lexus", "Changan", "Haval", "Chery", "Geely",
-)
 
 /** Состояние AA-режима для экрана; пишет сервис, читает activity (один процесс). */
 object AaState {

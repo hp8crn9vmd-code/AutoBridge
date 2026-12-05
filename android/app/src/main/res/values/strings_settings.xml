@@ -84,9 +84,6 @@
 
     <string name="set_cert">Head unit certificate</string>
 
-    <string name="set_car_make">Car make</string>
-    <string name="set_car_make_default">No make</string>
-    <string name="set_car_make_sub">Logo for the AA exit button. With a make selected, AA hides unofficial apps!</string>
 
     <string name="set_mic">Microphone</string>
     <string name="mic_car_title">Car</string>
@@ -106,21 +103,6 @@
     <string name="set_support_url">https://yegorkapomidorka.com/headswap/en/#donate</string>
     <string name="set_sec_appearance">Appearance</string>
     <string name="set_sec_sound">Sound and microphone</string>
-    <string name="apps_warn_banner">Warning! Watch video only while parked.</string>
-    <string name="apps_warn_title">Video and driving</string>
-    <string name="apps_warn_text">AutoBridge does not block video while the car is moving. The driver is responsible for safety: do not watch video while driving, use it only when parked.</string>
-    <string name="apps_warn_ok">Got it</string>
-    <string name="apps_download">Download</string>
-    <string name="apps_open">Open</string>
-    <string name="apps_fermata_desc">Phone video, YouTube, screen mirroring</string>
-    <string name="apps_parkedtube_desc">Full-screen YouTube on the head unit, Russian keyboard</string>
-    <string name="apps_aabrowser_desc">Full-screen browser on the head unit</string>
-    <string name="apps_aabrowser_req">Android 15+</string>
-    <string name="apps_unsupported">Will not work on this phone: Android 15 or newer is required.</string>
-    <string name="apps_hint_title">App not showing in Android Auto?</string>
-    <string name="apps_title">Apps for watching video</string>
-    <string name="apps_hint_step1">In Android Auto, turn on “Unknown sources”</string>
-    <string name="apps_hint_step2">Car make is “No make”</string>
     <string name="bm_banner_on">Launcher activated</string>
     <string name="bm_banner_off">Launcher not activated</string>
     <string name="set_mode">Mode</string>

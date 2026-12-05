@@ -18,7 +18,7 @@ data class VideoCrop(val u0: Float, val v0: Float, val u1: Float, val v1: Float)
  * Реализуют пресет [VideoMode] и пользовательский [CustomVideoMode].
  */
 interface VideoGeometry {
-    /** Разрешение AA в SDR (SDR-строка AapMessages.serviceDiscoveryResponse). */
+    /** Разрешение AA в SDR (строка вида «1920x1080»). */
     val aaResolution: String
     val aaW: Int
     val aaH: Int
@@ -83,12 +83,6 @@ interface VideoGeometry {
 
     /** Density, которая уйдёт в SDR: ручная из настроек или своя у режима (AaDensity.AUTO). На кроп и тач не влияет. */
     fun densityFor(densityOverride: Int): Int = if (densityOverride == AaDensity.AUTO) density else densityOverride
-
-    /** Опции SDR для AA этой геометрии; densityOverride - ручной DPI интерфейса AA (AaDensity.AUTO = density режима). */
-    fun sdOptions(fullAudio: Boolean, densityOverride: Int = AaDensity.AUTO, carMake: String? = null, marginsAtBottom: Boolean = false) = AapSdOptions(
-        resolution = aaResolution, density = densityFor(densityOverride), marginW = marginW, marginH = marginH, fullAudio = fullAudio,
-        carMake = carMake, marginsAtBottom = marginsAtBottom,
-    )
 
     /** Строка для лога. */
     fun describe(densityOverride: Int = AaDensity.AUTO): String

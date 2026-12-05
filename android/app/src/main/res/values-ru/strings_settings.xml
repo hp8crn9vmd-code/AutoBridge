@@ -84,9 +84,6 @@
 
     <string name="set_cert">Сертификат ГУ</string>
 
-    <string name="set_car_make">Марка автомобиля</string>
-    <string name="set_car_make_default">Без марки</string>
-    <string name="set_car_make_sub">Логотип на кнопку выхода АА. Если выбрана марка, то АА спрячет неофициальные приложения!</string>
 
     <string name="set_mic">Микрофон</string>
     <string name="mic_car_title">Машина</string>
@@ -106,21 +103,6 @@
     <string name="set_support_url">https://yegorkapomidorka.com/headswap/support/</string>
     <string name="set_sec_appearance">Внешний вид</string>
     <string name="set_sec_sound">Звук и микрофон</string>
-    <string name="apps_warn_banner">Предупреждаю! Смотрите видео только во время стоянки.</string>
-    <string name="apps_warn_title">Видео и движение</string>
-    <string name="apps_warn_text">AutoBridge не блокирует видео в движении. Водитель отвечает за безопасность сам: не смотрите видео за рулём, включайте его только на стоянке.</string>
-    <string name="apps_warn_ok">Понятно</string>
-    <string name="apps_download">Скачать</string>
-    <string name="apps_open">Открыть</string>
-    <string name="apps_fermata_desc">Видео с телефона, YouTube, зеркало экрана</string>
-    <string name="apps_parkedtube_desc">YouTube на весь экран магнитолы, русская клавиатура</string>
-    <string name="apps_aabrowser_desc">Браузер на весь экран магнитолы</string>
-    <string name="apps_aabrowser_req">Android 15+</string>
-    <string name="apps_unsupported">На этом телефоне не пойдёт: нужен Android 15 или новее.</string>
-    <string name="apps_hint_title">Приложение не отображается в АА?</string>
-    <string name="apps_title">Приложения для просмотра видео</string>
-    <string name="apps_hint_step1">В Android Auto включите «Неизвестные источники»</string>
-    <string name="apps_hint_step2">Марка автомобиля — «Без марки»</string>
     <string name="bm_banner_on">Лаунчер активирован</string>
     <string name="bm_banner_off">Лаунчер не активирован</string>
     <string name="set_mode">Режим</string>

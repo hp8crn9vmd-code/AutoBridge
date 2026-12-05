@@ -114,21 +114,6 @@ class SpsCropTest {
     }
 
     @Test
-    fun sdrMarginsAtBottomUsesUiConfig() {
-        fun h(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
-        val sdr = h(AapMessages.serviceDiscoveryResponse(VideoMode.WIDE_HD.sdOptions(false, marginsAtBottom = true)).payload)
-        // margin_w 0, margin_h 0, density 160 ... ui_config(11){margins(1){top 0, bottom 360}}
-        assertTrue(sdr, sdr.contains("0803100218002000" + "28a001"))
-        assertTrue(sdr, sdr.contains("5a07" + "0a05" + "0800" + "10e802"))
-        val plain = h(AapMessages.serviceDiscoveryResponse(VideoMode.WIDE_HD.sdOptions(false)).payload)
-        assertFalse(plain, plain.contains("5a070a05"))
-        // WIDE_MID (CX-5 G6S) из 1920x1080: поля 192 справа и 432 снизу, legacy-поля нулевые
-        val mid = h(AapMessages.serviceDiscoveryResponse(VideoMode.WIDE_MID.sdOptions(false, marginsAtBottom = true)).payload)
-        assertTrue(mid, mid.contains("0803100218002000"))
-        assertTrue(mid, mid.contains("5a0c" + "0a0a" + "0800" + "10b003" + "1800" + "20c001"))
-    }
-
-    @Test
     fun rightAndBottomCropWideMid() {
         val r = SpsCrop.rewrite(x264High, 0, 192, 0, 432)
         assertEquals(SpsCrop.Info(1920, 1088, 0, 192, 0, 440, 2, 2), r.after)

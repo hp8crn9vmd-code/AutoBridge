@@ -2976,7 +2976,7 @@ class AaBridgeCore(
         val GEAR_IDR_DELAYS_MS = longArrayOf(0, 500, 1200)
 
         /**
-         * CarLife hard key (HUJ/CommonParams) -> Android KeyEvent; все значения есть в AapMessages.KEYCODES_SUPPORTED.
+         * CarLife hard key (HUJ/CommonParams) -> Android KeyEvent.
          * Громкость, HOME, MEDIA/RADIO/NAVI и цифры не мапим: их обрабатывает само ГУ либо аналога нет.
          */
         val HARD_KEY_TO_ANDROID: Map<Int, Int> = mapOf(

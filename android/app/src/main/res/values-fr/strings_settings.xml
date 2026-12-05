@@ -81,9 +81,6 @@
 
     <string name="set_cert">Certificat de l\'autoradio</string>
 
-    <string name="set_car_make">Marque de la voiture</string>
-    <string name="set_car_make_default">Aucune marque</string>
-    <string name="set_car_make_sub">Logo du bouton de sortie d\'AA. Si une marque est choisie, AA masque les applis non officielles !</string>
 
     <string name="set_mic">Microphone</string>
     <string name="mic_car_title">Voiture</string>
@@ -103,21 +100,6 @@
     <string name="set_support_url">https://yegorkapomidorka.com/headswap/en/#donate</string>
     <string name="set_sec_appearance">Apparence</string>
     <string name="set_sec_sound">Son et microphone</string>
-    <string name="apps_warn_banner">Attention ! Regardez des vidéos uniquement à l\'arrêt.</string>
-    <string name="apps_warn_title">Vidéo et conduite</string>
-    <string name="apps_warn_text">AutoBridge ne bloque pas la vidéo lorsque la voiture roule. Le conducteur est responsable de la sécurité : ne regardez pas de vidéo en conduisant, utilisez-la uniquement à l\'arrêt.</string>
-    <string name="apps_warn_ok">Compris</string>
-    <string name="apps_download">Télécharger</string>
-    <string name="apps_open">Ouvrir</string>
-    <string name="apps_fermata_desc">Vidéo du téléphone, YouTube, recopie d\'écran</string>
-    <string name="apps_parkedtube_desc">YouTube en plein écran sur l\'autoradio, clavier russe</string>
-    <string name="apps_aabrowser_desc">Navigateur en plein écran sur l\'autoradio</string>
-    <string name="apps_aabrowser_req">Android 15+</string>
-    <string name="apps_unsupported">Ne fonctionnera pas sur ce téléphone : Android 15 ou version ultérieure requis.</string>
-    <string name="apps_hint_title">L\'application n\'apparaît pas dans Android Auto ?</string>
-    <string name="apps_title">Applications pour regarder des vidéos</string>
-    <string name="apps_hint_step1">Dans Android Auto, activez « Sources inconnues »</string>
-    <string name="apps_hint_step2">Marque de la voiture : « Aucune marque »</string>
     <string name="bm_banner_on">Lanceur activé</string>
     <string name="bm_banner_off">Lanceur non activé</string>
     <string name="set_mode">Mode</string>

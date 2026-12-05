@@ -81,9 +81,6 @@
 
     <string name="set_cert">شهادة شاشة السيارة</string>
 
-    <string name="set_car_make">ماركة السيارة</string>
-    <string name="set_car_make_default">بلا ماركة</string>
-    <string name="set_car_make_sub">شعار زر الخروج من AA. عند اختيار ماركة يخفي AA التطبيقات غير الرسمية!</string>
 
     <string name="set_mic">الميكروفون</string>
     <string name="mic_car_title">السيارة</string>
@@ -103,21 +100,6 @@
     <string name="set_support_url">https://yegorkapomidorka.com/headswap/en/#donate</string>
     <string name="set_sec_appearance">المظهر</string>
     <string name="set_sec_sound">الصوت والميكروفون</string>
-    <string name="apps_warn_banner">تنبيه! شاهد الفيديو فقط أثناء التوقف.</string>
-    <string name="apps_warn_title">الفيديو والقيادة</string>
-    <string name="apps_warn_text">لا يحظر AutoBridge الفيديو أثناء حركة السيارة. السائق مسؤول عن السلامة: لا تشاهد الفيديو أثناء القيادة، واستخدمه عند التوقف فقط.</string>
-    <string name="apps_warn_ok">حسنًا</string>
-    <string name="apps_download">تنزيل</string>
-    <string name="apps_open">فتح</string>
-    <string name="apps_fermata_desc">فيديو من الهاتف، YouTube، عكس الشاشة</string>
-    <string name="apps_parkedtube_desc">YouTube بملء شاشة السيارة ولوحة مفاتيح روسية</string>
-    <string name="apps_aabrowser_desc">متصفح بملء شاشة السيارة</string>
-    <string name="apps_aabrowser_req">Android 15+</string>
-    <string name="apps_unsupported">لن يعمل على هذا الهاتف: يلزم Android 15 أو أحدث.</string>
-    <string name="apps_hint_title">التطبيق لا يظهر في Android Auto؟</string>
-    <string name="apps_title">تطبيقات مشاهدة الفيديو</string>
-    <string name="apps_hint_step1">في Android Auto فعّل «المصادر غير المعروفة»</string>
-    <string name="apps_hint_step2">ماركة السيارة — «بلا ماركة»</string>
     <string name="bm_banner_on">المشغّل مفعّل</string>
     <string name="bm_banner_off">المشغّل غير مفعّل</string>
     <string name="set_mode">الوضع</string>

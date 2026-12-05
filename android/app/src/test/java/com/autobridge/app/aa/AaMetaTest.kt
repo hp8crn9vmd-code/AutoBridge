@@ -98,121 +98,7 @@ class AaMetaTest {
         override fun onNavDistance(d: AaNavDistance) { events.add("dist ${d.meters} ${d.timeSeconds} ${d.destinationMeters}") }
     }
 
-    // --- разбор ch9 / ch10 ---
-    @Test
-    fun parsesMediaPlaybackChannel() {
-        val r = Rec()
-        assertNotNull(AaMeta.dispatch(M.CH_MEDIA_PLAYBACK, 0x8001, status(2, 42), r))
-        assertNotNull(AaMeta.dispatch(M.CH_MEDIA_PLAYBACK, 0x8003, metadata("Song"), r))
-        assertNull(AaMeta.dispatch(M.CH_MEDIA_PLAYBACK, 0x8002, ByteArray(0), r))
-        assertEquals(listOf("status 2 42 Spotify", "meta Song 215 7"), r.events)
-        val m = AaMeta.parseMediaMetadata(metadata("Песня"))!!
-        assertEquals("Песня", m.song)
-        assertEquals("Artist", m.artist)
-        assertEquals("Album", m.album)
-        assertEquals("Mix", m.playlist)
-        assertArrayEquals(png, m.art)
-    }
-
-    @Test
-    fun parsesNavigationChannelBothVariants() {
-        val r = Rec()
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8001, ByteArray(0), r)
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8003, AapPb().v(1, 1).toByteArray(), r)
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8006, navState(8, "Main St"), r)
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8007, navPosition(110, 12), r)
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8004, legacyTurn(3, 1, "Old Rd"), r)
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8005, legacyDistance(250, 20), r)
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8006, navState(30, "Ring", exit = 2), r)
-        AaMeta.dispatch(M.CH_NAVIGATION, 0x8002, ByteArray(0), r)
-        assertEquals(
-            listOf(
-                "cluster true", "navstatus 1", "turn 3 Main St TURN_NORMAL_RIGHT null", "dist 110 12 5000",
-                "turn 8 Old Rd SLIGHT_TURN/LEFT null", "dist 250 20 null", "turn 9 Ring ROUNDABOUT_ENTER 2", "cluster false",
-            ),
-            r.events,
-        )
-    }
-
-    @Test
-    fun navStateWithoutRoadNameFallsBackToCue() {
-        val step = AapPb().msg(1, AapPb().v(1, 36)).msg(4, AapPb().str(1, "Proceed to the route"))
-        val t = AaMeta.parseNavState(AapPb().msg(1, step).toByteArray())!!
-        assertEquals("Proceed to the route", t.road)
-        assertEquals(AaMeta.T_FRONT, t.nextTurn)
-    }
-
-    @Test
-    fun brokenPayloadDoesNotThrow() {
-        val r = Rec()
-        val res = AaMeta.dispatch(M.CH_NAVIGATION, 0x8006, byteArrayOf(0x0a, 0x7f), r)
-        assertTrue(res!!.isNotEmpty())
-        assertTrue(r.events.isEmpty())
-    }
-
-    @Test
-    fun maneuverMapping() {
-        assertEquals(1, AaMeta.turnFromManeuver(36))   // STRAIGHT
-        assertEquals(2, AaMeta.turnFromManeuver(6))    // SLIGHT_RIGHT
-        assertEquals(8, AaMeta.turnFromManeuver(5))    // SLIGHT_LEFT
-        assertEquals(3, AaMeta.turnFromManeuver(8))
-        assertEquals(7, AaMeta.turnFromManeuver(7))
-        assertEquals(4, AaMeta.turnFromManeuver(10))
-        assertEquals(6, AaMeta.turnFromManeuver(9))
-        assertEquals(5, AaMeta.turnFromManeuver(11))
-        assertEquals(9, AaMeta.turnFromManeuver(30))
-        assertEquals(10, AaMeta.turnFromManeuver(31))
-        assertEquals(23, AaMeta.turnFromManeuver(1))
-        assertEquals(24, AaMeta.turnFromManeuver(39))
-        assertEquals(24, AaMeta.turnFromManeuver(42))
-        assertEquals(20, AaMeta.turnFromManeuver(25))
-        assertEquals(21, AaMeta.turnFromManeuver(26))
-        assertEquals(1, AaMeta.turnFromManeuver(0))
-        assertEquals(1, AaMeta.turnFromManeuver(999))
-        // legacy: event x side
-        assertEquals(2, AaMeta.turnFromLegacy(3, 2))
-        assertEquals(8, AaMeta.turnFromLegacy(3, 1))
-        assertEquals(3, AaMeta.turnFromLegacy(4, 2))
-        assertEquals(7, AaMeta.turnFromLegacy(4, 1))
-        assertEquals(4, AaMeta.turnFromLegacy(5, 2))
-        assertEquals(6, AaMeta.turnFromLegacy(5, 1))
-        assertEquals(5, AaMeta.turnFromLegacy(6, 3))
-        assertEquals(24, AaMeta.turnFromLegacy(19, 3))
-        assertEquals(1, AaMeta.turnFromLegacy(4, 3))
-        // каждый код манёвра рисуется
-        for (t in 0..45) assertNotNull(AaMeta.glyph(AaMeta.turnFromManeuver(t)))
-        assertEquals(90, AaMeta.glyph(3).angle)
-        assertEquals(-90, AaMeta.glyph(7).angle)
-        assertEquals(AaMeta.GlyphKind.DEST, AaMeta.glyph(24).kind)
-    }
-
     // --- подписи в логе по каналу ---
-    @Test
-    fun logNamesDependOnChannel() {
-        assertEquals("MEDIA_CONFIG", M.messageName(M.CH_AUDIO_MEDIA, 0x8003))
-        assertEquals("MEDIA_START", M.messageName(M.CH_VIDEO, 0x8001))
-        assertEquals("MEDIA_PLAYBACK_STATUS", M.messageName(M.CH_MEDIA_PLAYBACK, 0x8001))
-        assertEquals("MEDIA_PLAYBACK_METADATA", M.messageName(M.CH_MEDIA_PLAYBACK, 0x8003))
-        assertEquals("NAVIGATION_STATUS", M.messageName(M.CH_NAVIGATION, 0x8003))
-        assertEquals("NAVIGATION_TURN_EVENT", M.messageName(M.CH_NAVIGATION, 0x8004))
-        assertEquals("NAVIGATION_CURRENT_POSITION", M.messageName(M.CH_NAVIGATION, 0x8007))
-        assertEquals("UNKNOWN_0x8009", M.messageName(M.CH_NAVIGATION, 0x8009))
-
-        val big = ByteArray(100_000) { 7 }
-        val meta = M.describe(M.CH_MEDIA_PLAYBACK, 0x8003, metadata("Song", art = png + big), 2000)
-        assertTrue(meta, meta.startsWith("{song=\"Song\" artist=\"Artist\" album=\"Album\" album_art=<100007 Б PNG>"))
-        assertTrue(meta, meta.contains("duration_seconds=215"))
-        assertEquals("{status=2}", M.describe(M.CH_NAVIGATION, 0x8003, AapPb().v(1, 2).toByteArray()))
-        assertTrue(M.describe(M.CH_AUDIO_MEDIA, 0x8003, AapPb().v(1, 2).v(2, 30).toByteArray()).contains("max_unacked=30"))
-        val st = M.describe(M.CH_NAVIGATION, 0x8006, navState(8, "Main St"), 2000)
-        assertTrue(st, st.contains("maneuver={type=8}") && st.contains("road={name=\"Main St\"}") && st.contains("alternate_text="))
-        val pos = M.describe(M.CH_NAVIGATION, 0x8007, navPosition(110, 12), 2000)
-        assertTrue(pos, pos.contains("step_distance={distance={meters=110") && pos.contains("time_to_step_seconds=12"))
-        assertTrue(M.isPeriodicMeta(M.CH_MEDIA_PLAYBACK, 0x8001))
-        assertFalse(M.isPeriodicMeta(M.CH_MEDIA_PLAYBACK, 0x8003))
-        assertFalse(M.isPeriodicMeta(M.CH_AUDIO_MEDIA, 0x8001))
-    }
-
     // --- реле в ядре моста ---
     private class Rig {
         var now = 1_000_000L
@@ -242,8 +128,8 @@ class AaMetaTest {
     @Test
     fun musicDeferredUntilStartThenProgressInMsThrottled() {
         val r = Rig()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 10))!!)
-        r.core.onMediaMetadata(AaMeta.parseMediaMetadata(metadata("A"))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 10))!!)
+        r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A"))!!)
         assertTrue("до START ничего", r.link.infos.isEmpty() && r.link.progress.isEmpty())
         r.start()
         assertEquals(1, r.link.infos.size)
@@ -255,26 +141,26 @@ class AaMetaTest {
         assertEquals(listOf(10_000), r.link.progress)
 
         r.now += 400
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 11))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 11))!!)
         assertEquals("чаще раза в секунду не шлём", listOf(10_000), r.link.progress)
         r.now += 700
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 12))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 12))!!)
         assertEquals(listOf(10_000, 12_000), r.link.progress)
         r.now += 100
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 3))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         assertEquals("перемотка назад сразу", listOf(10_000, 12_000, 3_000), r.link.progress)
         r.now += 2000
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 3))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         assertEquals("без изменений не шлём", 3, r.link.progress.size)
 
         // повтор тех же метаданных - тишина; новая обложка того же трека - тот же source; новый трек - новый source
-        r.core.onMediaMetadata(AaMeta.parseMediaMetadata(metadata("A"))!!)
+        r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A"))!!)
         assertEquals(1, r.link.infos.size)
-        r.core.onMediaMetadata(AaMeta.parseMediaMetadata(metadata("A", art = png + byteArrayOf(9)))!!)
+        r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A", art = png + byteArrayOf(9)))!!)
         assertEquals(2, r.link.infos.size)
         assertEquals("Spotify#1", r.link.infos[1].source)
         assertEquals("1", r.link.infos[1].songId)
-        r.core.onMediaMetadata(AaMeta.parseMediaMetadata(metadata("B", art = null))!!)
+        r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("B", art = null))!!)
         assertEquals("Spotify#2", r.link.infos[2].source)
         assertEquals("2", r.link.infos[2].songId)
         assertNull(r.link.infos[2].art)
@@ -284,9 +170,9 @@ class AaMetaTest {
     fun musicSubscriptionStopSilences() {
         val r = Rig()
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.core.onCarlifeSubscribe(listOf(2), false)
-        r.core.onMediaMetadata(AaMeta.parseMediaMetadata(metadata("A"))!!)
+        r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A"))!!)
         assertTrue(r.link.infos.isEmpty())
         r.core.onCarlifeSubscribe(listOf(2), true)
         assertEquals(1, r.link.infos.size)
@@ -297,8 +183,8 @@ class AaMetaTest {
         val r = Rig()
         r.start()
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(300, 30))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 30))!!)
         assertTrue(r.link.turns.isEmpty())
         // NAVI=1 уходит до подписки: VW BT 1538 (h244) подписывается только после него
         assertEquals(listOf(1), r.link.navi())
@@ -320,9 +206,9 @@ class AaMetaTest {
 
         r.core.onNavStatus(1)
         assertEquals(listOf(1), r.link.navi())
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
         assertTrue("без дистанции не шлём", r.link.turns.isEmpty())
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(300, 30))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 30))!!)
         assertEquals(1, r.link.turns.size)
         with(r.link.turns[0]) {
             assertEquals(1, action)
@@ -333,10 +219,10 @@ class AaMetaTest {
             assertEquals(30, timeSeconds)
         }
         r.now += 300
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(280, 28))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(280, 28))!!)
         assertEquals("троттлинг 1 с", 1, r.link.turns.size)
         r.now += 800
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(250, 25))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(250, 25))!!)
         assertEquals(2, r.link.turns.size)
         with(r.link.turns[1]) {
             assertEquals(2, action)
@@ -345,8 +231,8 @@ class AaMetaTest {
         }
         // новый манёвр: дистанция сбрасывается, первая дистанция уходит без троттлинга, total с неё
         r.now += 10
-        r.core.onNavTurn(AaMeta.parseNavState(navState(7, "Second Ave"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(900, 60))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Second Ave"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(900, 60))!!)
         assertEquals(3, r.link.turns.size)
         with(r.link.turns[2]) {
             assertEquals("новый манёвр - SHOW", 1, action)
@@ -369,11 +255,11 @@ class AaMetaTest {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(30, 6))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 6))!!)
         assertEquals(1, r.link.turns.size)
         // стоим: AA повторяет те же данные раз в секунду; SHOW -> UPDATE уходит сразу, дальше тишина до 5 с
-        val same = { r.now += 1000; r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(30, 6))!!) }
+        val same = { r.now += 1000; r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 6))!!) }
         same()
         assertEquals(2, r.link.turns.size)
         assertEquals(2, r.link.turns[1].action)
@@ -384,11 +270,11 @@ class AaMetaTest {
         assertEquals(2, r.link.turns[2].action)
         // AA замолчал на 15 с: следующий пакет снова SHOW
         r.now += 15_000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(20, 4))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(20, 4))!!)
         assertEquals(4, r.link.turns.size)
         assertEquals(1, r.link.turns[3].action)
         r.now += 1000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(10, 2))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(10, 2))!!)
         assertEquals(2, r.link.turns[4].action)
     }
 
@@ -398,14 +284,14 @@ class AaMetaTest {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
         var m = 2000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(m, 200))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(m, 200))!!)
         // едем: дистанция меняется каждую секунду, SHOW не реже раза в 10 с, остальное UPDATE
         repeat(25) {
             r.now += 1000
             m -= 10
-            r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(m, 200))!!)
+            r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(m, 200))!!)
         }
         assertEquals(26, r.link.turns.size)
         val shows = r.link.turns.withIndex().filter { it.value.action == 1 }.map { it.index }
@@ -418,14 +304,14 @@ class AaMetaTest {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(7, "Krasnodarskaya"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(100, 20))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Krasnodarskaya"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(100, 20))!!)
         r.now += 1000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(10, 1))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(10, 1))!!)
         assertEquals(100, r.link.turns.last().totalDistance)
         // следующий поворот тот же (ключ не сменился), дистанция 10 -> 50: новый манёвр, без троттлинга
         r.now += 100
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(50, 12))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(50, 12))!!)
         with(r.link.turns.last()) {
             assertEquals("новый поворот - SHOW", 1, action)
             assertEquals(50, remainDistance)
@@ -433,9 +319,9 @@ class AaMetaTest {
         }
         // дрожание на 10-20 м новым поворотом не считается
         r.now += 1000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(40, 10))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(40, 10))!!)
         r.now += 1000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(60, 12))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(60, 12))!!)
         assertEquals(60, r.link.turns.last().totalDistance)
     }
 
@@ -444,8 +330,8 @@ class AaMetaTest {
         val r = Rig()
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
-        r.core.onNavTurn(AaMeta.parseLegacyTurn(legacyTurn(4, 1, "Left St"))!!)
-        r.core.onNavDistance(AaMeta.parseLegacyDistance(legacyDistance(120, 9))!!)
+        r.core.onNavTurn(AaPayload.parseLegacyTurn(legacyTurn(4, 1, "Left St"))!!)
+        r.core.onNavDistance(AaPayload.parseLegacyDistance(legacyDistance(120, 9))!!)
         assertEquals(listOf(1), r.link.navi())
         assertEquals(7, r.link.turns.single().nextTurn)
         assertEquals(120, r.link.turns.single().remainDistance)
@@ -463,10 +349,10 @@ class AaMetaTest {
             r.core.onNavStatus(1)
             for (k in 0 until 6) {
                 r.now += 500
-                r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-                if (withLegacy) r.core.onNavTurn(AaMeta.parseLegacyTurn(legacyTurn(4, 2, "Old Rd"))!!)
-                r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(500 - k * 50, 40 - k))!!)
-                if (withLegacy) r.core.onNavDistance(AaMeta.parseLegacyDistance(legacyDistance(999, 99))!!)
+                r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+                if (withLegacy) r.core.onNavTurn(AaPayload.parseLegacyTurn(legacyTurn(4, 2, "Old Rd"))!!)
+                r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(500 - k * 50, 40 - k))!!)
+                if (withLegacy) r.core.onNavDistance(AaPayload.parseLegacyDistance(legacyDistance(999, 99))!!)
             }
             return r.link
         }
@@ -484,11 +370,11 @@ class AaMetaTest {
         r.start()
         fun cueOnly(cue: String): ByteArray =
             AapPb().msg(1, AapPb().msg(1, AapPb().v(1, 8)).msg(4, AapPb().str(1, cue))).toByteArray()
-        r.core.onNavTurn(AaMeta.parseNavState(cueOnly("Turn right in 300 m"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(300, 30))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(cueOnly("Turn right in 300 m"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 30))!!)
         r.now += 200
-        r.core.onNavTurn(AaMeta.parseNavState(cueOnly("Turn right in 250 m"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(250, 25))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(cueOnly("Turn right in 250 m"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(250, 25))!!)
         assertEquals("тот же манёвр: троттлинг не обойдён", 1, r.link.turns.size)
     }
 
@@ -498,20 +384,20 @@ class AaMetaTest {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(300, 30))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 30))!!)
         r.core.onNavStatus(2)
         val turns = r.link.turns.size
         assertEquals(listOf(1, 0), r.link.navi())
         r.now += 800
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(10, 1))!!)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(39, "Home"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(10, 1))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(39, "Home"))!!)
         assertEquals("хвост не поднимает NAVI", listOf(1, 0), r.link.navi())
         assertEquals("и не шлёт NEXT_TURN", turns, r.link.turns.size)
         // позже - новый маршрут без статуса стартует неявно
         r.now += MetaRelay.TAIL_MS
-        r.core.onNavTurn(AaMeta.parseNavState(navState(7, "Next"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(100, 10))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Next"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(100, 10))!!)
         assertEquals(listOf(1, 0, 1), r.link.navi())
         assertEquals(1, r.link.turns.last().action)
     }
@@ -573,11 +459,11 @@ class AaMetaTest {
         val r = Rig()
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 10))!!)
-        r.core.onMediaMetadata(AaMeta.parseMediaMetadata(metadata("A"))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 10))!!)
+        r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A"))!!)
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(300, 30))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 30))!!)
         r.core.onCarlifeClosed()
         val link2 = MetaLink()
         r.core.attach(link2)
@@ -594,8 +480,8 @@ class AaMetaTest {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(300, 30))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 30))!!)
         assertTrue("NAVI=1 на маршрут не шлём", r.link.navi().isEmpty())
         assertEquals("а манёвры идут", 1, r.link.turns.size)
         r.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)
@@ -883,18 +769,18 @@ class AaMetaTest {
     fun mediaInfoWaitsForPlaying() {
         val r = Rig()
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 5))!!)
-        r.core.onMediaMetadata(AaMeta.parseMediaMetadata(metadata("A"))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 5))!!)
+        r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A"))!!)
         assertTrue("на паузе MEDIA_INFO не шлём", r.link.infos.isEmpty())
         assertTrue("и прогресс тоже", r.link.progress.isEmpty())
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 6))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 6))!!)
         assertEquals("заиграл: отложенный трек уходит", "A", r.link.infos.single().song)
         assertEquals("прогресс ушёл", 1, r.link.progress.size)
 
         // AA умерла: трек протух, после рестарта без нового metadata ничего не показываем
         r.core.onAaEnded(true)
         r.now += 5000
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         assertEquals(1, r.link.infos.size)
     }
 
@@ -906,7 +792,7 @@ class AaMetaTest {
         val peer = FakePeer()
         r.core.peer = peer
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.core.onCarlifePause()
         r.core.onCarlifeMusicControl(1)
         assertTrue("MUSIC=1 не пауза", peer.keys.isEmpty())
@@ -918,7 +804,7 @@ class AaMetaTest {
         val qPeer = FakePeer()
         q.core.peer = qPeer
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         q.core.onCarlifeMusicControl(0)
         assertEquals(listOf(AaBridgeCore.KEYCODE_MEDIA_PAUSE), qPeer.keys.toList())
     }
@@ -929,7 +815,7 @@ class AaMetaTest {
         val peer = FakePeer()
         r.core.peer = peer
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.core.onCarlifePause()
         r.core.onCarlifeMusicControl(0)
         r.core.onCarlifeMusicControl(0)
@@ -949,7 +835,7 @@ class AaMetaTest {
         r.core.peer = peer
         r.core.onHuInfo("Desay SV Automotive", "G6S")
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.core.onCarlifePause()
         assertFalse(r.core.onCarlifeMusicControl(0))
         assertEquals(listOf(127), peer.keys.toList())
@@ -997,7 +883,7 @@ class AaMetaTest {
         r.core.peer = peer
         r.core.onHuStatistic(AaBridgeCore.HONDA_20832125_CHANNEL)
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         assertFalse(r.core.onCarlifeMusicControl(0))
         assertEquals(listOf(127), peer.keys.toList())
         r.now += 5000
@@ -1012,7 +898,7 @@ class AaMetaTest {
         q.core.peer = qPeer
         q.core.onHuStatistic(AaBridgeCore.HONDA_20772121_CHANNEL)
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         q.core.onCarlifeMusicControl(0)
         q.now += 5000
         assertFalse(q.core.onCarlifeMusicControl(1))
@@ -1029,7 +915,7 @@ class AaMetaTest {
         r.core.onHuStatistic("21050016")
         assertTrue(r.core.huToyotaDesay)
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         assertFalse(r.core.onCarlifeMusicControl(0))
         assertEquals(listOf(127), peer.keys.toList())
         r.now += 1400
@@ -1044,7 +930,7 @@ class AaMetaTest {
         q.core.peer = qPeer
         q.core.onHuStatistic("21050099")
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         q.core.onCarlifeMusicControl(0)
         q.now += 1400
         assertFalse(q.core.onCarlifeMusicControl(1))
@@ -1060,9 +946,9 @@ class AaMetaTest {
         r.core.onHuStatistic(AaBridgeCore.HONDA_20772104_CHANNEL)
         r.start()
         assertFalse("свежая сессия: MUSIC=1 без паузы play не шлёт", r.core.onCarlifeMusicControl(1))
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.now += 60_000
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         r.now += 100
         assertTrue(r.core.onCarlifeMusicControl(1))
         r.now += 1300
@@ -1070,11 +956,11 @@ class AaMetaTest {
         assertEquals("126 один раз", listOf(126), peer.keys.toList())
 
         // пауза пользователем (кнопка с ГУ перед ней): MUSIC=1 play не шлёт
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 3))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         r.now += 10_000
         r.core.onCarlifeVoiceKey()
         r.now += 500
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 4))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 4))!!)
         r.now += 100
         assertFalse(r.core.onCarlifeMusicControl(1))
         assertEquals(1, peer.keys.count { it == 126 })
@@ -1085,9 +971,9 @@ class AaMetaTest {
         q.core.peer = qPeer
         q.core.onHuStatistic(AaBridgeCore.HONDA_20772121_CHANNEL)
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         q.now += 60_000
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         q.now += 100
         assertFalse(q.core.onCarlifeMusicControl(1))
         assertTrue(qPeer.keys.isEmpty())
@@ -1102,14 +988,14 @@ class AaMetaTest {
         r.core.usbAudioEnabled = false
         r.core.onHuStatistic(AaBridgeCore.HONDA_20772104_CHANNEL)
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         assertFalse(r.core.onCarlifeMusicControl(0))
         assertTrue("127 не шлём", peer.keys.isEmpty())
 
         // лог 31.10 20:58-21:07: MUSIC=1 от нас уводил ГУ на CarLife-источник, BT вставал на паузу
         assertTrue("MUSIC по плееру не заявляем", r.link.modules.none { it.first == CarlifeAudio.MODULE_MUSIC })
         r.now += 60_000
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         r.now += 20
         assertFalse("MODULE_CONTROL MUSIC=1: отвечаем 0", r.core.onCarlifeMusicControl(1))
         r.now += 1300
@@ -1123,7 +1009,7 @@ class AaMetaTest {
         q.core.peer = qPeer
         q.core.onHuStatistic(AaBridgeCore.HONDA_20772104_CHANNEL)
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         assertFalse(q.core.onCarlifeMusicControl(0))
         assertEquals(listOf(127), qPeer.keys.toList())
     }
@@ -1145,7 +1031,7 @@ class AaMetaTest {
         q.core.peer = qPeer
         q.core.onHuInfo("Desay SV Automotive", "G6S")
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 1))!!)
         q.core.onCarlifeMusicControl(0)
         q.start()
         assertFalse(q.core.onCarlifeMusicControl(1))
@@ -1164,7 +1050,7 @@ class AaMetaTest {
         val oPeer = FakePeer()
         o.core.peer = oPeer
         o.start()
-        o.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        o.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         o.core.onCarlifeMusicControl(0)
         o.core.onCarlifeMusicControl(1)
         assertEquals(listOf(127), oPeer.keys.toList())
@@ -1180,7 +1066,7 @@ class AaMetaTest {
         val r = Rig()
         r.core.peer = FakePeer()
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         media(r)
         assertEquals(1, r.mediaPackets(CarlifeAudio.MEDIA_INIT))
         assertEquals(1, r.mediaPackets(CarlifeAudio.MEDIA_DATA))
@@ -1199,14 +1085,14 @@ class AaMetaTest {
         val q = Rig()
         q.core.peer = FakePeer()
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         media(q)
         q.core.onCarlifeMusicControl(0)
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         val qSent = q.link.audio.size
         media(q)
         assertEquals("на паузе AA данные не идут", qSent, q.link.audio.size)
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 3))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         media(q)
         assertEquals("заиграл: данные снова идут", 2, q.mediaPackets(CarlifeAudio.MEDIA_INIT))
         assertEquals(2, q.mediaPackets(CarlifeAudio.MEDIA_DATA))
@@ -1221,7 +1107,7 @@ class AaMetaTest {
         init {
             r.core.peer = peer
             r.start()
-            r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+            r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
             r.core.onAudioData(M.CH_AUDIO_MEDIA, pcm, 0)
             r.core.onCarlifeMusicControl(0)
             r.now += 2000
@@ -1252,9 +1138,9 @@ class AaMetaTest {
         assertEquals(listOf(127, 127), p.peer.keys.toList())
         // автоплей через статус плеера: paused -> playing
         r.now += 600
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         r.now += 1500
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 3))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         assertEquals(listOf(127, 127, 127), p.peer.keys.toList())
         p.media()
         assertEquals("MEDIA всё ещё не уходит", before, p.mediaData())
@@ -1305,8 +1191,8 @@ class AaMetaTest {
         val p = PausedRig()
         p.r.core.onHuBtHfpConnection(2)
         p.r.now += AaBridgeCore.BT_AUTOPLAY_WINDOW_MS + 1
-        p.r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
-        p.r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 3))!!)
+        p.r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
+        p.r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         assertEquals("окно HFP истекло: 127 нет", listOf(127), p.peer.keys.toList())
         val before = p.mediaData()
         p.media()
@@ -1316,7 +1202,7 @@ class AaMetaTest {
     @Test
     fun playerStopLogsDiagnostics() {
         val p = PausedRig()
-        p.r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
+        p.r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         val line = p.r.logs.single { it.contains("AA плеер остановился") }
         assertTrue(line, line.contains("KEYCODE 127 2000 мс назад") && line.contains("ввод пользователя не было") && line.contains("BT HFP не было"))
     }
@@ -1327,7 +1213,7 @@ class AaMetaTest {
         val peer = FakePeer()
         r.core.peer = peer
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 1))!!)
         r.core.onCarlifeMusicControl(0)
         r.core.onCarlifePause()
         r.core.onCarlifeMusicControl(0)
@@ -1342,7 +1228,7 @@ class AaMetaTest {
         val peer = FakePeer()
         r.core.peer = peer
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 1))!!)       // AA на паузе (ассистент / пользователь)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 1))!!)       // AA на паузе (ассистент / пользователь)
         assertFalse("MUSIC=0: ответ MUSIC=0", r.core.onCarlifeMusicControl(0))
         assertTrue("AA не играет: 127 не шлём", peer.keys.isEmpty())
         assertTrue(r.logs.any { it.contains("AA не играет: хвост MEDIA не пересылаю до play") })
@@ -1364,7 +1250,7 @@ class AaMetaTest {
         val peer = FakePeer()
         r.core.peer = peer
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
         r.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)            // TTS инициализирован
         assertTrue("MEDIA играет: MUSIC активна", r.core.musicActive)
@@ -1384,7 +1270,7 @@ class AaMetaTest {
         val r = Rig()
         r.core.peer = FakePeer()
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
         assertTrue("MEDIA играет: MUSIC активна", r.core.musicActive)
         assertFalse("MUSIC=0: MEDIA на паузе, ответ MUSIC=0", r.core.onCarlifeMusicControl(0))
@@ -1395,16 +1281,16 @@ class AaMetaTest {
     fun musicModuleByStateOnlyWithoutUsbAudio() {
         val r = Rig()
         r.start()
-        r.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         assertTrue("звук по USB: MUSIC владеет MEDIA INIT", r.link.modules.none { it.first == CarlifeAudio.MODULE_MUSIC })
         assertFalse(r.core.musicActive)
 
         val q = Rig()
         q.core.usbAudioEnabled = false
         q.start()
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(2, 1))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         assertTrue(q.core.musicActive)
-        q.core.onMediaStatus(AaMeta.parseMediaStatus(status(3, 2))!!)
+        q.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         assertFalse(q.core.musicActive)
         assertEquals(
             listOf(CarlifeAudio.MODULE_MUSIC to 1, CarlifeAudio.MODULE_MUSIC to 0),
@@ -1462,8 +1348,8 @@ class AaMetaTest {
         if (honda) r.core.onHuStatistic("20832117")
         r.link.huResubscribes = honda                // ГУ Honda отвечает SUBSCRIBE_START на каждый NAVI=1
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(30, 18))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 18))!!)
         r.pumpSubscribe()
         return r
     }
@@ -1477,11 +1363,11 @@ class AaMetaTest {
         repeat(25) {                                     // едем: SHOW каждые 10 с
             r.now += 1000
             m -= 10
-            r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(m, 200))!!)
+            r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(m, 200))!!)
         }
         r.now += 1000
-        r.core.onNavTurn(AaMeta.parseNavState(navState(7, "Second Ave"))!!)   // новый манёвр - SHOW
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(300, 40))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Second Ave"))!!)   // новый манёвр - SHOW
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 40))!!)
         assertTrue("периодические SHOW были", r.link.turns.count { it.action == 1 } >= 4)
         assertEquals(1, r.link.turns.last().action)
         assertEquals("ни периодический SHOW, ни SHOW манёвра не перевзводят NAVI", listOf(1), r.link.navi())
@@ -1500,8 +1386,8 @@ class AaMetaTest {
             if (honda) r.core.onHuStatistic("20832117")
             r.core.onNavStatus(1)
             r.pumpSubscribe()
-            r.core.onNavTurn(AaMeta.parseLegacyTurn(legacyTurn(4, 2, road))!!)
-            r.core.onNavDistance(AaMeta.parseLegacyDistance(legacyDistance(50, 10))!!)
+            r.core.onNavTurn(AaPayload.parseLegacyTurn(legacyTurn(4, 2, road))!!)
+            r.core.onNavDistance(AaPayload.parseLegacyDistance(legacyDistance(50, 10))!!)
             r.pumpSubscribe()
             with(r.link.turns.last()) {
                 if (honda && road.isBlank()) assertEquals("Honda, пустая улица «$road»", AaMeta.noRoadName(nextTurn), roadName)
@@ -1523,10 +1409,10 @@ class AaMetaTest {
         r.start()
         r.core.onHuStatistic("20832117")
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(540, 123))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(540, 123))!!)
         r.now += 500
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(530, 120))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(530, 120))!!)
         assertTrue("до подписки ГУ стрелки копятся", r.link.turns.isEmpty())
         assertEquals(1, r.pumpSubscribe())
         assertEquals("после подписки - один SHOW с последней дистанцией", listOf(1), r.link.turns.map { it.action })
@@ -1543,11 +1429,11 @@ class AaMetaTest {
         r.start()
         r.core.onHuStatistic("20832117")
         r.core.onNavStatus(1)                                   // ГУ не отвечает подпиской
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(540, 123))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(540, 123))!!)
         assertTrue(r.link.turns.isEmpty())
         r.now += MetaRelay.SUB_WAIT_MS
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(530, 120))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(530, 120))!!)
         assertEquals("по таймауту SHOW всё равно уходит", listOf(1), r.link.turns.map { it.action })
         assertEquals("и без перевзвода", listOf(1), r.link.navi())
     }
@@ -1559,8 +1445,8 @@ class AaMetaTest {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(540, 123))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(540, 123))!!)
         assertEquals("не Honda: SHOW сразу", listOf(1), r.link.turns.map { it.action })
     }
 
@@ -1570,7 +1456,7 @@ class AaMetaTest {
         val r = hondaRoute()
         val before = r.link.turns.size
         r.now += MetaRelay.NAVI_RESHOW_MS + 1000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(30, 17))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 17))!!)
         assertEquals("перевзвод перед повторным показом", listOf(1, 0, 1), r.link.navi())
         assertEquals("SHOW придержан до подписки", before, r.link.turns.size)
         assertEquals("ГУ переподписалась один раз", 1, r.pumpSubscribe())
@@ -1593,8 +1479,8 @@ class AaMetaTest {
         r.now += 700
         assertEquals(1, r.pumpSubscribe())
         r.now += 1800
-        r.core.onNavTurn(AaMeta.parseNavState(navState(8, "Main St"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(30, 18))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 18))!!)
         assertEquals(1, r.link.turns.last().action)
         assertEquals("NAVI=1 свежий, стрелок ещё не было: не перевзводим", listOf(1), r.link.navi())
     }
@@ -1606,7 +1492,7 @@ class AaMetaTest {
         assertEquals(1, r.link.turns.last().action)
         assertEquals("NAVI=1 только что поднят маршрутом: перед первым SHOW не перевзводим", listOf(1), r.link.navi())
         r.now += MetaRelay.NAVI_RESHOW_MS + 1000          // AA молчал
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(30, 17))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 17))!!)
         r.pumpSubscribe()
         assertEquals(1, r.link.turns.last().action)
         assertEquals("перед SHOW после тишины - NAVI 0->1", listOf(1, 0, 1), r.link.navi())
@@ -1617,7 +1503,7 @@ class AaMetaTest {
     fun otherHuReshowWithoutNaviRearm() {
         val r = hondaRoute(honda = false)
         r.now += MetaRelay.NAVI_RESHOW_MS + 1000
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(30, 17))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 17))!!)
         assertEquals(1, r.link.turns.last().action)
         assertEquals("не Honda: MODULE_STATUS как раньше", listOf(1), r.link.navi())
     }
@@ -1631,8 +1517,8 @@ class AaMetaTest {
         assertEquals("NAVI держит TTS", listOf(1), r.link.navi())
         r.now += 6000
         r.core.onNavStatus(1)
-        r.core.onNavTurn(AaMeta.parseNavState(navState(7, "Second Ave"))!!)
-        r.core.onNavDistance(AaMeta.parseNavPosition(navPosition(190, 37))!!)
+        r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Second Ave"))!!)
+        r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(190, 37))!!)
         r.pumpSubscribe()
         assertEquals(1, r.link.turns.last().action)
         assertEquals("перестроение: перед SHOW переход NAVI 0->1", listOf(1, 0, 1), r.link.navi())

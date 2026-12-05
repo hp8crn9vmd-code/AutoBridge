@@ -559,7 +559,6 @@ class AaBridgeCoreTest {
         core.peer = null
         core.onCarlifeHardKey(16)                             // AA не подключён: игнор без исключений
         assertEquals(3, peer.keys.size)
-        assertTrue(AaBridgeCore.HARD_KEY_TO_ANDROID.values.all { it in AapMessages.KEYCODES_SUPPORTED })
     }
 
     @Test
@@ -648,7 +647,6 @@ class AaBridgeCoreTest {
         assertEquals(listOf(1, -1), peer.rotary.toList())
         assertEquals(listOf(23), peer.keys.toList())
         assertTrue(logs.any { it.contains("шайба keycode=6 -> rotary 1") })
-        assertTrue(AapMessages.KEYCODE_ROTARY_CONTROLLER in AapMessages.KEYCODES_SUPPORTED)
         core.peer = null
         core.onCarlifeHardKey(6)                              // AA не подключён: игнор без исключений
         assertEquals(2, peer.rotary.size)
