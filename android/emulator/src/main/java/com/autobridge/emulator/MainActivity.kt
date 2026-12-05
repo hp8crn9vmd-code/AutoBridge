@@ -61,6 +61,8 @@ class MainActivity : Activity(), EmuController.Ui {
 
     // session
     private lateinit var videoBox: FrameLayout
+    /** Outline of the car's CarLife window when the profile has one (e:NS1). */
+    private lateinit var windowFrame: View
     private lateinit var surfaceView: SurfaceView
     private lateinit var sessionPill: TextView
     private lateinit var micBubble: TextView
@@ -372,6 +374,11 @@ class MainActivity : Activity(), EmuController.Ui {
             override fun surfaceDestroyed(h: SurfaceHolder) = ctl.detachSurface()
         })
         surfaceView.setOnTouchListener { v, e -> onVideoTouch(v, e) }
+        windowFrame = View(c).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { setStroke(dp(c, 1.5f), 0x66FFFFFF) }
+            visibility = View.GONE
+        }
+        videoBox.addView(windowFrame, FrameLayout.LayoutParams(0, 0))
         videoBox.addView(surfaceView, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         videoBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitVideo() }
         waitText = Glass.text(c, "بانتظار AutoBridge…", 20f, Glass.TEXT2).apply { gravity = Gravity.CENTER }
@@ -425,19 +432,30 @@ class MainActivity : Activity(), EmuController.Ui {
         return bar
     }
 
-    /** Letterbox the video in its box with the phone's aspect ratio. */
+    /** Letterbox the video with the phone's aspect ratio: in the whole box, or in the car's window (e:NS1). */
     private fun fitVideo() {
         val bw = videoBox.width
         val bh = videoBox.height
         if (bw <= 0 || bh <= 0 || videoW <= 0 || videoH <= 0) return
-        val scale = minOf(bw.toFloat() / videoW, bh.toFloat() / videoH)
-        val w = (videoW * scale).toInt()
-        val h = (videoH * scale).toInt()
+        val aspect = profile.windowAspect
+        val win = HuProfile.window(bw, bh, aspect)
+        val wf = windowFrame.layoutParams as FrameLayout.LayoutParams
+        if (wf.width != win.w || wf.height != win.h || wf.leftMargin != win.x || wf.topMargin != win.y) {
+            wf.width = win.w
+            wf.height = win.h
+            wf.leftMargin = win.x
+            wf.topMargin = win.y
+            windowFrame.layoutParams = wf
+        }
+        windowFrame.visibility = if (aspect > 0f) View.VISIBLE else View.GONE
+        val p = HuProfile.picture(bw, bh, videoW, videoH, aspect)
         val lp = surfaceView.layoutParams as FrameLayout.LayoutParams
-        if (lp.width == w && lp.height == h) return
-        lp.width = w
-        lp.height = h
-        lp.gravity = Gravity.CENTER
+        if (lp.width == p.w && lp.height == p.h && lp.leftMargin == p.x && lp.topMargin == p.y) return
+        lp.width = p.w
+        lp.height = p.h
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.leftMargin = p.x
+        lp.topMargin = p.y
         surfaceView.layoutParams = lp
     }
 

@@ -25,6 +25,12 @@ data class HuProfile(
     val fitScreen: Boolean = false,
     /** CARLIFE_DATA_SUBSCRIBE after auth: 0 navigation, 2 music. Without it the phone sends no MEDIA_INFO / next turn. */
     val subscribe: List<Int> = listOf(0, 2),
+    /**
+     * Width / height of the car's CarLife window when it differs from the size the head unit asks for; 0 = the window
+     * is the whole video area. Honda e:NS1: asks landscape, the window between its status and climate bars is nearly
+     * square, and the picture sits at the top of it (ADR 0105).
+     */
+    val windowAspect: Float = 0f,
 ) {
     val label: String get() = "$title · ${width}×$height"
 
@@ -46,9 +52,42 @@ data class HuProfile(
         val PORTRAIT = HuProfile("portrait", "عمودي", 1080, 1728, channel = "stream", manufacturer = "STREAM",
             model = "CarLife HU emulator")
 
-        val ALL = listOf(AUTO, VEZEL, SEMIDRIVE_X9, MAZDA_CX5, VW_CNS3, MOBIS_CCNC, PORTRAIT)
+        /**
+         * Honda e:NS1 (Alpine 31AA/31BA): asks a landscape size (ADR 0090; the exact size and channel are not in any
+         * log yet, 1280x720 as the other Hondas), shows it in a nearly square window. Lets AutoBridge's SQUARE_1080
+         * mode be checked without the car.
+         */
+        val ENS1 = HuProfile("ens1", "Honda e:NS1", 1280, 720, channel = "stream", manufacturer = "Alpine",
+            model = "31AA (e:NS1)", windowAspect = 1f)
+
+        val ALL = listOf(AUTO, VEZEL, SEMIDRIVE_X9, MAZDA_CX5, VW_CNS3, MOBIS_CCNC, PORTRAIT, ENS1)
 
         fun byId(id: String?): HuProfile = ALL.firstOrNull { it.id == id } ?: AUTO
+
+        /** x, y, width, height inside the video area. */
+        data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
+
+        /** The car's CarLife window in a [boxW]x[boxH] area: centred, largest with [windowAspect]; 0 = the whole area. */
+        fun window(boxW: Int, boxH: Int, windowAspect: Float): Box {
+            if (windowAspect <= 0f || boxW <= 0 || boxH <= 0) return Box(0, 0, boxW, boxH)
+            val w = minOf(boxW.toFloat(), boxH * windowAspect).toInt()
+            val h = minOf(boxH.toFloat(), boxW / windowAspect).toInt()
+            return Box((boxW - w) / 2, (boxH - h) / 2, w, h)
+        }
+
+        /**
+         * The phone's [videoW]x[videoH] picture in that window, aspect kept: centred in a whole-area window, at the
+         * top of a car window (what the e:NS1 does with a 16:9 frame).
+         */
+        fun picture(boxW: Int, boxH: Int, videoW: Int, videoH: Int, windowAspect: Float): Box {
+            val win = window(boxW, boxH, windowAspect)
+            if (videoW <= 0 || videoH <= 0 || win.w <= 0 || win.h <= 0) return win
+            val scale = minOf(win.w.toFloat() / videoW, win.h.toFloat() / videoH)
+            val w = (videoW * scale).toInt()
+            val h = (videoH * scale).toInt()
+            val y = if (windowAspect > 0f) win.y else win.y + (win.h - h) / 2
+            return Box(win.x + (win.w - w) / 2, y, w, h)
+        }
 
         /**
          * Size for [AUTO]: the viewport, even sides, within what CarLife phones encode (long side <= 1920 landscape,
