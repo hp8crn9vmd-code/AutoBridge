@@ -134,8 +134,8 @@ internal object LauncherModel {
     /** Прокрутка раздела «Экран»: после выбора слоя возвращаемся туда же, где «Слои». */
     var settingsHomeScroll = 0
     var apps by mutableStateOf<List<AppRef>>(emptyList())
-    /** Панель семи приложений справа (иначе слева); меняется в настройках телефона. */
-    var sidebarRight by mutableStateOf(false)
+    /** Edge the dock sits on (ADR 0118); changed in the phone's settings, applied at once. */
+    var dockSide by mutableStateOf(DockSide.BOTTOM)
     /** «Два окна»: карта и приложение рядом (ADR 0101). */
     var split by mutableStateOf(false)
     fun toggleSplit() { split = !split; prefs.split = split }
@@ -239,9 +239,9 @@ internal object LauncherModel {
         layers = prefs.layers
         tileApp = prefs.tileApp
         apps = prefs.apps
-        sidebarRight = prefs.sidebarRight
+        dockSide = prefs.dockSide
         split = prefs.split
-        if (appsListener == null) appsListener = prefs.listenApps({ apps = it }, { sidebarRight = it })
+        if (appsListener == null) appsListener = prefs.listenApps({ apps = it }, { dockSide = it })
         savedNavigator = prefs.navigator
         musicPlayer = prefs.musicPlayer
         lastOnlinePlayer = prefs.lastOnlinePlayer

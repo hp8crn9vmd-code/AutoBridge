@@ -15,6 +15,26 @@ class AppDockLogicTest {
         }
     }
 
+    @Test fun uprightDockFitsTheHeight() {
+        for ((w, h, t) in listOf(Triple(1280, 720, 96), Triple(1920, 720, 110), Triple(800, 480, 64), Triple(800, 1168, 90))) {
+            for (side in listOf(DockSide.LEFT, DockSide.RIGHT)) {
+                val g = AppDockLogic.geometry(w, h, t, side)
+                assertTrue(g.vertical)
+                assertTrue("$w x $h: ${g.height}", g.height <= h * 92 / 100 || g.icon <= 28)
+                assertTrue("$w x $h: strip ${g.stripW}", g.stripW < w / 4)
+                assertEquals(g.stripW, g.thickness)
+            }
+        }
+        val top = AppDockLogic.geometry(1280, 720, 96, DockSide.TOP)
+        assertEquals(top.stripH, top.thickness)
+    }
+
+    @Test fun dockSideRestoresAndDefaultsToBottom() {
+        assertEquals(DockSide.LEFT, DockSide.restore("LEFT"))
+        assertEquals(DockSide.BOTTOM, DockSide.restore(null))
+        assertEquals(DockSide.BOTTOM, DockSide.restore("sideways"))
+    }
+
     @Test fun splitPutsMapLeftAndAppRight() {
         val (map, app) = AppDockLogic.split(Rect(0f, 0f, 1000f, 600f), 10f)
         assertEquals(495f, map.right, 0.01f)

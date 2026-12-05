@@ -45,21 +45,36 @@ internal fun Dock(g: AppDockLogic.Geometry) {
     val apps = GlassHomeLogic.homeApps(model.visibleApps, navPkg, dialer?.pkg)
     val split = EmbedSplit.active()
     val shape = RoundedCornerShape(m.dp(g.radius))
-    Row(Modifier.clip(shape).background(Color(0x990D1426)).glass(g.radius.toFloat(), time)
-        .padding(start = m.dp(g.pad), end = m.dp(g.pad), top = m.dp(g.pad), bottom = m.dp(g.pad)),
-        horizontalArrangement = Arrangement.spacedBy(m.dp(g.gap)), verticalAlignment = Alignment.Top) {
-        DockIcon(g, dialer, Ico.PHONE, stringResource(R.string.l_home_phone),
-            open = dialer != null && area == Area.App(dialer)) { LauncherActions.openPhone() }
-        DockIcon(g, navRef, GlassHomeLogic.PIN, stringResource(R.string.l_home_maps),
-            open = area == Area.Navigator || (split && navPkg != null)) {
+    val frame = Modifier.clip(shape).background(Color(0x990D1426)).glass(g.radius.toFloat(), time).padding(m.dp(g.pad))
+    val phoneLabel = stringResource(R.string.l_home_phone)
+    val mapsLabel = stringResource(R.string.l_home_maps)
+    val splitLabel = stringResource(R.string.l_dock_split)
+    val voiceLabel = stringResource(R.string.l_voice_type)
+    @Composable fun icons() {
+        DockIcon(g, dialer, Ico.PHONE, phoneLabel, open = dialer != null && area == Area.App(dialer)) { LauncherActions.openPhone() }
+        DockIcon(g, navRef, GlassHomeLogic.PIN, mapsLabel, open = area == Area.Navigator || (split && navPkg != null)) {
             if (model.area != Area.Navigator) LauncherActions.openNavigator()
         }
         for (ref in apps) DockIcon(g, ref, null, model.label(ref) ?: ref.pkg, open = isOpen(ref, area, navPkg)) { LauncherActions.openApp(ref) }
-        Box(Modifier.width(m.dp(maxOf(1, g.icon / 40))).height(m.dp(g.icon * 7 / 10)).align(Alignment.CenterVertically)
-            .background(Color.White.copy(alpha = 0.22f)))
-        DockGlyph(g, if (model.split) SPLIT_ON else SPLIT, stringResource(R.string.l_dock_split), on = model.split) { model.toggleSplit() }
-        if (area != Area.Home) DockGlyph(g, Ico.MIC, stringResource(R.string.l_voice_type),
-            on = VoiceType.phase == VoiceType.Phase.LISTENING) { VoiceType.toggle() }
+    }
+    @Composable fun extras() {
+        DockGlyph(g, if (model.split) SPLIT_ON else SPLIT, splitLabel, on = model.split) { model.toggleSplit() }
+        if (area != Area.Home) DockGlyph(g, Ico.MIC, voiceLabel, on = VoiceType.phase == VoiceType.Phase.LISTENING) { VoiceType.toggle() }
+    }
+    val rule = Color.White.copy(alpha = 0.22f)
+    if (g.vertical) {
+        // left/right (ADR 0118): one column, the rule across it
+        Column(frame, verticalArrangement = Arrangement.spacedBy(m.dp(g.gap)), horizontalAlignment = Alignment.CenterHorizontally) {
+            icons()
+            Box(Modifier.height(m.dp(maxOf(1, g.icon / 40))).width(m.dp(g.icon * 7 / 10)).background(rule))
+            extras()
+        }
+    } else {
+        Row(frame, horizontalArrangement = Arrangement.spacedBy(m.dp(g.gap)), verticalAlignment = Alignment.Top) {
+            icons()
+            Box(Modifier.width(m.dp(maxOf(1, g.icon / 40))).height(m.dp(g.icon * 7 / 10)).align(Alignment.CenterVertically).background(rule))
+            extras()
+        }
     }
 }
 

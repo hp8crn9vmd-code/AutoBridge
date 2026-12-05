@@ -42,7 +42,7 @@ enum class RailStyle {
 
 /** Настройки лаунчера - SharedPreferences, как остальной проект (DexPrefs/AaSettings). */
 class LauncherPrefs(private val context: Context) {
-    companion object { const val SIDEBAR_RIGHT = "sidebar_right" }
+    companion object { const val DOCK_SIDE = "dock_side" }
     private val prefs = context.getSharedPreferences("headswap_launcher", Context.MODE_PRIVATE)
 
     var apps: List<AppRef>
@@ -50,19 +50,22 @@ class LauncherPrefs(private val context: Context) {
         set(value) { prefs.edit().putString("apps", AppList.encode(value)).apply() }
 
     /** Список приложений поменяли в настройках телефона: зовётся на главном потоке. Держать возвращённый слушатель. */
-    fun listenApps(onChange: (List<AppRef>) -> Unit, onSide: (Boolean) -> Unit = {}): android.content.SharedPreferences.OnSharedPreferenceChangeListener {
+    fun listenApps(onChange: (List<AppRef>) -> Unit, onSide: (DockSide) -> Unit = {}): android.content.SharedPreferences.OnSharedPreferenceChangeListener {
         val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "apps") onChange(apps)
-            if (key == SIDEBAR_RIGHT) onSide(sidebarRight)
+            if (key == DOCK_SIDE) onSide(dockSide)
         }
         prefs.registerOnSharedPreferenceChangeListener(l)
         return l
     }
 
-    /** Боковая панель семи приложений: у правого края экрана (true) или у левого. Физическая сторона при любом языке. */
-    var sidebarRight: Boolean
-        get() = prefs.getBoolean(SIDEBAR_RIGHT, false)
-        set(value) { prefs.edit().putBoolean(SIDEBAR_RIGHT, value).apply() }
+    /**
+     * Edge of the car screen the dock sits on (ADR 0118); physical, the same in every language. Replaces the old
+     * «sidebar_right» flag, which no layout ever read: it is dropped, the dock stays at the bottom until chosen.
+     */
+    var dockSide: DockSide
+        get() = DockSide.restore(prefs.getString(DOCK_SIDE, null))
+        set(value) { prefs.edit().putString(DOCK_SIDE, value.name).remove("sidebar_right").apply() }
 
     /** «Два окна» в доке: карта и приложение рядом (ADR 0101). */
     var split: Boolean

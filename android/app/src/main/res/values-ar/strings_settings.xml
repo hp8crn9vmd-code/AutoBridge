@@ -265,10 +265,12 @@
     <string name="dup_down_off">بلا تصفية</string>
     <string name="car_vw_golf_8_r_line">Volkswagen Golf 8 R-Line</string>
     <string name="car_vw_tayron_gte_2020">Volkswagen Tayron GTE 2020 (MIB 2.5)</string>
-    <string name="ca_side_title">موضع الشريط الجانبي</string>
+    <string name="ca_side_title">موضع الشريط</string>
     <string name="ca_side_left">يسار</string>
     <string name="ca_side_right">يمين</string>
-    <string name="ca_side_note">شريط السيارة: الهاتف والخرائط وهذه التطبيقات الأربعة، أيقونات فقط، دائمًا أسفل الشاشة في المنتصف.</string>
+    <string name="ca_side_top">أعلى</string>
+    <string name="ca_side_bottom">أسفل</string>
+    <string name="ca_side_note">شريط السيارة: الهاتف والخرائط وهذه التطبيقات الأربعة، أيقونات فقط. التطبيقات والنافذتان تأخذ بقية الشاشة.</string>
     <string name="ca_title">تطبيقات السيارة</string>
     <string name="ca_intro">اختر حتى %1$d تطبيقات لشاشة السيارة. Gemini موجود دائمًا ولا يُحسب منها.</string>
     <string name="ca_on_screen">على شاشة السيارة (%1$d/%2$d)</string>

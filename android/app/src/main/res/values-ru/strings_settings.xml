@@ -369,10 +369,12 @@
     <string name="fl_t_lost">Бокс не вернулся</string>
     <string name="fl_lost_sub">Прошивка записана, но после перезагрузки бокс не появился. Выньте его из USB и вставьте снова.</string>
     <string name="fl_btn_recheck">Проверить снова</string>
-    <string name="ca_side_title">Сторона панели</string>
+    <string name="ca_side_title">Положение дока</string>
     <string name="ca_side_left">Слева</string>
     <string name="ca_side_right">Справа</string>
-    <string name="ca_side_note">Док машины: «Телефон», «Карты» и эти четыре приложения, только иконки, всегда внизу по центру.</string>
+    <string name="ca_side_top">Сверху</string>
+    <string name="ca_side_bottom">Снизу</string>
+    <string name="ca_side_note">Док машины: «Телефон», «Карты» и эти четыре приложения, только иконки. Приложения и два окна занимают остальной экран.</string>
     <string name="ca_title">Приложения в машине</string>
     <string name="ca_intro">Выберите до %1$d приложений для экрана машины. Gemini есть всегда и не считается.</string>
     <string name="ca_on_screen">На экране машины (%1$d/%2$d)</string>

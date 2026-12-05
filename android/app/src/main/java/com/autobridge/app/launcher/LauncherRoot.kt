@@ -118,13 +118,37 @@ fun LauncherRoot(connected: Boolean) {
                     LaunchedEffect(area) {
                         if (area != Area.Home && area != Area.Navigator && area !is Area.App) model.home()
                     }
-                    // небо на весь экран, область сверху, док всегда снизу по центру и окно его не закрывает (ADR 0101)
-                    val dock = AppDockLogic.geometry(spec.w, spec.h, spec.t)
-                    Column(Modifier.fillMaxSize().skyBackground()) {
-                        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
-                            if (area == Area.Home) GlassHome()
+                    // небо на весь экран; док у выбранного края (ADR 0118, по умолчанию снизу, ADR 0101), окна приложений
+                    // и «два окна» занимают только оставшуюся область (areaRect), док они не закрывают. Край физический: Ltr.
+                    val side = model.dockSide
+                    val dock = AppDockLogic.geometry(spec.w, spec.h, spec.t, side)
+                    val areaBox: @Composable (Modifier) -> Unit = { mod ->
+                        Box(mod.onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
+                            if (area == Area.Home) LocaleDir { GlassHome() }
                         }
-                        Box(Modifier.fillMaxWidth().height(metrics.dp(dock.stripH)), contentAlignment = Alignment.Center) { Dock(dock) }
+                    }
+                    val strip: @Composable (Modifier) -> Unit = { mod ->
+                        Box(mod, contentAlignment = Alignment.Center) { LocaleDir { Dock(dock) } }
+                    }
+                    Ltr {
+                        when (side) {
+                            DockSide.BOTTOM -> Column(Modifier.fillMaxSize().skyBackground()) {
+                                areaBox(Modifier.weight(1f).fillMaxWidth())
+                                strip(Modifier.fillMaxWidth().height(metrics.dp(dock.thickness)))
+                            }
+                            DockSide.TOP -> Column(Modifier.fillMaxSize().skyBackground()) {
+                                strip(Modifier.fillMaxWidth().height(metrics.dp(dock.thickness)))
+                                areaBox(Modifier.weight(1f).fillMaxWidth())
+                            }
+                            DockSide.LEFT -> Row(Modifier.fillMaxSize().skyBackground()) {
+                                strip(Modifier.fillMaxHeight().width(metrics.dp(dock.thickness)))
+                                areaBox(Modifier.weight(1f).fillMaxHeight())
+                            }
+                            DockSide.RIGHT -> Row(Modifier.fillMaxSize().skyBackground()) {
+                                areaBox(Modifier.weight(1f).fillMaxHeight())
+                                strip(Modifier.fillMaxHeight().width(metrics.dp(dock.thickness)))
+                            }
+                        }
                     }
                     // слои с пиксельными rect-ами (boundsInRoot + absoluteOffset) - физические, внутри Ltr
                     Ltr {

@@ -612,17 +612,20 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         val max = com.autobridge.app.launcher.AppList.MAX
         // лаунчер на ГУ слушает LauncherPrefs и переносит панель сразу
         var markSide: () -> Unit = {}
-        fun setSide(right: Boolean) {
-            lprefs.sidebarRight = right
-            AppLog.i("настройка: панель приложений -> ${if (right) "справа" else "слева"}")
+        fun setSide(side: com.autobridge.app.launcher.DockSide) {
+            lprefs.dockSide = side
+            AppLog.i("настройка: док приложений -> $side")
             markSide()
         }
         note(c.getString(R.string.ca_side_note))
         body.addView(c.sectionTitle(c.getString(R.string.ca_side_title)))
-        val sideRows = listOf(false to R.string.ca_side_left, true to R.string.ca_side_right).map { (right, title) ->
-            right to RadioRow(c, c.getString(title), "") { setSide(right) }
-        }
-        markSide = { for ((right, row) in sideRows) row.setSelected(lprefs.sidebarRight == right) }
+        val sideRows = listOf(
+            com.autobridge.app.launcher.DockSide.BOTTOM to R.string.ca_side_bottom,
+            com.autobridge.app.launcher.DockSide.TOP to R.string.ca_side_top,
+            com.autobridge.app.launcher.DockSide.LEFT to R.string.ca_side_left,
+            com.autobridge.app.launcher.DockSide.RIGHT to R.string.ca_side_right,
+        ).map { (side, title) -> side to RadioRow(c, c.getString(title), "") { setSide(side) } }
+        markSide = { for ((side, row) in sideRows) row.setSelected(lprefs.dockSide == side) }
         for ((_, row) in sideRows) body.addView(row.view, lp(MATCH, WRAP))
         markSide()
         note(c.getString(R.string.ca_intro, max))
