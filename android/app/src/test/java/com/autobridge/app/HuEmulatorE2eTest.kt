@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  * Python нет - тест пропускается локально; в CI (env CI) это ошибка.
  */
 class HuEmulatorE2eTest {
-    private val root: File? = generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }
+    private val root: File? = generateSequence(File(System.getProperty("user.dir") ?: ".").absoluteFile) { it.parentFile }
         .firstOrNull { File(it, "pc-headunit/carlife_hu.py").isFile }
     private val python: String? = listOf("python3", "python").firstOrNull { cmd ->
         try { ProcessBuilder(cmd, "--version").redirectErrorStream(true).start().waitFor(10, TimeUnit.SECONDS) } catch (_: Exception) { false }

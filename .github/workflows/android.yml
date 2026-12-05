@@ -50,6 +50,10 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest :emulator:testDebugUnitTest --continue
 
+      # ADR 0103: замеры сквозного теста в лог; файла нет - тест не запускался, это ошибка
+      - name: End-to-end metrics
+        run: cat app/build/reports/e2e/e2e-metrics.txt
+
       # этап 6 (ADR 0091): релиз подписан своим ключом из Secrets; lab = smoke (отдельный пакет .smoke, debug-ключ,
       # exported BridgeService для запуска по ADB с планшета). Без секрета release собирается неподписанным.
       - name: Build release + lab APKs
@@ -89,6 +93,9 @@ jobs:
             :app:assembleDebug :app:assembleRelease :app:assembleSmoke :emulator:assembleRelease \
             :app:compileDebugUnitTestKotlin :emulator:compileDebugUnitTestKotlin --continue -q || true
           ls -la gradle/verification-metadata.xml
+          echo "VERIFICATION-METADATA-GZ-BASE64-BEGIN"
+          gzip -9c gradle/verification-metadata.xml | base64 -w0; echo
+          echo "VERIFICATION-METADATA-GZ-BASE64-END"
 
       - name: Upload dependency verification metadata
         if: hashFiles('android/gradle/verification-metadata.xml') != ''
