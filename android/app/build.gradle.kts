@@ -29,8 +29,8 @@ android {
         applicationId = "com.autobridge.app"
         minSdk = 33 // AutoBridge: только режим рабочего стола, он требует Android 13+
         targetSdk = 37
-        versionCode = 117
-        versionName = "1.0.5"
+        versionCode = 118
+        versionName = "1.0.6"
         // «По воздуху» (беспровод): с 2.0.0 включён во всех сборках; выключить для проверки: gradlew assembleRelease -Pwlbeta=false
         // интерфейс только на английском и арабском: остальные переводы в APK не попадают
         androidResources { localeFilters += listOf("en", "ar") }
