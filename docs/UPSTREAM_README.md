@@ -2,42 +2,50 @@
 
 **English.** Headswap is an Android app that runs Android Auto on head units that only support Baidu CarLife 2.0 over USB (common on Chinese-market cars). The phone talks to Android Auto's "head unit server" on 127.0.0.1:5277 as if it were a head unit, re-encodes the 1280x720 video, and presents itself to the car as a CarLife phone over USB (AOA). Touch is mapped 1:1, audio and microphone go over USB. No dongles. Verified on a 2024 Honda Vezel. Unofficial, not affiliated with Google, Baidu or Honda. GPL-3.0.
 
-![Android Auto на штатной ГУ Honda Vezel](screenshot.jpg)
+![Android Auto on the stock Honda Vezel head unit](screenshot.jpg)
 
-## Что это и зачем
+> This is the README of the original Headswap project, kept for attribution and history. AutoBridge has since removed
+> the Android Auto stack; see the main [README](../README.md).
 
-На многих машинах китайского рынка в штатной ГУ есть только Baidu CarLife, а Android Auto нет. Обычно это лечат донглами или заменой ГУ. Headswap обходится без них: приложение на самом телефоне делает Android Auto «головным устройством» для самого себя и перекладывает картинку и управление в CarLife, который ГУ понимает.
+## What it is and why
 
-## Как работает
+Many Chinese-market cars have only Baidu CarLife in the stock head unit, and no Android Auto. The usual cure is a dongle
+or a replacement head unit. Headswap does without them: an app on the phone itself makes Android Auto a "head unit" for
+itself and moves the picture and controls into CarLife, which the head unit understands.
+
+## How it works
 
 ```
-телефон:  Android Auto  <->  Headswap  <->  USB (AOA, CarLife 2.0)  <->  ГУ с CarLife
-          (сервер ГУ,         (мост)
-           127.0.0.1:5277)
+phone:  Android Auto  <->  Headswap  <->  USB (AOA, CarLife 2.0)  <->  CarLife head unit
+        (head-unit server,  (bridge)
+         127.0.0.1:5277)
 ```
 
-- Приложение подключается к «серверу головного устройства» Android Auto (режим разработчика AA) по TCP как head unit: версия, TLS, сервисы, видео H.264 1280x720.
-- Для ГУ оно выступает телефоном CarLife: переключается в USB-аксессуар (AOA), проходит рукопожатие CarLife 2.0 и отдаёт видео в канал VIDEO.
-- Видео перекодируется, кадр повторяется каждые 100 мс. Без этого ГУ рвёт USB на статичном экране.
-- Касания идут 1:1: координаты ГУ пересчитываются в кадр 1280x720 и уходят в AA как тач-события.
-- Звук AA и микрофон машины идут по USB (каналы CarLife), не по Bluetooth.
-- Сервер ГУ в Android Auto пользователь включает сам, один раз: приложение только открывает настройки AA (⋮ → «Вкл. сервер головного устр-ва»). Сервер одноразовый, поэтому Headswap его не выключает и сессию AA без нужды не закрывает.
+- The app connects to Android Auto's "head unit server" (AA developer mode) over TCP as a head unit: version, TLS,
+  services, H.264 1280x720 video.
+- To the head unit it acts as a CarLife phone: it switches to a USB accessory (AOA), goes through the CarLife 2.0
+  handshake and sends video into the VIDEO channel.
+- The video is re-encoded and a frame is repeated every 100 ms. Without that the head unit drops USB on a static screen.
+- Touches go 1:1: head-unit coordinates are mapped into the 1280x720 frame and sent to AA as touch events.
+- AA audio and the car microphone go over USB (CarLife channels), not Bluetooth.
+- The user enables the head-unit server in Android Auto once: the app only opens AA settings (⋮ → "Start head unit
+  server"). The server is one-shot, so Headswap does not stop it and does not close the AA session needlessly.
 
-## Совместимость
+## Compatibility
 
-Подтверждённые автомобили (штатные ГУ с Baidu CarLife, все для рынка Китая):
+Confirmed cars (stock head units with Baidu CarLife, all for the Chinese market):
 
-| Машина | Baidu CarLife |
+| Car | Baidu CarLife |
 | --- | --- |
 | Dongfeng Peugeot 5008 2024 | — |
-| Honda Breeze, 2 поколение | — |
-| Honda CR-V, 6 поколение, дорестайл | — |
+| Honda Breeze, 2nd generation | — |
+| Honda CR-V, 6th generation, pre-facelift | — |
 | Honda CR-V 2026 1.5T | 2.0 |
-| Honda CR-V 2026 гибрид (работает с оговорками) | — |
+| Honda CR-V 2026 hybrid (works with caveats) | — |
 | Honda Vezel 2022–2024 (GAC Honda) | 2.0 |
-| Hyundai Elantra, 7 поколение, дорестайл | — |
+| Hyundai Elantra, 7th generation, pre-facelift | — |
 | Hyundai ix35 2021 | — |
-| Jetta VS5/VS7 (только с Baidu CarLife, версия с J-Link не поддерживается) | 2.0 |
+| Jetta VS5/VS7 (Baidu CarLife only; the J-Link version is not supported) | 2.0 |
 | Kia K3 2023 | — |
 | Kia Sportage Ace | — |
 | Mazda CX-5 2025–2026 | 2.0 |
@@ -48,90 +56,105 @@
 | Toyota bZ4X | — |
 | Toyota Corolla Cross 2024–2025 | 2.0 |
 | Toyota Levin | — |
-| Volkswagen Golf 8, комплектация Pro, 2021 | — |
+| Volkswagen Golf 8, Pro trim, 2021 | — |
 | Volkswagen ID.Unyx | — |
 | Volkswagen Lamando L | — |
-| Volkswagen Sagitar 2021–2022, дорестайл | 2.0 |
-| Volkswagen T-Roc рестайлинг 2026 | — |
+| Volkswagen Sagitar 2021–2022, pre-facelift | 2.0 |
+| Volkswagen T-Roc facelift 2026 | — |
 | Volkswagen Tharu XR 2025–2026 | 2.1 |
 | Volkswagen Tiguan L Pro / Teramont Pro | — |
 
-Для Honda CR-V 2026 / CR-V 2026 Hybrid на SEMIDRIVE X9 пресет машины включает transcode + 30 fps,
-limited range и потолок 6 Мбит/с на Wi-Fi: 8 Мбит/с даёт мерцание яркости/контраста.
+For Honda CR-V 2026 / CR-V 2026 Hybrid on SEMIDRIVE X9 the car preset enables transcode + 30 fps, limited range and a
+6 Mbit/s cap on Wi-Fi: 8 Mbit/s causes brightness/contrast flicker.
 
-Актуальный список — на [странице проекта](https://yegorkapomidorka.com/headswap/).
+The current list is on the [project page](https://yegorkapomidorka.com/headswap/).
 
-Отчёты о других машинах приветствуются (Telegram и 4PDA ниже). Минимальная версия Android: 10 (API 29).
+Reports about other cars are welcome (Telegram and 4PDA below). Minimum Android version: 10 (API 29).
 
-## Установка (для пользователей)
+## Installation (for users)
 
-1. Скачайте APK: https://yegorkapomidorka.com/headswap/
-2. В Android Auto включите режим разработчика (Настройки -> 10 тапов по «Версия») и в меню «три точки» пункт «Сервер головного устройства» (Start head unit server). Включать нужно вручную (кнопка «Открыть Android Auto» в приложении): службы спецвозможностей больше нет.
-3. Подключите телефон к ГУ по USB.
+1. Download the APK: https://yegorkapomidorka.com/headswap/
+2. In Android Auto enable developer mode (Settings -> tap "Version" 10 times) and in the three-dot menu the "Start head
+   unit server" item. It must be enabled by hand (the "Open Android Auto" button in the app): there is no accessibility
+   service any more.
+3. Connect the phone to the head unit over USB.
 
-Обновления: в версиях новее 1.1.10 Headswap сам находит новую версию в [релизах на GitHub](https://github.com/YegorkaPomidorka/headswap/releases) и ставит её поверх старой, настройки сохраняются. Отключается в Настройках → Обновления. При первом обновлении Android попросит разрешить установку приложений из Headswap.
+Updates: in versions newer than 1.1.10 Headswap finds a new version in the [GitHub releases](https://github.com/YegorkaPomidorka/headswap/releases)
+itself and installs it over the old one, keeping settings. It is turned off in Settings → Updates. On the first update
+Android asks to allow installing apps from Headswap.
 
-## Сборка из исходников
+## Building from source
 
-Нужен JDK 17.
+JDK 17 is required.
 
 ```
 cd android
 ./gradlew assembleDebug
 ```
 
-Release-подпись читается из `~/.android-keys/headswap-release.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Без этого файла собирается только debug.
+Release signing is read from `~/.android-keys/headswap-release.properties` (`storeFile`, `storePassword`, `keyAlias`,
+`keyPassword`). Without this file only debug builds.
 
-### Сертификат head unit
+### Head-unit certificate
 
-Приложение не содержит сертификат в репозитории. Android Auto принимает от head unit только сертификат, подписанный Google Automotive Link. Публичные сертификат и ключ, которые используются в открытых проектах, лежат в:
+The app does not keep a certificate in the repository. Android Auto accepts from a head unit only a certificate signed by
+Google Automotive Link. The public certificate and key used in open projects are in:
 
-- [opencardev/aasdk](https://github.com/opencardev/aasdk) (продолжение [f1xpl/aasdk](https://github.com/f1xpl/aasdk)): JVC Kenwood, `src/Messenger/Cryptor.cpp` (строки 253-299), он же в `cert/headunit.crt` и `cert/headunit.key`;
-- [andreknieriem/headunit-revived](https://github.com/andreknieriem/headunit-revived): `app/src/main/res/raw/cert` и `privkey`.
+- [opencardev/aasdk](https://github.com/opencardev/aasdk) (a continuation of [f1xpl/aasdk](https://github.com/f1xpl/aasdk)):
+  JVC Kenwood, `src/Messenger/Cryptor.cpp` (lines 253-299), also in `cert/headunit.crt` and `cert/headunit.key`;
+- [andreknieriem/headunit-revived](https://github.com/andreknieriem/headunit-revived): `app/src/main/res/raw/cert` and
+  `privkey`.
 
-Положите PEM-файлы так:
+Put the PEM files like this:
 
 ```
 android/app/src/main/assets/aa/jvc/cert.pem
 android/app/src/main/assets/aa/jvc/key.pem
 ```
 
-и/или (набор из headunit-revived)
+and/or (the headunit-revived set)
 
 ```
 android/app/src/main/assets/aa/hur/cert.pem
 android/app/src/main/assets/aa/hur/key.pem
 ```
 
-Для эмулятора на ПК то же самое в `pc-headunit/certs/jvc/` (и `hur/`). `*.pem` и `*.key` в `.gitignore`.
+For the PC emulator the same goes into `pc-headunit/certs/jvc/` (and `hur/`). `*.pem` and `*.key` are in `.gitignore`.
 
-## Структура репозитория
+## Repository layout
 
-- `android/`: приложение (Kotlin, пакет `com.autobridge.app`): мост AA <-> CarLife (`BridgeService`, `CarLifeSession`, `CarLifeState`, `AppLog`), клиент AA (`aa/`), интерфейс (`ui/`).
-- `pc-headunit/`: эмулятор ГУ Android Auto на Python для отладки на ПК, см. [pc-headunit/README.md](pc-headunit/README.md).
-- `docs/`: спецификации протоколов: [aa-headunit.md](docs/aa-headunit.md) (Android Auto со стороны ГУ), [carlife-protocol.md](docs/carlife-protocol.md) (CarLife по AOA), [carlife-v2-handshake.md](docs/carlife-v2-handshake.md) (рукопожатие CarLife 2.0).
+- `android/`: the app (Kotlin, package `com.autobridge.app`): the AA <-> CarLife bridge (`BridgeService`,
+  `CarLifeSession`, `CarLifeState`, `AppLog`), the AA client (`aa/`), the UI (`ui/`).
+- `pc-headunit/`: a Python Android Auto head-unit emulator for debugging on a PC, see
+  [pc-headunit/README.md](../pc-headunit/README.md).
+- `docs/`: protocol specs: [aa-headunit.md](aa-headunit.md) (Android Auto from the head-unit side),
+  [carlife-protocol.md](carlife-protocol.md) (CarLife over AOA), [carlife-v2-handshake.md](carlife-v2-handshake.md)
+  (the CarLife 2.0 handshake).
 
-## Ограничения
+## Limitations
 
-- Звонки только через Bluetooth HFP: по USB они не идут.
-- Сервер ГУ в Android Auto одноразовый: после обрыва сессии его надо включить заново вручную.
-- HyperOS запрещает `adb input`, поэтому часть отладочных приёмов недоступна.
-- Протокол CarLife 2.0 реализован ровно настолько, насколько его требует проверенная ГУ (без аутентификации и шифрования). ГУ, которые их требуют, не заработают.
-- Android Auto может в любой момент поменять поведение сервера ГУ: это недокументированный режим разработчика.
+- Calls only through Bluetooth HFP: they do not go over USB.
+- The Android Auto head-unit server is one-shot: after a session drop it must be enabled again by hand.
+- HyperOS forbids `adb input`, so some debugging techniques are unavailable.
+- The CarLife 2.0 protocol is implemented exactly as far as the tested head unit requires (no authentication or
+  encryption). Head units that require them will not work.
+- Android Auto may change the head-unit server's behaviour at any moment: it is an undocumented developer mode.
 
-## Ссылки
+## Links
 
-- Сайт и APK: https://yegorkapomidorka.com/headswap/
-- Релизы на GitHub (те же APK, из них обновляется приложение): https://github.com/YegorkaPomidorka/headswap/releases
+- Website and APK: https://yegorkapomidorka.com/headswap/
+- GitHub releases (the same APKs, the app updates from them): https://github.com/YegorkaPomidorka/headswap/releases
 - Telegram: https://t.me/headswap
-- Тема на 4PDA: https://4pda.to/forum/index.php?showtopic=1127415
+- 4PDA thread: https://4pda.to/forum/index.php?showtopic=1127415
 
-## Дисклеймер
+## Disclaimer
 
-Неофициальный проект. Не связан с Google, Baidu и Honda; Android Auto, CarLife и Honda являются товарными знаками их владельцев. Используйте на свой риск. Не отвлекайтесь за рулём.
+An unofficial project. Not affiliated with Google, Baidu or Honda; Android Auto, CarLife and Honda are trademarks of their
+owners. Use at your own risk. Do not get distracted while driving.
 
-## Лицензия
+## License
 
-GNU GPL v3.0, см. [LICENSE](../LICENSE). © 2026 Yegor (yegorkapomidorka).
+GNU GPL v3.0, see [LICENSE](../LICENSE). © 2026 Yegor (yegorkapomidorka).
 
-Исключение: `pc-headunit/proto/*.proto` основаны на определениях протокола из [headunit-revived](https://github.com/andreknieriem/headunit-revived) (AGPL-3.0). Всё остальное - GPL-3.0.
+Exception: `pc-headunit/proto/*.proto` are based on the protocol definitions from
+[headunit-revived](https://github.com/andreknieriem/headunit-revived) (AGPL-3.0). Everything else is GPL-3.0.
