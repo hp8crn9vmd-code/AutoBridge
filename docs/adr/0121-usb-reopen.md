@@ -1,27 +1,27 @@
-# 0121. Обрыв USB-сессии при вставленном кабеле: повторное открытие аксессуара
+# 0121. USB session drop with the cable in: reopening the accessory
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Этап 10 плана (восстановление). Воздух, бокс и свисток после обрыва переподключаются сами (`startWifiB`,
-`box.scheduleRearm`), рабочий стол держится в grace (`BridgeHost.onUsbSessionClosed`) и восстанавливается после отказа
-источника (`DesktopRecovery`, ADR 0109). У USB был пробел: сессия закрылась ошибкой чтения/записи, а кабель на месте
-(аксессуар в `accessoryList`, разрешение есть). Новый `USB_ACCESSORY_ATTACHED` придёт только если ГУ сама
-переподключит USB; иначе мост ждал до конца grace и гас.
+Plan phase 10 (recovery). Wireless, the box and the dongle reconnect by themselves after a drop (`startWifiB`,
+`box.scheduleRearm`), the desktop is held in grace (`BridgeHost.onUsbSessionClosed`) and recovered after a source failure
+(`DesktopRecovery`, ADR 0109). USB had a gap: the session closed with a read/write error while the cable stayed in (the
+accessory in `accessoryList`, permission granted). A new `USB_ACCESSORY_ATTACHED` comes only if the head unit itself
+reconnects USB; otherwise the bridge waited until the end of grace and went down.
 
-## Решение
+## Decision
 
-`UsbReopenPolicy` (чистая логика, тесты): после закрытия USB-сессии, если не Стоп и кабель не вынут, через 1,5 / 4 /
-10 с сервис снова открывает аксессуар (`command(null)` — тот же путь, что запуск по USB). Перед попыткой проверяется:
-сессии нет, Стопа нет, физического отключения нет, аксессуар с разрешением в списке. Сессия, прожившая 20 с,
-возвращает бюджет; физическое отключение и `finish()` его сбрасывают. Попытка, пришедшая в grace, попадает в тот же
-хост рабочего стола (как возврат кабеля).
+`UsbReopenPolicy` (pure logic, tests): after a USB session closes, if it is not a Stop and the cable was not pulled, the
+service reopens the accessory after 1.5 / 4 / 10 s (`command(null)` — the same path as a USB start). Before an attempt it
+checks: no session, no Stop, no physical detach, the accessory with permission in the list. A session that lived 20 s
+restores the budget; a physical detach and `finish()` reset it. An attempt that lands within grace goes into the same
+desktop host (like a returning cable).
 
-## Последствия
+## Consequences
 
-- Кратковременный сбой USB (EIO, ГУ перезапустила стек CarLife без переподключения) — стол возвращается без участия
-  человека; в логе `USB: повторно открываю аксессуар`.
-- Если ГУ молчит после повторного открытия, сессия ждёт, как при обычном старте; переподключение ГУ даст свежий
-  `USB_ACCESSORY_ATTACHED`.
-- Проверка в машине — пункт в `docs/audit/12-qa.md`.
+- A short USB failure (EIO, the head unit restarted its CarLife stack without reconnecting) — the desktop comes back
+  without the driver's help; the log shows `USB: повторно открываю аксессуар`.
+- If the head unit stays silent after reopening, the session waits as on a normal start; a head-unit reconnect gives a
+  fresh `USB_ACCESSORY_ATTACHED`.
+- Car check — an item in `docs/audit/12-qa.md`.

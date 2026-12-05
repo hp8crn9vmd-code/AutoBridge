@@ -1,42 +1,47 @@
-# 0108. Этап 02, шаг 3: остатки Android Auto и мёртвый блок «Приложения для видео»
+# 0108. Phase 02, step 3: Android Auto leftovers and the dead "Apps for video" block
 
 Date: 2026-12-05
 
 ## Context
 
-После удаления стека AA (`cf9000b`) в `aa/` остались построители и разборщики сообщений AAP, которые вызывают только тесты:
+After the AA stack was removed (`cf9000b`), `aa/` still held AAP message builders and parsers called only by tests:
 
 - `AapPb`, `AapOut`, `AapSdOptions`.
-- Все построители сообщений `AapMessages`, включая `serviceDiscoveryResponse` и `describe`.
+- All `AapMessages` builders, including `serviceDiscoveryResponse` and `describe`.
 - `VideoMode.sdOptions`.
-- Разбор ch9/ch10 в `AaMeta`: `parse*`, `dispatch`, `turnFrom*`, `maneuverName`.
+- The ch9/ch10 parsing in `AaMeta`: `parse*`, `dispatch`, `turnFrom*`, `maneuverName`.
 
-Работающий код берёт из `AapMessages` только номера каналов и действий касания. `MetaRelay` получает уже готовые модели (`AaMediaStatus`, `AaNavTurn`) от рабочего стола и навигатора.
+Working code takes only channel numbers and touch actions from `AapMessages`. `MetaRelay` gets ready models
+(`AaMediaStatus`, `AaNavTurn`) from the desktop and the navigator.
 
-В `SettingsScreen` блок «Приложения для видео» и «Марка автомобиля» (`buildAppsBox`) нигде не вызывался. `aaBox` и `appsHost` не присваивались, поэтому `refreshApps` и `maybeShowAppsWarning` ничего не делали. Настройка `carMake` влияла только на SDR, а `appsWarningShown` только на этот блок.
+In `SettingsScreen` the "Apps for video" and "Car brand" block (`buildAppsBox`) was never called. `aaBox` and `appsHost`
+were never assigned, so `refreshApps` and `maybeShowAppsWarning` did nothing. The `carMake` setting affected only the
+SDR, and `appsWarningShown` only this block.
 
 ## Decision
 
-Удалить:
+Remove:
 
 - **`aa/`:**
-  - Построители и разбор AAP.
+  - The AAP builders and parsing.
   - `VideoMode.sdOptions`.
-  - Разбор ch9/ch10 в `AaMeta`. `glyph`, `noRoadName` и константы остаются.
-- **Блок «Приложения для видео» в `SettingsScreen`:**
-  - Сам блок.
-  - `ui/HuApps.kt` и `HuAppsTest`.
-  - `carMake`, `CAR_MAKES` и `appsWarningShown`.
-  - Строки `apps_*` и `set_car_make*` на 5 языках.
-- **Тесты AAP:** `AapProtocolTest` и тесты SDR в `VideoModeTest`, `CustomVideoModeTest`, `SpsCropTest` и `AaMicTest`.
+  - The ch9/ch10 parsing in `AaMeta`. `glyph`, `noRoadName` and the constants stay.
+- **The "Apps for video" block in `SettingsScreen`:**
+  - The block itself.
+  - `ui/HuApps.kt` and `HuAppsTest`.
+  - `carMake`, `CAR_MAKES` and `appsWarningShown`.
+  - The `apps_*` and `set_car_make*` strings in 5 languages.
+- **AAP tests:** `AapProtocolTest` and the SDR tests in `VideoModeTest`, `CustomVideoModeTest`, `SpsCropTest` and
+  `AaMicTest`.
 
-Тесты `MetaRelay` (музыка, навигация, Honda, CN7) сохранены. Сообщения AA для них теперь собирает тестовая фикстура
-`test/.../aa/AaPayload.kt`: туда перенесены `AapPb` и прежний разбор. Удалены только 6 тестов, которые проверяли сам разбор.
-Эталоны `golden.txt` остались, загрузчик `Golden` вынесен в `Golden.kt`.
+The `MetaRelay` tests (music, navigation, Honda, CN7) are kept. AA messages for them are now built by the test fixture
+`test/.../aa/AaPayload.kt`: `AapPb` and the old parsing moved there. Only the 6 tests that checked the parsing itself
+were removed. The `golden.txt` references stayed; the `Golden` loader moved to `Golden.kt`.
 
-Попутно убраны неиспользуемые импорты в `SettingsScreen`, `EqualizerSection`, `WirelessSettings` и `BridgeService`, оставшиеся после разделения файлов (ADR 0104).
+Along the way, unused imports left after the file split (ADR 0104) were removed from `SettingsScreen`,
+`EqualizerSection`, `WirelessSettings` and `BridgeService`.
 
 ## Consequences
 
-Поведение не меняется: экраны, которые видит пользователь, те же, потому что удалённый блок не показывался. Сохранённые значения `carMake`
-и `appsWarningShown` остаются в prefs и не читаются.
+Behaviour does not change: the screens the user sees are the same, because the removed block was never shown. Saved
+`carMake` and `appsWarningShown` values stay in prefs and are not read.

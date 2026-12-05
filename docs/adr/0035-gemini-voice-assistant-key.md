@@ -1,37 +1,38 @@
-# 0035. Gemini голосом: клавиша помощника и ловец Google Карт
+# 0035. Gemini by voice: the assistant key and a Google Maps catcher
 
-- Статус: принято, дополняет 0034
-- Дата: 2026-11-07
-- Источники: стенд 07.11 (Xiaomi Егора, Android 16, Яндекс удалён, Gemini помощник по умолчанию),
+- Status: accepted, complements 0034
+- Date: 2026-11-07
+- Sources: stand 07.11 (the owner's Xiaomi, Android 16, Yandex removed, Gemini as the default assistant),
   `LauncherActions.voiceOnly`, `PhoneAssistant.watchPhone`, `RouteIntent.googleMapsDir`
 
-## Контекст
+## Context
 
-Егор удалил Яндекс и поставил Gemini помощником по умолчанию: «то же самое реализуем для Gemini».
+The owner removed Yandex and set Gemini as the default assistant: "implement the same for Gemini".
 
-## Решение
+## Decision
 
-Нет Яндекса, есть Google app - кнопка голоса шлёт KEYCODE_VOICE_ASSIST через шлюз ввода активации (у shell на Xiaomi
-INJECT_EVENTS нет). Gemini открывается штатной сессией помощника, на заблокированном телефоне отвечает голосом.
-Голос Gemini - USAGE_ASSISTANT, его добавили в AudioMix-захват: по USB он в ГУ. Плашка та же, в цветах Gemini.
+No Yandex, the Google app present — the voice button sends KEYCODE_VOICE_ASSIST through the activation's input gateway
+(shell on Xiaomi has no INJECT_EVENTS). Gemini opens through the standard assistant session and answers by voice on a
+locked phone. Gemini's voice is USAGE_ASSISTANT, added to the AudioMix capture: over USB it reaches the head unit. The
+plate is the same, in Gemini colours.
 
-Маршрут: на «Начни навигацию до X» Gemini открывает Google Карты ссылкой `google.com/maps/dir/...!1d<долгота>!2d<широта>`.
-Ловец берёт точку и отдаёт навигатору плитки (Яндекс Навигатор). Перед вопросом закрываем Карты на телефоне, иначе
-ссылка уходит в живую задачу и ловец её не видит.
+Route: on "Start navigation to X" Gemini opens Google Maps with a `google.com/maps/dir/...!1d<lon>!2d<lat>` link. The
+catcher takes the point and hands it to the tile's navigator (Yandex Navigator). Before the question Maps is closed on
+the phone, otherwise the link goes into a live task and the catcher does not see it.
 
-Музыка: Gemini играет только YouTube Music. Её задачу от Gemini закрываем и включаем выбранный плеер Headswap
-(не выбран - Яндекс Музыку). Запрос (трек) не переносим.
+Music: Gemini plays only YouTube Music. Its task from Gemini is closed and the player chosen in Headswap is started (if
+none — Yandex Music). The request (the track) is not carried over.
 
-## Альтернативы
+## Alternatives
 
-- Gemini на скрытом дисплее (как Алиса), VOICE_SEARCH_HANDS_FREE + перенос плашки: при погашенном экране Google
-  закрывает сессию («Main display is OFF»), наш дисплей вторым экраном не считает.
-- VOICE_SEARCH_HANDS_FREE на экране телефона: «Interaction blocked because it was requested in the start request».
-- `cmd voiceinteraction show`: у shell нет ACCESS_VOICE_INTERACTION_SERVICE.
+- Gemini on a hidden display (like Alice), VOICE_SEARCH_HANDS_FREE + moving the plate: with the screen off Google closes
+  the session ("Main display is OFF") and does not count our display as a second screen.
+- VOICE_SEARCH_HANDS_FREE on the phone screen: "Interaction blocked because it was requested in the start request".
+- `cmd voiceinteraction show`: shell has no ACCESS_VOICE_INTERACTION_SERVICE.
 
-## Последствия
+## Consequences
 
-Карты и музыку Gemini открывает только на разблокированном телефоне («сначала разблокируйте»); выход - Smart Lock
-с Bluetooth машины. «Построй маршрут» даёт карточку без Карт, работает «Начни навигацию». Яндекс Музыка по перехвату
-на стенде не заиграла (отказ Media3LibraryService), добавлен перебор сервисов - не проверено. Тап по плашке Gemini
-на телефоне не закрывает. В машине не проверено.
+Gemini opens Maps and music only on an unlocked phone ("unlock first"); the way out is Smart Lock with the car's
+Bluetooth. "Build a route" gives a card without Maps; "Start navigation" works. Yandex Music did not start playing on the
+stand after the takeover (a Media3LibraryService refusal); iterating over services was added — not tested. A tap on the
+Gemini plate does not close it on the phone. Not tested in a car.

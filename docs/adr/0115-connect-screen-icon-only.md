@@ -1,26 +1,26 @@
-# 0115. Экран подключения на ГУ: только значок AutoBridge
+# 0115. The head-unit connect screen: the AutoBridge icon only
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Пользователь просит на экране машины при подключении только значок AutoBridge: без названия, подписей и лишних
-сообщений, без следов HeadSwap. Проверка кода: этот экран рисует сам телефон — заглушка `VideoSource.drawBanner`
-кодируется в H.264 и идёт в канал видео CarLife до первого кадра рабочего стола. HeadSwap здесь не участвует:
-были значок-мост, словесный знак «AutoBridge» и строка статуса моста.
+The user wants only the AutoBridge icon on the car screen while connecting: no name, captions or extra messages, no
+traces of HeadSwap. A code check: the phone itself draws this screen — the `VideoSource.drawBanner` placeholder is encoded
+as H.264 and goes into the CarLife video channel before the first desktop frame. HeadSwap is not involved here: there
+were a bridge icon, an "AutoBridge" wordmark and a bridge status line.
 
-Что рисует сама машина до видео (собственная заставка CarLife в прошивке ГУ, название устройства из Bluetooth) —
-вне телефона; прошивку ГУ не трогаем (она управляет и климатом).
+What the car itself draws before video (CarLife's own splash in the head-unit firmware, the device name from Bluetooth)
+is outside the phone; the head-unit firmware is not touched (it also controls the climate system).
 
-## Решение
+## Decision
 
-- Заглушка: только анимированный значок (мост, бегущая точка, кольцо), по центру.
-- Строки прогресса («Запускаю рабочий стол…», «ждём кадр…», «рабочий стол готов…», «восстанавливаю…») не рисуются:
-  `ConnectScreen.routineTexts` из ресурсов службы, шаблоны сравниваются по части до `%`.
-- Строка остаётся, только когда водителю нужно действовать (разблокировать телефон, активировать, проверить USB,
-  ошибки): иначе экран со значком без конца выглядел бы как зависание без причины.
+- The placeholder: only the animated icon (a bridge, a running dot, a ring), centred.
+- Progress lines ("Starting the desktop…", "waiting for a frame…", "desktop ready…", "recovering…") are not drawn:
+  `ConnectScreen.routineTexts` from the service's resources; templates are compared by the part before `%`.
+- A line stays only when the driver needs to act (unlock the phone, activate, check USB, errors): otherwise an endless
+  screen with an icon would look like a hang without a reason.
 
-## Последствия
+## Consequences
 
-- Проверка на машине: фото экрана при подключении (пункт в `docs/audit/12-qa.md`).
-- Тест `ConnectScreenTest`.
+- Car check: a photo of the screen while connecting (an item in `docs/audit/12-qa.md`).
+- Test `ConnectScreenTest`.

@@ -1,37 +1,38 @@
-# 0028. «Подсказки на приборке»: свой у каждого навигатора выбор между машинным режимом и окном
+# 0028. "Hints on the cluster": each navigator has its own choice between car mode and a window
 
-- Статус: принято
-- Дата: 2026-11-05
-- Источники: тикет h800 (beta7: Я.Карты просят Плюс, в beta5 работали без него), разговор с Егором 05.11, макет на холсте
-  «Headswap Desktop — лаунчер 4.0» (страница «h800 · Подсказки на приборке»), `launcher/LauncherSettings.kt`,
-  `NavigatorPick` в `launcher/LauncherLogic.kt`, `EmbedHost.carTargetFor`
+- Status: accepted
+- Date: 2026-11-05
+- Sources: ticket h800 (beta7: Yandex Maps asks for Plus, in beta5 it worked without it), conversation with the owner
+  05.11, mockup on the "Headswap Desktop — launcher 4.0" canvas (page "h800 · Hints on the cluster"),
+  `launcher/LauncherSettings.kt`, `NavigatorPick` in `launcher/LauncherLogic.kt`, `EmbedHost.carTargetFor`
 
-## Контекст
+## Context
 
-С beta7 навигатор с Car App Library открывается машинной частью на нашем хосте (ADR 0021): она отдаёт подсказки на
-приборку. У Яндекса машинная часть работает только с Плюсом. Я.Карты без подписки показывают «нет Яндекс Плюс», а в
-beta5 они открывались окном телефонной версии и работали. Google Карты дают подсказки через теневую AA, а она
-запускает Android Auto на телефоне.
+Since beta7 a Car App Library navigator opens its car part on our host (ADR 0021): it gives hints to the cluster.
+Yandex's car part works only with Plus. Yandex Maps without a subscription shows "no Yandex Plus", while in beta5 it
+opened as a window of the phone version and worked. Google Maps gives hints through the shadow AA, which starts Android
+Auto on the phone.
 
-## Решение
+## Decision
 
-- Переключатель «Подсказки на приборке» в настройках «Навигатор», своё значение у каждого навигатора (`nav_hints:<pkg>`).
-- Вкл: Яндекс и 2ГИС — машинная часть на своём хосте, Google Карты — теневая AA. Выкл: навигатор окном, как на
-  телефоне. Без подписки, AA не запускаем.
-- По умолчанию выключено у всех навигаторов (Егор): окно работает без подписки и без AA, как в beta5.
-  Машинный режим и теневую AA включают сами.
-- У Google Карт при включённых подсказках внизу подсказка текстом: как перезапустить сервер ГУ в настройках AA на
-  телефоне. Кнопкой на ГУ не вышло: окно приложения берёт только приложения со значком в списке запуска, у настроек
-  AA его нет (стенд 05.11).
-- «Перезапустить навигатор» вспыхивает акцентом после касания: короткий тап иначе не видно.
-- «Масштаб карты» стал степпером в один ряд, чтобы раздел помещался в пять рядов без прокрутки.
+- A "Hints on the cluster" switch in the "Navigator" settings, with its own value per navigator (`nav_hints:<pkg>`).
+- On: Yandex and 2GIS — the car part on our host, Google Maps — the shadow AA. Off: the navigator as a window, as on the
+  phone. No subscription, AA is not started.
+- Off by default for all navigators (owner): a window works without a subscription and without AA, as in beta5. Car mode
+  and the shadow AA are enabled by the user.
+- For Google Maps with hints on there is a text hint at the bottom: how to restart the head-unit server in the AA
+  settings on the phone. A button on the head unit did not work: the app window takes only apps with a launcher icon,
+  and the AA settings have none (stand 05.11).
+- "Restart navigator" flashes in the accent after a touch: otherwise a short tap is invisible.
+- "Map scale" became a one-row stepper so the section fits five rows without scrolling.
 
-## Альтернативы
+## Alternatives
 
-- Падать в окно, когда машинная часть пишет «нет Плюса», — экран «нет подписки» не отличить от рабочего шаблона.
-- Одна общая настройка на все навигаторы — у Google и Яндекса разные причины выключать.
+- Falling back to a window when the car part writes "no Plus" — the "no subscription" screen cannot be told from a
+  working template.
+- One shared setting for all navigators — Google and Yandex have different reasons to turn it off.
 
-## Последствия
+## Consequences
 
-- Теневая AA стартует с рабочим столом только при включённых подсказках у сохранённого навигатора. Смену навигатора
-  или настройки лаунчер применяет сам (`LauncherModel.applyShadowNav`).
+- The shadow AA starts with the desktop only when hints are on for the saved navigator. The launcher applies a navigator
+  or setting change itself (`LauncherModel.applyShadowNav`).

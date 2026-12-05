@@ -1,15 +1,21 @@
-# 0080. Опросы окон рабочего стола не роняют стол по таймауту
+# 0080. Desktop window polls do not bring the desktop down on a timeout
 
-Статус: принято, 01.12.2026
+Status: accepted, 01.12.2026
 
-## Контекст
+## Context
 
-Все вызовы в `DexUserService` идут через одну очередь `serialized()`. При таймауте выполняется `releaseCurrent()`, и рабочий стол останавливается («Системная служба DeX не ответила вовремя»). Фоновые опросы окна (`childTaskState`, `childFullscreen`, `childTaskPackages`, `childProducerLifetime`) только читают состояние. Но на MIUI, HyperOS и MagicOS чтение списка задач при запуске окон тянется 2,3–3,5 с, и стол падал (h1488, h1559, VW с HONOR на Android 17).
+All calls into `DexUserService` go through one `serialized()` queue. On a timeout `releaseCurrent()` runs and the
+desktop stops ("The DeX system service did not answer in time"). The background window polls (`childTaskState`,
+`childFullscreen`, `childTaskPackages`, `childProducerLifetime`) only read state. But on MIUI, HyperOS and MagicOS
+reading the task list while windows launch takes 2.3–3.5 s, and the desktop went down (h1488, h1559, a VW with a HONOR
+on Android 17).
 
-## Решение
+## Decision
 
-Опросы, которые только читают, вызываются с `softTimeout = true`. По таймауту такой опрос бросает ошибку, стол остаётся жив. `EmbedHost` считает результат неизвестным (-1). Ввод и запуск окон остаются с жёстким таймаутом.
+Read-only polls are called with `softTimeout = true`. On a timeout such a poll throws an error and the desktop stays
+alive. `EmbedHost` treats the result as unknown (-1). Input and window launches keep the hard timeout.
 
-## Последствия
+## Consequences
 
-Пока медленный опрос держит очередь, тап за ним может не дождаться своих 2 с и всё равно уронить стол. Тестовая сборка 4.3.5-dextest1 у юзера с HONOR заработала.
+While a slow poll holds the queue, a tap behind it may not get its 2 s and still bring the desktop down. Test build
+4.3.5-dextest1 worked for the user with the HONOR.

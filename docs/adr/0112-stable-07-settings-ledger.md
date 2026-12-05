@@ -1,27 +1,28 @@
-# 0112. Этап 07, шаг 3: журнал настроек сессии (`SettingsLedger`)
+# 0112. Phase 07, step 3: the session settings ledger (`SettingsLedger`)
 
 Date: 2026-12-05
 
 ## Context
 
-Аудит (P7): кроме видео (`VideoReport`) нигде не видно, применилась ли настройка на самом деле. ГУ и мост сами
-подменяют выбор пользователя (Pioneer RM56 - своя частота музыки, Hyundai CN7 - 32 кГц в «Авто», звонки ГУ сообщаем
-только VW CNS2/CNS3), и по отчёту логов этого не понять.
+Audit (P7): apart from video (`VideoReport`) there is nowhere to see whether a setting was really applied. The head unit
+and the bridge override the user's choice themselves (Pioneer RM56 — its own music rate, Hyundai CN7 — 32 kHz in "Auto",
+calls are reported only to VW CNS2/CNS3), and the log report does not show it.
 
 ## Decision
 
-`SettingsLedger` (корень, чистый Kotlin) - строки «настройка: просили · ГУ · применено · измерено»:
+`SettingsLedger` (root, pure Kotlin) — rows "setting: requested · head unit · applied · measured":
 
-- видео (разрешение, кадры, битрейт) собирается из `VideoReport` при построении отчёта, ничего нового не пишет;
-- `audio.music_rate` пишет `AaBridgeCore` при INIT музыки, рядом с выбором частоты;
-- `desktop.dpi` пишет `CarLifeSession.applyDesktopGeometry`;
-- `calls.to_hu` пишет tick сессии один раз после CarLife START (флаги ГУ уже известны).
+- video (resolution, frames, bitrate) is assembled from `VideoReport` when the report is built, nothing new is written;
+- `audio.music_rate` is written by `AaBridgeCore` on music INIT, next to the rate choice;
+- `desktop.dpi` is written by `CarLifeSession.applyDesktopGeometry`;
+- `calls.to_hu` is written by the session tick once after CarLife START (the head-unit flags are known by then).
 
-Журнал сбрасывается в начале сессии. Каждая запись - строка `SETTING ...` в логе (по-английски, для инструментов),
-таблица - раздел «Настройки сессии» в отчёте `LogShare.deviceInfo`. Новые настройки добавляются строкой `record`
-там, где принимается решение.
+The ledger is reset at the start of a session. Each record is a `SETTING ...` line in the log (in English, for tools);
+the table is the "Session settings" section in the `LogShare.deviceInfo` report. New settings are added with a `record`
+line where the decision is made.
 
 ## Consequences
 
-Поведение не меняется, только логи и отчёт. Остальные настройки звука и касаний (`mediaChunk`, `touchDecimation` и др.)
-применяются как есть, без подмены ГУ; их строки добавим, когда появится подмена или измерение.
+Behaviour does not change, only logs and the report. Other audio and touch settings (`mediaChunk`, `touchDecimation` and
+others) apply as they are, without head-unit overrides; their rows will be added when an override or a measurement
+appears.

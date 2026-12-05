@@ -1,30 +1,33 @@
-# 0103. Этап 2 плана: сквозной тест протокола против эмулятора ГУ, замеры сессии, проверка зависимостей
+# 0103. Plan phase 2: end-to-end protocol test against the head-unit emulator, session metrics, dependency verification
 
-Статус: принято, 05.12.2026
+Status: accepted, 05.12.2026
 
-## Контекст
+## Context
 
-План (`docs/ROADMAP.md`, ADR 0102) ставит измерения и сквозной тест раньше разбора больших файлов: без них рефакторинг
-CarLifeSession / BridgeService идёт вслепую. Тесты симулятора Python (`pc-headunit/tests`) проверяли эмулятор ГУ
-сам с собой, код приложения в них не участвовал. Замеров «касание -> отклик» и ресурсов процесса в логе не было.
-Зависимости Gradle не сверялись по контрольным суммам.
+The plan (`docs/ROADMAP.md`, ADR 0102) puts measurements and an end-to-end test before splitting the big files: without
+them refactoring CarLifeSession / BridgeService is blind. The Python simulator tests (`pc-headunit/tests`) checked the
+head-unit emulator against itself; the app code did not take part. The log had no "touch -> response" or process
+resource measurements. Gradle dependencies were not checked against checksums.
 
-## Решение
+## Decision
 
-- `HuEmulatorE2eTest` (юнит-тесты app, JVM): настоящие `FrameParser`, `ProtocolHandshake`, `Handshake`, `HuAuth`,
-  `Wire`, `Msgs` против `pc-headunit/carlife_hu.py` по TCP: версия, стартовая пачка, MD_INFO, подпись
-  HU_AUTHEN_REQUEST, INIT/INIT_DONE, кадры, касание ГУ. Плюс 100 подключений с обрывом подряд (`E2E_CYCLES`).
-  Итог эмулятор пишет в JSON (`--summary-json`), пауза касания задаётся `--touch-delay`. Нет Python - тест пропускается
-  локально, а в CI (`CI` в окружении) это ошибка. Замеры - `app/build/reports/e2e/e2e-metrics.txt`, в артефакте CI.
-- `SessionMeter.kt`: `TouchToFrame` (DOWN ГУ -> следующий кадр H.264 в ГУ; стол неподвижен, ADR 0097, кадры идут
-  только на изменения) и `CpuMeter`. `CarLifeSession` раз в 30 с пишет «ресурсы: CPU, heap, native, потоки; касание->кадр».
-- Проверка зависимостей: пока `android/gradle/verification-metadata.xml` нет, CI генерирует его тем же набором задач
-  и выкладывает артефактом; файл коммитится отдельно, дальше Gradle сверяет SHA-256 сам. Локально SDK не скачать
-  (dl.google.com закрыт в среде разработки), поэтому генерация в CI.
+- `HuEmulatorE2eTest` (app unit tests, JVM): the real `FrameParser`, `ProtocolHandshake`, `Handshake`, `HuAuth`, `Wire`,
+  `Msgs` against `pc-headunit/carlife_hu.py` over TCP: version, start batch, MD_INFO, the HU_AUTHEN_REQUEST signature,
+  INIT/INIT_DONE, frames, a head-unit touch. Plus 100 connections with a drop in a row (`E2E_CYCLES`). The emulator
+  writes the result to JSON (`--summary-json`), the touch pause is set by `--touch-delay`. Without Python the test is
+  skipped locally, while in CI (`CI` in the environment) it is an error. Measurements —
+  `app/build/reports/e2e/e2e-metrics.txt`, in the CI artifact.
+- `SessionMeter.kt`: `TouchToFrame` (head-unit DOWN -> the next H.264 frame to the head unit; the desktop is static,
+  ADR 0097, frames go only on changes) and `CpuMeter`. `CarLifeSession` logs a resources line every 30 s: CPU, heap,
+  native, threads; touch->frame.
+- Dependency verification: while there is no `android/gradle/verification-metadata.xml`, CI generates it with the same
+  task set and uploads it as an artifact; the file is committed separately, after which Gradle checks SHA-256 itself.
+  The SDK cannot be downloaded locally (dl.google.com is closed in the dev environment), so generation happens in CI.
 
-## Последствия
+## Consequences
 
-- CarLifeSession целиком (MediaCodec, сервис, виртуальный дисплей) в CI не идёт: нужен Android. Тест проверяет
-  протокольный слой приложения против независимой реализации ГУ; полный путь - на стенде и в машине.
-- «Касание -> кадр» - сторона телефона, без задержки декодера и экрана ГУ.
-- Новая зависимость в Gradle потребует обновить verification-metadata.xml (`--write-verification-metadata sha256`).
+- The whole CarLifeSession (MediaCodec, the service, the virtual display) does not run in CI: it needs Android. The test
+  checks the app's protocol layer against an independent head-unit implementation; the full path — on the stand and in
+  a car.
+- "Touch -> frame" is the phone side, without the decoder and head-unit screen latency.
+- A new Gradle dependency requires updating verification-metadata.xml (`--write-verification-metadata sha256`).

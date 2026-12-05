@@ -1,30 +1,30 @@
-# 0061. Рабочий стол: пауза плеера сразу при обрыве сессии
+# 0061. Desktop: pause the player as soon as the session drops
 
-- Статус: принято
-- Дата: 2026-11-24
-- Источники: h1407 (Skoda CNS3, Wi-Fi), h1408 (Hyundai CN7, USB), h1406; `DesktopMusicPlayback.linkClosed`,
+- Status: accepted
+- Date: 2026-11-24
+- Sources: h1407 (Skoda CNS3, Wi-Fi), h1408 (Hyundai CN7, USB), h1406; `DesktopMusicPlayback.linkClosed`,
   `DesktopMusicUsbLink.pauseOnClose`
 
-## Контекст
+## Context
 
-В рабочем столе музыка идёт на ГУ через наш захват. Когда сессия обрывается, захват снимается и плеер играет в
-динамик телефона. Vezel за ~1 с до выключения шлёт MUSIC=0, и плеер встаёт на паузу. Skoda CNS3 и CN7 этого не делают.
-По USB пауза ставилась только по USB detach, через ~3 с после ошибки чтения (h1408). По Wi-Fi паузы не было вовсе, музыка
-замолкала только с закрытием AA через 8 с (h1407).
+On the desktop music reaches the head unit through our capture. When the session drops, the capture is released and the
+player plays through the phone speaker. The Vezel sends MUSIC=0 ~1 s before switching off, and the player pauses. Skoda
+CNS3 and CN7 do not. Over USB the pause was set only on USB detach, ~3 s after the read error (h1408). Over Wi-Fi there
+was no pause at all; music stopped only when AA closed after 8 s (h1407).
 
-## Решение
+## Decision
 
-Паузу ставим при закрытии сессии, до снятия захвата. Условия: ссылка была готова (были кадры), захват звука шёл, это не
-Стоп. Работает и по Wi-Fi (tcp6). Пауза та же, что при detach: одна выбранная локальная медиасессия, play при
-реконнекте. По физическому USB при закрытии ставим паузу, только если трек можно потом продолжить. Иначе решает detach,
-как раньше.
+The pause is set when the session closes, before the capture is released. Conditions: the link was ready (there were
+frames), audio capture was running, it is not a Stop. Works over Wi-Fi (tcp6) too. The pause is the same as on detach:
+one chosen local media session, play on reconnect. On physical USB the pause on close is set only if the track can be
+resumed later. Otherwise detach decides, as before.
 
-## Альтернативы
+## Alternatives
 
-- Ждать USB detach, как было. Ошибка чтения у Samsung бывает с кабелем в гнезде, через 0,5 с идёт повтор. Но музыка и так
-  уходит в динамик сразу после снятия захвата, так что ожидание её не спасало.
+- Waiting for USB detach, as before. Samsung has read errors with the cable in the socket, and a retry comes 0.5 s later.
+  But music goes to the speaker right after the capture is released anyway, so waiting did not save it.
 
-## Последствия
+## Consequences
 
-На коротком реконнекте (Samsung, Wi-Fi rearm) музыка кратко встаёт на паузу и продолжается сама. Пауза асинхронная,
-хвост в динамике в доли секунды возможен. На машине и на стенде не проверено.
+On a short reconnect (Samsung, Wi-Fi re-arm) music briefly pauses and resumes by itself. The pause is asynchronous; a
+fraction-of-a-second tail in the speaker is possible. Not tested in a car or on the stand.

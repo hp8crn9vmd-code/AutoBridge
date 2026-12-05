@@ -1,26 +1,26 @@
-# 0110. Этап 07, шаг 1: убрать «масштаб интерфейса AA» (`aaDensity`)
+# 0110. Phase 07, step 1: remove "AA interface scale" (`aaDensity`)
 
 Date: 2026-12-05
 
 ## Context
 
-Аудит (этап 01, P4) отметил `aaDensity` как остаток Android Auto. Проверка по коду:
+The audit (phase 01, P4) flagged `aaDensity` as an Android Auto leftover. A check in the code:
 
-- DPI рабочего стола берётся из `DexPrefs.desktopDensity` (`BridgeService.startDesktopSession` ->
-  `DesktopVideoSelection.forAaVideo`); `aaDensity` туда не попадает.
-- Карточка-степпер в `SettingsScreen` (`densityCard`) нигде не вызывалась: пользователь не мог поменять значение.
-- Ни один пресет `CarPreset` не задавал `aaDensity`, выбор машины всегда писал «авто».
-- Видно значение было только в «Будет применено» выбора машины (всегда «Авто») и в отчёте логов.
+- The desktop DPI comes from `DexPrefs.desktopDensity` (`BridgeService.startDesktopSession` ->
+  `DesktopVideoSelection.forAaVideo`); `aaDensity` does not get there.
+- The stepper card in `SettingsScreen` (`densityCard`) was never called: the user could not change the value.
+- No `CarPreset` set `aaDensity`; choosing a car always wrote "auto".
+- The value was visible only in "Will be applied" of the car choice (always "Auto") and in the log report.
 
-То есть «призрачная» настройка: показывается, но на сессию CarLife не действует.
+So it was a "ghost" setting: shown, but without effect on the CarLife session.
 
 ## Decision
 
-Удалить `AaSettings.aaDensity`, поле `CarSettings.aaDensity`, строку «масштаб AA» в выборе машины и в отчёте,
-мёртвый степпер и его строки на пяти языках. `applyCar` подчищает старый ключ `aaDensity` в prefs.
-`AaDensity` (разбор и шаги DPI) остаётся: им пользуются `VideoMode`, `AaBridgeCore.densityOverride` и DPI рабочего стола.
+Remove `AaSettings.aaDensity`, the `CarSettings.aaDensity` field, the "AA scale" row in the car choice and in the report,
+the dead stepper and its strings in five languages. `applyCar` cleans up the old `aaDensity` key in prefs. `AaDensity`
+(parsing and DPI steps) stays: `VideoMode`, `AaBridgeCore.densityOverride` and the desktop DPI use it.
 
 ## Consequences
 
-Поведение сессии не меняется. В выборе машины на одну строку меньше (была всегда «Авто»). Сравнение «настройки
-изменены вручную» в отчёте больше не учитывает `aaDensity` - он и так всегда совпадал.
+Session behaviour does not change. The car choice has one row fewer (it was always "Auto"). The report's "settings
+changed by hand" comparison no longer considers `aaDensity` — it always matched anyway.

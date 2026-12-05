@@ -1,40 +1,43 @@
-# 0114. Эмулятор ГУ: совместимость с FT, ADB по USB и по Wi-Fi
+# 0114. Head-unit emulator: FT compatibility, ADB over USB and over Wi-Fi
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Пользователь хочет, чтобы эмулятор на планшете работал и с AutoBridge, и с FT (телефонное приложение CarLife, Apache-2.0,
-только изучено, код не брали), и чтобы планшет был «компьютером» по ADB и через USB, и через Wi-Fi.
+The user wants the tablet emulator to work with both AutoBridge and FT (a phone CarLife app, Apache-2.0, only studied,
+no code taken), and the tablet to be the "PC" for ADB both over USB and over Wi-Fi.
 
-Сверка с исходниками FT показала, что транспорт совпадает (AOA `Baidu/CarLife`, порты 7240/8240/9240/9241/9242/9340,
-маяк UDP 7999, внутренние заголовки 8/12 байт). Расходится только сессия:
+A comparison with FT's sources showed that the transport matches (AOA `Baidu/CarLife`, ports
+7240/8240/9240/9241/9242/9340, UDP beacon 7999, inner headers of 8/12 bytes). Only the session differs:
 
-- на `HU_AUTHEN_REQUEST` FT отвечает «best-effort» — возвращает random как есть. Эмулятор считал MD5 и рвал сессию;
-- после `STATISTIC_INFO` FT шлёт `MD_FEATURE_CONFIG_REQUEST` и ждёт `HU_FEATURE_CONFIG_RESPONSE`;
-- если `VIDEO_ENCODER_INIT` не пришёл за 2,5 с или машина просит `CONTENT_ENCRYPTION=1`, FT шлёт
-  `MD_RSA_PUBLIC_KEY_REQUEST` (0x0001006A); без ответа он остаётся в открытом виде.
+- to `HU_AUTHEN_REQUEST` FT answers "best-effort" — it returns the random value as is. The emulator computed MD5 and
+  dropped the session;
+- after `STATISTIC_INFO` FT sends `MD_FEATURE_CONFIG_REQUEST` and waits for `HU_FEATURE_CONFIG_RESPONSE`;
+- if `VIDEO_ENCODER_INIT` does not come within 2.5 s or the car asks for `CONTENT_ENCRYPTION=1`, FT sends
+  `MD_RSA_PUBLIC_KEY_REQUEST` (0x0001006A); without an answer it stays in the clear.
 
-FT для своего помощника тоже просит у компьютера `adb tcpip 5555` или `adb shell "<команда с токеном>"`.
+For its helper FT also asks a PC for `adb tcpip 5555` or `adb shell "<command with a token>"`.
 
-## Решение
+## Decision
 
-1. `HuSession(strictAuth)`. Тесты и прежнее поведение — строго. Приложение эмулятора — мягко: неверный ответ пишется
-   в журнал (`AUTH MISMATCH … (echo of the random)`), `auth=false` видно в статусе и отчёте, `HU_AUTHEN_RESULT=1`, сессия идёт,
-   как у большинства машин. Ошибку AutoBridge в аутентификации эмулятор по-прежнему показывает, но не обрывает.
-2. На `MD_FEATURE_CONFIG_REQUEST` эмулятор отвечает тем же списком функций. На `MD_RSA_PUBLIC_KEY_REQUEST` — только запись
-   в журнал: шифрование машина не предлагает, сессия остаётся открытой (как у FT при отсутствии ответа).
-3. `AdbSession` разделён на подключение (CNXN + RSA) и одну службу: `tcpip:<порт>` или `shell:<команда>` (вывод до CLSE
-   или 10 с тишины). `AdbTcp` — тот же протокол по TCP к adbd телефона (5555 после tcpip; не порт беспроводной отладки
-   Android 11+, там TLS после сопряжения). Адрес по умолчанию — шлюз Wi-Fi планшета (точка доступа телефона).
-4. Кнопка «أوامر ADB»: USB или Wi-Fi, адрес, команда как на компьютере (`Adb.parse`: `adb tcpip 5555`, `adb shell "…"`,
-   `shell …`, голая строка) и заготовки: tcpip 5555, открыть AutoBridge, открыть FT, состояние телефона. «Компьютерную
-   команду» FT для помощника вставляют как есть. По USB — только без сессии CarLife по USB (телефон либо в AOA, либо
-   в отладке); по Wi-Fi — можно во время сессии.
+1. `HuSession(strictAuth)`. Tests and the old behaviour — strict. The emulator app — lenient: a wrong answer is logged
+   (`AUTH MISMATCH … (echo of the random)`), `auth=false` is visible in the status and the report,
+   `HU_AUTHEN_RESULT=1`, the session goes on, as with most cars. The emulator still shows an AutoBridge authentication
+   error but does not drop the session.
+2. To `MD_FEATURE_CONFIG_REQUEST` the emulator answers with the same feature list. To `MD_RSA_PUBLIC_KEY_REQUEST` — only
+   a log line: the car does not offer encryption, the session stays open (as FT does with no answer).
+3. `AdbSession` is split into the connection (CNXN + RSA) and one service: `tcpip:<port>` or `shell:<command>` (output
+   until CLSE or 10 s of silence). `AdbTcp` — the same protocol over TCP to the phone's adbd (5555 after tcpip; not the
+   Android 11+ wireless debugging port, which uses TLS after pairing). The default address is the tablet's Wi-Fi gateway
+   (the phone's hotspot).
+4. An "ADB commands" button: USB or Wi-Fi, an address, a command as on a PC (`Adb.parse`: `adb tcpip 5555`,
+   `adb shell "…"`, `shell …`, a bare line) and presets: tcpip 5555, open AutoBridge, open FT, phone state. FT's "PC
+   command" for the helper is pasted as is. Over USB — only without a CarLife USB session (the phone is either in AOA or
+   in debugging); over Wi-Fi — possible during a session.
 
-## Последствия
+## Consequences
 
-- FT проецирует на эмулятор по USB и по Wi-Fi; проверка на реальном телефоне с FT — за пользователем.
-- Шифрование CarLife эмулятор не реализует; если появится машина, требующая его, это отдельная задача.
-- Новые разрешения эмулятора: `ACCESS_WIFI_STATE` (шлюз). Тесты: `AdbSessionTest` (shell, разбор команд, host:port),
-  `HuSessionTest` (мягкая аутентификация, feature config, запрос шифрования).
+- FT projects onto the emulator over USB and over Wi-Fi; testing on a real phone with FT is up to the user.
+- The emulator does not implement CarLife encryption; if a car that requires it appears, that is a separate task.
+- New emulator permissions: `ACCESS_WIFI_STATE` (the gateway). Tests: `AdbSessionTest` (shell, command parsing,
+  host:port), `HuSessionTest` (lenient authentication, feature config, encryption request).

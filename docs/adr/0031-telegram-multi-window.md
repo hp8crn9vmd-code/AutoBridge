@@ -1,26 +1,26 @@
-# 0031. Telegram в плитке запускается в многооконном режиме
+# 0031. Telegram in a tile is launched in multi-window mode
 
-- Статус: принято (стенд)
-- Дата: 2026-11-06
-- Источники: `dex/DelegatedDesktopRuntime.kt` (`launch`), `dex/EmbeddedDisplayPolicy.kt` (`multiWindowLaunch`)
+- Status: accepted (stand)
+- Date: 2026-11-06
+- Sources: `dex/DelegatedDesktopRuntime.kt` (`launch`), `dex/EmbeddedDisplayPolicy.kt` (`multiWindowLaunch`)
 
-## Контекст
+## Context
 
-Егор: Telegram в плитке съезжает вниз на 152 px. На экране плитки строки состояния нет, инсеты нулевые; 152 px —
-строка состояния самого телефона (520 dpi). Telegram, уже открывавшийся на телефоне, в полноэкранном режиме
-держит эту высоту и нулевой инсет игнорирует.
+Owner: Telegram in a tile shifts down by 152 px. The tile display has no status bar, insets are zero; 152 px is the
+phone's own status bar (520 dpi). A Telegram that was already opened on the phone keeps this height in full-screen mode
+and ignores the zero inset.
 
-## Решение
+## Decision
 
-Только Telegram (`org.telegram.messenger`, `.web`, `.beta`) запускается с `WINDOWING_MODE_MULTI_WINDOW`: в нём Telegram
-верит инсету, отступ пропал. Режим кладём прямо в Bundle (`android.activity.windowingMode`): `setLaunchWindowingMode` —
-скрытый API, рефлексия в нашем процессе даёт NoSuchMethodException. Границы запуска не задаём: в многооконном режиме
-система держит их буквально, и окно не следует за размером плитки.
+Only Telegram (`org.telegram.messenger`, `.web`, `.beta`) is launched with `WINDOWING_MODE_MULTI_WINDOW`: in it Telegram
+trusts the inset, and the offset is gone. The mode goes straight into the Bundle (`android.activity.windowingMode`):
+`setLaunchWindowingMode` is hidden API, reflection in our process gives NoSuchMethodException. Launch bounds are not set:
+in multi-window mode the system keeps them literally, and the window does not follow the tile size.
 
-## Альтернативы
+## Alternatives
 
-- Многооконный режим всем приложениям — нет: YouTube в нём не уходит на весь экран, рейка не прячется.
+- Multi-window mode for all apps — no: YouTube does not go full screen in it and the rail does not hide.
 
-## Последствия
+## Consequences
 
-- Другие приложения с той же привычкой (возможно, WhatsApp) — добавлять в список после проверки на стенде.
+- Other apps with the same habit (possibly WhatsApp) are added to the list after a check on the stand.

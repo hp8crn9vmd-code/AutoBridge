@@ -1,31 +1,32 @@
-# 0036. Свои цвета рабочего стола: слайдеры вместо пресетов
+# 0036. Custom desktop colours: sliders instead of presets
 
-- Статус: принято
-- Дата: 2026-11-08
-- Источники: `launcher/LauncherColors`, `launcher/LauncherSettings` (`SettingsPage.COLORS`), макет «Цветовые схемы
-  десктопа» в Claude Design
+- Status: accepted
+- Date: 2026-11-08
+- Sources: `launcher/LauncherColors`, `launcher/LauncherSettings` (`SettingsPage.COLORS`), Claude Design mockup
+  "Desktop colour schemes"
 
-## Контекст
+## Context
 
-Стол был только в золоте: тёмном или светлом. Юзеры хотят цвета под свою машину. Егор: «дать пользователю выбор
-палитры, чтоб он мог там слайдерами менять цвет».
+The desktop was only gold: dark or light. Users want colours to match their car. Owner: "give the user a palette choice
+so they can change the colour there with sliders".
 
-## Решение
+## Decision
 
-«Вид › Цвета»: три слайдера — оттенок акцента, оттенок фона, насыщенность фона (0 — серый). Ночной и дневной наборы
-отдельно, «Тема» выбирает, какой показывать. Яркость не настраивается, её задаёт формула, поэтому текст читается при
-любых значениях. Набор по умолчанию отдаёт нынешние ручные палитры `Palettes.DARK/LIGHT` без пересчёта.
+"Look › Colours": three sliders — accent hue, background hue, background saturation (0 — grey). Night and day sets are
+separate; "Theme" chooses which one is shown. Brightness is not adjustable; a formula sets it, so text stays readable at
+any values. The default set reproduces the current hand-made palettes `Palettes.DARK/LIGHT` without recomputation.
 
-Пока открыта страница «Цвета», весь стол показывает редактируемый набор, даже дневной ночью: отдельное окно
-предпросмотра не нужно.
+While the "Colours" page is open, the whole desktop shows the set being edited, even the day set at night: no separate
+preview window is needed.
 
-Днём акцент тонирует карточки и кнопки. Без этого на светлом фоне менялась только кнопка навигации (Егор: «херня»).
+In the daytime the accent tints cards and buttons. Without that only the navigation button changed on a light
+background (owner: "rubbish").
 
-## Альтернативы
+## Alternatives
 
-- Шесть готовых схем-плиток: Егор отказался в пользу слайдеров. Пресеты по фото штатных тем ГУ юзеров можно добавить
-  поверх слайдеров позже.
+- Six ready-made scheme tiles: the owner declined in favour of sliders. Presets based on photos of users' stock head-unit
+  themes can be added on top of the sliders later.
 
-## Последствия
+## Consequences
 
-Слайдеры двигаются только касанием, шайбой ГУ нет. Обложка музыки и её значок в «Слоях» остались золотисто-коричневыми.
+Sliders move only by touch, not by the head-unit knob. The music cover and its icon in "Layers" stayed gold-brown.

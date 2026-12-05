@@ -1,31 +1,33 @@
-# 0038. Громкость двумя пальцами на рабочем столе
+# 0038. Two-finger volume on the desktop
 
-- Статус: принято
-- Дата: 2026-11-08
-- Источники: `aa/VolumeSwipe`, `AaBridgeCore.onCarlifeTouch`, `dex/DesktopMediaControl.adjustVolume`, `AaPrefs.volumeSwipe`
+- Status: accepted
+- Date: 2026-11-08
+- Sources: `aa/VolumeSwipe`, `AaBridgeCore.onCarlifeTouch`, `dex/DesktopMediaControl.adjustVolume`, `AaPrefs.volumeSwipe`
 
-## Контекст
+## Context
 
-На Vezel нет крутилки, нормально регулировать звук нечем, зато ГУ шлёт мультитач.
+The Vezel has no knob and no decent way to adjust the volume, but the head unit sends multi-touch.
 
-## Решение
+## Decision
 
-Только в режиме рабочего стола: два пальца легли в правые 30% кадра ГУ — жест наш. Первый палец, уже отданный столу,
-отменяется CANCEL, дальше события до отпускания в стол не идут. Каждые 1/12 высоты хода вверх — шаг громче, вниз —
-тише, двигается `STREAM_MUSIC` телефона (звук стола идёт с телефона, ADR 0020). На Vezel (`huHondaVezel`) включено
-всегда, на остальных ГУ — тумблер в «Для разработчиков». Проверено у Антона на HSAE 21580010.
+Desktop mode only: two fingers land in the right 30% of the head-unit frame — the gesture is ours. The first finger,
+already given to the desktop, is cancelled with CANCEL; further events until release do not reach the desktop. Every 1/12
+of the height moved up is one step louder, down — quieter; the phone's `STREAM_MUSIC` moves (desktop audio comes from the
+phone, ADR 0020). On the Vezel (`huHondaVezel`) it is always on, on other head units — a switch in "For developers".
+Tested by Anton on HSAE 21580010.
 
-## Альтернативы
+## Alternatives
 
-- Режим AA: Егор — «в АА мы никак ничего не сделаем». Громкость проекции телефон не задаёт, а CANCEL в протоколе AA
-  нет, первое касание не отменить.
+- AA mode: owner — "in AA we can do nothing". The phone does not set projection volume, and the AA protocol has no
+  CANCEL, so the first touch cannot be cancelled.
 
-## Последствия
+## Consequences
 
-Индикатора громкости на ГУ нет, только цифра в строке статуса лаунчера. Двупальцевый наклон карты у правого края
-съедается жестом.
+There is no volume indicator on the head unit, only a number in the launcher's status bar. A two-finger map tilt near
+the right edge is eaten by the gesture.
 
-При звуке по USB захват (AudioMix loopback / REMOTE_SUBMIX) берёт PCM до громкости потока, и `STREAM_MUSIC` на ГУ не
-слышен: у Антона 08.11 шкала ходила 0–15, звук не менялся. Поэтому при включённом жесте `DesktopAudioCapture` сам
-умножает PCM на усиление из индекса `STREAM_MUSIC` (`DesktopVolumeGain`, 40 дБ от первого шага до максимума, 0 — тишина).
-Без жеста звук по USB идёт как раньше, на полной громкости.
+With audio over USB the capture (AudioMix loopback / REMOTE_SUBMIX) takes PCM before the stream volume, and
+`STREAM_MUSIC` is not heard on the head unit: for Anton on 08.11 the scale moved 0–15 and the sound did not change. So
+with the gesture enabled `DesktopAudioCapture` itself multiplies the PCM by a gain from the `STREAM_MUSIC` index
+(`DesktopVolumeGain`, 40 dB from the first step to the maximum, 0 — silence). Without the gesture USB audio goes as
+before, at full volume.

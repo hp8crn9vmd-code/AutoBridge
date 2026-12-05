@@ -1,24 +1,24 @@
-# 0098. Приложение на весь экран, док как в iPhone вместо боковой панели
+# 0098. App full screen, an iPhone-like dock instead of the side panel
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Пользователь показал приложение «Телефон» iPhone (iOS, стеклянная нижняя панель вкладок) и попросил: прозрачная
-нижняя панель с приложениями, переход между приложениями как в iPhone; в открытом приложении панель прячется, она
-не во всю ширину, а по центру. Макеты AppBarL/AppBarP.dc.html в холсте.
+The user showed the iPhone "Phone" app (iOS, a glass bottom tab bar) and asked for: a transparent bottom panel with apps,
+switching between apps as on the iPhone; in an open app the panel hides, it is not full width but centred. Mockups
+AppBarL/AppBarP.dc.html on the canvas.
 
-## Решение
+## Decision
 
-- В открытом приложении (и навигаторе) окно на весь экран, боковой панели (ADR 0095) больше нет.
-- Снизу по центру - тонкая полоска («домой» iPhone). Тап или смахивание вверх - стеклянный док по центру:
-  «Главная», «Телефон», «Карты», четыре приложения; открытое - светлая капсула и синий цвет. Рядом отдельный круг
-  микрофона (ADR 0096). Выбор вкладки, смена приложения или 6 с без действий - док прячется.
-- Док неподвижен, анимируется только появление (220 мс): бюджет движения ADR 0097.
-- Размеры - `AppDockLogic.geometry` (не шире 85% экрана, на 800×480 тоже влезает).
+- In an open app (and the navigator) the window is full screen; the side panel (ADR 0095) is gone.
+- At the bottom centre — a thin bar (the iPhone "home" indicator). A tap or a swipe up — a glass dock in the centre:
+  "Home", "Phone", "Maps", four apps; the open one — a light capsule and blue colour. Next to it a separate microphone
+  circle (ADR 0096). Choosing a tab, switching apps or 6 s without action — the dock hides.
+- The dock is static; only its appearance is animated (220 ms): the motion budget of ADR 0097.
+- Sizes — `AppDockLogic.geometry` (no wider than 85% of the screen; fits on 800×480 too).
 
-## Последствия
+## Consequences
 
-- Полоска лежит поверх нижнего края приложения (~1/16 короткой стороны по высоте касания): там касания идут ей.
-- Настройка стороны панели (`sidebarRight`) больше ни на что не влияет.
-- В машине не проверено.
+- The bar lies over the app's bottom edge (~1/16 of the short side as the touch height): touches there go to it.
+- The panel side setting (`sidebarRight`) no longer affects anything.
+- Not tested in a car.

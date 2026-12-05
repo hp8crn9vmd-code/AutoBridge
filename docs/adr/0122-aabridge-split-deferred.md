@@ -1,24 +1,27 @@
-# 0122. Тяжёлый рефакторинг `aa/` (деление AaBridge, переименование пакета) — после проверки в машине
+# 0122. Heavy `aa/` refactor (splitting AaBridge, renaming the package) — after the car test
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Оценка репозитория 05.12 отметила `AaBridge.kt` (~2900 строк) и имена `aa`/`Aa*`, оставшиеся от удалённого Android Auto.
-Пользователь попросил закрыть слабые места и выпустить 6.0.0 как первый стабильный релиз.
+The repository evaluation of 05.12 flagged `AaBridge.kt` (~2900 lines) and the `aa`/`Aa*` names left over from the
+removed Android Auto. The user asked to close the weak points and ship 6.0.0 as the first stable release.
 
-## Решение
+## Decision
 
-- В 6.0.0 ядро моста не делим и пакет не переименовываем. Ядро держит ~25 флагов ГУ, звук, видео и касания под одной
-  блокировкой; деление без регрессионного прогона в машине — главный риск для «стабильного» релиза, а тесты покрывают
-  логику, но не поведение конкретных ГУ. Переименование `aa` → другое имя трогает сотни импортов и параллельные ветки,
-  пользы для водителя не даёт.
-- Значение имён закреплено: `aa/` — слой видео/звука/касаний рабочего стола и ядро моста (`AaBridgeCore`), «AA» в
-  именах — историческое.
-- Порядок после проверки 6.0.0 в машине (пункты `docs/audit/12-qa.md`): 1) флаги ГУ в отдельный класс с одним
-  `reset()` (сейчас сброс — список в `attach()`); 2) события CarLife (~750 строк) в свой класс; 3) звук AA в свой
-  класс; каждый шаг — отдельный PR с зелёными тестами и прогоном на эмуляторе.
+- In 6.0.0 the bridge core is not split and the package is not renamed. The core holds ~25 head-unit flags, audio, video
+  and touch under one lock; splitting it without a regression run in a car is the main risk for a "stable" release, and
+  tests cover logic but not the behaviour of specific head units. Renaming `aa` to another name touches hundreds of
+  imports and parallel branches and gives the driver nothing.
+- The meaning of the names is fixed: `aa/` is the desktop video/audio/touch layer and the bridge core (`AaBridgeCore`);
+  "AA" in names is historical.
+- The order after the 6.0.0 car test (items in `docs/audit/12-qa.md`): 1) head-unit flags into a separate class with one
+  `reset()` (today the reset is a list in `attach()`); 2) CarLife events (~750 lines) into their own class; 3) AA audio
+  into its own class; each step is a separate PR with green tests and an emulator run.
 
-## Последствия
+## Consequences
 
-- Размер `AaBridge.kt` пока прежний; правило из `aa/CLAUDE.md` (новый флаг ГУ — сброс в `attach()`) остаётся в силе.
+- `AaBridge.kt` keeps its size for now; the rule from `aa/CLAUDE.md` (a new head-unit flag — reset in `attach()`) stays
+  in force.
+- Update: step 1 is done (`HuQuirks`, emulator 2.4.0 cycle); the rule is now "a new flag goes into `HuQuirks`", and steps
+  2–3 wait for the car session.

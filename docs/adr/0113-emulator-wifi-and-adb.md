@@ -1,41 +1,44 @@
-# 0113. Эмулятор ГУ: CarLife по Wi-Fi и планшет вместо компьютера для `adb tcpip 5555`; разбор FT
+# 0113. Head-unit emulator: CarLife over Wi-Fi and a tablet instead of a PC for `adb tcpip 5555`; FT study
 
 Date: 2026-12-05
 
 ## Context
 
-Владелец прислал релиз FT 4.0.0 (github.com/OneAboveAll1964/ft-app, Apache-2.0) и попросил изучить его, сказать,
-решит ли он проблему полного экрана (e:NS1, ADR 0105), и научить эмулятор-планшет (`android/emulator`, ADR 0093)
-работать с ADB по Wi-Fi. Уточнение владельца: нужно и то, и другое - планшет вместо компьютера и CarLife по Wi-Fi.
+The owner sent the FT 4.0.0 release (github.com/OneAboveAll1964/ft-app, Apache-2.0) and asked to study it, to say
+whether it solves the full-screen problem (e:NS1, ADR 0105), and to teach the tablet emulator (`android/emulator`,
+ADR 0093) to work with ADB over Wi-Fi. The owner clarified: both are needed — a tablet instead of a PC, and CarLife over
+Wi-Fi.
 
-Что делает FT (прочитано в коде, не запускалось):
+What FT does (read in the code, not run):
 
-- Размер картинки - `VideoPlans.plan`: по умолчанию `SIZE_CAR` - поток ровно того размера, что просит ГУ в
-  VIDEO_ENCODER_INIT; есть «размер Baidu» (стандартные ступени) и «свой размер». Знаний про e:NS1 или квадратные окна
-  нет. AutoBridge делает то же: размер запроса ГУ, свои режимы и `SQUARE_1080`.
-- «Приложения на машине» - привилегированный помощник через собственный adbd телефона на 127.0.0.1:5555; порт
-  открывают один раз `adb tcpip 5555` с компьютера (до перезагрузки телефона). AutoBridge уже умеет это и больше:
-  активация с самого телефона через сопряжение отладки по Wi-Fi, закрепление 5555 (`VdmHostRestart.pinViaAdbd`),
-  перебор портов на loopback с 5555 (`PhoneActivationPolicy`).
+- Picture size — `VideoPlans.plan`: by default `SIZE_CAR` — a stream of exactly the size the head unit asks for in
+  VIDEO_ENCODER_INIT; there is also a "Baidu size" (standard steps) and a "custom size". No knowledge about the e:NS1 or
+  square windows. AutoBridge does the same: the head unit's requested size, its own modes and `SQUARE_1080`.
+- "Apps on the car" — a privileged helper through the phone's own adbd on 127.0.0.1:5555; the port is opened once with
+  `adb tcpip 5555` from a PC (until the phone reboots). AutoBridge already does this and more: activation from the phone
+  itself through wireless debugging pairing, pinning 5555 (`VdmHostRestart.pinViaAdbd`), trying loopback ports
+  including 5555 (`PhoneActivationPolicy`).
 
 ## Decision
 
-- Полный экран: FT не решает. Если e:NS1 просит 16:9, FT в режиме `SIZE_CAR` пришлёт 16:9 и получит ту же полосу;
-  «свой размер» FT = наш `SQUARE_1080`/свой режим. Ответ даст только лог и фото из машины (`docs/audit/12-qa.md`, п.1).
-  Код FT в AutoBridge не переносим (правило 1 плана).
-- Эмулятор, планшет вместо компьютера: `adb/` - свой ADB-хост по USB (CNXN, RSA-подпись токена, при незнакомом ключе -
-  открытый ключ и вопрос «Разрешить отладку по USB?» на телефоне, затем служба `tcpip:5555`). Ключ планшета хранится в
-  файлах приложения. Кнопка «تفعيل ADB لاسلكي». После этого AutoBridge активируется через 5555 без компьютера и без
-  отладки по Wi-Fi, пока телефон не перезагрузится.
-- Эмулятор, CarLife по Wi-Fi: `net/Tcp6Link` - шесть сокетов к портам телефона (7240, 8240, 9240, 9241, 9242, 9340),
-  как настоящая ГУ и `pc-headunit --transport tcp6`; адрес вручную или по маяку телефона (UDP 7999). `HuEngine` и
-  сессия не меняются: звено добавляет/снимает внешний заголовок. Кнопка «عبر Wi-Fi», переподключение как у USB.
-- Кнопки добавлены в существующую карточку подключения тем же стилем `Glass`; отдельного макета не делали - это
-  инструмент проверки, не интерфейс приложения.
+- Full screen: FT does not solve it. If the e:NS1 asks for 16:9, FT in `SIZE_CAR` mode will send 16:9 and get the same
+  strip; FT's "custom size" = our `SQUARE_1080`/custom mode. Only a log and a photo from the car will answer
+  (`docs/audit/12-qa.md`, item 1). FT code is not brought into AutoBridge (plan rule 1).
+- Emulator, a tablet instead of a PC: `adb/` — our own ADB host over USB (CNXN, an RSA token signature, with an unknown
+  key — the public key and the "Allow USB debugging?" prompt on the phone, then the `tcpip:5555` service). The tablet's
+  key is stored in the app's files. An "Enable wireless ADB" button. After that AutoBridge activates through 5555 without
+  a PC and without wireless debugging until the phone reboots.
+- Emulator, CarLife over Wi-Fi: `net/Tcp6Link` — six sockets to the phone's ports (7240, 8240, 9240, 9241, 9242, 9340),
+  like a real head unit and `pc-headunit --transport tcp6`; the address by hand or from the phone's beacon (UDP 7999).
+  `HuEngine` and the session do not change: the link adds/removes the outer header. A "Over Wi-Fi" button, reconnecting
+  as for USB.
+- The buttons were added to the existing connection card in the same `Glass` style; no separate mockup was made — this is
+  a test tool, not the app's UI.
 
 ## Consequences
 
-- Тесты JVM: протокол ADB против поддельного adbd (подпись проверяется открытым ключом, отказ пользователя, формат
-  `RSAPublicKey` Android), `Tcp6Link` против шести локальных сокетов.
-- Проверка на устройствах: планшет + телефон по USB с включённой отладкой; планшет в точке доступа телефона для Wi-Fi.
-- Ни прошивку ГУ, ни систему машины это не трогает: ADB - только к телефону владельца по его разрешению.
+- JVM tests: the ADB protocol against a fake adbd (the signature is checked with the public key, a user refusal, the
+  Android `RSAPublicKey` format), `Tcp6Link` against six local sockets.
+- Device checks: a tablet + a phone over USB with debugging on; the tablet on the phone's hotspot for Wi-Fi.
+- This touches neither the head-unit firmware nor the car's system: ADB goes only to the owner's phone with their
+  permission.

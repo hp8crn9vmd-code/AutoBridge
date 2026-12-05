@@ -1,28 +1,28 @@
-# 0116. Активация только с «Отладкой по USB» (без беспроводной отладки)
+# 0116. Activation with "USB debugging" only (no wireless debugging)
 
-Статус: принято (дополнительный путь; старый остаётся до проверки на телефоне)
+Status: accepted (an extra path; the old one stays until tested on a phone)
 
-## Контекст
+## Context
 
-Пункт 9 задания: можно ли обойтись без беспроводной отладки. Рабочему столу нужен процесс shell (uid 2000), его даёт
-только adbd. Сейчас ручная активация требует Wi-Fi и сопряжения кодом в «Отладке по Wi-Fi» (TLS-порт adbd), тихая —
-сохранённую пару; порт 5555 на loopback уже перебирается, но только после пары (ADR 0073).
+Item 9 of the task: can wireless debugging be avoided? The desktop needs a shell process (uid 2000), and only adbd gives
+one. Today manual activation needs Wi-Fi and pairing with a code in "Wireless debugging" (adbd's TLS port), the silent one
+needs a saved pairing; port 5555 on loopback is already tried, but only after pairing (ADR 0073).
 
-После `adb tcpip 5555` с компьютера или с планшета-эмулятора по USB (ADR 0113/0114) adbd слушает TCP 5555 на всех
-интерфейсах, включая loopback, до перезагрузки, и пока включена «Отладка по USB» — даже без Wi-Fi. Обычный (не TLS) вход
-adbd пускает любой ключ после запроса «Разрешить отладку по USB?» на экране самого телефона.
+After `adb tcpip 5555` from a PC or from the tablet emulator over USB (ADR 0113/0114) adbd listens on TCP 5555 on all
+interfaces, including loopback, until reboot and while "USB debugging" is on — even without Wi-Fi. The plain (non-TLS)
+adbd entry admits any key after the "Allow USB debugging?" prompt on the phone's own screen.
 
-## Решение
+## Decision
 
-`PhoneActivationService.run`: если `service.adb.tcp.port` = 5555 (`VdmHostRestart.fixedPortOpen`), сначала активация на
-127.0.0.1:5555 без Wi-Fi, без кода, ключом приложения (Kadb отправляет открытый ключ, телефон спрашивает разрешение).
-Любая ошибка — переход к прежнему пути (Wi-Fi, сопряжение). Успех ставит `paired = true`, дальше тихая переактивация
-тоже пробует 5555 первым.
+`PhoneActivationService.run`: if `service.adb.tcp.port` = 5555 (`VdmHostRestart.fixedPortOpen`), first activate on
+127.0.0.1:5555 without Wi-Fi, without a code, with the app's key (Kadb sends the public key, the phone asks for
+permission). Any error — fall back to the old path (Wi-Fi, pairing). Success sets `paired = true`; from then on silent
+re-activation also tries 5555 first.
 
-## Последствия
+## Consequences
 
-- Минимум для пользователя без беспроводной отладки: «Отладка по USB» + однократно `adb tcpip 5555` (компьютер или
-  кнопка «تفعيل ADB لاسلكي» в эмуляторе ГУ) после каждой перезагрузки телефона + «Разрешить» на телефоне.
-- Ограничение: после перезагрузки 5555 закрыт (обычный shell не может сделать порт постоянным), нужен новый `tcpip`.
-- Не проверено на телефоне: таймаут Kadb 15 с на нажатие «Разрешить», поведение HyperOS. Пункт в `docs/audit/12-qa.md`.
-  Старый путь не удаляется, пока это не подтверждено.
+- The minimum for a user without wireless debugging: "USB debugging" + `adb tcpip 5555` once (a PC or the "Enable
+  wireless ADB" button in the head-unit emulator) after every phone reboot + "Allow" on the phone.
+- Limitation: after a reboot 5555 is closed (a regular shell cannot make the port persistent); a new `tcpip` is needed.
+- Not tested on a phone: Kadb's 15 s timeout for pressing "Allow", HyperOS behaviour. An item in `docs/audit/12-qa.md`.
+  The old path is not removed until this is confirmed.

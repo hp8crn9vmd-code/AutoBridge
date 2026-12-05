@@ -1,26 +1,26 @@
-# 0101. Док как у Apple всегда снизу, «два окна», без движения; Gemini Live убран
+# 0101. An Apple-like dock always at the bottom, "two windows", no motion; Gemini Live removed
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Пользователь (5.0.0): убрать Gemini; главное - скорость, надёжность, экономность. Шесть иконок - «Телефон», «Карты»
-и четыре приложения на выбор - и кнопка «два приложения / одно»; всё в доке. Док как у Apple: только иконки, без
-подписей, всегда виден - и на главном, и в приложениях; без боковой панели и без «Назад».
+The user (5.0.0): remove Gemini; what matters is speed, reliability, economy. Six icons — "Phone", "Maps" and four apps
+of choice — and a "two apps / one" button; everything in the dock. A dock like Apple's: icons only, no captions, always
+visible — on the home screen and in apps; no side panel and no "Back".
 
-## Решение
+## Decision
 
-- Корень экрана: небо по времени суток (ADR 0099) неподвижно, область сверху, полоса дока снизу. Окно приложения
-  занимает область над доком: док его не закрывает и касания у края не перехватывает.
-- Док (`Dock`): иконки приложений 1:1, точка под открытым, черта, кнопка «два окна» и микрофон голосового ввода
-  (только в приложении: клавиатуры нет, ADR 0096). Ничего не движется, кроме сжатия иконки при нажатии.
-- «Два окна» (`LauncherModel.split`, prefs `split`): навигатор слева, приложение справа (`AppDockLogic.split`),
-  когда включено и оба окна есть; иначе одно окно на всю область.
-- `AppList.MAX` = 4 («Телефон» и «Карты» постоянные). Gemini Live (ADR 0100) удалён вместе с OkHttp: меньше APK,
-  ни одного фонового соединения.
-- Движения стекла на главном больше нет: неподвижный экран почти не кодируется.
+- The screen root: the sky by time of day (ADR 0099), static, the area at the top, the dock strip at the bottom. The app
+  window takes the area above the dock: the dock does not cover it and does not intercept touches at the edge.
+- The dock (`Dock`): app icons 1:1, a dot under the open one, a separator, a "two windows" button and the voice input
+  microphone (only in an app: there is no keyboard, ADR 0096). Nothing moves except an icon shrinking on press.
+- "Two windows" (`LauncherModel.split`, prefs `split`): the navigator on the left, the app on the right
+  (`AppDockLogic.split`), when enabled and both windows exist; otherwise one window over the whole area.
+- `AppList.MAX` = 4 ("Phone" and "Maps" are permanent). Gemini Live (ADR 0100) removed together with OkHttp: a smaller
+  APK, no background connections at all.
+- There is no glass motion on the home screen any more: a static screen costs almost nothing to encode.
 
-## Последствия
+## Consequences
 
-- Выход на главный - кнопкой ГУ «Домой»; в доке «Главной» нет по просьбе пользователя.
-- В машине не проверено: «два окна» меняют размер окон навигатора и приложения на лету.
+- Going home is by the head unit's "Home" button; there is no "Home" in the dock, at the user's request.
+- Not tested in a car: "two windows" resize the navigator and app windows on the fly.

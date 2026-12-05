@@ -1,44 +1,45 @@
-# 0104. Этап 3 плана: большие файлы делятся по ответственности, без изменения поведения
+# 0104. Plan phase 3: big files are split by responsibility, without behaviour change
 
-Статус: принято, 05.12.2026
+Status: accepted, 05.12.2026
 
-## Контекст
+## Context
 
-`CarLifeSession` (~1870 строк), `BridgeService` (~1710), `SettingsScreen` (~2530), `AaBridge` (~3620) держат по
-нескольку обязанностей; правка одной задевает другие. План (`docs/ROADMAP.md`) ставит разбор после сквозного теста
-и замеров (ADR 0103), чтобы перенос проверялся ими.
+`CarLifeSession` (~1870 lines), `BridgeService` (~1710), `SettingsScreen` (~2530), `AaBridge` (~3620) each hold several
+responsibilities; changing one touches the others. The plan (`docs/ROADMAP.md`) puts the split after the end-to-end
+test and measurements (ADR 0103) so they verify the move.
 
-## Решение
+## Decision
 
-Переносим целыми блоками, с теми же нитями вызова и тем же порядком действий; логика не переписывается.
-Каждый шаг - отдельный выпуск, проверка - юнит-тесты и `HuEmulatorE2eTest` в CI.
+Whole blocks are moved, with the same calling threads and the same order of actions; logic is not rewritten. Each step
+is a separate release, checked by unit tests and `HuEmulatorE2eTest` in CI.
 
-Шаг 1 (5.3.0):
-- `CarLifeTouchInput`: касания и кнопки ГУ, фильтр повторного DOWN, режим тача, «тихие» MOVE в логе.
-  `TouchToFrame` создаётся раньше него (порядок инициализации свойств Kotlin).
-- `PhoneDeviceInfo`: MD_INFO телефона.
-- `WirelessSettings`: раздел настроек «По воздуху» (поля wl*, проверка Wi-Fi машины, бокс, прошивальщик) со своими
-  кодами запросов; экран раздела только зовёт `card`, `refresh`, `onHide`, `onPermissionResult`.
+Step 1 (5.3.0):
+- `CarLifeTouchInput`: head-unit touches and buttons, the repeated-DOWN filter, the touch mode, "quiet" MOVE in the log.
+  `TouchToFrame` is created before it (Kotlin property initialisation order).
+- `PhoneDeviceInfo`: the phone's MD_INFO.
+- `WirelessSettings`: the "Over the air" settings section (the wl* fields, the car Wi-Fi check, the box, the flasher)
+  with its own request codes; the section screen only calls `card`, `refresh`, `onHide`, `onPermissionResult`.
 
-Шаг 2 (5.4.0):
-- `ThermalMonitor` (aa): опрос статуса и headroom (не чаще 10 с) и ступень `ThermalThrottle`; лог и применение
-  ступени (fps, потолок битрейта) остались в сессии. Чистая логика, тесты `ThermalMonitorTest`.
+Step 2 (5.4.0):
+- `ThermalMonitor` (aa): polling status and headroom (at most every 10 s) and the `ThermalThrottle` step; logging and
+  applying the step (fps, bitrate cap) stayed in the session. Pure logic, tests `ThermalMonitorTest`.
 
-Шаг 3 (5.5.0):
-- `EqualizerSection`: раздел «Эквалайзер» (поля eq*, пресеты, полосы, предусиление). `EQ_PRESETS` и `eqPresetName`
-  стали `internal` (их зовут и раздел «Звук», и эквалайзер). Имя не `EqSettings`: так называется модель в `aa`.
+Step 3 (5.5.0):
+- `EqualizerSection`: the "Equalizer" section (eq* fields, presets, bands, preamp). `EQ_PRESETS` and `eqPresetName`
+  became `internal` (both the "Sound" section and the equalizer call them). The name is not `EqSettings`: that is the
+  model in `aa`.
 
-Шаг 4 (5.6.0):
-- `SoundSection`: раздел «Звук» (звук по USB, вход в эквалайзер, подсказки навигации, частота музыки, микрофон,
-  звонки) со своим кодом запроса READ_PHONE_STATE. Общие для экрана подпись `note` и поле-выпадашка `PickField`
-  (его же использует «Марка автомобиля») остались в экране и передаются лямбдами; `PickField`, `MICS` и `micMissing`
-  стали `internal`.
+Step 4 (5.6.0):
+- `SoundSection`: the "Sound" section (audio over USB, the equalizer entry, navigation prompts, music rate, microphone,
+  calls) with its own READ_PHONE_STATE request code. The screen-wide `note` caption and the `PickField` drop-down (also
+  used by "Car brand") stayed in the screen and are passed as lambdas; `PickField`, `MICS` and `micMissing` became
+  `internal`.
 
-Дальше: видео-путь `CarLifeSession`, жизненный цикл / транспорт / стол в `BridgeService`,
-остальные разделы настроек; «поколение соединения» (идея DRIVELINK) - общий токен, которым поздние команды старой
-сессии отбрасываются во всех вынесенных частях.
+Next: the `CarLifeSession` video path, lifecycle / transport / desktop in `BridgeService`, the remaining settings
+sections; the "connection generation" (a DRIVELINK idea) — a shared token that drops late commands of an old session in
+all extracted parts.
 
-## Последствия
+## Consequences
 
-- Строки логов и их порядок те же: разбор логов пользователей не меняется.
-- Вынесенные классы `internal`, видимость прежняя внутри модуля.
+- Log lines and their order are the same: analysis of user logs does not change.
+- Extracted classes are `internal`; visibility inside the module is unchanged.

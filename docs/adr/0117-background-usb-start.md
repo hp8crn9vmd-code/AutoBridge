@@ -1,22 +1,22 @@
-# 0117. Подключение по USB запускает мост в фоне, без окна приложения
+# 0117. A USB connection starts the bridge in the background, without the app window
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Пункт 10 задания: приложение открывают только для настроек, остальное — в фоне. Событие `USB_ACCESSORY_ATTACHED`
-Android доставляет только activity; оно было у `MainActivity`, поэтому при каждом подключении машины на телефоне
-открывалось окно AutoBridge.
+Item 10 of the task: the app is opened only for settings, everything else runs in the background. Android delivers the
+`USB_ACCESSORY_ATTACHED` event only to an activity; it belonged to `MainActivity`, so the AutoBridge window opened on the
+phone on every car connection.
 
-## Решение
+## Decision
 
-`UsbAttachActivity` без интерфейса (прозрачная тема, вне «Недавних», noHistory, своя taskAffinity) принимает событие:
-онбординг пройден и разрешение на аксессуар есть → `Actions.scan` → `BridgeService` (foreground service стартует, пока
-activity видима) и сразу `finish()`. Иначе то же событие пересылается в `MainActivity`, как раньше (первый запуск,
-запрос разрешения).
+A UI-less `UsbAttachActivity` (a transparent theme, out of Recents, noHistory, its own taskAffinity) receives the event:
+onboarding done and the accessory permission granted → `Actions.scan` → `BridgeService` (the foreground service starts
+while the activity is visible) and an immediate `finish()`. Otherwise the same event is forwarded to `MainActivity`, as
+before (first start, permission request).
 
-## Последствия
+## Consequences
 
-- В логе строка `== USB_ACCESSORY_ATTACHED (фон): …` (logdigest её распознаёт).
-- Если пользователь раньше выбрал «Всегда открывать AutoBridge» для аксессуара, Android может спросить ещё раз: новый
-  компонент. Проверка на телефоне — пункт в `docs/audit/12-qa.md`.
+- The log has the line `== USB_ACCESSORY_ATTACHED (фон): …` (logdigest recognises it).
+- If the user had chosen "Always open AutoBridge" for the accessory, Android may ask again: it is a new component. Phone
+  check — an item in `docs/audit/12-qa.md`.

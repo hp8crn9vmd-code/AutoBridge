@@ -1,16 +1,21 @@
-# 0067. Обложка на приборке CR-V 6 (SEMIDRIVE X9): уникальный songId, повтор MEDIA_INFO, 16 КБ
+# 0067. Cover on the CR-V 6 cluster (SEMIDRIVE X9): a unique songId, a repeated MEDIA_INFO, 16 KB
 
-- Статус: принято
-- Дата: 2026-11-26
-- Источники: PR #214 (автор — владелец CR-V 2026), `aa/AaMeta.MetaRelay`, `CarLifeSession.sendMediaInfo`, флаг `huSemidriveX9` (ch 21580005); тикеты h219, h606
+- Status: accepted
+- Date: 2026-11-26
+- Sources: PR #214 (author — a CR-V 2026 owner), `aa/AaMeta.MetaRelay`, `CarLifeSession.sendMediaInfo`, flag `huSemidriveX9` (ch 21580005); tickets h219, h606
 
-## Решение
+## Decision
 
-- `songId` = номер трека в сессии вместо постоянного "-1". Часть ГУ держит обложку в кэше по нему. Это поле протокола, а не обход, поэтому для всех ГУ.
-- Обложку на приборке X9 меняет только повторный MEDIA_INFO. Повтор через 0,7 с подобрал автор на своей машине. Делаем его только для ch 21580005: остальным ГУ дубль ни к чему, а Mazda и Bon-Auto с мелкими пакетами лишний трафик не любят.
-- Повтор уходит через нить `cl-meta` и только если новее MEDIA_INFO не было. В PR он шёл из `cl-sched` без проверки, и при быстром переключении копия старого трека ложилась поверх нового.
-- Обложки крупнее ~16 КБ X9 не показывает: 25,8 КБ — иконка CarLife, 13–16 КБ — обложка. Для X9 лимит 16 КБ включается сам, у остальных — переключатель `metaArt16k`.
+- `songId` = the track number within the session instead of a constant "-1". Some head units cache the cover by it. It is
+  a protocol field, not a workaround, so it applies to all head units.
+- Only a repeated MEDIA_INFO changes the cover on the X9 cluster. The author tuned a 0.7 s repeat on their own car. We do
+  it only for ch 21580005: other head units have no use for a duplicate, and Mazda and Bon-Auto with small packets dislike
+  extra traffic.
+- The repeat goes through the `cl-meta` thread and only if no newer MEDIA_INFO was sent. In the PR it went from
+  `cl-sched` without a check, and on a fast switch a copy of the old track landed over the new one.
+- The X9 does not show covers above ~16 KB: 25.8 KB — the CarLife icon, 13–16 KB — the cover. For the X9 the 16 KB limit
+  turns on by itself; for others it is the `metaArt16k` switch.
 
-## Последствия
+## Consequences
 
-Другие ГУ SEMIDRIVE с той же проблемой надо добавлять по каналу.
+Other SEMIDRIVE head units with the same problem must be added by channel.

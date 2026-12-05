@@ -1,21 +1,22 @@
-# 0120. Эмулятор ГУ: первая запись в AOA ждёт телефон до 30 с
+# 0120. Head-unit emulator: the first AOA write waits up to 30 s for the phone
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Аудит P2: в логе планшета пять неудачных подключений по USB с «فشلت الكتابة إلى USB (الهاتف لا يقرأ)» до рабочей
-сессии. Причина в коде эмулятора: телефон уже перешёл в режим аксессуара, но приложение ещё не открыло его (запуск,
-окно разрешения). Первая запись ГУ ждала 3 с, рвала связь и начинала заново: каждый цикл заново ждёт телефон.
-Настоящие ГУ в этой фазе ждут.
+Audit P2: the tablet log showed five failed USB connections with "USB write failed (the phone is not reading)" before a
+working session. The cause is in the emulator code: the phone has already switched to accessory mode, but the app has
+not opened it yet (starting, a permission dialog). The head unit's first write waited 3 s, dropped the link and started
+over: each cycle waits for the phone again. Real head units wait in this phase.
 
-## Решение
+## Decision
 
-`AoaLink.write`: пока телефон не прислал ни байта и с открытия прошло меньше 30 с (`WritePatience`), таймаут записи —
-пауза 250 мс и повтор того же куска, а не обрыв. После первого байта от телефона таймаут, как раньше, — обрыв.
+`AoaLink.write`: while the phone has sent no byte and less than 30 s have passed since opening (`WritePatience`), a
+write timeout means a 250 ms pause and a retry of the same chunk, not a drop. After the first byte from the phone a
+timeout drops the link, as before.
 
-## Последствия
+## Consequences
 
-- Холодное подключение: одна сессия вместо серии переподключений; в логе нет ложных «الهاتف لا يقرأ».
-- Если приложения на телефоне нет, ошибка появится через 30 с, а не через 3.
-- Сторона телефона ускорена отдельно: ADR 0117 (запуск моста без окна).
+- A cold connection: one session instead of a series of reconnects; no false "the phone is not reading" in the log.
+- If the app is not on the phone, the error appears after 30 s instead of 3.
+- The phone side was sped up separately: ADR 0117 (starting the bridge without a window).

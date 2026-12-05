@@ -1,23 +1,24 @@
-# 0097. Движение стекла - ~8 шагов в секунду, панель в приложении неподвижна
+# 0097. Glass motion at ~8 steps per second, the in-app panel is static
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-После 4.14–4.16 (ADR 0094–0096) пользователь сообщил: соединение, приложения и картинка стали хуже. Лога нет.
-Главный подозреваемый - анимация стекла: `rememberInfiniteTransition` перерисовывал весь главный экран и стеклянную
-панель поверх приложений каждый кадр (60 в секунду). Экран машины - видео с виртуального дисплея: неподвижная картинка
-почти не кодируется, а меняющаяся каждый кадр (градиенты по всей площади) держит кодер и кабель на пределе.
+After 4.14–4.16 (ADR 0094–0096) the user reported: the connection, the apps and the picture got worse. There is no log.
+The main suspect is the glass animation: `rememberInfiniteTransition` redrew the whole home screen and the glass panel
+over apps every frame (60 per second). The car screen is video from a virtual display: a static picture costs almost
+nothing to encode, while one changing every frame (gradients over the whole area) keeps the encoder and the cable at the
+limit.
 
-## Решение
+## Decision
 
-- Время стекла идёт шагами `GlassHomeLogic.TICK_MS` = 125 мс (~8 изменений в секунду) вместо каждого кадра.
-- Панель в открытом приложении не двигается совсем (`rememberGlassTime(live = false)`); микрофон пульсирует только
-  пока слушает.
-- Выключенные анимации - как раньше, стоп-кадр.
+- Glass time moves in steps of `GlassHomeLogic.TICK_MS` = 125 ms (~8 changes per second) instead of every frame.
+- The panel in an open app does not move at all (`rememberGlassTime(live = false)`); the microphone pulses only while
+  listening.
+- With animations off — as before, a still frame.
 
-## Последствия
+## Consequences
 
-- Движение на главном экране чуть менее плавное, нагрузка в разы ниже.
-- Причина не подтверждена логом: если 4.16.1 не вернёт прежнее качество, следующий подозреваемый - IME `HIDE`
-  (ADR 0096), смотреть лог `DESKTOP IME` и сравнить с 4.13.0.
+- Motion on the home screen is slightly less smooth; the load is several times lower.
+- The cause is not confirmed by a log: if 4.16.1 does not bring back the old quality, the next suspect is IME `HIDE`
+  (ADR 0096) — look at the `DESKTOP IME` log and compare with 4.13.0.
