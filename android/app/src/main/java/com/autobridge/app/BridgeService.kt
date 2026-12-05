@@ -1,6 +1,5 @@
 package com.autobridge.app
 
-import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -38,10 +37,8 @@ import com.autobridge.app.dex.DelegatedDexConnector
 import com.autobridge.app.dex.DesktopAccess
 import com.autobridge.app.dex.DesktopAudioCapture
 import com.autobridge.app.dex.DesktopAudioState
-import com.autobridge.app.dex.DesktopFailure
 import com.autobridge.app.dex.DesktopKeys
 import com.autobridge.app.dex.DesktopMusicPlayback
-import com.autobridge.app.dex.DesktopRecoveryPolicy
 import com.autobridge.app.dex.DexPrefs
 import com.autobridge.app.dex.DexState
 import com.autobridge.app.dex.PhoneAssistant
@@ -107,10 +104,17 @@ class BridgeService : Service() {
         get() = desktopAudioImpl ?: DesktopAudioCapture(applicationContext).also { desktopAudioImpl = it }
     private var lastSessionWasUsb = false
     private var physicalUsbDetached = false
-    private val desktopRecovery = DesktopRecoveryPolicy()
-    private data class Recovery(val attempt: DesktopRecoveryPolicy.Attempt, val session: CarLifeSession, val owner: BridgeHost,
-        val reason: DesktopFailure)
-    private var pendingDesktopRecovery: Recovery? = null
+    private val deskRecovery = DesktopRecovery(
+        this, main,
+        alive = { alive },
+        stopRequested = { stopRequested },
+        session = { session },
+        host = { host },
+        setHost = { host = it },
+        createHost = { prefs, mode, density, previous, core ->
+            createDesktopHost(prefs, mode, density, previous = previous, recoveredCore = core)
+        },
+    )
 
     /** debug tcp6: слушатель ждёт 6/6 (нить debug-tcp6); Стоп его отменяет. */
     @Volatile private var pendingTcp6: Tcp6Listener? = null
@@ -223,7 +227,7 @@ class BridgeService : Service() {
         if (physicalUsbDetached) return true
         physicalUsbDetached = true
         DesktopMusicPlayback.physicalDetach(this)
-        cancelDesktopRecovery()
+        deskRecovery.cancel()
         autoMode = false
         wifiBMode = false
         autoStarted = false
@@ -338,7 +342,7 @@ class BridgeService : Service() {
             stopRequested = true
             if (sessionMode == BridgeMode.DESKTOP) {
                 DesktopMusicPlayback.cancel("explicit Stop")
-                cancelDesktopRecovery()
+                deskRecovery.cancel()
             }
             wifiBMode = false
             autoMode = false      // до следующего ACL_CONNECTED
@@ -1006,8 +1010,7 @@ class BridgeService : Service() {
         applyVideoTime(aaPrefs)
 
         // новое физическое подключение: бюджет восстановления заново; восстановление его не обновляет
-        cancelDesktopRecovery()
-        desktopRecovery.newConnection()
+        deskRecovery.newConnection()
         // источник рабочего стола переживает короткий обрыв USB в grace BridgeHost
         var h = host
         val wantGeometry: VideoGeometry = desktopVideo.initialGeometry()
@@ -1099,7 +1102,7 @@ class BridgeService : Service() {
             core.expectFeatureConfig = false
             val ref = arrayOfNulls<BridgeHost>(1)
             val conn = DelegatedDexConnector(applicationContext, core) { reason ->
-                main.post { ref[0]?.let { onDesktopSourceFailed(it, reason) } }
+                main.post { ref[0]?.let { deskRecovery.onSourceFailed(it, reason) } }
             }
             // кнопка голоса: панель Алисы в своём лаунчере (DesktopKeys); лаунчер не на экране или чужой - Алиса на весь
             // дисплей рабочего стола (dex/PhoneAssistant, ADR 0026). Лямбда зовётся не с главного потока
@@ -1125,95 +1128,14 @@ class BridgeService : Service() {
         }
     }
 
-    /** Всё состояние восстановления принадлежит сервису, а не Activity. */
-    private fun canRecoverDesktop(current: CarLifeSession): Boolean = runCatching {
-        alive && !stopRequested && session === current &&
-            current.transportKind == TransportCaps.USB_AOA.kind && DesktopAccess.isReady(this) &&
-            getSystemService(PowerManager::class.java).isInteractive &&
-            !getSystemService(KeyguardManager::class.java).isDeviceLocked &&
-            getSystemService(UsbManager::class.java).let { usb ->
-                usb.accessoryList.orEmpty().any { usb.hasPermission(it) }
-            }
-    }.getOrDefault(false)
-
-    /**
-     * h1598: VDM-хост умер вместе с adbd и уже перезапускается. Его дисплей не зависит от экрана телефона и USB,
-     * поэтому без проверок экрана, блокировки и аксессуара - иначе на vivo по Wi-Fi стол не вернётся никогда.
-     */
-    private fun canRecoverDesktop(current: CarLifeSession, reason: DesktopFailure): Boolean = when (reason) {
-        DesktopFailure.HELPER_UNAVAILABLE -> canRecoverDesktop(current)
-        DesktopFailure.VDM_HOST_RESTARTING -> runCatching {
-            alive && !stopRequested && session === current && DesktopAccess.isReady(this)
-        }.getOrDefault(false)
-        DesktopFailure.OTHER -> false
-    }
-
-    private fun onDesktopSourceFailed(owner: BridgeHost, reason: DesktopFailure) {
-        if (host !== owner) {
-            // переподключение могло уже заменить завершённый хост: закрываем только защёлку старого, её может ждать преемник
-            owner.shutdown("завершение предыдущего источника")
-            return
-        }
-        val current = session
-        val attempt = desktopRecovery.begin(current != null && canRecoverDesktop(current, reason),
-            renew = reason == DesktopFailure.VDM_HOST_RESTARTING)
-        if (attempt != null && current != null) {
-            pendingDesktopRecovery = Recovery(attempt, current, owner, reason)
-            AppLog.i("DESKTOP recovery planned attempt=${attempt.number}/${DesktopRecoveryPolicy.DELAYS_MS.size}; server ready, keep CarLife transport", false)
-        }
-        // TerminalSource не даёт переиспользовать хост в grace ещё до этого колбэка
-        owner.shutdown("источник рабочего стола завершился")
-    }
-
     private fun onDesktopHostTornDown(owner: BridgeHost) {
         if (host === owner) host = null
         AppLog.i("DEX: источник закрыт")
         CarAppHost.stop()
         DesktopNavHints.target = null
         com.autobridge.app.dex.DesktopMediaMeta.stop()
-        val recovery = pendingDesktopRecovery
-        val recovering = recovery != null && recovery.owner === owner && desktopRecovery.isCurrent(recovery.attempt)
-        if (!recovering) owner.core.dispose()      // recoverDesktop переиспользует ядро этого хоста
-        if (recovery != null && recovering) {
-            // колбэк подтверждает закрытие и привилегированного производителя, и энкодера с Surface
-            DexState.error = null
-            DexState.status = getString(R.string.desk_recovering, recovery.attempt.number)
-            main.postDelayed({ recoverDesktop(recovery) }, recovery.attempt.delayMs)
-        }
+        deskRecovery.onHostTornDown(owner)
         if (session == null && host == null && !linkWaiting && !wifiBMode && !usbToAirPending && !dongle.on && !box.on) finish()
-    }
-
-    private fun recoverDesktop(recovery: Recovery) {
-        // ядро хоста держали ради восстановления: не вышло - гасим его нити
-        if (!tryRecoverDesktop(recovery)) recovery.owner.core.dispose()
-    }
-
-    private fun tryRecoverDesktop(recovery: Recovery): Boolean {
-        if (pendingDesktopRecovery !== recovery || !desktopRecovery.consume(recovery.attempt)) return false
-        pendingDesktopRecovery = null
-        if (host != null || session !== recovery.session || !recovery.owner.isTornDown) return false
-        // после паузы проверяем заново: Стоп, отключение, отозванный доступ, смерть сервера или блокировка отменяют восстановление
-        if (!canRecoverDesktop(recovery.session, recovery.reason)) {
-            DexState.error = getString(R.string.desk_recovery_stopped)
-            AppLog.i("DESKTOP recovery cancelled: current session/access no longer eligible", false)
-            return false
-        }
-        val core = recovery.owner.core
-        if (!core.rearmDesktopSurfaceAfterStop()) {
-            DexState.error = getString(R.string.desk_recovery_screen_busy)
-            return false
-        }
-        val replacement = createDesktopHost(AaPrefs(this), core.videoMode, core.densityOverride,
-            previous = recovery.owner, recoveredCore = core) ?: return false
-        host = replacement
-        AppLog.i("DESKTOP recovery bind attempt=${recovery.attempt.number}/${DesktopRecoveryPolicy.DELAYS_MS.size}; fresh producer and encoder generation", false)
-        replacement.onUsbSessionStarted()
-        return true
-    }
-
-    private fun cancelDesktopRecovery() {
-        pendingDesktopRecovery = null
-        desktopRecovery.cancel()
     }
 
     /** Закрытие сессии режима DESKTOP: физический detach USB, звук, музыка, восстановление. */
@@ -1225,7 +1147,7 @@ class BridgeService : Service() {
         DesktopMusicPlayback.linkClosed(s, capturing = DesktopAudioState.running, stopRequested = stopRequested,
             physicalUsb = s.transportKind == TransportCaps.USB_AOA.kind)
         desktopAudioImpl?.detach()
-        cancelDesktopRecovery()
+        deskRecovery.cancel()
     }
 
     /** Единицы поля time видеопакета на это подключение (раздел для разработчиков) + строка в лог, чтобы по логу было видно режим. */
@@ -1344,7 +1266,7 @@ class BridgeService : Service() {
         box.cancelRearm()
         box.stop("finish")
         CarLifeState.wlStage = WlStage.OFF
-        if (desktopUsed) cancelDesktopRecovery()
+        if (desktopUsed) deskRecovery.cancel()
         stopCarNet(CarNetEvent.STOP, "finish")
         CarLifeState.running = false
         releaseSessionWakeLocks()
@@ -1373,7 +1295,7 @@ class BridgeService : Service() {
         audioDiag.onSpeech = null
         com.autobridge.app.launcher.AliceVoice.onActive = null
         if (desktopUsed) {
-            cancelDesktopRecovery()
+            deskRecovery.cancel()
             desktopAudioImpl?.close()
             DesktopMusicPlayback.serviceDestroyed(this, physicalUsbDetached)
         }
