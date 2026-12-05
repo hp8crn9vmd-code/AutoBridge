@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.Surface
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.autobridge.app.AppLog
@@ -56,7 +57,7 @@ internal class EmbedSlot(val name: String) {
     var texture: SurfaceTexture? = null
     var textureDisplay = -1
     /** Changing the value recreates the layer's TextureView: a fresh texture without the old producer (restart button). */
-    var textureGen by mutableStateOf(0)
+    var textureGen by mutableIntStateOf(0)
 
     // Worker thread only.
     var surface: Surface? = null

@@ -815,50 +815,6 @@
     </issue>
 
     <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var textureGen by mutableStateOf(0)"
-        errorLine2="                      ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/autobridge/app/launcher/EmbedHost.kt"
-            line="59"
-            column="23"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var width by mutableStateOf(0)"
-        errorLine2="                 ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/autobridge/app/launcher/NavHostUi.kt"
-            line="142"
-            column="18"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="    var gap by mutableStateOf(0)"
-        errorLine2="               ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/autobridge/app/launcher/NavHostUi.kt"
-            line="143"
-            column="16"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="            var selected by remember(p.title, p.rows.map { it.title }, p.selected) { mutableStateOf(p.selected) }"
-        errorLine2="                                                                                     ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/autobridge/app/launcher/NavHostUi.kt"
-            line="404"
-            column="86"/>
-    </issue>
-
-    <issue
         id="UseKtx"
         message="Use the KTX extension function `SharedPreferences.edit` instead?"
         errorLine1="        set(v) = sp.edit().putBoolean(&quot;usbAudio&quot;, v).apply()"

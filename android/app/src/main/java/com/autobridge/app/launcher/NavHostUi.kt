@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -139,8 +140,8 @@ private class NavDims(private val k: Float, wide: Boolean) {
  */
 object CarNavPlate {
     var route by mutableStateOf(false)
-    var width by mutableStateOf(0)
-    var gap by mutableStateOf(0)
+    var width by mutableIntStateOf(0)
+    var gap by mutableIntStateOf(0)
     /** px from the top of the area; null - no lower-left card. */
     var bottomCardTop by mutableStateOf<Int?>(null)
 
@@ -401,7 +402,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PanelScreen(p: CarUi.Pan
             if (p.loading) Txt(stringResource(R.string.l_nh_loading), d.rowText, Modifier.padding(m.dp(d.gap)), color = look.fg2)
             else if (p.rows.isEmpty() && p.empty.isNotEmpty()) Txt(p.empty, d.rowText, Modifier.padding(m.dp(d.gap)), color = look.fg2, maxLines = 3)
             // the host keeps the selection, as AA does: selectedIndex in the template is only the initial one, 2GIS does not change it after a selection
-            var selected by remember(p.title, p.rows.map { it.title }, p.selected) { mutableStateOf(p.selected) }
+            var selected by remember(p.title, p.rows.map { it.title }, p.selected) { mutableIntStateOf(p.selected) }
             p.rows.forEachIndexed { i, row ->
                 RowView(row, i == selected, look, d) { if (p.select != null) { selected = i; p.select.invoke(i) } }
             }

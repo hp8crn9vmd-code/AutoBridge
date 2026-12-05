@@ -46,8 +46,15 @@ Last update: 2026-12-05. Reference: the "AutoBridge — Fully Autonomous Continu
 - 298 unused resources removed; 105 strings that showed in English now have Arabic; version checks below the minimum
   SDK (33) removed. Lint baseline 772 -> 328 entries.
 
+## Build and lint cycle (05.12 late night)
+- Gradle build cache and parallel projects on; every CI action on a Node 24 major (no deprecation warnings).
+- All remaining SDK checks below 33 removed (locale prefs copy, location-permission fallback, PhoneStateListener).
+- Dead video-settings code removed; tests for multitouch (`TouchFingers`) and the "Over the air" screen logic.
+- Lint baseline regenerated from CI: 328 -> 236 entries; Compose int state without boxing.
+
 ## Next cycle starts from
-1. Remaining lint baseline: `UseKtx` (style), `PrivateApi` (intentional reflection), log-string migration (ADR 0016).
+1. Remaining lint baseline: `UseKtx` (style), `PrivateApi` (intentional reflection), `StaticFieldLeak` (all are
+   applicationContext, false positives), log-string migration (ADR 0016).
 2. Car session results (`docs/audit/12-qa.md`), especially "Honda e:NS1" for the half screen — postponed by the user.
 3. `AaBridge` split steps 2–3 and the `aa` naming — after the car session (ADR 0122).
 
