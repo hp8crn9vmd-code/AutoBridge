@@ -66,6 +66,8 @@ class HuSession(
     private var sdk = ""
     private var random: String? = null
     private var authSentAt = 0L
+    /** The auth step is over and the session may go on: passed, or wrong but accepted ([strictAuth] off). */
+    private var authPassed = false
     private var gotMdInfo = false
     private var initDone = false
     private var startSent = false
@@ -201,6 +203,7 @@ class HuSession(
             fail("المصادقة فشلت: رد الهاتف غير صحيح")
             return
         }
+        authPassed = true
         log(if (ok) "AUTH OK" else "AUTH MISMATCH expected=$expected got=${got.take(40)}${if (got == r) " (echo of the random)" else ""}, accepted (lenient)")
         if (profile.subscribe.isNotEmpty()) cmd(Msg.CARLIFE_DATA_SUBSCRIBE, Module.subscribeList(profile.subscribe),
             profile.subscribe.joinToString { Module.subscribeName(it) })
@@ -226,8 +229,8 @@ class HuSession(
     }
 
     private fun maybeStart() {
-        if (!startSent && authOk == true && initDone) sendStart("auth + INIT_DONE")
-        if (authOk == true && initDone && state == State.NEGOTIATING) setState(State.STREAMING, "بانتظار أول إطار")
+        if (!startSent && authPassed && initDone) sendStart("auth + INIT_DONE")
+        if (authPassed && initDone && state == State.NEGOTIATING) setState(State.STREAMING, "بانتظار أول إطار")
     }
 
     private fun sendStart(why: String) {

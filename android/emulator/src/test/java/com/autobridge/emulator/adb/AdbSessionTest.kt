@@ -107,7 +107,7 @@ class AdbSessionTest {
     fun userDeclines() {
         val phone = FakeAdbd(key, knows = false, allows = false)
         val r = AdbSession(phone, key, "emu@tablet") {}.tcpip(5555, ioWaitMs = 300, authWaitMs = 300)
-        assertEquals(AdbSession.Result.Failed("لم يُسمح بتصحيح USB على الهاتف"), r)
+        assertEquals(AdbSession.Result.Failed("لم يُسمح بالتصحيح لهذا التابلت على الهاتف"), r)
     }
 
     @Test
