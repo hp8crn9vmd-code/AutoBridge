@@ -38,11 +38,18 @@ Last update: 2026-12-05. Reference: the "AutoBridge — Fully Autonomous Continu
 - Repository text moving to English: README, CLAUDE.md files, plan and state done; then ARCHITECTURE, audits, ADRs,
   code comments. Log strings stay until migrated together with `tools/logdiag_rules.json` (ADR 0016).
 
+## Emulator 2.4.1 and English migration cycle (05.12 night)
+- Emulator 2.4.1: CarLife waits for ADB-over-USB jobs and the adbd restart after `tcpip`; no heartbeat before the
+  phone app speaks; clearer USB write errors (ADR 0124).
+- Every code comment in the repository is English (app, tests, dongle, emulator, Python tools, smartBox relay, build
+  scripts, manifests, workflows). Log strings stay Russian until migrated with `tools/logdiag_rules.json` (ADR 0016).
+- 298 unused resources removed; 105 strings that showed in English now have Arabic; version checks below the minimum
+  SDK (33) removed. Lint baseline 772 -> 328 entries.
+
 ## Next cycle starts from
-1. Continue the English migration: `docs/ARCHITECTURE.md`, `docs/audit/*`, `docs/ROADMAP.md`, ADRs, code comments.
+1. Remaining lint baseline: `UseKtx` (style), `PrivateApi` (intentional reflection), log-string migration (ADR 0016).
 2. Car session results (`docs/audit/12-qa.md`), especially "Honda e:NS1" for the half screen — postponed by the user.
 3. `AaBridge` split steps 2–3 and the `aa` naming — after the car session (ADR 0122).
-4. Shrink the lint baseline: unused resources.
 
 ## Approaches that failed (do not repeat without new evidence)
 - (none recorded yet)
