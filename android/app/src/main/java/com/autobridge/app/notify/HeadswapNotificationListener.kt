@@ -29,12 +29,12 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /**
- * Уведомления телефона для экрана магнитолы. Системе доступ выдаёт активация с ПК (`cmd notification allow_listener`),
- * свой экран в настройках телефона тоже подойдёт. Живёт в главном процессе рядом с лаунчером.
+ * Phone notifications for the head-unit screen. System access is granted by activation from the PC (`cmd notification allow_listener`);
+ * the phone's own settings screen works too. Lives in the main process next to the launcher.
  *
- * В лог - только пакет и количество, никогда текст, заголовок, отправитель и ключ: логи уходят в поддержку.
- * Тела обратных вызовов целиком под try/catch: extras чужих приложений при разборе умеют бросать что угодно,
- * и это не должно ронять мост.
+ * The log gets only the package and the count, never the text, title, sender or key: logs go to support.
+ * Callback bodies are fully wrapped in try/catch: other apps' extras can throw anything when parsed,
+ * and that must not bring the bridge down.
  */
 class HeadswapNotificationListener : NotificationListenerService() {
     override fun onCreate() {
@@ -97,7 +97,7 @@ class HeadswapNotificationListener : NotificationListenerService() {
         return if (ranking.getRanking(key, r)) r.importance else NotificationsLogic.IMPORTANCE_DEFAULT
     }
 
-    /** null - в список не нужно. Вне главного потока: тут грузятся картинки. */
+    /** null - not needed in the list. Off the main thread: pictures are loaded here. */
     private fun parse(sbn: StatusBarNotification, importance: Int): NotifItem? {
         val ctx: Context = applicationContext
         val n = sbn.notification ?: return null
@@ -113,7 +113,7 @@ class HeadswapNotificationListener : NotificationListenerService() {
         val conversation = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString()?.takeIf { it.isNotBlank() }
         val (who, body) = NotificationsLogic.compose(label, title, text, msg?.text, msg?.sender, conversation)
 
-        // личный чат - лицо собеседника, группа и обычное - картинка уведомления
+        // a personal chat - the other person's face; a group or an ordinary one - the notification picture
         val large = n.getLargeIcon()
         val avatarIcon = if (conversation != null) large ?: msg?.icon else msg?.icon ?: large
         val avatar = avatarIcon?.let { load(ctx, it, AVATAR_PX) }
@@ -127,7 +127,7 @@ class HeadswapNotificationListener : NotificationListenerService() {
 
     private class Msg(val text: String, val sender: String?, val icon: Icon?)
 
-    /** Последнее сообщение MessagingStyle: ключи пакетов сообщений платформы text, time, sender, sender_person. */
+    /** The last MessagingStyle message: the platform message bundle keys text, time, sender, sender_person. */
     @Suppress("DEPRECATION")
     private fun lastMessage(ex: Bundle): Msg? {
         val list = ex.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
@@ -141,13 +141,13 @@ class HeadswapNotificationListener : NotificationListenerService() {
     @Suppress("DEPRECATION")
     private fun appInfo(ctx: Context, pkg: String, ex: Bundle): ApplicationInfo? =
         runCatching { ctx.packageManager.getApplicationInfo(pkg, 0) }.getOrNull()
-            // пакет может быть не виден нам (package visibility): само уведомление несёт ApplicationInfo отправителя
+            // the package may be invisible to us (package visibility): the notification itself carries the sender's ApplicationInfo
             ?: runCatching { ex.getParcelable<ApplicationInfo>("android.appInfo") }.getOrNull()
 
     private fun load(ctx: Context, icon: Icon, px: Int): ImageBitmap? =
         try { icon.loadDrawable(ctx)?.let { draw(it, px) } } catch (e: Exception) { null }
 
-    /** Квадрат [px] x [px]; растровую картинку не растягиваем, а обрезаем по центру. */
+    /** A [px] x [px] square; a bitmap is not stretched but centre-cropped. */
     private fun draw(d: Drawable, px: Int): ImageBitmap? {
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -164,20 +164,20 @@ class HeadswapNotificationListener : NotificationListenerService() {
     }
 
     companion object {
-        /** Квадрат аватара и значка в пикселях: больше самого крупного места (язычок 72 px на 1280x720, с запасом на 2240x976). */
+        /** Avatar and icon square in pixels: larger than the biggest slot (the 72 px tab on 1280x720, with headroom for 2240x976). */
         private const val AVATAR_PX = 128
         @Volatile private var instance: HeadswapNotificationListener? = null
         private val main = Handler(Looper.getMainLooper())
         private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "headswap-notify-io").apply { isDaemon = true } }
         private val appIcons = ConcurrentHashMap<String, ImageBitmap>()
 
-        /** Снять уведомления на телефоне; слушатель отключён - молча ничего (локально запись уже убрана). */
+        /** Dismiss notifications on the phone; listener disconnected - silently nothing (the entry is already removed locally). */
         fun cancel(keys: List<String>) {
             val svc = instance ?: return
             io.execute { for (k in keys) runCatching { svc.cancelNotification(k) } }
         }
 
-        /** Тумблер включили заново: перечитать то, что висит сейчас. */
+        /** The toggle was turned on again: re-read what is showing now. */
         fun resync() { instance?.sync() }
     }
 }

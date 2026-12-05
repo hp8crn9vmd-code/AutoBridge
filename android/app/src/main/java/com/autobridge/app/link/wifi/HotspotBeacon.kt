@@ -13,16 +13,16 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** IPv4-интерфейс локальной сети, куда шлём маяк: хотспот телефона (ветка B) или сеть ГУ, куда вошёл телефон (C′). */
+/** A local-network IPv4 interface we send the beacon to: the phone hotspot (branch B) or the head-unit network the phone joined (C′). */
 class LanIface(val name: String, val ip: Inet4Address, val prefix: Int, val broadcast: Inet4Address) {
-    /** Адрес в подсети интерфейса (по нему же принимаются сокеты ГУ). */
+    /** The address in the interface subnet (head-unit sockets are accepted on it too). */
     fun contains(a: InetAddress): Boolean {
         if (a !is Inet4Address) return false
         val mask = if (prefix == 0) 0 else -1 shl (32 - prefix)
         return (toInt(a) and mask) == (toInt(ip) and mask)
     }
 
-    /** Узлы подсети без своего адреса, сети и broadcast; только для /24 и уже (иначе слишком много). */
+    /** Subnet hosts excluding our own address, the network and broadcast; only for /24 and narrower (otherwise too many). */
     fun hosts(): List<Inet4Address> {
         if (prefix < 24 || prefix > 30) return emptyList()
         val mask = -1 shl (32 - prefix)
@@ -42,18 +42,18 @@ class LanIface(val name: String, val ip: Inet4Address, val prefix: Int, val broa
         ) as Inet4Address
 
         /**
-         * Подходит ли интерфейс для маяка. Мобильные данные (rmnet, ccmni), loopback, туннели и dummy нет;
-         * p2p нет (это ветка A, как в «mix»-режиме Baidu). Остальные IPv4 с broadcast-адресом да.
+         * Whether an interface fits the beacon. Mobile data (rmnet, ccmni), loopback, tunnels and dummy do not;
+         * p2p does not (that is branch A, as in Baidu's "mix" mode). Other IPv4 interfaces with a broadcast address do.
          */
         fun eligibleName(name: String): Boolean =
             EXCLUDED_PREFIXES.none { name.startsWith(it) }
 
-        /** Хотспот (а не STA): свип unicast-маяками только по ним, в домашнюю сеть через wlan0 не сыплем. */
+        /** Hotspot (not STA): the unicast-beacon sweep goes only to these; we do not spray the home network via wlan0. */
         fun sweepName(name: String): Boolean = name != "wlan0"
 
         private val EXCLUDED_PREFIXES = listOf("rmnet", "ccmni", "lo", "dummy", "tun", "ppp", "p2p", "ip6tnl", "sit", "v4-", "clat")
 
-        /** Текущие подходящие интерфейсы. */
+        /** Currently suitable interfaces. */
         fun scan(): List<LanIface> {
             val out = ArrayList<LanIface>()
             for (ni in NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()) {
@@ -73,25 +73,25 @@ class LanIface(val name: String, val ip: Inet4Address, val prefix: Int, val broa
     }
 }
 
-/** Байты ветки B: маяк телефона и ответ на опрос ГУ. */
+/** Branch B bytes: the phone beacon and the reply to a head-unit probe. */
 object BeaconCodec {
     const val BEACON_PORT = 7999
     const val PROBE_PORT = 8999
 
-    /** Что шлёт Baidu MD 8.6.7 (ConnectManager.sendHotspotUdp): ГУ берёт только адрес отправителя. */
+    /** What Baidu MD 8.6.7 sends (ConnectManager.sendHotspotUdp): the head unit takes only the sender address. */
     val BEACON: ByteArray = "CarlifeHost".toByteArray(Charsets.US_ASCII)
 
-    /** Ответ FT/CL2AA на опрос 8999 (расширение под отдельные ГУ, в официальном MD слушателя нет). */
+    /** FT/CL2AA reply to the 8999 probe (an extension for some head units; the official MD has no listener). */
     val READY: ByteArray = """{"carlifehost":"carlife","status":"ready"}""".toByteArray(Charsets.US_ASCII)
 
-    /** Опрос ГУ: датаграмма со строкой carlifehost (регистр важен, как у FT). */
+    /** Head-unit probe: a datagram with the string carlifehost (case matters, as in FT). */
     fun isProbe(data: ByteArray, len: Int): Boolean = String(data, 0, len, Charsets.ISO_8859_1).contains("carlifehost")
 }
 
 /**
- * Ветка B: телефон раздаёт хотспот, ГУ в нём клиент. Раз в 2 с маяк «CarlifeHost» на UDP 7999 в broadcast каждого
- * подходящего интерфейса, раз в 12 с unicast каждому адресу подсети хотспота (часть ГУ broadcast не ловит: FT, CL2AA);
- * ответчик на UDP 8999. Работает, пока ГУ не подключила 6 сокетов (stop()). Всё в WL-лог, без содержимого пакетов ГУ.
+ * Branch B: the phone runs a hotspot and the head unit is a client in it. Every 2 s a "CarlifeHost" beacon on UDP 7999 to the broadcast of every
+ * suitable interface, every 12 s unicast to every hotspot subnet address (some head units do not catch broadcast: FT, CL2AA);
+ * a responder on UDP 8999. Runs until the head unit has connected 6 sockets (stop()). Everything goes to the WL log, without head-unit packet contents.
  */
 class HotspotBeacon(
     private val ifaces: () -> List<LanIface> = { LanIface.scan() },
@@ -100,12 +100,12 @@ class HotspotBeacon(
     private val beaconPort: Int = BeaconCodec.BEACON_PORT,
     private val probePort: Int = BeaconCodec.PROBE_PORT,
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
-    /** Набор сетей изменился (включили/выключили хотспот): для статуса на экране. */
+    /** The set of networks changed (hotspot turned on/off): for the on-screen status. */
     private val onIfaces: (List<LanIface>) -> Unit = {},
     /**
-     * Сеть машины, в которую вошёл телефон (WifiNetworkSpecifier): сокеты маяка и ответчика привязываются к ней, чтобы
-     * пакеты не ушли в основную сеть. Свип unicast при этом выключен: сеть машины может быть на wlan1, а не на хотспотном
-     * интерфейсе. Список [ifaces] вызывающий сужает до интерфейса этой сети сам. null - как раньше.
+     * The car network the phone joined (WifiNetworkSpecifier): the beacon and responder sockets are bound to it so that
+     * packets do not leave via the main network. The unicast sweep is off then: the car network may be on wlan1 rather than on the hotspot
+     * interface. The caller narrows the [ifaces] list to this network's interface itself. null - as before.
      */
     private val bindNetwork: Network? = null,
 ) {
@@ -113,7 +113,7 @@ class HotspotBeacon(
     private var sender: Thread? = null
     private var responder: Thread? = null
     @Volatile private var probeSocket: DatagramSocket? = null
-    @Volatile private var known: Set<String>? = null   // null: ещё не смотрели, первый опрос всегда сообщает
+    @Volatile private var known: Set<String>? = null   // null: not checked yet, the first poll always reports
 
     @Volatile var sent = 0L
         private set
@@ -122,10 +122,10 @@ class HotspotBeacon(
     @Volatile var probes = 0L
         private set
 
-    /** Фактический порт ответчика (в тестах 0 = любой). -1, пока не открыт. */
+    /** The responder's actual port (0 = any in tests). -1 until it is open. */
     val probePortBound: Int get() = probeSocket?.localPort ?: -1
 
-    /** Подсети, куда сейчас идёт маяк: по ним Tcp6Listener пускает ГУ. */
+    /** Subnets the beacon currently goes to: Tcp6Listener lets the head unit in from them. */
     @Volatile var current: List<LanIface> = emptyList()
         private set
 
@@ -184,7 +184,7 @@ class HotspotBeacon(
                         targets += i.broadcast
                         if (sweep && LanIface.sweepName(i.name)) targets += i.hosts()
                         for (t in targets) {
-                            if (!running.get()) return   // ГУ уже подключилась: свип не досылаем
+                            if (!running.get()) return   // The head unit has already connected: do not finish the sweep
                             try {
                                 s.send(DatagramPacket(BeaconCodec.BEACON, BeaconCodec.BEACON.size, t, beaconPort))
                                 sent++
@@ -211,7 +211,7 @@ class HotspotBeacon(
         }
     }
 
-    /** Сокет маяка; при [bindNetwork] привязан к сети машины до первой отправки. */
+    /** The beacon socket; with [bindNetwork] it is bound to the car network before the first send. */
     private fun openSender(): DatagramSocket {
         val net = bindNetwork ?: return DatagramSocket()
         val s = DatagramSocket(null)
@@ -220,7 +220,7 @@ class HotspotBeacon(
         return s
     }
 
-    /** Привязка сокета к сети машины; сбой не фатален (пакеты пойдут по маршруту системы), но попадает в лог. */
+    /** Binding the socket to the car network; a failure is not fatal (packets follow the system route), but it is logged. */
     private fun bindToNetwork(s: DatagramSocket, net: Network, what: String) {
         try {
             net.bindSocket(s)

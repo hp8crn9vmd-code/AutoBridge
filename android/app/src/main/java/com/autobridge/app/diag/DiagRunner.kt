@@ -9,7 +9,7 @@ import com.autobridge.app.ui.LogShare
 import java.io.File
 import java.io.RandomAccessFile
 
-/** Обвязка LogDiag для приложения: правила из assets, логи из LogShare, работа в фоне, результат на главном потоке. */
+/** LogDiag glue for the app: rules from assets, logs from LogShare, work in the background, result on the main thread. */
 object DiagRunner {
     private const val RULES_ASSET = "logdiag_rules.json"
     private const val MAX_LOGS = 5
@@ -39,7 +39,7 @@ object DiagRunner {
         return LogDiag.run(logs, env, rules, en)
     }
 
-    /** Файл целиком или последние MAX_FILE_BYTES: без неполной первой строки, с пометкой в начале (как в zip отчёта). */
+    /** The whole file or the last MAX_FILE_BYTES: without an incomplete first line, with a note at the start (as in the report zip). */
     private fun readTail(f: File): String = RandomAccessFile(f, "r").use { raf ->
         val len = raf.length()
         val cut = len > MAX_FILE_BYTES

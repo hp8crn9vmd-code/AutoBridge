@@ -32,7 +32,7 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 
-/** Настройки и кэш обновлений (отдельный файл prefs): последний найденный релиз переживает перезапуск. */
+/** Update settings and cache (a separate prefs file): the last found release survives a restart. */
 class UpdatePrefs(ctx: Context) {
     private val sp: SharedPreferences = ctx.getSharedPreferences("update", Context.MODE_PRIVATE)
 
@@ -40,7 +40,7 @@ class UpdatePrefs(ctx: Context) {
         get() = sp.getLong("lastCheck", 0)
         set(v) = sp.edit().putLong("lastCheck", v).apply()
 
-    /** Версия, плашку которой закрыли на главном экране: до следующей версии не показываем. */
+    /** The version whose banner was closed on the home screen: not shown until the next version. */
     var dismissed: String
         get() = sp.getString("dismissed", "") ?: ""
         set(v) = sp.edit().putString("dismissed", v).apply()
@@ -61,12 +61,12 @@ class UpdatePrefs(ctx: Context) {
 }
 
 /**
- * Обновление из приложения: последний релиз GitHub (UpdateLogic), APK в cacheDir/update, установка через PackageInstaller.
- * Подтверждение установки показывает система; подпись нового APK она же сверяет с установленным.
- * Состояние для экранов - поля [step], [progress], [error] (экраны опрашивают их в tick).
+ * In-app update: the latest GitHub release (UpdateLogic), APK in cacheDir/update, install through PackageInstaller.
+ * The system shows the install confirmation; it also checks the new APK's signature against the installed one.
+ * State for the screens: the [step], [progress], [error] fields (screens poll them in tick).
  */
 object Updater {
-    /** Выключатель на случай тестовых веток, которым публичные релизы предлагать нельзя (так было в бетах 4.0). */
+    /** A switch for test branches that must not be offered public releases (as in the 4.0 betas). */
     const val ENABLED = true
 
     enum class Step { IDLE, CHECKING, DOWNLOADING, INSTALLING }
@@ -75,12 +75,12 @@ object Updater {
     var step = Step.IDLE
         private set
 
-    /** 0..100, пока [step] = DOWNLOADING. */
+    /** 0..100 while [step] = DOWNLOADING. */
     @Volatile
     var progress = 0
         private set
 
-    /** Последняя ошибка проверки, скачивания или установки; сбрасывается следующим действием. */
+    /** The last check, download or install error; cleared by the next action. */
     @Volatile
     var error: UiText? = null
         private set
@@ -89,7 +89,7 @@ object Updater {
     private var installed: String? = null
     private var cleaned = false
 
-    /** Ошибка с текстом для пользователя; message - для лога. */
+    /** An error with text for the user; message - for the log. */
     private class Fail(val text: UiText, message: String) : Exception(message)
 
     fun installedVersion(ctx: Context): String = installed ?: (
@@ -100,11 +100,11 @@ object Updater {
         } ?: "?"
         ).also { installed = it }
 
-    /** Сохранённый релиз, если он новее установленной версии. */
+    /** The saved release, if it is newer than the installed version. */
     fun available(ctx: Context): UpdateLogic.Release? = if (!ENABLED) null else
         UpdatePrefs(ctx).release()?.takeIf { UpdateLogic.isNewer(it.version, installedVersion(ctx)) }
 
-    /** Плашка на главном экране: проверка включена, есть новее и её не закрыли. */
+    /** The home-screen banner: checking is on, there is a newer one and it was not closed. */
     fun banner(ctx: Context): UpdateLogic.Release? {
         val p = UpdatePrefs(ctx)
         return available(ctx)?.takeIf { it.version != p.dismissed }
@@ -114,7 +114,7 @@ object Updater {
         UpdatePrefs(ctx).dismissed = version
     }
 
-    /** При открытии приложения: проверить, если включено и пора; заодно убрать APK уже установленных версий. */
+    /** On app open: check if enabled and due; also remove APKs of already installed versions. */
     fun maybeCheck(ctx: Context) {
         if (!cleaned && step == Step.IDLE) {
             cleaned = true
@@ -135,8 +135,8 @@ object Updater {
     }
 
     /**
-     * Запросить последний релиз в фоне. manual: ошибку и «последняя версия» показать тостом.
-     * onNewer: вызвать на главном потоке, если на GitHub нашлась версия новее (кнопка «Проверить и обновить»).
+     * Request the latest release in the background. manual: show the error and "latest version" as a toast.
+     * onNewer: called on the main thread if GitHub has a newer version (the "Check and update" button).
      */
     fun check(ctx: Context, manual: Boolean, onNewer: (() -> Unit)? = null) {
         if (!ENABLED) return
@@ -172,8 +172,8 @@ object Updater {
 
 
     /**
-     * Кнопка «Обновить»: разрешение на установку, диалог с описанием релиза, затем скачивание и установка.
-     * confirm = false (кнопка в настройках) - без диалога: при крупном системном шрифте его кнопки бывают не видны.
+     * The "Update" button: install permission, a dialog with the release description, then download and install.
+     * confirm = false (the button in settings) - no dialog: with a large system font its buttons may be invisible.
      */
     fun start(act: Activity, confirm: Boolean = true) {
         val rel = available(act) ?: return
@@ -207,8 +207,8 @@ object Updater {
     }
 
     /**
-     * Тело диалога обновления: описание релиза в окошке со своим скроллом, под ним размер и прочее.
-     * Через setMessage длинное описание на части прошивок растягивает диалог и выталкивает кнопки за экран.
+     * The update dialog body: the release description in a box with its own scroll, the size and the rest below.
+     * Through setMessage a long description stretches the dialog on some firmware and pushes the buttons off screen.
      */
     private fun dialogBody(ctx: Context, notes: String, footer: String): View {
         val pad = ctx.dp(24)
@@ -267,7 +267,7 @@ object Updater {
         }, "update-download").start()
     }
 
-    /** Итог сессии PackageInstaller (InstallReceiver). При успехе процесс обычно убит раньше, чем это придёт. */
+    /** PackageInstaller session result (InstallReceiver). On success the process is usually killed before this arrives. */
     fun onInstallStatus(ctx: Context, status: Int, message: String?, confirm: Intent?) {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -311,7 +311,7 @@ object Updater {
         main.post { Toast.makeText(app, text.get(AppLocale.wrap(app)), Toast.LENGTH_LONG).show() }
     }
 
-    // --- сеть ---
+    // --- network ---
 
     private fun open(url: String, app: Context): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 15_000
@@ -333,7 +333,7 @@ object Updater {
         return fetchFromPage(app)
     }
 
-    /** Без API: github.com/.../releases/latest отвечает редиректом на страницу тега; APK по имени autobridge-<версия>.apk. */
+    /** Without the API: github.com/.../releases/latest answers with a redirect to the tag page; the APK by name autobridge-<version>.apk. */
     private fun fetchFromPage(app: Context): UpdateLogic.Release {
         val c = open(UpdateLogic.PAGE_LATEST, app)
         c.instanceFollowRedirects = false
@@ -367,7 +367,7 @@ object Updater {
         )
     }
 
-    /** APK в cacheDir/update; уже скачанный и совпавший по размеру и SHA-256 не качаем заново (установку могли отменить). */
+    /** APK in cacheDir/update; an already downloaded one matching in size and SHA-256 is not downloaded again (the install may have been cancelled). */
     private fun fetchApk(app: Context, rel: UpdateLogic.Release): File {
         val dir = File(app.cacheDir, "update").apply { mkdirs() }
         val f = File(dir, "autobridge-${rel.version}.apk")
@@ -409,7 +409,7 @@ object Updater {
         }
     }
 
-    /** Наш пакет и версия новее установленной: иначе система откажет уже после подтверждения пользователя. */
+    /** Our package and a version newer than installed: otherwise the system refuses only after the user confirms. */
     @Suppress("DEPRECATION")
     private fun checkApk(app: Context, f: File) {
         val pm = app.packageManager
@@ -440,7 +440,7 @@ object Updater {
                     f.inputStream().use { it.copyTo(out) }
                     s.fsync(out)
                 }
-                // FLAG_MUTABLE: установщик дописывает в intent статус и intent подтверждения
+                // FLAG_MUTABLE: the installer adds the status and the confirmation intent to the intent
                 val pi = PendingIntent.getBroadcast(
                     app, id, Intent(app, InstallReceiver::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
@@ -473,7 +473,7 @@ object Updater {
     private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
 }
 
-/** Статус сессии PackageInstaller -> Updater (подтверждение установки, ошибки). */
+/** PackageInstaller session status -> Updater (install confirmation, errors). */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
