@@ -1,35 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Onboarding step: title, numbered list (string-array), hint, buttons; short is the name in the readiness checklist. -->
-    <string name="step_aa_dev_title">فعّل وضع المطوّر في Android Auto</string>
-    <string-array name="step_aa_dev_list">
-        <item>اضغط «فتح Android Auto»</item>
-        <item>مرّر إلى أسفل الصفحة تمامًا</item>
-        <item>اضغط «الإصدار» 10 مرات ثم أكّد</item>
-    </string-array>
-    <string name="step_aa_dev_primary">فتح Android Auto</string>
-    <string name="step_aa_dev_short">وضع المطوّر في Android Auto</string>
 
-    <string name="step_aa_unknown_title">اسمح بالتثبيت من مصادر غير معروفة</string>
-    <string-array name="step_aa_unknown_list">
-        <item>اضغط «فتح Android Auto»</item>
-        <item>اضغط ⋮ ثم اختر «إعدادات المطوّر»</item>
-        <item>مرّر للأسفل إلى «مصادر غير معروفة»</item>
-        <item>ضع علامة في المربع</item>
-    </string-array>
-    <string name="step_aa_unknown_hint">بدون ذلك لن يعرض Android Auto التطبيقات المثبّتة من خارج Google Play.</string>
-    <string name="step_aa_unknown_primary">فتح Android Auto</string>
-    <string name="step_aa_unknown_short">مصادر غير معروفة</string>
 
-    <string name="step_autostart_title">شغّل خادم شاشة السيارة</string>
-    <string-array name="step_autostart_list">
-        <item>اضغط «فتح Android Auto»</item>
-        <item>اضغط ⋮ أعلى اليسار</item>
-        <item>اختر «بدء تشغيل خادم الوحدة الرئيسية»</item>
-    </string-array>
-    <string name="step_autostart_hint">يكفي تشغيله مرة واحدة: يستمر خادم شاشة السيارة بالعمل في الخلفية ولا يوقفه AutoBridge. إذا أغلقه Android من تلقاء نفسه، فشغّله مرة أخرى من إعدادات Android Auto. لم يعد هناك تشغيل تلقائي عبر تسهيل الاستخدام، لذا يجب تشغيل خادم شاشة السيارة يدويًا.</string>
-    <string name="step_autostart_primary">فتح Android Auto</string>
-    <string name="step_autostart_short">خادم شاشة السيارة</string>
 
     <string name="step_notif_title">فعّل الإشعارات</string>
     <string-array name="step_notif_list">
@@ -95,7 +68,6 @@
     <string name="onb_later">لاحقًا</string>
     <string name="onb_back">رجوع</string>
     <string name="onb_next">التالي</string>
-    <string name="onb_got_it">حسنًا</string>
     <string name="onb_step_progress">الخطوة %1$d من %2$d</string>
     <string name="onb_done_chip">مكتمل مسبقًا</string>
 

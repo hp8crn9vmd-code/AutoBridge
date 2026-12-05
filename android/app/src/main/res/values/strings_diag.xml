@@ -37,7 +37,6 @@
     <string name="diag_old_version">Worth updating AutoBridge: a lot has been fixed already.</string>
     <string name="diag_old_update">Update</string>
 
-    <string name="diag_act_open_aa">Open Android Auto</string>
     <string name="diag_act_video">Video settings</string>
     <string name="diag_act_audio">Sound settings</string>
     <string name="diag_act_battery">Battery settings</string>

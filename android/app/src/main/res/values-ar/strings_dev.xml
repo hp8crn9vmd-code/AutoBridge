@@ -62,15 +62,6 @@
     <string name="dev_section_actions">الإجراءات</string>
     <string name="dev_action_scan">فحص</string>
     <string name="dev_action_stop_bridge">إيقاف الجسر</string>
-    <string name="dev_action_aa_settings">إعدادات Android Auto</string>
-    <string name="dev_action_check_server">فحص خادم شاشة السيارة</string>
-    <string name="dev_check_server_alive">خادم شاشة السيارة يستجيب</string>
-    <string name="dev_check_server_refused">خادم شاشة السيارة يرفض الاتصال</string>
-    <string name="dev_check_server_hung">خادم شاشة السيارة لا يردّ على المصافحة</string>
-    <string name="dev_check_server_error">خطأ: %1$s</string>
-    <string name="dev_check_server_bridge">الجسر يعمل: الفحص سيقطع الجلسة الحالية. أوقف الجسر أولًا.</string>
-    <string name="dev_check_server_usb">ملحق USB (السيارة) متصل: الفحص سيقطع الاتصال. افصل الكابل.</string>
-    <string name="dev_check_server_running">الفحص جارٍ بالفعل</string>
 
     <string name="dev_section_status">الحالة</string>
     <string name="dev_section_log">السجل</string>

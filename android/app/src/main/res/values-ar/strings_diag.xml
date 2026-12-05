@@ -41,7 +41,6 @@
     <string name="diag_old_version">يُستحسن تحديث AutoBridge: تم إصلاح الكثير بالفعل.</string>
     <string name="diag_old_update">تحديث</string>
 
-    <string name="diag_act_open_aa">فتح Android Auto</string>
     <string name="diag_act_video">إعدادات الفيديو</string>
     <string name="diag_act_audio">إعدادات الصوت</string>
     <string name="diag_act_battery">إعدادات البطارية</string>

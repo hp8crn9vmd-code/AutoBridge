@@ -14,10 +14,6 @@
     <string name="desk_ph_ready">سطح المكتب %1$d×%2$d جاهز، بانتظار الفيديو…</string>
     <string name="desk_ph_wait_usb">بانتظار إعادة اتصال USB CarLife…</string>
     <string name="desk_ph_stopped">تم إيقاف سطح المكتب</string>
-    <string name="aa_ph_connecting">جارٍ توصيل Android Auto…</string>
-    <string name="aa_ph_start_server">شغّل خادم الوحدة الرئيسية في Android Auto</string>
-    <string name="aa_ph_wait_frame">Android Auto: بانتظار إطار…</string>
-    <string name="aa_ph_lost">انقطع Android Auto، جارٍ إعادة الاتصال…</string>
     <!-- desktop errors: on the HU placeholder and in the status on the phone (DelegatedDexConnector) -->
     <string name="desk_err_open_service">تعذّر فتح خدمة سطح المكتب: %1$s</string>
     <string name="desk_err_service_null">خدمة سطح المكتب غير متاحة. فعّل الوصول من الكمبيوتر</string>
