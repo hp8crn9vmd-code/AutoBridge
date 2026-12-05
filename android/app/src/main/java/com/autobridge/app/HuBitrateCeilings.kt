@@ -33,7 +33,7 @@ internal class HuBitrateCeilings(
 
     /**
      * Pioneer RM56E8B (h277): the head unit drops USB with EIO within 25-30 s at 4-5 Mbit/s, lived 195 s at ~2 Mbit/s, stable only at 800 kbit/s.
-     * A 1 Mbit/s cap under the head-unit flag (HU_INFO comes before INIT, but the cap is applied on the fly too). The thermal cap
+     * A [AaBridgeCore.PIONEER_RM56_CEILING_BPS] (800 kbit/s) cap under the head-unit flag (HU_INFO comes before INIT, but the cap is applied on the fly too). The thermal cap
      * ([BitratePolicy.thermalCapBps]) lives separately and is taken via min in update(), so it does not conflict with it.
      */
     private fun applyPioneerCeiling() {
@@ -82,7 +82,7 @@ internal class HuBitrateCeilings(
         if (policy().current != old) bridge.setEncoderBitrate(policy().current)
     }
 
-    /** Honda 20772122: IDR > 450 KB - cap = min(cap, current) ×0.75 (not below 3 Mbit/s), at most once a second. */
+    /** Honda 20772122: IDR > 450 KB - cap = min(cap, current) ×0.75 (not below [AaBridgeCore.HONDA_20772122_MIN_BPS]), at most once a second. */
     private fun honda20772122KeyFrame(size: Int) {
         if (size <= AaBridgeCore.HONDA_20772122_IDR_LIMIT) return
         val now = SystemClock.elapsedRealtime()
@@ -97,7 +97,7 @@ internal class HuBitrateCeilings(
         if (policy().current != old) bridge.setEncoderBitrate(policy().current)
     }
 
-    /** The fps cap for the head unit (Pioneer RM56E8B: 15), null = no limit. */
+    /** The fps cap for the head unit (Pioneer RM56E8B: [AaBridgeCore.PIONEER_RM56_MAX_FPS]), null = no limit. */
     fun maxFps(): Int? = if (bridge.huPioneerRm56) AaBridgeCore.PIONEER_RM56_MAX_FPS else null
 
     /**
