@@ -40,13 +40,7 @@
 
     <string name="set_video">الفيديو</string>
     <string name="set_transcode_title">إعادة الترميز</string>
-    <string name="set_transcode_desc">يعيد هاتفك ترميز الفيديو ليناسب شاشة السيارة: أي دقة وأي معدل إطارات.</string>
-    <string name="set_transcode_plus">+ أكثر استقرارًا ويناسب أي شاشة سيارة</string>
-    <string name="set_transcode_minus">− حمل على الهاتف واستهلاك للبطارية وتأخير +60 مللي ثانية</string>
     <string name="set_direct_title">التمرير المباشر</string>
-    <string name="set_direct_desc">يصل فيديو Android Auto إلى شاشة السيارة كما هو. وتقصّ الشاشة نفسها الشاشات العريضة.</string>
-    <string name="set_direct_plus">+ تأخير وحرارة واستهلاك بطارية أقل</string>
-    <string name="set_direct_minus">− معدل الإطارات غير قابل للتعديل</string>
     <string name="set_desktop_fps_title">معدل إطارات سطح المكتب</string>
     <string name="set_desktop_fps_note">يُطبق عند الاتصال التالي. يختار «تلقائي» 30 إطارًا/ث ما لم تطلب الشاشة أقل.</string>
 
@@ -64,7 +58,6 @@
     <string name="set_nav_prompts">تنبيهات الملاحة</string>
     <string name="set_music_rate_note">معدل أقل: حمل أقل على اتصال USB وعلى شاشات السيارة الضعيفة، لكن الجودة أقل. تلقائي: 48 كيلوهرتز، و32 كيلوهرتز لشاشات Hyundai CN7. يُطبَّق عند الاتصال التالي.</string>
     <string name="set_fps">معدل الإطارات</string>
-    <string name="set_fps_direct">في التمرير المباشر يحدد Android Auto معدل الإطارات</string>
 
 
 

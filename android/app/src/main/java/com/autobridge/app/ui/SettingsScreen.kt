@@ -344,9 +344,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var phoneCardRow: View? = null
     private var ownLauncherSelected = true
     private var phoneActivation: PhoneActivationBlock? = null
-    private var transcodeSeg: Segmented? = null
-    private var transcodeDesc: View? = null
-    private var directDesc: View? = null
     private var customResNote: TextView? = null
     private var resField: LinearLayout? = null
     private var resValue: TextView? = null
@@ -354,11 +351,9 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var resSub: TextView? = null
     private var resChevron: ImageView? = null
     private var resPopup: PopupWindow? = null
-    private var fpsSeg: Segmented? = null
     private var desktopFpsSeg: Segmented? = null
     private var desktopFpsNote: TextView? = null
     private var videoRangeSeg: Segmented? = null
-    private var fpsNote: TextView? = null
     private var updStatus: TextView? = null
     private var updButton: TextView? = null
     /** "Over the air" section (plan stage 3, ADR 0104): only for SettingsSection.WIRELESS. */
@@ -737,38 +732,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             refreshDesktopFps()
         }
 
-        setTranscode(aa.transcode, save = false)
-        refreshFps()
-    }
-
-    private fun setTranscode(on: Boolean, save: Boolean = true) {
-        if (save) aa.transcode = on
-        transcodeSeg?.setSelected(if (on) 0 else 1)
-        transcodeDesc?.visibility = if (on) View.VISIBLE else View.INVISIBLE
-        directDesc?.visibility = if (on) View.INVISIBLE else View.VISIBLE
         refreshVideoMode()
-        refreshFps()
-    }
-
-    /**
-     * Mode description under the toggle: the gist in gray, pros in the ok color, cons in the warn color. Both blocks are stacked,
-     * the invisible one INVISIBLE: the height always follows the larger one, nothing below jumps when switching.
-     */
-    private fun modeDescription(): View {
-        val c = ctx
-        fun block(desc: Int, plus: Int, minus: Int) = c.vbox(4).apply {
-            for ((res, color) in listOf(desc to R.color.on2, plus to R.color.ok, minus to R.color.warn)) {
-                addView(c.text(c.getString(res), 13f, 400, c.clr(color)).apply { setLineSpacing(0f, 1.4f) }, lp(MATCH, WRAP))
-            }
-        }
-        val t = block(R.string.set_transcode_desc, R.string.set_transcode_plus, R.string.set_transcode_minus)
-        val d = block(R.string.set_direct_desc, R.string.set_direct_plus, R.string.set_direct_minus)
-        transcodeDesc = t
-        directDesc = d
-        return FrameLayout(c).apply {
-            addView(t, FrameLayout.LayoutParams(MATCH, WRAP))
-            addView(d, FrameLayout.LayoutParams(MATCH, WRAP))
-        }
     }
 
     private fun setVideoMode(m: VideoMode) {
@@ -973,11 +937,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         resField?.alpha = if (custom != null) 0.6f else 1f
     }
 
-    private fun setFps(f: FpsSetting) {
-        aa.fpsSetting = f
-        refreshFps()
-    }
-
     private fun setDesktopFps(f: FpsSetting) {
         DexPrefs(ctx).desktopFps = f
         refreshDesktopFps()
@@ -998,15 +957,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         desktopFpsSeg?.setSelected(options.indexOf(cur).coerceAtLeast(0))
         desktopFpsNote?.text = ctx.getString(cur.subRes)
     }
-
-    /** In direct passthrough the frame rate is set by AA: the toggle is dimmed and not tappable, the choice stays in prefs. */
-    private fun refreshFps() {
-        val direct = !aa.transcode
-        fpsSeg?.setSelected(FpsSetting.values().filter { it != FpsSetting.FPS60 }.indexOf(aa.fpsSetting).coerceAtLeast(0))
-        fpsSeg?.setEnabled(!direct)
-        fpsNote?.text = ctx.getString(if (direct) R.string.set_fps_direct else aa.fpsSetting.subRes)
-    }
-
 
     /**
      * Dropdown field: value and chevron, on tap a list under the field as wide as the field (the selected row is marked, as in
