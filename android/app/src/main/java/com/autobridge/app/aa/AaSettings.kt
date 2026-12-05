@@ -115,11 +115,6 @@ class AaPrefs(ctx: Context) {
     val videoGeometry: VideoGeometry
         get() = CustomVideoMode.resolve(customRes, customW, customH, videoMode)
 
-    /** Ручной DPI интерфейса AA (AaDensity), 0 = авто (density режима). Читается один раз на подключение. */
-    var aaDensity: Int
-        get() = AaDensity.parse(sp.getInt("aaDensity", AaDensity.AUTO))
-        set(v) = sp.edit().putInt("aaDensity", AaDensity.parse(v)).apply()
-
     /** Частота кадров (имя FpsSetting, по умолчанию Авто). Читается один раз на подключение. */
     var fpsSetting: FpsSetting
         get() = FpsSetting.parse(sp.getString("fpsSetting", FpsSetting.DEFAULT.name))
@@ -132,7 +127,7 @@ class AaPrefs(ctx: Context) {
 
     /** Текущие значения настроек, которые выставляет выбор машины. */
     val carSettings: CarSettings
-        get() = CarSettings(transcode, videoMode, aaDensity, fpsSetting, musicRate)
+        get() = CarSettings(transcode, videoMode, fpsSetting, musicRate)
 
     /** Выбрать машину и записать её рекомендованные настройки. */
     fun applyCar(p: CarPreset) {
@@ -141,7 +136,7 @@ class AaPrefs(ctx: Context) {
             .putString("carPreset", p.name)
             .putBoolean("transcode", s.transcode)
             .putString("videoMode", s.videoMode.name)
-            .putInt("aaDensity", s.aaDensity)
+            .remove("aaDensity")      // ADR 0110: масштаб AA ни на что не влиял, ключ подчищаем
             .putString("fpsSetting", s.fps.name)
             .putString("musicRate", s.musicRate.name)
             .apply()

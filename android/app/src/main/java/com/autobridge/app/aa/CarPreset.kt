@@ -6,7 +6,6 @@ import com.autobridge.app.R
 data class CarSettings(
     val transcode: Boolean = false,
     val videoMode: VideoMode = VideoMode.DEFAULT,
-    val aaDensity: Int = AaDensity.AUTO,
     val fps: FpsSetting = FpsSetting.DEFAULT,
     val musicRate: MusicRate = MusicRate.DEFAULT,
     /** null = пресет не задаёт частоту рабочего стола, ручную настройку не трогаем. */

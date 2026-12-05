@@ -116,3 +116,4 @@
 | 0107 | [Удалить свой IDR в проброске (IdrSplice, IdrIntra, RefDecoder)](0107-remove-own-idr-splice.md) | принято |
 | 0108 | [Этап 02, шаг 3: остатки Android Auto и мёртвый блок «Приложения для видео»](0108-stable-02-aa-leftovers.md) | принято |
 | 0109 | [Этап 02, шаг 4: деление больших файлов, порциями](0109-stable-02-split-big-files.md) | принято |
+| 0110 | [Этап 07, шаг 1: убрать «масштаб интерфейса AA» (`aaDensity`)](0110-stable-07-remove-aa-density.md) | принято |

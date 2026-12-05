@@ -26,7 +26,6 @@ import com.autobridge.app.BuildConfig
 import com.autobridge.app.CarLifeState
 import com.autobridge.app.MainActivity
 import com.autobridge.app.R
-import com.autobridge.app.aa.AaDensity
 import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.aa.CarPreset
 import com.autobridge.app.aa.CustomVideoMode
@@ -386,11 +385,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var desktopFpsSeg: Segmented? = null
     private var desktopFpsNote: TextView? = null
     private var videoRangeSeg: Segmented? = null
-    private var densityValue: TextView? = null
-    private var densitySub: TextView? = null
-    private var densityMinus: View? = null
-    private var densityPlus: View? = null
-    private var densityAuto: TextView? = null
     private var fpsNote: TextView? = null
     private var updStatus: TextView? = null
     private var updButton: TextView? = null
@@ -1000,80 +994,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         resRatio?.text = ratioOf(row)
         resSub?.text = subOf(row)
         resField?.alpha = if (custom != null) 0.6f else 1f
-        refreshDensity()      // «авто» зависит от режима
-    }
-
-    /** «Авто  −  значение  +»: 11 вариантов (авто и 100..280 через 20) не влезают в Segmented, поэтому степпер. */
-    private fun densityCard(): View {
-        val c = ctx
-        fun stepButton(label: String, desc: String, up: Boolean) = c.text(label, 24f, 500, c.clr(R.color.acc)).apply {
-            gravity = Gravity.CENTER
-            contentDescription = desc
-            background = c.rippleBg(c.shape(c.clr(R.color.pric), 24), 24)
-            isClickable = true
-            setOnClickListener { setDensity(AaDensity.step(aa.aaDensity, autoDensity(), up)) }
-        }
-        val minus = stepButton("−", c.getString(R.string.set_aa_density_smaller), false)
-        val plus = stepButton("+", c.getString(R.string.set_aa_density_larger), true)
-        val value = c.text("", 17f, 600).apply { gravity = Gravity.CENTER }
-        val sub = c.text("", 13f, 400, c.clr(R.color.on2)).apply { gravity = Gravity.CENTER }
-        val auto = c.text(c.getString(R.string.set_aa_density_reset), 15f, 600).apply {
-            gravity = Gravity.CENTER
-            pad(c, 14, 0, 14, 0)
-            isClickable = true
-            setOnClickListener { setDensity(AaDensity.AUTO) }
-        }
-        densityMinus = minus
-        densityPlus = plus
-        densityValue = value
-        densitySub = sub
-        densityAuto = auto
-        val row = c.hbox(10).apply {
-            background = c.shape(c.clr(R.color.surf), 20)
-            pad(c, 12, 10, 12, 10)
-            addView(auto, c.lpDp(WRAP, 44))
-            // «− значение +» - числовая ось, физически слева направо и в RTL
-            addView(c.hbox(10).apply {
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
-                addView(minus, c.lpDp(c.dp(48), 48))
-                addView(c.vbox(2).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    addView(value, lp(MATCH, WRAP))
-                    addView(sub, lp(MATCH, WRAP))
-                }, lp(0, WRAP, 1f))
-                addView(plus, c.lpDp(c.dp(48), 48))
-            }, lp(0, WRAP, 1f))
-        }
-        refreshDensity()
-        return row
-    }
-
-    /** density режима, который реально применится (с учётом passthrough). */
-    private fun autoDensity(): Int = aa.videoGeometry.effective(aa.transcode).density
-
-    private fun setDensity(v: Int) {
-        aa.aaDensity = v
-        refreshDensity()
-    }
-
-    private fun refreshDensity() {
-        val value = densityValue ?: return
-        val c = ctx
-        val cur = aa.aaDensity
-        val auto = autoDensity()
-        val isAuto = cur == AaDensity.AUTO
-        value.text = if (isAuto) c.getString(R.string.set_aa_density_auto, auto) else c.getString(R.string.set_aa_density_manual, cur)
-        densitySub?.text = if (isAuto) c.getString(R.string.set_aa_density_auto_sub) else c.getString(R.string.set_aa_density_manual_sub, auto)
-        for ((b, up) in listOf(densityMinus to false, densityPlus to true)) {
-            val can = AaDensity.step(cur, auto, up) != cur
-            b?.isEnabled = can
-            b?.alpha = if (can) 1f else 0.35f
-        }
-        densityAuto?.apply {
-            background = c.rippleBg(if (isAuto) c.shape(c.clr(R.color.pric), 22) else c.shape(0, 22, c.clr(R.color.line), 1.5f), 22)
-            setTextColor(c.clr(if (isAuto) R.color.onpric else R.color.on))
-            text = if (isAuto) "✓ ${c.getString(R.string.set_aa_density_reset)}" else c.getString(R.string.set_aa_density_reset)
-        }
     }
 
     private fun setFps(f: FpsSetting) {

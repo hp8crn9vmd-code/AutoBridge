@@ -18,7 +18,6 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.BuildConfig
 import com.autobridge.app.CarLifeState
 import com.autobridge.app.R
-import com.autobridge.app.aa.AaDensity
 import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.aa.AaState
 import com.autobridge.app.link.car.CarProfile
@@ -234,7 +233,6 @@ object LogShare {
             appendLine("Настройки моста")
             appendLine("  видео: ${if (aa.transcode) "перекодирование" else "passthrough"}")
             appendLine("  разрешение видео: выбрано ${aa.videoGeometry.label}, в сессии: ${CarLifeState.videoMode?.describe(CarLifeState.densityOverride) ?: "сессии не было"}")
-            appendLine("  масштаб интерфейса AA: ${if (aa.aaDensity == AaDensity.AUTO) "авто" else "${aa.aaDensity} dpi"}")
             appendLine("  частота кадров: ${aa.fpsSetting.name}")
             appendLine("  звук по USB: ${aa.usbAudio}")
             appendLine("  частота музыки: ${aa.musicRate.name}")

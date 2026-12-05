@@ -68,16 +68,6 @@
     <string name="set_fps">معدل الإطارات</string>
     <string name="set_fps_note">يُطبَّق عند الاتصال التالي. في التمرير المباشر لا يمكن تغيير معدل الإطارات.</string>
     <string name="set_fps_direct">في التمرير المباشر يحدد Android Auto معدل الإطارات</string>
-    <string name="set_aa_density">مقياس واجهة Android Auto</string>
-    <string name="set_aa_density_auto">تلقائي · %1$d dpi</string>
-    <string name="set_aa_density_manual">%1$d dpi</string>
-    <string name="set_aa_density_auto_sub">كما هو محدد للدقة</string>
-    <string name="set_aa_density_manual_sub">يدوي، القيمة التلقائية لهذه الدقة: %1$d</string>
-    <string name="set_aa_density_reset">تلقائي</string>
-    <string name="set_aa_density_smaller">أصغر</string>
-    <string name="set_aa_density_larger">أكبر</string>
-    <string name="set_aa_density_note">كلما زادت قيمة dpi كبر العرض. يُطبَّق عند الاتصال التالي. عند قيمة dpi مرتفعة قد يغيّر Android Auto التخطيط: عمود واحد بدل الشاشة المقسّمة.</string>
-    <string name="set_sum_density">%1$d dpi</string>
 
     <string name="set_cert">شهادة شاشة السيارة</string>
 

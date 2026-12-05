@@ -12,7 +12,6 @@ class CarPresetTest {
             // VW Tiguan L Pro: WIDE_976 масштабирует область, SPS-кропом не режется; в прямом пробросе это WIDE_836, до 2240×976 растягивает ГУ (h529)
             val expected = if (p == CarPreset.VW_TIGUAN_L_PRO) VideoMode.WIDE_836 else p.settings.videoMode
             assertEquals(p.name, expected, p.settings.videoMode.effective(p.settings.transcode))
-            assertEquals(p.name, p.settings.aaDensity, AaDensity.parse(p.settings.aaDensity))
         }
     }
 

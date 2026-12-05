@@ -66,16 +66,6 @@
     <string name="set_fps">帧率</string>
     <string name="set_fps_note">下次连接时生效。直通模式下无法更改帧率。</string>
     <string name="set_fps_direct">直通模式下，帧率由 Android Auto 决定</string>
-    <string name="set_aa_density">Android Auto 界面缩放</string>
-    <string name="set_aa_density_auto">自动 · %1$d dpi</string>
-    <string name="set_aa_density_manual">%1$d dpi</string>
-    <string name="set_aa_density_auto_sub">按分辨率自动设置</string>
-    <string name="set_aa_density_manual_sub">手动设置，此分辨率的自动值：%1$d</string>
-    <string name="set_aa_density_reset">自动</string>
-    <string name="set_aa_density_smaller">更小</string>
-    <string name="set_aa_density_larger">更大</string>
-    <string name="set_aa_density_note">dpi 越高，界面越大。下次连接时生效。dpi 过高时，Android Auto 可能会切换布局：由分屏变为单列。</string>
-    <string name="set_sum_density">%1$d dpi</string>
 
     <string name="set_cert">车机证书</string>
 
