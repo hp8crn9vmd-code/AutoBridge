@@ -84,8 +84,6 @@
     <string name="set_rerun_setup">重新运行设置向导</string>
     <string name="set_check_ready">检查就绪状态</string>
     <string name="set_for_devs">面向开发者</string>
-    <string name="set_support">支持 Yegor</string>
-    <string name="set_support_url">https://yegorkapomidorka.com/headswap/en/#donate</string>
     <string name="set_sec_appearance">外观</string>
     <string name="set_sec_sound">声音和麦克风</string>
     <string name="bm_banner_on">桌面已激活</string>

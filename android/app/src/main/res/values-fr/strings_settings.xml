@@ -86,8 +86,6 @@
     <string name="set_rerun_setup">Relancer la configuration</string>
     <string name="set_check_ready">Vérifier la disponibilité</string>
     <string name="set_for_devs">Pour les développeurs</string>
-    <string name="set_support">Soutenir Yegor</string>
-    <string name="set_support_url">https://yegorkapomidorka.com/headswap/en/#donate</string>
     <string name="set_sec_appearance">Apparence</string>
     <string name="set_sec_sound">Son et microphone</string>
     <string name="bm_banner_on">Lanceur activé</string>

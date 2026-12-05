@@ -36,11 +36,6 @@ import java.util.Locale
 class UpdatePrefs(ctx: Context) {
     private val sp: SharedPreferences = ctx.getSharedPreferences("update", Context.MODE_PRIVATE)
 
-    /** Автопроверка при открытии приложения; по умолчанию вкл. */
-    var enabled: Boolean
-        get() = sp.getBoolean("enabled", true)
-        set(v) = sp.edit().putBoolean("enabled", v).apply()
-
     var lastCheck: Long
         get() = sp.getLong("lastCheck", 0)
         set(v) = sp.edit().putLong("lastCheck", v).apply()
@@ -112,7 +107,6 @@ object Updater {
     /** Плашка на главном экране: проверка включена, есть новее и её не закрыли. */
     fun banner(ctx: Context): UpdateLogic.Release? {
         val p = UpdatePrefs(ctx)
-        if (!p.enabled) return null
         return available(ctx)?.takeIf { it.version != p.dismissed }
     }
 
@@ -130,7 +124,14 @@ object Updater {
                 ?.forEach { it.delete() }
         }
         val p = UpdatePrefs(ctx)
-        if (UpdateLogic.shouldCheck(p.enabled, p.lastCheck, System.currentTimeMillis())) check(ctx, manual = false)
+        if (UpdateLogic.shouldCheck(true, p.lastCheck, System.currentTimeMillis())) check(ctx, manual = false)
+    }
+
+    /** The updates section was opened: ask GitHub again unless it answered in the last [UpdateLogic.SECTION_RECHECK_MS]. */
+    fun checkOnOpen(ctx: Context) {
+        val now = System.currentTimeMillis()
+        val last = UpdatePrefs(ctx).lastCheck
+        if (now - last >= UpdateLogic.SECTION_RECHECK_MS || now < last) check(ctx, manual = false)
     }
 
     /**
@@ -169,17 +170,6 @@ object Updater {
         }, "update-check").start()
     }
 
-    /**
-     * Кнопка «Проверить и обновить» в настройках: не ждать автопроверки раз в 6 часов. Известна версия новее - сразу ставим;
-     * нет - спрашиваем GitHub и, если нашлась новее, ставим без диалога. Экран успели закрыть - только проверка.
-     */
-    fun checkAndUpdate(act: Activity) {
-        if (available(act) != null) {
-            start(act, confirm = false)
-            return
-        }
-        check(act, manual = true) { if (!act.isFinishing && !act.isDestroyed) start(act, confirm = false) }
-    }
 
     /**
      * Кнопка «Обновить»: разрешение на установку, диалог с описанием релиза, затем скачивание и установка.

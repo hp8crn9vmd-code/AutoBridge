@@ -2,17 +2,14 @@
 <resources>
     <!-- update/Updater.kt: settings, home banner, dialogs -->
     <string name="upd_title">Updates</string>
-    <string name="upd_check_title">Check for updates</string>
-    <string name="upd_check_sub">Look for a new version on GitHub when the app opens</string>
     <string name="upd_status_never">Not checked yet</string>
     <string name="upd_status_latest">You have the latest version</string>
     <string name="upd_status_checking">Checking…</string>
     <string name="upd_status_available">Version %1$s is available</string>
     <string name="upd_status_downloading">Downloading %1$s… %2$d%%</string>
     <string name="upd_status_installing">Opening the installer…</string>
-    <string name="upd_btn_check">Check and update</string>
     <string name="upd_btn_update">Update</string>
-    <string name="upd_btn_update_now">Update now</string>
+    <string name="upd_btn_update_now">Download update</string>
     <string name="upd_banner_sub">Tap to update, settings stay</string>
     <string name="upd_later">Later</string>
 

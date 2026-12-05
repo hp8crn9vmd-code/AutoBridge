@@ -188,7 +188,6 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             "?"
         }
         body.addView(c.text(c.getString(R.string.set_footer, ver), 13f, 400, c.clr(R.color.on2)).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
-        body.addView(supportButton(), LinearLayout.LayoutParams(WRAP, c.dp(44)).margins(c, 0, 12, 0, 8).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
         refreshSummaries()
         view = scaffold(c, c.getString(R.string.set_title), { host.back() }, body)
@@ -270,32 +269,6 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
                 else -> c.getString(R.string.wl_car_line, dev)
             }
             set(SettingsSection.WIRELESS, listOfNotNull(CarLifeState.wireless ?: c.getString(R.string.wl_off), carText).joinToString(" · "))
-        }
-    }
-
-    /**
-     * «Поддержать Егора»: контурная пилюля под версией, открывает страницу поддержки на сайте
-     * (реквизиты там, в приложении их нет). URL по языку: ru — СБП на /headswap/support/,
-     * остальные — PayPal на /headswap/en/#donate (R.string.set_support_url).
-     */
-    private fun supportButton(): View {
-        val c = ctx
-        val fg = c.clr(R.color.acc)
-        return c.hbox(8).apply {
-            gravity = Gravity.CENTER
-            pad(c, 18, 0, 18, 0)
-            background = c.rippleBg(c.shape(0, 22, fg, 1.5f), 22)
-            isClickable = true
-            isFocusable = true
-            addView(c.icon(R.drawable.ic_heart, 18, fg))
-            addView(c.text(c.getString(R.string.set_support), 15f, 600, fg))
-            setOnClickListener {
-                try {
-                    c.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(c.getString(R.string.set_support_url))))
-                } catch (e: Exception) {
-                    AppLog.e("поддержка: браузер не открылся: ${e.message}")
-                }
-            }
         }
     }
 
@@ -418,6 +391,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         sound?.refreshMic()
         eq?.refresh()
         sound?.refreshEqEntry()
+        if (section == SettingsSection.UPDATES) Updater.checkOnOpen(ctx)
         refreshUpdate()
         wireless?.refresh()
     }
@@ -1091,33 +1065,29 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
 
     // --- обновления ---
 
-    /** Переключатель проверки + строка состояния с кнопкой «Проверить и обновить» / «Обновить сейчас» (как карточка автозапуска). */
+    /**
+     * Updates: checked automatically (on app open every 6 h, and on opening this section). One status line —
+     * «You have the latest version», checking/downloading progress or the error — and «Download update» only when
+     * GitHub has a newer release. No toggle, no manual check button.
+     */
     private fun updateCard(): View {
         val c = ctx
-        val prefs = UpdatePrefs(c)
         val card = c.vbox().apply { background = c.shape(c.clr(R.color.surf), 20) }
-        card.addView(
-            ToggleRow(c, c.getString(R.string.upd_check_title), c.getString(R.string.upd_check_sub), prefs.enabled, 72, false, 17f, 14f) {
-                prefs.enabled = it
-                if (it) Updater.maybeCheck(c)
-            }.view,
-            lp(MATCH, WRAP),
-        )
-        card.addView(c.divider())
         val row = c.hbox(12).apply { pad(c, 16, 10, 12, 10); minimumHeight = c.dp(64) }
-        val status = c.text("", 14f, 400, c.clr(R.color.on2))
-        val button = c.text("", 15f, 600, c.clr(R.color.acc)).apply {
+        val status = c.text("", 15f, 500, c.clr(R.color.on2))
+        val button = c.text(c.getString(R.string.upd_btn_update_now), 15f, 600, c.clr(R.color.acc)).apply {
             gravity = Gravity.CENTER
             pad(c, 14, 0, 14, 0)
             background = c.rippleBg(null, 20)
             isClickable = true
-            setOnClickListener { Updater.checkAndUpdate(host) }
+            setOnClickListener { Updater.start(host, confirm = false) }
         }
         updStatus = status
         updButton = button
         row.addView(status, lp(0, WRAP, 1f))
         row.addView(button, c.lpDp(WRAP, 44))
         card.addView(row, lp(MATCH, WRAP))
+        Updater.checkOnOpen(c)
         refreshUpdate()
         return card
     }
@@ -1129,8 +1099,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         val (text, color) = c.updateStatus()
         if (status.text.toString() != text) status.text = text
         status.setTextColor(c.clr(color))
-        val label = c.getString(if (Updater.available(c) != null) R.string.upd_btn_update_now else R.string.upd_btn_check)
-        if (button.text.toString() != label) button.text = label
-        button.visibility = if (Updater.step != Updater.Step.IDLE) View.GONE else View.VISIBLE
+        button.visibility = if (Updater.step == Updater.Step.IDLE && Updater.available(c) != null) View.VISIBLE else View.GONE
     }
 }

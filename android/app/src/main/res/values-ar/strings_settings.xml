@@ -86,8 +86,6 @@
     <string name="set_rerun_setup">إعادة تشغيل الإعداد</string>
     <string name="set_check_ready">فحص الجاهزية</string>
     <string name="set_for_devs">للمطوّرين</string>
-    <string name="set_support">دعم Yegor</string>
-    <string name="set_support_url">https://yegorkapomidorka.com/headswap/en/#donate</string>
     <string name="set_sec_appearance">المظهر</string>
     <string name="set_sec_sound">الصوت والميكروفون</string>
     <string name="bm_banner_on">المشغّل مفعّل</string>

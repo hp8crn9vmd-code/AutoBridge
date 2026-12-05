@@ -76,6 +76,9 @@ object UpdateLogic {
     }
 
     /** Пора ли автопроверке: включена и с прошлой прошло [CHECK_INTERVAL_MS] (часы перевели назад - тоже пора). */
+    /** Opening the updates section re-asks GitHub at most this often (no manual «check» button any more). */
+    const val SECTION_RECHECK_MS = 10 * 60 * 1000L
+
     fun shouldCheck(enabled: Boolean, lastCheckMs: Long, nowMs: Long): Boolean =
         enabled && (nowMs - lastCheckMs >= CHECK_INTERVAL_MS || nowMs < lastCheckMs)
 }
