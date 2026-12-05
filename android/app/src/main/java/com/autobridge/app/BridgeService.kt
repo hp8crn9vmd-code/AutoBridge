@@ -4,7 +4,6 @@ import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -20,7 +19,6 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
 import com.autobridge.app.aa.AaBridgeCore
 import com.autobridge.app.aa.DesktopNavHints
 import com.autobridge.app.carapp.CarAppHost
@@ -89,6 +87,8 @@ import java.util.concurrent.ScheduledExecutorService
  * Всё состояние сервиса (session, host, stopRequested) трогает только главная нить.
  */
 class BridgeService : Service() {
+    /** Разовые уведомления: подсказки ожидания по воздуху, USB -> воздух, рабочий стол не активирован. */
+    private val notices by lazy { ServiceNotices(this, CHANNEL) }
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLocale.wrap(base))
     }
@@ -228,7 +228,7 @@ class BridgeService : Service() {
         autoStarted = false
         usbToAirPending = false
         main.removeCallbacks(usbToAirTick)
-        getSystemService(NotificationManager::class.java).cancel(USB_TO_AIR_NOTIF_ID)
+        notices.cancelUsbToAir()
         cancelAutoOff()
         cancelHint()
         stopCarNet(CarNetEvent.STOP, "usb-detach")
@@ -956,39 +956,27 @@ class BridgeService : Service() {
         }
         WLog.ev(WLog.LINK, "usb-to-air")
         AppLog.i("сервис: кабель отключён, машина рядом по Bluetooth - жду её по воздуху")
-        val open = PendingIntent.getActivity(
-            this, 5, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_headswap)
-            .setContentTitle(getString(R.string.wl_usb_to_air_title))
-            .setContentText(getString(R.string.wl_usb_to_air_text))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .setTimeoutAfter(USB_TO_AIR_NOTIF_MS)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(USB_TO_AIR_NOTIF_ID, n)
+        notices.usbToAir(USB_TO_AIR_NOTIF_MS)
         onCarAuto()
     }
 
     /** Снять обе подсказки ожидания (про Wi-Fi и про Bluetooth) и их таймеры. */
     private fun cancelHint() {
         main.removeCallbacks(hintTick)
-        getSystemService(NotificationManager::class.java).cancel(HINT_NOTIF_ID)
+        notices.cancelWifiHint()
         cancelBtHint()
     }
 
     private fun cancelBtHint() {
         main.removeCallbacks(btHintTick)
-        getSystemService(NotificationManager::class.java).cancel(BT_HINT_NOTIF_ID)
+        notices.cancelBtHint()
         cancelWifiOff()
     }
 
     private fun cancelWifiOff() {
         if (!wifiOffShown) return
         wifiOffShown = false
-        getSystemService(NotificationManager::class.java).cancel(WIFI_OFF_NOTIF_ID)
+        notices.cancelWifiOff()
     }
 
     /**
@@ -1004,19 +992,7 @@ class BridgeService : Service() {
         if (!wifiBMode || stopRequested || session != null) return
         wifiOffShown = true
         CarLifeState.wireless = getString(R.string.wl_state_wifi_off)
-        val open = PendingIntent.getActivity(
-            this, 4, Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_headswap)
-            .setContentTitle(getString(R.string.wl_wifi_off_title))
-            .setContentText(getString(R.string.wl_wifi_off_text))
-            .setStyle(Notification.BigTextStyle().bigText(getString(R.string.wl_wifi_off_text)))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(WIFI_OFF_NOTIF_ID, n)
+        notices.wifiOff()
         WLog.ev(WLog.TRIGGER, "wifi-off-hint")
     }
 
@@ -1027,18 +1003,7 @@ class BridgeService : Service() {
         // сеть машины запрашивается или уже получена: человеку подключать Wi-Fi не нужно, подсказка придёт по onUnavailable
         if (carNetBusy) return
         hintShown = true
-        val open = PendingIntent.getActivity(
-            this, 2, Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_headswap)
-            .setContentTitle(getString(R.string.wl_hint_title))
-            .setContentText(getString(R.string.wl_hint_text))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(HINT_NOTIF_ID, n)
+        notices.wifiHint()
         WLog.ev(WLog.TRIGGER, "wifi-hint")
     }
 
@@ -1064,18 +1029,7 @@ class BridgeService : Service() {
     /** Нажатие открывает настройки Bluetooth. */
     private fun showBtHint(carBt: Boolean, mode: CarConnMode) {
         btHintShown = true
-        val open = PendingIntent.getActivity(
-            this, 3, Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_headswap)
-            .setContentTitle(getString(R.string.wl_bt_hint_title))
-            .setContentText(getString(R.string.wl_bt_hint_text))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(BT_HINT_NOTIF_ID, n)
+        notices.btHint()
         CarLifeState.btProbe = "машина подключена по Bluetooth, но carlife не открыла: переподключите Bluetooth"
         WLog.ev(WLog.TRIGGER, "bt-hint", "carBt" to carBt, "mode" to mode.name)
     }
@@ -1170,7 +1124,7 @@ class BridgeService : Service() {
     private fun startSession(transport: CarTransport) {
         main.removeCallbacks(usbToAirTick)
         usbToAirPending = false
-        getSystemService(NotificationManager::class.java).cancel(USB_TO_AIR_NOTIF_ID)
+        notices.cancelUsbToAir()
         main.removeCallbacks(carNetTick)      // сессия идёт: новых запросов сети машины нет (сам запрос держим, CarNetEvent.SESSION_START)
         cancelBtHint()
         CarLifeState.accessory = transport.label
@@ -1216,26 +1170,14 @@ class BridgeService : Service() {
         DexState.error = msg
         CarLifeState.status = msg
         transport.close()
-        val open = PendingIntent.getActivity(
-            this, 6, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_headswap)
-            .setContentTitle(getString(R.string.desk_notif_title))
-            .setContentText(msg)
-            .setStyle(Notification.BigTextStyle().bigText(msg))
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(DESKTOP_NOT_ACTIVATED_NOTIF_ID, n)
+        notices.desktopNotActivated(msg)
         failStart()
         return true
     }
 
     /** Сессия в режиме DESKTOP (DelegatedDexConnector вместо AA): видео с виртуального дисплея, CarLife-звук по настройке. */
     private fun startDesktopSession(transport: CarTransport) {
-        getSystemService(NotificationManager::class.java).cancel(DESKTOP_NOT_ACTIVATED_NOTIF_ID)
+        notices.cancelDesktopNotActivated()
         desktopUsed = true
         val isUsb = transport.caps.kind == TransportCaps.USB_AOA.kind
         lastSessionWasUsb = isUsb      // физический USB телефона: свисток и debug-TCP сюда не входят
@@ -1668,14 +1610,9 @@ class BridgeService : Service() {
         const val ACTION_WIFI_B_AUTO_OFF = "com.autobridge.app.WIFI_B_AUTO_OFF"
         private const val CHANNEL = "bridge"
         private const val NOTIF_ID = 1
-        private const val HINT_NOTIF_ID = 2
-        private const val USB_TO_AIR_NOTIF_ID = 5
         /** Пауза после конца USB-сессии перед ожиданием по воздуху: успеть увидеть переподключение аксессуара. */
         private const val USB_TO_AIR_MS = 3_000L
         private const val USB_TO_AIR_NOTIF_MS = 60_000L
-        private const val BT_HINT_NOTIF_ID = 3
-        private const val WIFI_OFF_NOTIF_ID = 4
-        private const val DESKTOP_NOT_ACTIVATED_NOTIF_ID = 6
 
         /** Из UI (приложение на экране): startService, не startForegroundService, чтобы не требовать startForeground для команды без сессии. */
         fun requestDesktopHome(ctx: Context) {
