@@ -22,7 +22,6 @@ import com.autobridge.app.aa.NaviTurnInfo
 import com.autobridge.app.aa.ThermalLevel
 import com.autobridge.app.aa.ThermalSource
 import com.autobridge.app.aa.ThermalThrottle
-import com.autobridge.app.aa.ThermalMonitor
 import com.autobridge.app.aa.TranscodeOutput
 import com.autobridge.app.aa.VideoGeometry
 import com.autobridge.app.aa.VideoQueueLimit
@@ -97,9 +96,8 @@ class CarLifeSession(
     /** Потолки битрейта под ГУ (VW ID, Pioneer, Mazda, Bon-Auto, Honda 20772122) и страховки по размеру IDR. */
     private val ceilings = HuBitrateCeilings(bridge) { bitratePolicy }
     /** Нагрев (ADR 0104): опрос и ступень; только нить cl-sched. */
-    private val thermalMonitor = ThermalMonitor(thermal)
-    private val thermalThrottle: ThermalThrottle get() = thermalMonitor.throttle
-    private var thermalPassthroughLogged = false
+    private val sessionThermal = SessionThermal(thermal, bridge, air, targetFps = { targetFps }, policy = { bitratePolicy })
+    private val thermalThrottle: ThermalThrottle get() = sessionThermal.throttle
     private val pauseKeepaliveMs = if (air) PAUSE_KEEPALIVE_AIR_MS else PAUSE_KEEPALIVE_MS
     private var overflows = 0
     private var maxQueueFrames = 0
@@ -1376,7 +1374,7 @@ class CarLifeSession(
     private fun tick() {
         if (closed.get()) return
         val now = SystemClock.elapsedRealtime()
-        checkThermal(now)
+        sessionThermal.check(now)
         if (transport.rxBytes == 0L && now - t0 > SILENCE_MS && (now - t0) % 10_000 < 1000) {
             AppLog.i("ГУ не прислало ни одного байта за ${(now - t0) / 1000} с (ждём HU_PROTOCOL_VERSION)")
             CarLifeState.status = "ГУ молчит, байт от него нет"
@@ -1396,47 +1394,6 @@ class CarLifeSession(
         }
     }
 
-    /**
-     * Раз в секунду: статус нагрева (прогноз headroom - раз в 10 с, чаще PowerManager отдаёт NaN) -> ThermalThrottle.
-     * Сменилась ступень - потолок fps и битрейта перекодирования на лету. В passthrough разгружать нечего, только лог.
-     */
-    private fun checkThermal(now: Long) {
-        try {
-            val p = thermalMonitor.poll(now)
-            p.oldStatus?.let { AppLog.i("нагрев: статус телефона ${ThermalMonitor.name(it)} -> ${ThermalMonitor.name(thermalMonitor.status)} (headroom ${thermalMonitor.headroomText()})") }
-            val level = p.level ?: return
-            applyThermal(level)
-        } catch (e: Exception) {
-            AppLog.e("нагрев", e)
-        }
-    }
-
-    private fun applyThermal(level: ThermalLevel) {
-        val why = "статус ${ThermalMonitor.name(thermalMonitor.status)}, headroom ${thermalMonitor.headroomText()}"
-        if (!bridge.transcodeEnabled) {
-            if (level != ThermalLevel.NORMAL && !thermalPassthroughLogged) {
-                thermalPassthroughLogged = true
-                AppLog.i("нагрев: ступень ${level.name} ($why), но видео passthrough: fps и битрейт не регулируются")
-            }
-            return
-        }
-        val fps = thermalThrottle.capFps(targetFps)
-        val live = bridge.setTargetFps(fps)
-        if (bridge.huMobisNx4c) {
-            // Mobis CCNC: битрейт энкодера не трогаем (Baidu держит фиксированный), от нагрева только потолок fps
-            AppLog.i("нагрев: ступень ${level.name} ($why): Mobis CCNC, fps $fps (цель $targetFps), битрейт не меняю")
-            return
-        }
-        val old = bitratePolicy.current
-        val cap = if (level == ThermalLevel.NORMAL) Int.MAX_VALUE else thermalThrottle.capBitrate(bitratePolicy.ceilingBps)
-        if (bitratePolicy.setThermalCap(cap)) bridge.setEncoderBitrate(bitratePolicy.current)
-        val capText = if (cap == Int.MAX_VALUE) "снят" else "${bitratePolicy.thermalCapBps / 1000} кбит/с"
-        AppLog.i("нагрев: ступень ${level.name} ($why): fps $fps (ГУ/настройка $targetFps), потолок битрейта $capText, " +
-            "битрейт ${old / 1000} -> ${bitratePolicy.current / 1000} кбит/с${if (live) "" else " (транскодера нет, применится при старте)"}")
-        if (air) WLog.ev(WLog.VIDEO, "thermal", "level" to level.name, "status" to thermalMonitor.status, "fps" to fps,
-            "capKbps" to if (cap == Int.MAX_VALUE) 0 else bitratePolicy.thermalCapBps / 1000)
-    }
-
     private fun logSummary(reason: String) {
         val sb = StringBuilder("== РЕЗЮМЕ СЕССИИ (${(SystemClock.elapsedRealtime() - t0) / 1000} с, причина: $reason)\n")
         sb.append("  принято байт: ${transport.rxBytes}\n")
@@ -1446,7 +1403,7 @@ class CarLifeSession(
         sb.append("  запрошенное разрешение: $requested; ответ: $chosen\n")
         sb.append("  тач: ${touchInput.touchMode}, событий=${touchInput.touchCount}\n")
         sb.append("  видео: кадров=$vFrames ключевых=$vKeys heartbeat=$vBeats сброшено=$vDropped\n")
-        sb.append("  нагрев: статус ${ThermalMonitor.name(thermalMonitor.status)}, макс. ступень ${thermalThrottle.maxLevel.name}, разгрузка ${thermalThrottle.throttledMs / 1000} с\n")
+        sb.append("  нагрев: статус ${sessionThermal.statusName}, макс. ступень ${thermalThrottle.maxLevel.name}, разгрузка ${thermalThrottle.throttledMs / 1000} с\n")
         sb.append("  HU_INFO: ${huInfo ?: "не приходил"}\n")
         sb.append("  принятые типы: ")
         for ((t, c) in rxByType) sb.append("${Msg.hex(t)} ${Msg.name(t)} x$c; ")
