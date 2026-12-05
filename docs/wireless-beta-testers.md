@@ -1,40 +1,40 @@
-# Headswap: беспроводной режим (бета) — инструкция для тестеров
+# Headswap: wireless mode (beta), instructions for testers
 
-Нужна машина, у которой в CarLife на ГУ есть **беспроводное подключение** (Wi-Fi / «WLAN» / «беспроводной CarLife»). Если в меню CarLife на ГУ только USB, беспровод не заработает, тестировать не нужно.
+You need a car whose CarLife on the head unit has a **wireless connection** (Wi-Fi / "WLAN" / "wireless CarLife"). If the CarLife menu on the head unit offers only USB, wireless will not work and there is nothing to test.
 
-Бета — отдельный APK. Он ставится поверх обычного Headswap, настройки сохраняются. Кабельный режим работает как раньше: если вставить кабель, побеждает USB.
+The beta is a separate APK. It installs over regular Headswap and keeps the settings. Cable mode works as before: if you plug in the cable, USB wins.
 
-## Что сделать
+## What to do
 
-1. Установите бета-APK.
-2. На телефоне включите **точку доступа (хотспот)**. Если есть выбор диапазона, поставьте 5 ГГц. Отключите автоотключение точки доступа, если оно есть в настройках.
-3. На ГУ: подключите её к точке доступа телефона (в настройках Wi-Fi ГУ найдите сеть телефона и введите пароль). Не на всех ГУ есть такой пункт — если нет, напишите об этом в отчёте.
-4. Откройте CarLife на ГУ. Если в CarLife есть выбор типа подключения, выберите беспроводной (Wi-Fi).
-5. В Headswap: Настройки → «По воздуху» → «Ждать машину по Wi-Fi». На Android 17 разрешите доступ к «Устройствам поблизости».
-6. Ждите до 2–3 минут. Если на ГУ появился Android Auto — поездите 10–15 минут: тач, музыка, навигация, голос с кнопки руля.
-7. Получилось или нет — нажмите «Отправить беспроводной отчёт» и пришлите файл вместе с заполненным шаблоном ниже.
+1. Install the beta APK.
+2. On the phone turn on the **hotspot**. If you can choose the band, pick 5 GHz. Turn off hotspot auto-off if the settings have it.
+3. On the head unit: connect it to the phone's hotspot (find the phone's network in the head unit's Wi-Fi settings and enter the password). Not every head unit has this item; if it doesn't, say so in the report.
+4. Open CarLife on the head unit. If CarLife lets you choose the connection type, choose wireless (Wi-Fi).
+5. In Headswap: Settings → "Over the air" → "Wait for the car over Wi-Fi". On Android 17 allow access to "Nearby devices".
+6. Wait up to 2–3 minutes. If Android Auto appears on the head unit, drive for 10–15 minutes: touch, music, navigation, voice from the steering-wheel button.
+7. Whether it worked or not, press "Send wireless report" and send the file together with the filled-in template below.
 
-**Если ГУ подключается к телефону сама по Bluetooth и Wi-Fi Direct (например, Mazda):** хотспот на телефоне не нужен. Включите на телефоне Bluetooth и Wi-Fi, телефон должен быть спарен с машиной. Нажмите «Ждать машину по Wi-Fi», разрешите «Устройства поблизости» (на старых Android — геолокацию). Потом выберите беспроводное подключение в CarLife на ГУ. В строке «Bluetooth carlife» на экране отчёта видно, до какого шага дошло: «ГУ подключилась», «вхожу в группу», «телефон в группе ГУ», «отдал ГУ IP, жду TCP от ГУ».
+**If the head unit connects to the phone by itself over Bluetooth and Wi-Fi Direct (for example, Mazda):** no phone hotspot is needed. Turn on Bluetooth and Wi-Fi on the phone; the phone must be paired with the car. Press "Wait for the car over Wi-Fi", allow "Nearby devices" (location on older Android). Then choose the wireless connection in CarLife on the head unit. The "Bluetooth carlife" line on the report screen shows how far it got: "head unit connected", "joining the group", "phone in the head unit's group", "gave the head unit the IP, waiting for TCP from the head unit".
 
-Остановить режим: кнопка «Остановить» там же.
+To stop the mode: the "Stop" button in the same place.
 
-## Шаблон отчёта
+## Report template
 
 ```
-Машина: марка, модель, год, рынок (Китай / другой)
-ГУ: название и версия ПО, если видно в меню
-Как ГУ подключилась к Wi-Fi: (к точке доступа телефона / ГУ сама раздаёт Wi-Fi / не нашёл пункта)
-Тип подключения в меню CarLife на ГУ (дословно, как написано):
-Была ли открыта вкладка CarLife на ГУ перед кнопкой в Headswap: да / нет
-Телефон: модель, версия Android / прошивки
-Диапазон точки доступа: 2,4 / 5 ГГц / не знаю
-Результат: AA на экране ГУ — да / нет; если нет, что было на экране Headswap (строка «Беспровод: …»)
-Что работало: тач / музыка / навигация / голос / звонки
-Обрывы: были ли, через сколько минут
-Нагрев и заряд: % в начале и в конце, телефон заряжался или нет
-Приложен отчёт (zip): да
+Car: make, model, year, market (China / other)
+Head unit: name and software version, if visible in the menu
+How the head unit joined Wi-Fi: (to the phone's hotspot / the head unit runs its own Wi-Fi / did not find the item)
+Connection type in the CarLife menu on the head unit (verbatim, as written):
+Was the CarLife tab open on the head unit before pressing the button in Headswap: yes / no
+Phone: model, Android / firmware version
+Hotspot band: 2.4 / 5 GHz / don't know
+Result: AA on the head-unit screen — yes / no; if not, what the Headswap screen showed (the "Wireless: …" line)
+What worked: touch / music / navigation / voice / calls
+Drops: were there any, after how many minutes
+Heat and charge: % at the start and at the end, was the phone charging or not
+Report attached (zip): yes
 ```
 
-## Что в отчёте
+## What is in the report
 
-Логи приложения, файл `wireless.log` (шаги беспроводного подключения) и сведения о телефоне. Пароль и имя точки доступа в отчёт не попадают. Попадают: модель телефона, название ГУ, адреса в локальной сети точки доступа.
+App logs, the `wireless.log` file (wireless connection steps) and phone details. The hotspot password and name do not go into the report. What does: the phone model, the head-unit name, addresses in the hotspot's local network.

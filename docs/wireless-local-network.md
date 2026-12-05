@@ -1,38 +1,38 @@
-# targetSdk 37 и ACCESS_LOCAL_NETWORK: проверка на эмуляторе Android 17
+# targetSdk 37 and ACCESS_LOCAL_NETWORK: check on the Android 17 emulator
 
-Дата: 2026-10-14. Сборка: debug, ветка `claude/wireless-e1-transport`, compileSdk/targetSdk 37. Эмулятор AVD `A17` (API 37). Решение Егора: переходим на 37 до Э2.
+Date: 2026-10-14. Build: debug, branch `claude/wireless-e1-transport`, compileSdk/targetSdk 37. Emulator AVD `A17` (API 37). The owner's decision: move to 37 before E2.
 
-## Что в коде
+## What is in the code
 
-- `build.gradle.kts`: compileSdk 37, targetSdk 37 (из stash `d24587f3`, там же отладочная команда `aa_probe`, `aa/AaProbe.kt`).
-- Манифест: `android.permission.ACCESS_LOCAL_NETWORK`.
-- Отладочные команды `MainActivity` (`--es cmd …`): `net_probe` (`link/diag/NetProbe.kt`: маяк UDP «CarlifeHost» на 7999 по broadcast каждого IPv4-интерфейса и unicast `--es to <ip>`, ответчик UDP 8999, всё в `WL`), `net_perm` (системный запрос разрешения).
-- debug tcp6: `--es debug_tcp6_bind 0.0.0.0` слушает не только loopback; состояние разрешения пишется в `WL link begin`.
-- Онбординг и запрос разрешения у пользователя: Э4 (вместе с `NEARBY_WIFI_DEVICES` и BT).
+- `build.gradle.kts`: compileSdk 37, targetSdk 37 (from stash `d24587f3`, which also has the debug command `aa_probe`, `aa/AaProbe.kt`).
+- Manifest: `android.permission.ACCESS_LOCAL_NETWORK`.
+- `MainActivity` debug commands (`--es cmd …`): `net_probe` (`link/diag/NetProbe.kt`: a "CarlifeHost" UDP beacon on 7999 to the broadcast address of every IPv4 interface and unicast `--es to <ip>`, a UDP 8999 responder, everything in `WL`), `net_perm` (the system permission request).
+- debug tcp6: `--es debug_tcp6_bind 0.0.0.0` listens beyond loopback; the permission state is logged in `WL link begin`.
+- Onboarding and asking the user for the permission: E4 (together with `NEARBY_WIFI_DEVICES` and BT).
 
-## Что платформа говорит о разрешении
+## What the platform says about the permission
 
-`pm list permissions`: `ACCESS_LOCAL_NETWORK`, `protectionLevel:dangerous`, группа `NEARBY_DEVICES`. Системный диалог при запросе общий для группы: «Allow Headswap to find, connect to, and determine the relative position of nearby devices?». После «Allow» `granted=true, USER_SET`.
+`pm list permissions`: `ACCESS_LOCAL_NETWORK`, `protectionLevel:dangerous`, group `NEARBY_DEVICES`. The system dialog is shared by the group: "Allow Headswap to find, connect to, and determine the relative position of nearby devices?". After "Allow": `granted=true, USER_SET`.
 
-## Результаты
+## Results
 
-Связь с ПК через NAT эмулятора (`adb emu redir`): ПК виден телефону как 10.0.2.2, то есть как узел локальной сети, а не loopback.
+Link to the PC through the emulator NAT (`adb emu redir`): the phone sees the PC as 10.0.2.2, i.e. as a local-network host, not loopback.
 
-| Проверка | Без разрешения | С разрешением |
+| Check | Without the permission | With the permission |
 |---|---|---|
-| Маяк UDP 7999: broadcast 10.0.2.255 (eth0, wlan0) и unicast 10.0.2.2 | `sendto failed: EPERM` на каждой отправке | отправлено, ПК принял 8 из 8 |
-| Ответчик UDP 8999: датаграмма с ПК | не пришла ни одна (0 из 8), ошибок нет | 8 из 8, ответ JSON готовности дошёл до ПК |
-| Входящий TCP на 6 портов (bind 0.0.0.0, ГУ = pc-headunit `--transport tcp6`) | bind успешен, ПК «подключился» (это NAT эмулятора), но до приложения не дошёл ни один accept: тишина без ошибок | 6/6 за ~3 с с 10.0.2.2, рукопожатие, видео ~30 fps |
-| tcp6 на 127.0.0.1 через `adb forward` | 6/6, видео 30 fps | — |
-| AA-сервер 127.0.0.1:5277 | работает (проверено 2026-10-12, `aa_probe`) | — |
+| UDP 7999 beacon: broadcast 10.0.2.255 (eth0, wlan0) and unicast 10.0.2.2 | `sendto failed: EPERM` on every send | sent, the PC received 8 of 8 |
+| UDP 8999 responder: a datagram from the PC | none arrived (0 of 8), no errors | 8 of 8, the readiness JSON reply reached the PC |
+| Incoming TCP on 6 ports (bind 0.0.0.0, head unit = pc-headunit `--transport tcp6`) | bind succeeds, the PC "connected" (that is the emulator NAT), but not a single accept reached the app: silence without errors | 6/6 in ~3 s from 10.0.2.2, handshake, video ~30 fps |
+| tcp6 on 127.0.0.1 via `adb forward` | 6/6, video 30 fps | — |
+| AA server 127.0.0.1:5277 | works (checked 2026-10-12, `aa_probe`) | — |
 
-## Выводы для Э2 и Э6
+## Conclusions for E2 and E6
 
-1. Loopback разрешения не требует: USB-режим (AA на 5277) и debug-стенд через `adb forward` работают на 37 без него.
-2. Беспроводные ветки без разрешения не работают совсем: маяк и ответ на 8999 падают с EPERM, входящий TCP от ГУ молча не доходит. Входящий отказ ничем не виден приложению, поэтому диагностика обязана писать состояние разрешения (уже в `WL link begin`) и показывать подсказку, если за N с нет ни одного accept при `ACCESS_LOCAL_NETWORK=denied`.
-3. Разрешение запрашивается одним диалогом группы «Устройства поблизости» вместе с `NEARBY_WIFI_DEVICES` и BT: в онбординге Э4 один шаг.
-4. На Android 16 и ниже (телефоны большинства тестеров, Redmi Егора) разрешение не действует: проверено только поведение Android 17.
+1. Loopback needs no permission: USB mode (AA on 5277) and the debug stand via `adb forward` work on 37 without it.
+2. The wireless branches do not work at all without the permission: the beacon and the 8999 reply fail with EPERM, incoming TCP from the head unit silently never arrives. An incoming refusal is invisible to the app, so diagnostics must log the permission state (already in `WL link begin`) and show a hint if there has been no accept for N s with `ACCESS_LOCAL_NETWORK=denied`.
+3. The permission is requested by the single "Nearby devices" group dialog together with `NEARBY_WIFI_DEVICES` and BT: one step in the E4 onboarding.
+4. On Android 16 and lower (most testers' phones, the owner's Redmi) the permission has no effect: only Android 17 behaviour was checked.
 
-## Чего не проверяли
+## Not checked
 
-Реальный Wi-Fi (хотспот, P2P-интерфейс), реальное устройство на Android 17, поведение при отзыве разрешения посреди сессии.
+Real Wi-Fi (hotspot, P2P interface), a real Android 17 device, behaviour when the permission is revoked mid-session.

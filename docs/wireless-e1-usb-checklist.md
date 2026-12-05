@@ -1,32 +1,32 @@
-# Э1: регрессия USB на Vezel после CarTransport
+# E1: USB regression on the Vezel after CarTransport
 
-Ветка `claude/wireless-e1-transport`. В этой же ветке targetSdk поднят до 37: сессия проверяет и его (на Android 16 поведение меняться не должно). USB теперь идёт через `link/StreamTransport` (код чтения и записи перенесён из `CarLifeSession` без изменений). На проводе ничего не должно поменяться. Одна сессия в машине, около 10 минут.
+Branch `claude/wireless-e1-transport`. The same branch raises targetSdk to 37: the session checks that too (on Android 16 behaviour should not change). USB now goes through `link/StreamTransport` (the read and write code was moved from `CarLifeSession` unchanged). Nothing should change on the wire. One session in the car, about 10 minutes.
 
-## Сборка
+## Build
 
-Тестовая release-сборка с временной версией (например `1.1.9-e1test1`, versionCode не трогать или +1 локально), правка версии в коммит не идёт. Сертификаты AA в `android/app/src/main/assets/aa/` (в git их нет). Ставится поверх релиза.
+A test release build with a temporary version (for example `1.1.9-e1test1`, leave versionCode alone or +1 locally); the version edit is not committed. AA certificates in `android/app/src/main/assets/aa/` (not in git). Installs over the release.
 
-## В машине
+## In the car
 
-1. Телефон разблокирован, кабель в USB ГУ. Ждать AA на экране ГУ.
-2. AA видна, картинка не дёргается. Тач: пролистать список, открыть карту, нажать кнопку.
-3. Звук: включить музыку (MEDIA), запустить навигацию с голосовой подсказкой (TTS).
-4. Микрофон: кнопка голоса на руле, сказать команду, AA должна распознать.
-5. Grace: выдернуть кабель, на экране телефона статус «USB потерян, AA жива N с» с обратным отсчётом; вставить кабель в течение 8 с. AA должна вернуться без перезапуска (в логе «USB вернулся в grace-окно»).
-6. Второй обрыв: выдернуть кабель и подождать больше 8 с. Статус не должен зависнуть на «жива 0 с», после вставки кабеля сессия поднимается заново.
-7. Экран Headswap на телефоне: визуально как раньше (карточка статуса, индикатор переподключения в шаге 5).
-8. Отправить отчёт кнопкой (zip с логами).
+1. Phone unlocked, cable in the head unit's USB. Wait for AA on the head-unit screen.
+2. AA is visible, the picture does not stutter. Touch: scroll a list, open the map, press a button.
+3. Audio: play music (MEDIA), start navigation with a voice prompt (TTS).
+4. Microphone: the voice button on the wheel, say a command, AA should recognise it.
+5. Grace: pull the cable; the phone screen shows the status "USB lost, AA alive N s" with a countdown; plug the cable back within 8 s. AA should come back without a restart (log: «USB вернулся в grace-окно»).
+6. Second drop: pull the cable and wait more than 8 s. The status must not hang at "alive 0 s"; after plugging the cable back the session comes up again.
+7. The Headswap screen on the phone: looks as before (status card, reconnect indicator in step 5).
+8. Send the report with the button (zip with logs).
 
-## Что смотреть в логе (сверка с `logs/car-20261011-meta/headswap-20261011-161228.log`)
+## What to check in the log (compare with `logs/car-20261011-meta/headswap-20261011-161228.log`)
 
-- Новая строка `сессия: транспорт=usb-aoa (<аксессуар>)` сразу после описания видео-режима.
-- Новые строки `WL link …` и `WL hs …` (структурный лог фаз). Других новых строк быть не должно.
-- `видео: отправлено кадров=… сброшено=… очередь=…`: темп кадров и `сброшено` (не больше 1 за сессию) как в эталоне.
-- Строк «битрейт энкодера» 0, `отброшено энкодер/гейт` 0/0.
-- Слив в строках статистики AA того же порядка (4,7–7,8 МиБ/с).
-- Резюме сессии: принято байт, тач, кадры; причина закрытия при выдёргивании кабеля как раньше: «аксессуар отключён (broadcast)» или «EOF чтения (ГУ отключилось)».
-- `python tools/logdigest.py <лог>` проходит без ошибок, вывод сопоставим с эталоном.
+- A new line `сессия: транспорт=usb-aoa (<аксессуар>)` right after the video-mode description.
+- New lines `WL link …` and `WL hs …` (structured phase log). There must be no other new lines.
+- `видео: отправлено кадров=… сброшено=… очередь=…`: frame pace and `сброшено` (dropped; no more than 1 per session) as in the reference.
+- 0 «битрейт энкодера» lines, `отброшено энкодер/гейт` 0/0.
+- Drain in the AA statistics lines of the same order (4.7–7.8 MiB/s).
+- Session summary: bytes received, touch, frames; the close reason when the cable is pulled is as before: «аксессуар отключён (broadcast)» or «EOF чтения (ГУ отключилось)».
+- `python tools/logdigest.py <log>` passes without errors; the output is comparable to the reference.
 
-## Если что-то не так
+## If something is wrong
 
-Пришли лог из отчёта и шаг чек-листа, где разошлось. Откат: поставить релиз 1.1.9 с сайта.
+Send the log from the report and the checklist step where it diverged. Rollback: install release 1.1.9 from the site.
