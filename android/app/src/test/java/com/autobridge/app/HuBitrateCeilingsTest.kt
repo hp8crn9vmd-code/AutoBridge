@@ -30,7 +30,7 @@ class HuBitrateCeilingsTest {
 
     @Test
     fun vwCapsAtTwoMegabits() {
-        core.huVw20082138 = true
+        core.quirks.huVw20082138 = true
         ceilings.applyAll()
         assertEquals(2_000_000, policy.ceilingBps)
         assertTrue(policy.current <= 2_000_000)
@@ -38,7 +38,7 @@ class HuBitrateCeilingsTest {
 
     @Test
     fun pioneerCapsBitrateAndFps() {
-        core.huPioneerRm56 = true
+        core.quirks.huPioneerRm56 = true
         ceilings.applyAll()
         assertEquals(AaBridgeCore.PIONEER_RM56_CEILING_BPS, policy.ceilingBps)
         assertEquals(AaBridgeCore.PIONEER_RM56_MAX_FPS, ceilings.maxFps())
@@ -46,19 +46,19 @@ class HuBitrateCeilingsTest {
 
     @Test
     fun mazdaAndBonAutoCaps() {
-        core.huMazda20622111 = true
+        core.quirks.huMazda20622111 = true
         ceilings.applyAll()
         assertEquals(AaBridgeCore.MAZDA_20622111_CEILING_BPS, policy.ceilingBps)
         policy = BitratePolicy(8_000_000)
-        core.huMazda20622111 = false
-        core.huBonAuto20362105 = true
+        core.quirks.huMazda20622111 = false
+        core.quirks.huBonAuto20362105 = true
         ceilings.applyAll()
         assertEquals(AaBridgeCore.BONAUTO_20362105_CEILING_BPS, policy.ceilingBps)
     }
 
     @Test
     fun hondaStartsAtLearnedCeiling() {
-        core.huHonda20772122 = true
+        core.quirks.huHonda20772122 = true
         AaBridgeCore.hondaLearnedCeilingBps = 4_000_000
         ceilings.applyAll()
         assertEquals(4_000_000, policy.ceilingBps)
@@ -66,7 +66,7 @@ class HuBitrateCeilingsTest {
 
     @Test
     fun vwLargeIdrCutsOncePerSecond() {
-        core.huVw20082138 = true
+        core.quirks.huVw20082138 = true
         ceilings.applyAll()
         ceilings.onEncodedKeyFrame(400_000)                 // under the limit
         assertEquals(2_000_000, policy.ceilingBps)
@@ -79,7 +79,7 @@ class HuBitrateCeilingsTest {
 
     @Test
     fun hondaLargeIdrLowersAndRemembers() {
-        core.huHonda20772122 = true
+        core.quirks.huHonda20772122 = true
         ceilings.applyAll()
         ceilings.onEncodedKeyFrame(AaBridgeCore.HONDA_20772122_IDR_LIMIT)       // at the limit: untouched
         assertEquals(AaBridgeCore.HONDA_20772122_CEILING_BPS, policy.ceilingBps)
