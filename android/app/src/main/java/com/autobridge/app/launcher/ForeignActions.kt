@@ -106,18 +106,6 @@ internal object ForeignActions {
         home()
     }
 
-    /** Слот ушёл в FAILED: не стартовавший лаунчер заменяем нашим столом, неудачное приложение из «Недавних» - лаунчером. */
-    fun windowFailed() {
-        val ref = model.foreign ?: return
-        when (ForeignDesktop.afterWindowFailed(EmbedHost.app.pkg == ref.pkg)) {
-            ForeignDesktop.Failed.FALLBACK -> {
-                AppLog.i("LAUNCHER чужой лаунчер ${ref.key} не стартовал (окно не открылось), показываю свой рабочий стол", false)
-                model.foreignBroken = ForeignDesktop.brokenKey(ref, model.foreignDisplay)
-                leave("окно не открылось")
-            }
-            ForeignDesktop.Failed.RAISE_LAUNCHER -> home()
-        }
-    }
 
     /** Уйти в наш рабочий стол: окно чужого лаунчера освобождается (оно держит одну из двух аренд). */
     private fun leave(why: String) {
@@ -145,18 +133,4 @@ internal object ForeignActions {
         }
     }
 
-    /**
-     * Приложение из «Недавних» в том же окне. Запуск идёт сменой ключа окна, а не прямым launch реестра: слот следит
-     * за пакетом, запущенным последним, и тогда задача открытого приложения не считается пропавшей лаунчером, а ●
-     * возвращает лаунчер тем же путём.
-     */
-    fun openRecent(ref: AppRef) {
-        model.recentsOpen = false
-        if (!model.launchDebounce.allow(model.now())) return
-        model.recentsHistory = ForeignDesktop.mergeHistory(model.recentsHistory, listOf(ref.pkg))
-        AppLog.i("LAUNCHER недавние: открываю ${ref.key}", false)
-        if (model.appKey == ref.key) { EmbedHost.refresh(EmbedHost.app); return }
-        model.starting = model.label(ref) ?: ref.pkg
-        model.appKey = ref.key
-    }
 }

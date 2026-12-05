@@ -20,9 +20,6 @@ object LauncherActions {
     fun home() { if (model.foreign != null) ForeignActions.home() else model.home() }
     /** Выход в меню ГУ: долгое нажатие логотипа и двойное «Домой» на шайбе (ADR 0048). */
     fun huDesktop() { com.autobridge.app.BridgeService.requestHuDesktop(model.context) }
-    fun openPicker() { model.pickerForLayers = false; model.go(Area.Picker) }
-    /** «+» в «Слоях» (настройки «Экран»): тот же выбор приложения, выбранное уходит в слои, Назад - в настройки. */
-    fun openLayerPicker() { model.pickerForLayers = true; model.go(Area.Picker) }
     fun addLayer(l: Layer) {
         model.addLayer(l)
         model.pickerForLayers = false
@@ -35,19 +32,7 @@ object LauncherActions {
         model.aboutLicense = null
         model.go(Area.Settings)
     }
-    /** Тап по карточке «Телефон»: экран «Вызовы»; пропущенные считаются просмотренными. */
-    fun openCalls() {
-        model.markMissedSeen()
-        model.go(Area.Calls)
-    }
 
-    /** «Перезвонить» / «Позвонить»: звонок на номер, счётчик пропущенных сбрасывается. */
-    fun callBack(number: String) {
-        if (!model.launchDebounce.allow(model.now())) return
-        model.markMissedSeen()
-        PhoneController.dial(model.context, number)
-    }
-    fun cycleCardView() { model.nextCardView() }
 
     /** «−»/«+» нижней рейки портрета: шаг громкости медиа, как жест двумя пальцами (мост пишет в лог и двигает STREAM_MUSIC). */
     fun adjustVolume(steps: Int) {
@@ -57,8 +42,6 @@ object LauncherActions {
     }
     fun swapTiles() { model.swapTiles() }
 
-    /** «Развернуть» плашку-приложение: то же окно на весь экран (ключ тот же - только смена размера, без перезапуска). */
-    fun openTileApp() { model.tileAppKey?.let { AppRef.parse(it) }?.let { openApp(it) } }
 
     /** Звонилка из каталога: по умолчанию в системе, иначе первая известная (ADR 0094). */
     fun dialerRef(): AppRef? {
@@ -73,57 +56,9 @@ object LauncherActions {
         openApp(ref)
     }
 
-    /**
-     * Gemini с главного экрана и панели (ADR 0095): приложение Gemini в окне на машине, как любое другое - там кнопка Live.
-     * Клавиша помощника (голосом) отвечает только при включённом экране телефона и молчала в машине; она остаётся
-     * для кнопки голоса на руле и как запасной путь, если приложения Gemini нет.
-     */
-    fun openGemini() {
-        val entry = GlassHomeLogic.geminiEntry(model.catalog.map { it.packageName to it.className })
-        if (entry == null) {
-            AppLog.i("ASSIST Gemini: приложения Gemini нет, клавиша помощника", false)
-            toggleAssistant(); return
-        }
-        if (model.assistantOpen) closeAssistant("Gemini в окне")
-        AppLog.i("ASSIST Gemini: окно ${entry.first}/${entry.second}", false)
-        openApp(AppRef(entry.first, entry.second))
-    }
 
-    /** Карточка «Телефон» без доступа: окно AutoBridge на экране телефона с запросом разрешений карточки. */
-    fun openPhoneRequest() {
-        if (!model.launchDebounce.allow(model.now())) return
-        val ctx = model.context
-        val intent = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_CMD, "phone_card_perm")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-        runCatching { ctx.startActivity(intent, opts.toBundle()) }
-            .onSuccess { AppLog.i("LAUNCHER запрос разрешений карточки «Телефон» открыт на телефоне", false) }
-            .onFailure { AppLog.i("LAUNCHER запрос разрешений на телефоне: ${it.javaClass.simpleName}: ${it.message}", false) }
-    }
 
-    /** «Галерея» в обоях: выбор фото на экране телефона (на виртуальном дисплее ГУ системный выбор не открывается), файл копируется в filesDir. */
-    fun openWallpaperPicker() {
-        if (!model.launchDebounce.allow(model.now())) return
-        val ctx = model.context
-        val intent = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_CMD, "wallpaper_pick")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-        runCatching { ctx.startActivity(intent, opts.toBundle()) }
-            .onSuccess { AppLog.i("LAUNCHER выбор обоев открыт на телефоне", false) }
-            .onFailure { AppLog.i("LAUNCHER выбор обоев на телефоне: ${it.javaClass.simpleName}: ${it.message}", false) }
-    }
 
-    /** Настройки приложения [pkg] на телефоне (h1029: геолокация навигатора «в любом режиме»); лаунчер на экране ГУ. */
-    fun openAppSettings(pkg: String) {
-        if (!model.launchDebounce.allow(model.now())) return
-        val ctx = model.context
-        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val opts = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-        runCatching { ctx.startActivity(intent, opts.toBundle()) }
-            .onSuccess { AppLog.i("LAUNCHER настройки $pkg открыты на телефоне", false) }
-            .onFailure { AppLog.i("LAUNCHER настройки $pkg на телефоне: ${it.javaClass.simpleName}: ${it.message}", false) }
-    }
 
     /** Выбор в Picker: приложение уходит в нижний ряд главного, туда же и возвращаемся. */
     fun addApp(ref: AppRef) {
@@ -177,8 +112,6 @@ object LauncherActions {
     internal fun gemini(): Boolean = ALICE_PACKAGES.none(::installed) &&
         installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
 
-    /** Плитка Gemini в быстром ряду: есть Google app (Gemini - его голосовой помощник). */
-    fun geminiAvailable(): Boolean = installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE) ||
         GlassHomeLogic.geminiEntry(model.catalog.map { it.packageName to it.className }) != null
 
     /** Ключ «пакет/класс» помощника для дочернего окна. */
@@ -370,21 +303,8 @@ object LauncherActions {
         if (st.hasSession) MusicController.playPause(model.context, null) else pkg?.let { MusicController.startPlayer(model.context, it) }
     }
 
-    /** «Плеер телефона» на чипе: без выбранного приложения, играет любая активная сессия. */
-    fun choosePhonePlayer() { model.chooseMusicPlayer(null) }
 
-    /** Выбранный плеер запоминается и становится текущим: играет сразу, если у него есть сессия или MediaBrowserService. */
-    fun choosePlayer(pkg: String) {
-        rememberPlayer(pkg)
-        MusicController.startPlayer(model.context, pkg) // главный поток: MediaBrowser создаёт Handler, connect асинхронный
-        home()
-    }
 
-    /** Заиграл другой плеер чипа (включили на телефоне): выбор переключается на него без запуска и без смены экрана. */
-    fun adoptPlayer(pkg: String) {
-        AppLog.i("LAUNCHER плеер: заиграл $pkg - выбор с ${model.selectedPlayer ?: "нет"} на него", false)
-        rememberPlayer(pkg)
-    }
 
     private fun rememberPlayer(pkg: String) {
         model.chooseMusicPlayer(pkg)

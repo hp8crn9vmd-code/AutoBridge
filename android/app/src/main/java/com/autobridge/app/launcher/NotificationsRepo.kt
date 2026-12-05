@@ -49,11 +49,6 @@ internal object NotificationsRepo {
      */
     private var screens = 0
 
-    fun screenShown() { screens++ }
-    fun screenGone() {
-        screens = max(0, screens - 1)
-        if (screens == 0) { headsUp = null; closeShade() }
-    }
 
     /** Включить или выключить приём; выключение стирает всё, что накопили. Главный поток. */
     fun setEnabled(on: Boolean) {
@@ -106,15 +101,7 @@ internal object NotificationsRepo {
         removed(key)
     }
 
-    fun clearAll() {
-        val keys = items.map { it.key }
-        AppLog.i("NOTIFY очистить: ${keys.size}", false)
-        HeadswapNotificationListener.cancel(keys)
-        items = emptyList(); headsUp = null; expandedKey = null; shadeOpen = false
-    }
 
-    /** Таймер язычка вышел; чужой показ (уже сменился другим) не трогаем. */
-    fun endHeadsUp(seq: Int) { if (headsUp?.seq == seq) headsUp = null }
 
     /** Открыть шторку; [expand] - строка, которую сразу раскрыть (тап по язычку). */
     fun openShade(expand: String? = null) {
@@ -126,7 +113,6 @@ internal object NotificationsRepo {
 
     fun closeShade() { shadeOpen = false; expandedKey = null }
 
-    fun toggleExpanded(key: String) { expandedKey = if (expandedKey == key) null else key }
 
     /** «Открыть в <Приложение>»: launcher-вход пакета из каталога лаунчера; нет входа - null и кнопки нет. */
     fun launchRef(pkg: String): AppRef? =

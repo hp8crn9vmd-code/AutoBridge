@@ -198,40 +198,7 @@ internal object EmbedHost {
         worker.post { reconcile(nav) }
     }
 
-    /** Кнопка «Перезапустить навигатор»: новая сессия своего хоста на свежей поверхности (2ГИС «Перезапустите 2ГИС»). */
-    fun restartCar() {
-        worker.post {
-            if (!projCar) return@post
-            AppLog.i("EMBED nav: перезапуск навигатора на своём хосте", false)
-            unproject(); dropSurface(nav)
-            CarAppHost.stop()
-            reconcile(nav)
-        }
-    }
 
-    /**
-     * Кнопка «Перезапустить навигатор» для любого навигатора. Свой хост - как [restartCar]. Окно (Google Карты, Waze):
-     * отпустить окно, выбросить текстуру и запустить навигатор заново на свежей - иначе в карточке может остаться
-     * последний кадр прежнего навигатора (стенд 05.11: после Яндекса на своём хосте Google Карты «висели»).
-     */
-    fun restartNav() {
-        worker.post {
-            if (projCar) {
-                AppLog.i("EMBED nav: перезапуск навигатора на своём хосте", false)
-                unproject(); dropSurface(nav)
-                CarAppHost.stop()
-                reconcile(nav)
-                return@post
-            }
-            if (nav.wantKey == null) return@post
-            AppLog.i("EMBED nav: перезапуск навигатора окном (${nav.pkg}) на свежей текстуре", false)
-            unproject()
-            releaseLease(nav)
-            synchronized(nav.lock) { nav.texture = null }
-            nav.status = EmbedStatus.STARTING
-            main.post { nav.textureGen++ } // новый TextureView -> textureAvailable -> reconcile создаст окно и запустит
-        }
-    }
 
     /** Поверхность, отданная декодеру AA или своему хосту Car App (только рабочий поток). */
     private var projSurface: Surface? = null

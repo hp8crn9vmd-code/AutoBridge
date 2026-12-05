@@ -279,11 +279,6 @@ internal object LauncherModel {
         runCatching { appCtx.packageManager.getApplicationLabel(appCtx.packageManager.getApplicationInfo(pkg, 0)).toString() }
             .getOrDefault(pkg)
 
-    fun loadPackageIcon(pkg: String): ImageBitmap? {
-        icons["pkg:$pkg"]?.let { return it }
-        val drawable = runCatching { appCtx.packageManager.getApplicationIcon(pkg) }.getOrNull() ?: return null
-        return drawableToImage(drawable).also { icons["pkg:$pkg"] = it }
-    }
 
     private fun drawableToImage(drawable: android.graphics.drawable.Drawable): ImageBitmap {
         val size = 144
@@ -316,28 +311,7 @@ internal object LauncherModel {
         if (p.wallpaper != null) chooseWallpaper(p.wallpaper)
         else if (wallpaper == WallpaperId.TREE || wallpaper == WallpaperId.WINTER_ROAD) chooseWallpaper(WallpaperId.NONE)
     }
-    /**
-     * «Сбросить» на «Цветах и обоях»: правимый набор цветов - к золоту, обои - «Без обоев», размытие и затемнение - по
-     * умолчанию (Егор 21.11). Своё фото в filesDir остаётся, его можно выбрать снова.
-     */
-    fun resetColors() {
-        editColors(if (colorsEditDay) ColorSet.DAY else ColorSet.NIGHT); saveColors()
-        garland = false; prefs.garland = false
-        festivePreset = ColorPreset.NONE_ID; prefs.festivePreset = ColorPreset.NONE_ID
-        chooseWallpaper(WallpaperId.NONE)
-        editWallpaper(blur = WallpaperLogic.BLUR_DEFAULT, dim = WallpaperLogic.DIM_DEFAULT); saveWallpaper()
-    }
-    /** Открыть «Цвета»: сначала настраивается тот набор, что сейчас на экране. */
-    fun openColors() { colorsEditDay = lightTheme; settingsPage = SettingsPage.COLORS }
-    fun chooseRailSize(value: RailSize) { railSize = value; prefs.railSize = value }
-    fun chooseRailStyle(value: RailStyle) { railStyle = value; prefs.railStyle = value }
     fun chooseWallpaper(id: WallpaperId) { wallpaper = id; prefs.wallpaper = id }
-    /** Слайдеры обоев двигаются: только состояние (стол перерисовывается сразу); запись - [saveWallpaper] по отпусканию. */
-    fun editWallpaper(blur: Int? = null, dim: Int? = null) {
-        if (blur != null) wallpaperBlur = WallpaperLogic.clamp(blur)
-        if (dim != null) wallpaperDim = WallpaperLogic.clamp(dim)
-    }
-    fun saveWallpaper() { prefs.wallpaperBlur = wallpaperBlur; prefs.wallpaperDim = wallpaperDim }
     /** С телефона ([com.autobridge.app.MainActivity]) после записи файла: лаунчер мог ещё не стартовать, префы - своим экземпляром. */
     fun setCustomWallpaper(ctx: Context) {
         val p = LauncherPrefs(ctx.applicationContext)
@@ -346,32 +320,17 @@ internal object LauncherModel {
         wallpaperVer = ver; wallpaper = WallpaperId.CUSTOM
     }
     fun chooseMapLeft(left: Boolean) { mapLeft = left; prefs.mapLeft = left }
-    fun chooseAnimations(on: Boolean) { animations = on; prefs.animations = on }
-    fun chooseShowBattery(on: Boolean) { showBattery = on; prefs.showBattery = on }
-    fun chooseHideCaller(on: Boolean) { hideCaller = on; prefs.hideCaller = on }
-    fun chooseClock12h(on: Boolean) { clock12h = on; prefs.clock12h = on }
-    fun chooseDateMdy(on: Boolean) { dateMdy = on; prefs.dateMdy = on }
-    fun chooseAutoplay(on: Boolean) { autoplay = on; prefs.autoplay = on }
     /** Из «Для разработчиков» на телефоне: лаунчер мог ещё не стартовать, поэтому префы — своим экземпляром. */
     fun chooseHideStatusBar(ctx: Context, on: Boolean) { hideStatusBar = on; LauncherPrefs(ctx.applicationContext).hideStatusBar = on }
-    fun chooseAliceVoiceOnly(on: Boolean) {
-        if (assistantOpen) LauncherActions.closeAssistant("переключили «Алиса только голосом»")
-        aliceVoiceOnly = on; prefs.aliceVoiceOnly = on
-    }
-    fun chooseNotifications(on: Boolean) { notifications = on; prefs.notifications = on; NotificationsRepo.setEnabled(on) }
     fun chooseLocalPlayer(pkg: String?) { localPlayer = pkg; prefs.localPlayer = pkg }
-    fun chooseOnlinePlayer(pkg: String?) { onlinePlayer = pkg; prefs.onlinePlayer = pkg }
     private val currentTiles: HomeTiles get() = HomeTiles(cardView, smallView, tileApp)
     private fun setTiles(t: HomeTiles) {
         cardView = t.big; prefs.cardView = t.big
         smallView = t.small; prefs.smallView = t.small
         if (t.app != tileApp) { tileApp = t.app; prefs.tileApp = t.app }
     }
-    /** «Слои»: следующее содержимое большой плашки. */
-    fun nextCardView() = setTiles(HomeTilesLogic.nextBig(currentTiles, layout, ::installed, layers))
     /** Блок «Слои» в настройках «Экран»: что листает кнопка, по порядку. */
     fun addLayer(l: Layer) { layers = LayerList.add(layers, l).also { prefs.layers = it } }
-    fun removeLayer(l: Layer) { layers = LayerList.remove(layers, l).also { prefs.layers = it } }
     /** ⇄: поменять плашки местами (только в двух плашках). */
     fun swapTiles() = setTiles(HomeTilesLogic.swap(currentTiles, layout, installed(tileApp)))
     /** «Раскладка» в настройках: четыре плашки с картой справа/слева или две плашки. */
@@ -380,38 +339,18 @@ internal object LauncherModel {
         if (layout == HomeLayout.QUAD) chooseMapLeft(left)
         setTiles(HomeTilesLogic.normalize(currentTiles, layout, installed(tileApp)))
     }
-    fun setNavigator(pkg: String?) { savedNavigator = pkg; prefs.navigator = pkg; applyShadowNav() }
 
     /** «Подсказки на приборке» по навигатору (h800): вкл - машинная часть / теневая AA, выкл - окно как на телефоне. */
     private var navHintsRev by mutableIntStateOf(0)
     fun navHints(pkg: String): Boolean { navHintsRev; return prefs.navHints(pkg) }
-    fun chooseNavHints(pkg: String, on: Boolean) {
-        prefs.setNavHints(pkg, on); navHintsRev++
-        AppLog.i("LAUNCHER подсказки на приборке $pkg: ${if (on) "вкл" else "выкл"}", false)
-        // как кнопка «Перезапустить навигатор»: старый режим закрывается целиком (хост или окно на свежей текстуре),
-        // reconcile поднимает новый - свой хост Car App или обычное окно (CarAppHost.allowFor уже видит новое значение)
-        if (navigatorPkg == pkg) EmbedHost.restartNav()
-        applyShadowNav()
-    }
 
     /** Теневая AA-сессия (подсказки Google Карт) удалена вместе с Android Auto: ничего не делаем. */
     private fun applyShadowNav() {}
 
     /** Смена «Масштаба карты» - перерисовать карточку (сами ступени в prefs, по пакету). */
-    /** Место плашки плеера над навигатором [pkg] (перетаскивание, ADR 0063). */
-    fun navPlayerPos(pkg: String): NavPlayerPlate.Pos? = prefs.navPlayerPos(pkg)
-    fun saveNavPlayerPos(pkg: String, pos: NavPlayerPlate.Pos) = prefs.setNavPlayerPos(pkg, pos)
 
     private var mapScaleRev by mutableIntStateOf(0)
     fun mapScale(pkg: String): Int { mapScaleRev; return prefs.mapScale(pkg) }
-    fun chooseMapScale(pkg: String, step: Int) {
-        prefs.setMapScale(pkg, step); mapScaleRev++
-        // окно навигатора: новая плотность дочернего дисплея на лету, без перезапуска (ADR 0055)
-        if (CarAppHost.pkg != pkg) { EmbedHost.refresh(EmbedHost.nav); EmbedHost.refresh(EmbedHost.app); return }
-        CarAppHost.setScale(CarConfigMath.step(step)) // 2ГИС меняет сразу
-        // Яндекс берёт dpi только при старте сессии (стенд 04.11: новые dpi на той же сессии не меняют карту)
-        if (com.autobridge.app.carapp.CarScaleRestart.needed(pkg)) EmbedHost.restartCar()
-    }
     /** Плеер, подсвеченный на чипе: выбранный, а при «Плеере телефона» - свой из первого слота. null - любая сессия. */
     val selectedPlayer: String? get() = musicPlayer ?: localPlayer ?: lastLocalPlayer
 
@@ -429,11 +368,6 @@ internal object LauncherModel {
     /** Пропущенные не новее этого момента просмотрены: счётчик сбрасывается после тапа по карточке. */
     var missedSeenMs by mutableLongStateOf(0L)
         private set
-    fun markMissedSeen() {
-        val now = System.currentTimeMillis()
-        missedSeenMs = now
-        prefs.missedSeenMs = now
-    }
 
     /** Установленные известные навигаторы (по каталогу приложений с лаунчерным входом). */
     val installedPackages: Set<String> get() = catalog.mapTo(HashSet()) { it.packageName }

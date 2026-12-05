@@ -77,9 +77,6 @@ internal object PhoneController {
         Thread(r, "headswap-launcher-phone").apply { isDaemon = true }
     }
 
-    fun loadAsync(ctx: Context) {
-        io.execute { reloadCalls(ctx); reloadContacts(ctx) }
-    }
 
     /** Разрешения карточки «Телефон»: запрос открывает кнопка «Открыть запрос на телефоне» (MainActivity, cmd phone_card_perm). */
     val PERMISSIONS = listOf(
@@ -221,10 +218,4 @@ internal object PhoneController {
             .onFailure { Log.w(TAG, "placeCall: ${it.javaClass.simpleName}") }
     }
 
-    fun toggleMute(ctx: Context) {
-        runCatching {
-            val am = ctx.getSystemService(AudioManager::class.java)
-            am.isMicrophoneMute = !am.isMicrophoneMute
-        }
-    }
 }
