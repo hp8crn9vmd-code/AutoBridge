@@ -7,14 +7,14 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * Очередь записи одного потока (USB AOA, debug-TCP, свисток) с приоритетами (этап 4, ADR 0089).
+ * The write queue of one stream (USB AOA, debug TCP, dongle) with priorities (stage 4, ADR 0089).
  *
- * Раньше была одна FIFO на все каналы: команда или кусок звука ждали, пока уйдут все кадры видео перед ними.
- * Теперь три класса: управление (CMD, TOUCH), звук (MEDIA, TTS, VR), видео. Писатель берёт из старшего непустого.
- * Внутри канала порядок прежний (FIFO), поэтому INIT -> DATA одного канала и кадры видео не переставляются.
- * По Wi-Fi (tcp6) каналы и так идут независимыми сокетами, так что ГУ уже живут с переставленными между каналами сообщениями.
+ * There used to be one FIFO for all channels: a command or an audio chunk waited until all video frames before it were gone.
+ * Now there are three classes: control (CMD, TOUCH), audio (MEDIA, TTS, VR), video. The writer takes from the highest non-empty one.
+ * Within a channel the order is unchanged (FIFO), so INIT -> DATA of one channel and video frames are not reordered.
+ * Over Wi-Fi (tcp6) the channels go over independent sockets anyway, so head units already live with messages reordered across channels.
  *
- * Чистый класс без Android: тестируется на JVM.
+ * A pure class without Android: tested on the JVM.
  */
 class SendQueue<T>(private val chanOf: (T) -> Int) {
     private val lock = ReentrantLock()
@@ -29,13 +29,13 @@ class SendQueue<T>(private val chanOf: (T) -> Int) {
         notEmpty.signal()
     }
 
-    /** Следующее по приоритету; ждёт, пока не появится. */
+    /** The next by priority; waits until one appears. */
     fun take(): T = lock.withLock {
         while (total == 0) notEmpty.await()
         pollLocked()!!
     }
 
-    /** Как [take], но не дольше [timeoutMs]; null - пусто. */
+    /** Like [take], but no longer than [timeoutMs]; null - empty. */
     fun poll(timeoutMs: Long): T? = lock.withLock {
         var left = TimeUnit.MILLISECONDS.toNanos(timeoutMs)
         while (total == 0) {
@@ -54,7 +54,7 @@ class SendQueue<T>(private val chanOf: (T) -> Int) {
         return null
     }
 
-    /** Убрать из очереди элементы, для которых [pred] истинен; что убрано - по порядку. */
+    /** Remove the elements for which [pred] holds; returns what was removed, in order. */
     fun removeIf(pred: (T) -> Boolean): List<T> = lock.withLock {
         val out = ArrayList<T>()
         for (q in classes) {
@@ -87,7 +87,7 @@ class SendQueue<T>(private val chanOf: (T) -> Int) {
         const val AUDIO = 1
         const val VIDEO = 2
 
-        /** Класс канала: управление выше звука, звук выше видео; неизвестный канал - как управление. */
+        /** Channel class: control above audio, audio above video; an unknown channel counts as control. */
         fun classOf(chan: Int): Int = when (chan) {
             Ch.VIDEO -> VIDEO
             Ch.MEDIA, Ch.TTS, Ch.VR -> AUDIO

@@ -12,26 +12,26 @@ import com.autobridge.app.link.bt.CarBtState
 import com.autobridge.app.link.diag.WLog
 
 /**
- * Автостарт беспровода сервисом: общий путь ACL-ресивера ([CarAclReceiver]) и открытия приложения ([onOpen]; во всех
- * режимах, бокс сразу, остальные - если машина на связи по Bluetooth).
+ * Wireless auto-start by the service: the shared path of the ACL receiver ([CarAclReceiver]) and the app opening ([onOpen]; in all
+ * modes: the box at once, the others if the car is connected over Bluetooth).
  */
 object CarAutoStart {
-    /** [action] - [BridgeService.ACTION_BOX_AUTO] или [BridgeService.ACTION_WIFI_B_AUTO]. */
+    /** [action] - [BridgeService.ACTION_BOX_AUTO] or [BridgeService.ACTION_WIFI_B_AUTO]. */
     fun send(context: Context, action: String) {
         try {
             context.startForegroundService(Intent(context, BridgeService::class.java).setAction(action))
-        } catch (e: Exception) {      // ForegroundServiceStartNotAllowedException и пр.: из фона без исключений запуск запрещён
+        } catch (e: Exception) {      // ForegroundServiceStartNotAllowedException etc.: a start from the background without exemptions is forbidden
             AppLog.e("автостарт: старт сервиса", e)
             WLog.ev(WLog.TRIGGER, "fgs-fail", "err" to e.javaClass.simpleName)
         }
     }
 
     /**
-     * Из MainActivity.onResume (на переднем плане). После force stop ACL второй раз не приходит. Бокс: он рвёт Bluetooth
-     * сразу после подъёма Wi-Fi, поэтому сразу шлём [BridgeService.ACTION_BOX_AUTO]. «Не работает» = сервиса нет
-     * ([BridgeService.alive]): [BridgeService.onBoxAuto] при идущем подключении или сессии и так ничего не рвёт, но при
-     * живом сервисе в паузе перевзвода обнулил бы счётчик неудач. Остальные режимы: машина подключена по Bluetooth
-     * ([CarBtState.check]) - шлём [BridgeService.ACTION_WIFI_B_AUTO], как по ACL_CONNECTED; иначе ничего.
+     * From MainActivity.onResume (in the foreground). After a force stop the ACL does not come a second time. The box drops Bluetooth
+     * right after Wi-Fi comes up, so [BridgeService.ACTION_BOX_AUTO] is sent at once. "Not running" = no service
+     * ([BridgeService.alive]): [BridgeService.onBoxAuto] breaks nothing during a running connect or session anyway, but with
+     * a live service in the re-arm pause it would reset the failure counter. Other modes: the car is connected over Bluetooth
+     * ([CarBtState.check]) - send [BridgeService.ACTION_WIFI_B_AUTO], as on ACL_CONNECTED; otherwise nothing.
      */
     fun onOpen(context: Context) {
         if (!BuildConfig.WIRELESS_BETA) return
@@ -42,17 +42,17 @@ object CarAutoStart {
             WLog.ev(WLog.TRIGGER, "box-auto-open")
             send(context, BridgeService.ACTION_BOX_AUTO)
         } else if (WlPolicy.carOpenCheck(prefs.mode, car.isSet, BridgeService.alive, prefs.carMuted)) {
-            // BLUETOOTH_CONNECT проверяет сам CarBtState (без него near=false); вход в Wi-Fi машины для старта ожидания не нужен
+            // CarBtState checks BLUETOOTH_CONNECT itself (without it near=false); joining the car Wi-Fi is not needed to start the wait
             val app = context.applicationContext
             CarBtState.check(app, car.btMac) { near ->
                 WLog.ev(WLog.TRIGGER, "car-auto-open", "near" to near)
-                // пока проверяли, мог прийти ACL или кабель: живой сервис не трогаем
+                // an ACL or the cable may have come while we checked: a live service is left alone
                 if (near && !BridgeService.alive) send(app, BridgeService.ACTION_WIFI_B_AUTO)
             }
         }
     }
 
-    /** Те же, что просит кнопка «Подключить»: BLUETOOTH_CONNECT (31+) и вход в Wi-Fi бокса. */
+    /** The same ones the "Connect" button asks for: BLUETOOTH_CONNECT (31+) and joining the box Wi-Fi. */
     private fun permissionsGranted(ctx: Context): Boolean {
         fun ok(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
         val wifi = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION

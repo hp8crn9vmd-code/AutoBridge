@@ -12,10 +12,10 @@ import com.autobridge.app.BuildConfig
 import com.autobridge.app.link.diag.WLog
 
 /**
- * Триггер автостарта: ACL_CONNECTED/DISCONNECTED выбранной машины ([CarProfile]) запускают и гасят ожидание по Wi-Fi,
- * в режиме [WlMode.BOX] ACL_CONNECTED запускает подключение к боксу (если не заглушено «Стопом»), ACL_DISCONNECTED ничего не делает.
- * В манифесте выключен (enabled=false), включается [CarProfile.enableTrigger], когда машина выбрана. Чужие устройства игнорируются.
- * На Android 12+ без BLUETOOTH_CONNECT система эти рассылки не доставляет.
+ * The auto-start trigger: ACL_CONNECTED/DISCONNECTED of the chosen car ([CarProfile]) start and stop the Wi-Fi wait;
+ * in [WlMode.BOX] mode ACL_CONNECTED starts connecting to the box (unless muted by "Stop"), ACL_DISCONNECTED does nothing.
+ * Disabled in the manifest (enabled=false), enabled by [CarProfile.enableTrigger] when a car is chosen. Other devices are ignored.
+ * On Android 12+ without BLUETOOTH_CONNECT the system does not deliver these broadcasts.
  */
 class CarAclReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,13 +23,13 @@ class CarAclReceiver : BroadcastReceiver() {
         if (action != BluetoothDevice.ACTION_ACL_CONNECTED && action != BluetoothDevice.ACTION_ACL_DISCONNECTED) return
         if (!BuildConfig.WIRELESS_BETA) return
         val mac = CarProfile(context).btMac ?: return
-        AppLog.init(context)      // рассылка может поднять процесс раньше activity и сервиса
+        AppLog.init(context)      // the broadcast may bring the process up before the activity and the service
         val addr = device(intent)?.address
         if (!CarMac.same(addr, mac)) {
             if (ignoreLog.tryAcquire()) WLog.ev(WLog.TRIGGER, "ignore", "action" to action.substringAfterLast('.'))
             return
         }
-        // режим BOX: запомненное устройство - бокс, ACL поднимает его подключение, а не ожидание машины; отбоя по ACL нет
+        // BOX mode: the remembered device is the box; ACL starts connecting to it, not the car wait; there is no cancel by ACL
         val prefs = WlModePrefs(context)
         val cmd = WlPolicy.aclCmd(prefs.mode, action == BluetoothDevice.ACTION_ACL_CONNECTED)
         val now = System.currentTimeMillis()
@@ -43,13 +43,13 @@ class CarAclReceiver : BroadcastReceiver() {
                     return
                 }
                 prefs.boxMuted = false
-            } else prefs.carMuted = false      // новая поездка снимает «Стоп»
+            } else prefs.carMuted = false      // a new trip clears "Stop"
             val svc = if (cmd == AclCmd.BOX_AUTO) BridgeService.ACTION_BOX_AUTO else BridgeService.ACTION_WIFI_B_AUTO
             CarAutoStart.send(context, svc)
         } else {
             WLog.ev(WLog.TRIGGER, "acl-disconnected", "dev" to WLog.maskMac(addr), "cmd" to cmd?.name)
-            if (cmd == null) return      // бокс: отбоя по ACL нет
-            // сервиса нет - гасить нечего; startService на пустой сервис из фона не нужен
+            if (cmd == null) return      // box: there is no cancel by ACL
+            // no service - nothing to stop; a startService of an idle service from the background is not needed
             if (!BridgeService.alive) return
             val svc = BridgeService.ACTION_WIFI_B_AUTO_OFF
             try {
@@ -67,7 +67,7 @@ class CarAclReceiver : BroadcastReceiver() {
         else intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
 
     private companion object {
-        /** Чужих устройств у телефона много (наушники, часы): в лог не чаще раза в минуту. */
+        /** The phone has many other devices (headphones, watch): log at most once a minute. */
         val ignoreLog = MinInterval(60_000L) { SystemClock.elapsedRealtime() }
     }
 }

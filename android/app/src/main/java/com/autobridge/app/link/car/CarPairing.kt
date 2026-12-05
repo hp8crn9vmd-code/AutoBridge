@@ -19,26 +19,26 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.link.diag.WLog
 
 /**
- * Выбор машины через CompanionDeviceManager: системный диалог со списком Bluetooth-устройств. Привязка даёт приложению
- * исключения на запуск foreground-сервиса из фона, а MAC и имя - фильтр для ресивера ACL ([CarAclReceiver]).
+ * Choosing the car via CompanionDeviceManager: a system dialog with a list of Bluetooth devices. The association gives the app
+ * exemptions for starting a foreground service from the background, and the MAC and name are the filter for the ACL receiver ([CarAclReceiver]).
  *
- * API 33+: результат приходит в колбэк (onAssociationCreated) и дублируется в onActivityResult (EXTRA_ASSOCIATION);
- * API 29-32: только onActivityResult (EXTRA_DEVICE), id привязки нет. Запись идемпотентна: [store] не пишет дважды.
+ * API 33+: the result comes in a callback (onAssociationCreated) and is duplicated in onActivityResult (EXTRA_ASSOCIATION);
+ * API 29-32: only onActivityResult (EXTRA_DEVICE), no association id. The write is idempotent: [store] does not write twice.
  */
 object CarPairing {
-    /** Код startIntentSenderForResult диалога CDM; результат ловит MainActivity.onActivityResult. */
+    /** The startIntentSenderForResult code of the CDM dialog; MainActivity.onActivityResult catches the result. */
     const val REQ_CAR_PAIR = 38
 
     fun available(ctx: Context): Boolean =
         ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP) &&
             ctx.getSystemService(CompanionDeviceManager::class.java) != null
 
-    /** Имя, выбранное в нашем списке: CDM на 33+ отдаёт displayName, но у части прошивок это MAC. */
+    /** The name chosen in our list: CDM on 33+ gives displayName, but on some firmware that is the MAC. */
     @Volatile private var pickedName: String? = null
 
     /**
-     * Сначала свой список спаренных устройств с именами (системный диалог CDM показывает всё вокруг, часто одними MAC),
-     * затем CDM подтверждает одно выбранное устройство (фильтр по адресу, singleDevice).
+     * First our own list of paired devices with names (the CDM system dialog shows everything around, often as bare MACs),
+     * then CDM confirms the one chosen device (filter by address, singleDevice).
      */
     @SuppressLint("MissingPermission")
     fun start(activity: Activity) {
@@ -55,7 +55,7 @@ object CarPairing {
         }
         if (bonded.isEmpty()) {
             WLog.ev(WLog.TRIGGER, "pair-list", "bonded" to 0)
-            associate(activity, null, null)      // нет разрешения или спаренных: системный диалог как есть
+            associate(activity, null, null)      // no permission or no paired devices: the system dialog as is
             return
         }
         android.app.AlertDialog.Builder(activity)
@@ -86,7 +86,7 @@ object CarPairing {
         }
     }
 
-    /** Результат диалога CDM из MainActivity.onActivityResult(REQ_CAR_PAIR). */
+    /** The CDM dialog result from MainActivity.onActivityResult(REQ_CAR_PAIR). */
     fun onResult(ctx: Context, resultCode: Int, data: Intent?) {
         if (resultCode != Activity.RESULT_OK || data == null) {
             WLog.ev(WLog.TRIGGER, "pair-cancel", "code" to resultCode)
@@ -104,13 +104,13 @@ object CarPairing {
             WLog.ev(WLog.TRIGGER, "pair-fail", "err" to "no-device")
             return
         }
-        // имя читается с BLUETOOTH_CONNECT (31+); без него SecurityException, имя тогда не показываем
+        // the name is read with BLUETOOTH_CONNECT (31+); without it SecurityException, the name is then not shown
         val name = try { dev.name } catch (_: SecurityException) { null }
         store(ctx, dev.address, name, -1)
     }
 
-    /** Забыть машину: снять привязку CDM, очистить профиль, выключить триггер. */
-    @SuppressLint("MissingPermission")      // stopObservingDevicePresence: см. observe
+    /** Forget the car: remove the CDM association, clear the profile, disable the trigger. */
+    @SuppressLint("MissingPermission")      // stopObservingDevicePresence: see observe
     fun forget(ctx: Context) {
         val profile = CarProfile(ctx)
         val mac = profile.btMac
@@ -143,14 +143,14 @@ object CarPairing {
         store(ctx, mac, info.displayName?.toString(), info.id)
     }
 
-    /** Записать машину и включить триггер. Повтор (колбэк и onActivityResult) молча пропускается. */
+    /** Store the car and enable the trigger. A repeat (callback and onActivityResult) is silently skipped. */
     private fun store(ctx: Context, mac: String, name: String?, id: Int) {
         val profile = CarProfile(ctx)
         val sameMac = CarMac.same(profile.btMac, mac)
-        // тот же MAC и либо тот же id, либо новый без id (путь onActivityResult после колбэка): уже записано
+        // the same MAC and either the same id or a new one without an id (the onActivityResult path after the callback): already stored
         if (sameMac && (id == -1 || id == profile.cdmAssociationId)) return
         val keepId = if (sameMac && id == -1) profile.cdmAssociationId else id
-        // выбрали другую машину: старую привязку снимаем, иначе на 33+ копятся осиротевшие association
+        // another car was chosen: remove the old association, otherwise orphaned associations pile up on 33+
         val oldId = profile.cdmAssociationId
         if (Build.VERSION.SDK_INT >= 33 && oldId >= 0 && oldId != keepId) {
             try {
@@ -159,16 +159,16 @@ object CarPairing {
                 WLog.ev(WLog.TRIGGER, "forget-fail", "err" to e.javaClass.simpleName)
             }
         }
-        // имя из нашего списка надёжнее displayName CDM (у части прошивок там MAC)
+        // the name from our list is more reliable than CDM's displayName (some firmware puts the MAC there)
         profile.save(mac, pickedName ?: name ?: if (sameMac) profile.btName else null, keepId)
         CarProfile.enableTrigger(ctx, true)
         WLog.ev(WLog.TRIGGER, "paired", "dev" to WLog.maskMac(mac), "cdm" to id)
         observe(ctx, mac)
     }
 
-    /** Присутствие устройства (31+): запасной путь, основной триггер - ACL. Нужного разрешения может не быть: только лог. */
+    /** Device presence (31+): a fallback, the main trigger is ACL. The needed permission may be missing: log only. */
     @Suppress("DEPRECATION")
-    @SuppressLint("MissingPermission")      // REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE не объявлено намеренно: без него SecurityException, только лог
+    @SuppressLint("MissingPermission")      // REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE is deliberately not declared: without it SecurityException, log only
     private fun observe(ctx: Context, mac: String) {
         if (Build.VERSION.SDK_INT < 31) return
         val cdm = ctx.getSystemService(CompanionDeviceManager::class.java) ?: return
@@ -193,7 +193,7 @@ object CarPairing {
         }
     }
 
-    /** API 33+: диалог приходит через onAssociationPending, готовая привязка - через onAssociationCreated. */
+    /** API 33+: the dialog comes through onAssociationPending, the ready association through onAssociationCreated. */
     @TargetApi(33)
     @SuppressLint("NewApi")
     private class ModernCallback(private val activity: Activity) : CompanionDeviceManager.Callback() {
@@ -206,7 +206,7 @@ object CarPairing {
         }
     }
 
-    /** API 29-32: диалог приходит через onDeviceFound, выбранное устройство - в onActivityResult. */
+    /** API 29-32: the dialog comes through onDeviceFound, the chosen device in onActivityResult. */
     private class LegacyCallback(private val activity: Activity) : CompanionDeviceManager.Callback() {
         @Deprecated("Deprecated in Java")
         override fun onDeviceFound(chooserLauncher: IntentSender) = launch(activity, chooserLauncher)

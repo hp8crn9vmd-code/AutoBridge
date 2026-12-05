@@ -1,9 +1,9 @@
 package com.autobridge.app.link
 
 /**
- * Здоровье записи одного писателя (этап 4, ADR 0089): ссылка слабеет раньше, чем рвётся.
- * Перед EIO/таймаутом write обычно сначала начинает подолгу висеть: это видно здесь, пока сокет/USB ещё живы.
- * Чистый класс: время даёт вызывающий.
+ * Write health of one writer (stage 4, ADR 0089): the link weakens before it breaks.
+ * Before an EIO/timeout a write usually starts hanging for long: that shows here while the socket/USB is still alive.
+ * A pure class: the caller supplies the time.
  */
 class WriteWatch {
     private var startedAt = 0L
@@ -21,10 +21,10 @@ class WriteWatch {
         maxMs = maxOf(maxMs, now - startedAt)
     }
 
-    /** Сколько мс висит текущая запись; 0 - писатель сейчас не пишет. */
+    /** How many ms the current write has been hanging; 0 - the writer is not writing now. */
     @Synchronized fun stallMs(now: Long): Long = if (busy) maxOf(0L, now - startedAt) else 0L
 
-    /** Самая долгая запись с прошлого вызова (вместе с текущей, если она ещё висит); сбрасывает окно. */
+    /** The longest write since the last call (including the current one if it still hangs); resets the window. */
     @Synchronized fun takeMaxMs(now: Long): Long {
         val m = maxOf(maxMs, stallMs(now))
         maxMs = 0

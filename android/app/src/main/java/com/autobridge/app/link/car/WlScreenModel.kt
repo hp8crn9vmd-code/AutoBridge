@@ -1,11 +1,11 @@
 package com.autobridge.app.link.car
 
-/** Какой вариант раздела «По воздуху» показать. CHOOSE - выбор способа; SETUP - «Настройте один раз»; READY - всё задано, этап OFF; STATE - карточка со ступеньками; BOX_WAIT - компактное «Жду бокс». */
+/** Which variant of the "Over the air" section to show. CHOOSE - method choice; SETUP - "Set up once"; READY - everything set, stage OFF; STATE - a card with steps; BOX_WAIT - a compact "Waiting for the box". */
 enum class WlKind { CHOOSE, SETUP, READY, STATE, BOX_WAIT }
 
 enum class WlTitle { WAITING_CAR, CONNECTED, CONNECTING, HOTSPOT_OFF, NO_BOX_WIFI }
 
-/** Цвет точки у заголовка: pri / ok / warn. */
+/** The dot colour at the title: pri / ok / warn. */
 enum class WlDot { PRI, OK, WARN }
 
 enum class WlStep { BT_CAR, WIFI_DIRECT, JOIN_CAR_WIFI, HOTSPOT, CAR_IN_NET, BT_BOX, WIFI_BOX, CAR_LIVE }
@@ -14,31 +14,31 @@ enum class WlStepState { DONE, ACTIVE, WAIT, ERROR }
 
 enum class WlMain { NONE, PICK_CAR, PICK_BOX, FLASH_BOX, SAVE_NET, WAIT_WIFI, CONNECT_BOX, HOTSPOT_ON, OPEN_WIFI }
 
-/** Обводная кнопка под основной (кроме «Остановить»). */
+/** An outlined button under the main one (except "Stop"). */
 enum class WlSecondary { NONE, ALREADY_FLASHED, RESTORE_STOCK }
 
-/** Что рисовать. Рисовалка читает только это (плюс имена и тексты, которых здесь нет: устройство, SSID, CarLifeState.wireless). */
+/** What to draw. The renderer reads only this (plus names and texts that are not here: the device, SSID, CarLifeState.wireless). */
 data class WlScreen(
     val kind: WlKind,
     val mode: WlMode,
-    /** Строка «Машина/Сеть/Бокс запомнены · имя · Забыть». */
+    /** The line "Car/Network/Box remembered · name · Forget". */
     val deviceRow: Boolean = false,
     val title: WlTitle? = null,
     val dot: WlDot = WlDot.PRI,
     val steps: List<Pair<WlStep, WlStepState>> = emptyList(),
     val main: WlMain = WlMain.NONE,
     val stop: Boolean = false,
-    /** Бокс прошит, но не выбран: сверху строка «Бокс прошит · имя», шаги короче. */
+    /** The box is flashed but not chosen: a "Box flashed · name" line on top, shorter steps. */
     val flashedRow: Boolean = false,
     val secondary: WlSecondary = WlSecondary.NONE,
 )
 
-/** Чистая логика экрана «По воздуху», без android.*: проверяется JVM-тестами. */
+/** Pure logic of the "Over the air" screen, without android.*: checked by JVM tests. */
 object WlScreenLogic {
     /**
-     * [choosing] - человек нажал «Сменить». [deviceSet] - машина (P2P) или бокс (BOX) выбраны, [netSet] - сеть машины задана,
-     * [btNear] - Bluetooth запомненной машины на связи (бокс не смотрим: звуковых профилей у него нет), [hotspotUp] - точка доступа телефона включена,
-     * [flashed] - бокс прошит нашей прошивкой (`WlModePrefs.flashed()`); смотрим только в режиме BOX, пока бокс не выбран.
+     * [choosing] - the person pressed "Change". [deviceSet] - a car (P2P) or a box (BOX) is chosen, [netSet] - the car network is set,
+     * [btNear] - the remembered car's Bluetooth is connected (the box is not checked: it has no audio profiles), [hotspotUp] - the phone hotspot is on,
+     * [flashed] - the box is flashed with our firmware (`WlModePrefs.flashed()`); checked only in BOX mode while no box is chosen.
      */
     fun screen(
         mode: WlMode,
@@ -53,7 +53,7 @@ object WlScreenLogic {
         if (mode == WlMode.NONE || choosing) return WlScreen(WlKind.CHOOSE, mode)
         val off = stage == WlStage.OFF
         val up = stage == WlStage.UP
-        // звено между телефоном и машиной: группа Wi-Fi Direct, сеть машины
+        // the link between the phone and the car: the Wi-Fi Direct group, the car network
         val link = when (stage) {
             WlStage.LINK, WlStage.UP -> WlStepState.DONE
             WlStage.WAIT -> WlStepState.ACTIVE
@@ -113,7 +113,7 @@ object WlScreenLogic {
         }
     }
 
-    /** Нужен ли ответ [CarBtState.check] для этого экрана: иначе Bluetooth не опрашиваем. */
+    /** Whether this screen needs the [CarBtState.check] answer: otherwise Bluetooth is not polled. */
     fun needsBt(mode: WlMode, deviceSet: Boolean, stage: WlStage): Boolean = deviceSet && when (mode) {
         WlMode.P2P -> stage != WlStage.OFF
         else -> false

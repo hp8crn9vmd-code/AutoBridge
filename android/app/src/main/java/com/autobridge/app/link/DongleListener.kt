@@ -8,15 +8,15 @@ import java.net.ServerSocket
 import java.net.Socket
 
 /**
- * Серверная сторона «свистка»: Android-стик в USB ГУ принимает AOA и гонит сырой поток аксессуара
- * ([chan u32 BE][len u32 BE] + inner) по одному TCP-сокету. Стик - клиент, подключается к шлюзу Wi-Fi телефона (точка доступа).
- * Одновременно живёт один сокет: пока предыдущий не закрыт, новые отбиваются (закрываются с записью в лог).
- * ServerSocket живёт до [close], чтобы после обрыва стик мог подключиться снова.
+ * The server side of the "dongle": an Android stick in the head unit's USB accepts AOA and pushes the raw accessory stream
+ * ([chan u32 BE][len u32 BE] + inner) over one TCP socket. The stick is the client; it connects to the phone's Wi-Fi gateway (the hotspot).
+ * One socket lives at a time: while the previous one is not closed, new ones are refused (closed with a log entry).
+ * The ServerSocket lives until [close] so that the stick can connect again after a drop.
  */
 class DongleListener(
     private val port: Int = PORT,
     private val bind: InetAddress = InetAddress.getByName("0.0.0.0"),
-    /** Принятый сокет уже настроен. Зовётся с нити accept; закрывать сокет при отказе должен получатель. */
+    /** The accepted socket is already configured. Called from the accept thread; the receiver must close the socket if it refuses. */
     private val onSocket: (Socket) -> Unit,
 ) {
     private val lock = Object()
@@ -24,12 +24,12 @@ class DongleListener(
     private var current: Socket? = null
     private var closed = false
 
-    /** Открыть порт и запустить нить accept. Порт занят: IOException, всё закрыто. */
+    /** Open the port and start the accept thread. Port busy: IOException, everything closed. */
     fun open(): DongleListener {
         val s = ServerSocket()
         try {
             s.reuseAddress = true
-            s.receiveBufferSize = BUF      // до bind: принятые сокеты наследуют окно приёма
+            s.receiveBufferSize = BUF      // before bind: accepted sockets inherit the receive window
             s.bind(InetSocketAddress(bind, port), 4)
         } catch (e: IOException) {
             s.close()
@@ -42,10 +42,10 @@ class DongleListener(
         return this
     }
 
-    /** Фактический порт (в тестах 0); до open() и после close() -1. */
+    /** The actual port (0 in tests); -1 before open() and after close(). */
     val boundPort: Int get() = synchronized(lock) { server?.takeIf { !it.isClosed }?.localPort ?: -1 }
 
-    /** Остановить приём. Уже принятый сокет не трогаем: им владеет сессия. */
+    /** Stop accepting. An already accepted socket is left alone: the session owns it. */
     fun close() {
         val s = synchronized(lock) {
             closed = true
@@ -73,8 +73,8 @@ class DongleListener(
                 }
                 continue
             }
-            // Свисток один. Новое подключение при живом старом = стик перезагрузился (ГУ передёрнуло питание USB),
-            // а старый сокет полуоткрыт и FIN не придёт. Побеждает новый: старый закрываем, сессия на нём кончится.
+            // There is one dongle. A new connection while the old one lives = the stick rebooted (the head unit cycled USB power),
+            // and the old socket is half-open with no FIN coming. The new one wins: close the old one, the session on it ends.
             val old = synchronized(lock) { current?.takeIf { !it.isClosed } }
             if (old != null) {
                 WLog.ev(WLog.TCP, "dongle-replace", "old" to old.inetAddress?.hostAddress, "new" to peer)
@@ -84,7 +84,7 @@ class DongleListener(
                 }
             }
             try {
-                // буфер ядра маленький: противодавление видно в очереди AutoBridge, а не прячется в ядре
+                // small kernel buffer: back-pressure shows in the AutoBridge queue instead of hiding in the kernel
                 sock.tcpNoDelay = true
                 sock.keepAlive = true
                 sock.sendBufferSize = BUF

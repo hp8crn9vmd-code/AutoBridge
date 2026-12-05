@@ -1,23 +1,23 @@
 package com.autobridge.app.link
 
 /**
- * Свойства транспорта CarLife. Для USB значения ровно те, что были до появления абстракции.
- * kind идёт в лог строкой «транспорт=…» и в WL-лог.
+ * CarLife transport properties. For USB the values are exactly those before the abstraction appeared.
+ * kind goes to the log as the line «транспорт=…» and to the WL log.
  */
 class TransportCaps(
-    /** usb-aoa, tcp-debug и usb-tcp (один поток с внешним заголовком), tcp6 (6 сокетов Baidu без внешнего заголовка). */
+    /** usb-aoa, tcp-debug and usb-tcp (one stream with an outer header), tcp6 (6 Baidu sockets without an outer header). */
     val kind: String,
-    /** Поток с внешним заголовком [chan u32][len u32] (USB AOA, debug-TCP). */
+    /** A stream with the outer header [chan u32][len u32] (USB AOA, debug TCP). */
     val outerHeader: Boolean,
-    /** Каждый канал свой сокет, писатель на канал. */
+    /** Each channel has its own socket and a writer per channel. */
     val separateSockets: Boolean,
-    /** Обрыв приходит системным событием (USB_ACCESSORY_DETACHED), а не только EOF. */
+    /** A drop arrives as a system event (USB_ACCESSORY_DETACHED), not only as EOF. */
     val nativeDetach: Boolean,
 ) {
     /**
-     * Для ГУ это «USB-аксессуар»: звук и рабочий стол ведут себя как по кабелю (USB_AOA, debug-TCP и свисток).
-     * Физический USB телефона тут ни при чём: detach по accessoryList, usb-to-air и восстановление рабочего стола
-     * проверяют именно USB_AOA.
+     * For the head unit this is a "USB accessory": audio and the desktop behave as over a cable (USB_AOA, debug TCP and the dongle).
+     * The phone's physical USB has nothing to do with it: detach via accessoryList, usb-to-air and desktop recovery
+     * check USB_AOA specifically.
      */
     val usbLike: Boolean get() = this === USB_AOA || this === TCP_DEBUG || this === USB_TCP
 
@@ -25,24 +25,24 @@ class TransportCaps(
         val USB_AOA = TransportCaps("usb-aoa", outerHeader = true, separateSockets = false, nativeDetach = true)
         val TCP_DEBUG = TransportCaps("tcp-debug", outerHeader = true, separateSockets = false, nativeDetach = false)
         val TCP6 = TransportCaps("tcp6", outerHeader = false, separateSockets = true, nativeDetach = false)
-        /** Свисток: стик в USB ГУ гонит поток аксессуара по одному TCP-сокету на телефон (порт 7250). */
+        /** The dongle: a stick in the head unit's USB pushes the accessory stream over one TCP socket to the phone (port 7250). */
         val USB_TCP = TransportCaps("usb-tcp", outerHeader = true, separateSockets = false, nativeDetach = false)
     }
 }
 
 /**
- * Транспорт CarLife на уровне «канал + inner-сообщение» (inner = внутренний заголовок 8/12 байт + тело).
- * Протокол (CarLifeSession) не знает, как каналы лежат на проводе: один поток с внешним заголовком или свой сокет на канал.
+ * CarLife transport at the "channel + inner message" level (inner = the 8/12-byte inner header + body).
+ * The protocol (CarLifeSession) does not know how the channels lie on the wire: one stream with an outer header or a socket per channel.
  */
 interface CarTransport {
     val caps: TransportCaps
 
-    /** Для лога и экрана: описание аксессуара или адреса ГУ. */
+    /** For the log and the screen: the accessory description or the head-unit address. */
     val label: String
 
     /**
-     * Запуск чтения и записи. Вызовы sink сериализованы (одна нить за раз), onWritten тоже.
-     * onClosed вызывается не больше одного раза и только при обрыве со стороны транспорта, не после close().
+     * Start reading and writing. sink calls are serialised (one thread at a time), onWritten too.
+     * onClosed is called at most once and only on a drop from the transport side, not after close().
      */
     fun start(
         sink: (chan: Int, inner: ByteArray) -> Unit,
@@ -51,38 +51,38 @@ interface CarTransport {
     )
 
     /**
-     * Запись как у Baidu: 8 байт внешнего заголовка одним write, весь inner одним write (h242, Mobis CCNC).
-     * Нужна только потоку с внешним заголовком; транспорты без него игнорируют.
+     * Writing as Baidu does: 8 bytes of the outer header in one write, the whole inner in one write (h242, Mobis CCNC).
+     * Only the stream with an outer header needs it; transports without one ignore it.
      */
     fun setWholeWrites(on: Boolean) {}
 
-    /** Неблокирующая постановка inner в очередь канала. */
+    /** Non-blocking enqueue of an inner into the channel queue. */
     fun send(chan: Int, inner: ByteArray)
 
-    /** Закрыть всё, разбудить нити. Идемпотентно, onClosed не зовёт. */
+    /** Close everything, wake the threads. Idempotent, does not call onClosed. */
     fun close()
 
-    /** Принято байт от ГУ (все каналы). */
+    /** Bytes received from the head unit (all channels). */
     val rxBytes: Long
 
-    /** Сообщений в очереди, где стоит канал chan (у потока одна общая очередь на все каналы). */
+    /** Messages in the queue holding channel chan (the stream has one shared queue for all channels). */
     fun queueSize(chan: Int): Int
 
     /**
-     * Выбросить из очереди ещё не записанные inner канала chan, для которых [pred] истинен; сколько выброшено.
-     * Видео-счётчики не трогает (звук туда не входит). По умолчанию ничего не чистит.
+     * Drop from the queue the not-yet-written inners of channel chan for which [pred] holds; returns how many were dropped.
+     * Does not touch the video counters (audio is not in them). By default cleans nothing.
      */
     fun dropQueued(chan: Int, pred: (ByteArray) -> Boolean): Int = 0
 
     val queuedVideoBytes: Long
     val queuedVideoFrames: Int
 
-    /** Скорость слива видео, байт/с (0 = ещё не измерена). */
+    /** Video drain rate, bytes/s (0 = not measured yet). */
     val drainBytesPerSec: Double
 
-    /** Сколько мс висит текущая запись (худший писатель); 0 - никто не пишет. Этап 4, ADR 0089. */
+    /** How many ms the current write has been hanging (the worst writer); 0 - nobody is writing. Stage 4, ADR 0089. */
     val writeStallMs: Long get() = 0
 
-    /** Самая долгая запись с прошлого вызова, мс; окно сбрасывается. */
+    /** The longest write since the last call, ms; the window is reset. */
     fun takeMaxWriteMs(): Long = 0
 }
