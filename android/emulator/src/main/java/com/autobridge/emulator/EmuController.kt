@@ -13,6 +13,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Surface
+import com.autobridge.emulator.adb.AdbSession
+import com.autobridge.emulator.adb.AdbUsb
 import com.autobridge.emulator.media.AudioOut
 import com.autobridge.emulator.media.MicIn
 import com.autobridge.emulator.media.VideoOut
@@ -21,6 +23,7 @@ import com.autobridge.emulator.proto.HuEngine
 import com.autobridge.emulator.proto.HuProfile
 import com.autobridge.emulator.proto.HuSession
 import com.autobridge.emulator.proto.Module
+import com.autobridge.emulator.net.Tcp6Link
 import com.autobridge.emulator.usb.Aoa
 import java.util.concurrent.Executors
 
@@ -72,6 +75,8 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
     private var permissionFor: String? = null
     private var firstPicture = false
     private var surface: Surface? = null
+    /** Wi-Fi session: phone address ("" = by beacon); null = USB. */
+    private var wifiHost: String? = null
 
     private val video = VideoOut(onRendered = {
         if (!firstPicture) {
@@ -127,9 +132,78 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         profile = p
         if (engine != null) return
         armed = true
+        wifiHost = null
         switchedAt = 0
         log.add("── ${p.label} · channel ${p.channel} ──")
         scan()
+    }
+
+    /**
+     * CarLife over Wi-Fi (tcp6): the tablet joins the phone's hotspot or the same network. [host] empty - wait for the
+     * phone's beacon (UDP 7999), as a car on the phone's hotspot does.
+     */
+    fun connectWifi(p: HuProfile, host: String) {
+        profile = p
+        if (engine != null) return
+        armed = true
+        wifiHost = host
+        log.add("── ${p.label} · channel ${p.channel} · Wi-Fi ${host.ifBlank { "بحث" }} ──")
+        dialWifi()
+    }
+
+    private fun dialWifi() {
+        val wanted = wifiHost ?: return
+        setPhase(Phase.SWITCHING, if (wanted.isBlank()) "بانتظار إشارة الهاتف على Wi-Fi…" else "الاتصال بالهاتف $wanted…")
+        worker.execute {
+            try {
+                val host = wanted.ifBlank { Tcp6Link.discover(WIFI_DISCOVER_MS) ?: throw java.io.IOException("لم تصل إشارة الهاتف خلال ${WIFI_DISCOVER_MS / 1000} ث") }
+                val link = Tcp6Link.connect(host)
+                log.add("Wi-Fi: متصل بالهاتف $host (6 قنوات)")
+                main.post { startEngine(link, "متصل عبر Wi-Fi $host") }
+            } catch (e: Exception) {
+                log.add("! Wi-Fi: ${e.message}")
+                main.post {
+                    if (!armed) return@post
+                    setPhase(Phase.WAITING_DEVICE, "${e.message} · إعادة المحاولة…")
+                    main.postDelayed({ if (armed && engine == null) dialWifi() }, 2000)
+                }
+            }
+        }
+    }
+
+    /**
+     * The tablet as the computer: over USB, `adb tcpip 5555` on the phone, so AutoBridge activates later with no
+     * computer and no Wi-Fi debugging. Needs USB debugging on the phone; the first time it asks to allow this tablet.
+     */
+    fun enableWifiAdb(done: (String) -> Unit) {
+        if (engine != null) return done("أنهِ جلسة CarLife أولًا")
+        val d = usb.deviceList.values.firstOrNull { AdbUsb.adbInterface(it) != null }
+            ?: return done(if (usb.deviceList.values.any { Aoa.looksLikePhone(it) }) "تصحيح USB غير مفعّل على الهاتف (خيارات المطوّر)" else "وصّل الهاتف بمنفذ USB")
+        if (!usb.hasPermission(d)) {
+            val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+            usb.requestPermission(d, PendingIntent.getBroadcast(ctx, 1, Intent(ACTION_PERMISSION).setPackage(ctx.packageName), flags))
+            return done("اسمح للتابلت بالوصول إلى الهاتف ثم اضغط مرة أخرى")
+        }
+        log.add("── ADB: tcpip ${WIFI_ADB_PORT} عبر USB ──")
+        worker.execute {
+            val text = try {
+                val io = AdbUsb.open(usb, d)
+                try {
+                    val r = AdbSession(io, AdbUsb.key(ctx), "autobridge-emulator@tablet") { log.add(it) }
+                        .tcpip(WIFI_ADB_PORT, askUser = { main.post { done("اسمح بتصحيح USB لهذا التابلت على الهاتف (اختر «السماح دائمًا»)") } })
+                    when (r) {
+                        is AdbSession.Result.Done -> "تم: ADB عبر Wi-Fi على المنفذ $WIFI_ADB_PORT. فعّل AutoBridge الآن من الهاتف (${r.reply})"
+                        is AdbSession.Result.Failed -> "لم ينجح: ${r.why}"
+                    }
+                } finally {
+                    io.close()
+                }
+            } catch (e: Exception) {
+                "لم ينجح: ${e.message}"
+            }
+            log.add("ADB: $text")
+            main.post { done(text) }
+        }
     }
 
     fun disconnect() {
@@ -171,7 +245,7 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
 
     private fun scan() {
         main.removeCallbacks(rescan)
-        if (!armed || engine != null) return
+        if (!armed || engine != null || wifiHost != null) return
         val devices = usb.deviceList.values
         val acc = devices.firstOrNull { Aoa.isAccessory(it) }
         if (acc != null) return use(acc)
@@ -238,7 +312,7 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
 
     // ---------------- session ----------------
 
-    private fun startEngine(link: com.autobridge.emulator.proto.LinkIo) {
+    private fun startEngine(link: com.autobridge.emulator.proto.LinkIo, via: String = "متصل عبر USB") {
         if (!armed || engine != null) {
             link.close()
             return
@@ -272,7 +346,7 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         })
         engine = e
         engineStartedAt = SystemClock.elapsedRealtime()
-        setPhase(Phase.CONNECTED, "متصل عبر USB")
+        setPhase(Phase.CONNECTED, via)
         ui.videoSize(profile.width, profile.height)
         e.start()
         main.postDelayed(snapshotTick, 1000)
@@ -288,7 +362,8 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         if (armed && autoReconnect) {
             switchedAt = 0
             setPhase(Phase.WAITING_DEVICE, "انتهت الجلسة: $reason · إعادة الاتصال…")
-            main.postDelayed(rescan, RECONNECT_DELAY_MS)
+            if (wifiHost != null) main.postDelayed({ if (armed && engine == null) dialWifi() }, RECONNECT_DELAY_MS)
+            else main.postDelayed(rescan, RECONNECT_DELAY_MS)
         } else {
             armed = false
             setPhase(Phase.IDLE, reason)
@@ -320,6 +395,8 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         const val ACTION_PERMISSION = "com.autobridge.emulator.USB_PERMISSION"
         const val ACCESSORY_WAIT_MS = 20_000L
         const val RECONNECT_DELAY_MS = 1500L
+        const val WIFI_DISCOVER_MS = 15_000
+        const val WIFI_ADB_PORT = 5555
 
         fun summary(s: Snapshot): String = buildString {
             append("${s.profile.label} · channel ${s.profile.channel}\n")

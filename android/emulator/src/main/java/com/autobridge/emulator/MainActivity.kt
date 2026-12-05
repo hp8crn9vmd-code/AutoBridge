@@ -175,6 +175,26 @@ class MainActivity : Activity(), EmuController.Ui {
 
     // ---------------- actions ----------------
 
+    /** Phone address on the hotspot / same network; empty = wait for the phone's beacon. */
+    private fun askWifi() {
+        val field = android.widget.EditText(this).apply {
+            hint = "عنوان الهاتف، أو فارغ للبحث"
+            setText(prefs.getString("wifiHost", ""))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("CarLife عبر Wi-Fi")
+            .setMessage("اتصل بنقطة اتصال الهاتف أو بالشبكة نفسها، وشغّل الاتصال اللاسلكي في AutoBridge.")
+            .setView(field)
+            .setPositiveButton("اتصال") { _, _ ->
+                val host = field.text.toString().trim()
+                prefs.edit().putString("wifiHost", host).apply()
+                ctl.connectWifi(sized(profile), host)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     private fun connect() {
         val p = sized(profile)
         ctl.connect(p)
@@ -321,6 +341,12 @@ class MainActivity : Activity(), EmuController.Ui {
         statusPill = Glass.pill(c)
         actions.addView(statusPill, Glass.lp(0, -2, 1f))
         card.addView(actions, Glass.lp().apply { topMargin = dp(c, 12f) })
+        // ADR 0113: CarLife over Wi-Fi (tcp6) and the tablet as the computer for `adb tcpip 5555`
+        val more = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        more.addView(Glass.button(c, "عبر Wi-Fi", false) { if (ctl.phase == Phase.IDLE) askWifi() else ctl.disconnect() },
+            Glass.lp(-2, -2).apply { marginEnd = dp(c, 14f) })
+        more.addView(Glass.button(c, "تفعيل ADB لاسلكي", false) { ctl.enableWifiAdb { statusText.text = it } }, Glass.lp(-2, -2))
+        card.addView(more, Glass.lp().apply { topMargin = dp(c, 12f) })
         row.addView(card, Glass.lp(0, -2, 1.25f).apply { marginEnd = dp(c, 18f) })
 
         // side: profile + last session
