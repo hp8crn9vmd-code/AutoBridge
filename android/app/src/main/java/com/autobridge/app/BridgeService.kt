@@ -75,13 +75,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 
 /**
- * Foreground-сервис (connectedDevice): держит транспорт (USB-аксессуар или debug-TCP) и сессию с ГУ.
- * AA-сторона моста (BridgeHost) живёт на время сервиса, а не одной USB-сессии: обрыв USB закрывает
- * CarLife-сессию, AA остаётся живой BridgeHost.GRACE_MS и подхватывается следующей USB-сессией.
- * Всё состояние сервиса (session, host, stopRequested) трогает только главная нить.
+ * Foreground service (connectedDevice): holds the transport (USB accessory or debug TCP) and the session with the HU.
+ * The AA side of the bridge (BridgeHost) lives for the lifetime of the service, not of one USB session: a USB drop closes
+ * the CarLife session, AA stays alive for BridgeHost.GRACE_MS and is picked up by the next USB session.
+ * All service state (session, host, stopRequested) is touched only by the main thread.
  */
 class BridgeService : Service() {
-    /** Разовые уведомления: подсказки ожидания по воздуху, USB -> воздух, рабочий стол не активирован. */
+    /** One-shot notifications: over-the-air waiting hints, USB -> air, desktop not activated. */
     private val notices by lazy { ServiceNotices(this, CHANNEL) }
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLocale.wrap(base))
@@ -92,18 +92,18 @@ class BridgeService : Service() {
     private var host: BridgeHost? = null
     private var stopRequested = false
 
-    // --- режим AutoBridge Desktop (BridgeMode.DESKTOP); в режиме Android Auto всё ниже не используется ---
-    /** Режим текущего/последнего AA- или desktop-хоста и сессии: снимается в startSession, не читается из prefs на лету. Только главная нить. */
+    // --- AutoBridge Desktop mode (BridgeMode.DESKTOP); in Android Auto mode nothing below is used ---
+    /** Mode of the current/last AA or desktop host and session: captured in startSession, not read from prefs on the fly. Main thread only. */
     private var hostMode = BridgeMode.ANDROID_AUTO
     private var sessionMode = BridgeMode.ANDROID_AUTO
-    /** В этом экземпляре сервиса была desktop-сессия: onDestroy/finish чистят её глобальное состояние, даже если режим уже сменился. */
+    /** This service instance had a desktop session: onDestroy/finish clean up its global state even if the mode has changed since. */
     private var desktopUsed = false
     private var desktopAudioImpl: DesktopAudioCapture? = null
     private val desktopAudio: DesktopAudioCapture
         get() = desktopAudioImpl ?: DesktopAudioCapture(applicationContext).also { desktopAudioImpl = it }
     private var lastSessionWasUsb = false
     private var physicalUsbDetached = false
-    /** ADR 0121: повторное открытие аксессуара после обрыва USB-сессии при вставленном кабеле. */
+    /** ADR 0121: reopen the accessory after a USB session drop while the cable is still plugged in. */
     private val usbReopen = com.autobridge.app.link.UsbReopenPolicy { SystemClock.elapsedRealtime() }
     private val deskRecovery = DesktopRecovery(
         this, main,
@@ -117,9 +117,9 @@ class BridgeService : Service() {
         },
     )
 
-    /** debug tcp6: слушатель ждёт 6/6 (нить debug-tcp6); Стоп его отменяет. */
+    /** debug tcp6: the listener waits for 6/6 (debug-tcp6 thread); Stop cancels it. */
     @Volatile private var pendingTcp6: Tcp6Listener? = null
-    /** Идёт подъём tcp6/беспровода (от старта до 6/6 или отказа); сервис в это время не гасим. Только главная нить. */
+    /** tcp6/wireless bring-up in progress (from start until 6/6 or failure); the service is not stopped meanwhile. Main thread only. */
     private var linkWaiting = false
     private val dongle = DongleLink(
         this, main,
@@ -138,62 +138,62 @@ class BridgeService : Service() {
         failStart = { failStart() },
         startSession = { startSession(it) },
     )
-    /** Беспровод (бета, ветка B) включён пользователем: после обрыва снова ждём машину. Пишет главная нить, читает и коннектор. */
+    /** Wireless (beta, branch B) enabled by the user: after a drop, wait for the car again. Written by the main thread, also read by the connector. */
     @Volatile private var wifiBMode = false
     /**
-     * Авторежим: выбранная машина рядом по Bluetooth (ACL_CONNECTED), ожидание по Wi-Fi держим, пока она рядом.
-     * Пишет главная нить, читают колбэки статуса. Зеркало в CarLifeState.carAuto для отчёта.
+     * Auto mode: the selected car is nearby over Bluetooth (ACL_CONNECTED); Wi-Fi waiting is kept while it is nearby.
+     * Written by the main thread, read by status callbacks. Mirrored into CarLifeState.carAuto for the report.
      */
     @Volatile private var autoMode = false
         set(v) {
             field = v
             CarLifeState.carAuto = v
         }
-    /** Ожидание запущено/принято авторежимом: после ухода машины его не возобновляем. Только главная нить. */
+    /** Waiting was started/taken over by auto mode: once the car leaves, it is not resumed. Main thread only. */
     private var autoStarted = false
-    /** USB-сессия кончилась при машине рядом: через [USB_TO_AIR_MS] начнём ждать по воздуху. Только главная нить. */
+    /** The USB session ended with the car nearby: after [USB_TO_AIR_MS] start waiting over the air. Main thread only. */
     private var usbToAirPending = false
     private val usbToAirTick = Runnable { usbToAir() }
     private val autoOff = AutoOffDebounce(AUTO_OFF_DEBOUNCE_MS) { SystemClock.elapsedRealtime() }
     private val autoOffTick = Runnable { if (autoOff.fire()) applyAutoOff() }
-    /** Подсказка «подключи телефон к Wi-Fi машины» уже показана (один раз на заход авторежима). */
+    /** The "connect the phone to the car's Wi-Fi" hint has already been shown (once per auto-mode round). */
     private var hintShown = false
     private val hintTick = Runnable { showWifiHint() }
-    /** Вход в Wi-Fi машины (WifiNetworkSpecifier); создаётся при первом запросе: без сети машины (и на USB) его нет вовсе. */
+    /** Joining the car's Wi-Fi (WifiNetworkSpecifier); created on first request: without a car network (and on USB) it does not exist at all. */
     private var carNetImpl: CarNetwork? = null
     private val carNet: CarNetwork
         get() = carNetImpl ?: CarNetwork(this) { CarLifeState.carNet = it.label }.also { carNetImpl = it }
     private val carNetBusy: Boolean
         get() = carNetImpl?.state.let { it == CarNetState.REQUESTING || it == CarNetState.AVAILABLE }
-    /** Начало ожидания по Wi-Fi (авто или ручного): от него считается [CAR_NET_DELAY_MS]. Только главная нить. */
+    /** Start of Wi-Fi waiting (auto or manual): [CAR_NET_DELAY_MS] is counted from it. Main thread only. */
     private var waitSince = 0L
-    /** Когда машина последний раз была на связи (сессия USB/воздух, сеть машины); 0 = не была. Только главная нить. */
+    /** When the car was last connected (USB/air session, car network); 0 = never. Main thread only. */
     private var carSeenAt = 0L
-    /** В этом ожидании выбранная машина оказалась подключена по Bluetooth. Только главная нить. */
+    /** During this wait the selected car turned out to be connected over Bluetooth. Main thread only. */
     private var carBtNear = false
-    /** 6/6 получены, сессия вот-вот стартует: запрос сети машины уже не нужен. Только главная нить. */
+    /** 6/6 received, the session is about to start: the car network request is no longer needed. Main thread only. */
     private var sixReady = false
-    /** Ожидание сознательно прерывается ради нового маяка в сети машины: ветка отказа в startTcp6 это не сдача. Только главная нить. */
+    /** The wait is deliberately aborted for a new beacon on the car network: the failure branch in startTcp6 is not giving up. Main thread only. */
     private var restartingForCarNet = false
     private val carNetTick = Runnable { requestCarNet() }
-    /** Отказы «сети машины нет» подряд в этом ожидании: пауза повтора по [CarNetPolicy.retryMs]. */
+    /** Consecutive "no car network" failures in this wait: retry pause per [CarNetPolicy.retryMs]. */
     private var carNetFails = 0
-    /** В этом ожидании ГУ прислала TARGET_INFO по Bluetooth: Wi-Fi Direct, сеть машины не нужна. Только главная нить. */
+    /** During this wait the HU sent TARGET_INFO over Bluetooth: Wi-Fi Direct, the car network is not needed. Main thread only. */
     private var p2pThisWait = false
-    /** Wi-Fi Direct-машина (TARGET_INFO в этом ожидании или в профиле): сеть машины не запрашиваем, wifi-подсказку не показываем. */
+    /** Wi-Fi Direct car (TARGET_INFO in this wait or in the profile): the car network is not requested, the Wi-Fi hint is not shown. */
     private val wifiDirectCar: Boolean
         get() = p2pThisWait || CarProfile(this).connMode == CarConnMode.BT_CARLIFE
-    /** `car-skip` уже записан в этом ожидании. Только главная нить. */
+    /** `car-skip` has already been logged in this wait. Main thread only. */
     private var carSkipLogged = false
-    /** Подключений ГУ к RFCOMM `carlife` в этом ожидании и показана ли подсказка «переподключи Bluetooth». Только главная нить. */
+    /** HU connections to RFCOMM `carlife` in this wait, and whether the "reconnect Bluetooth" hint was shown. Main thread only. */
     private var btAcceptsThisWait = 0
     private var btHintShown = false
-    /** Висит уведомление «включите Wi-Fi» (Wi-Fi Direct упёрся в выключенный Wi-Fi). Только главная нить. */
+    /** The "turn on Wi-Fi" notification is up (Wi-Fi Direct hit Wi-Fi being off). Main thread only. */
     private var wifiOffShown = false
     private val btHintTick = Runnable { checkBtHint() }
     private var wakeLock: PowerManager.WakeLock? = null
     private val audioDiag = AudioDiag()
-    /** Ветка A, диагностика: RFCOMM `carlife` слушаем, пока ждём машину по Wi-Fi. Колбэки с bt-нити перекидываем на главную. */
+    /** Branch A, diagnostics: listen on RFCOMM `carlife` while waiting for the car over Wi-Fi. Callbacks from the bt thread are posted to the main thread. */
     private val btProbe by lazy {
         CarlifeBtProbe(
             this,
@@ -211,17 +211,17 @@ class BridgeService : Service() {
             if (intent.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) {
                 AppLog.i("USB_ACCESSORY_DETACHED")
                 if (sessionMode == BridgeMode.DESKTOP) {
-                    // старое сообщение не должно гасить новый аксессуар или беспроводную сессию: отсутствие проверяем по списку
+                    // a stale message must not kill a new accessory or a wireless session: absence is checked against the list
                     observePhysicalUsbDetach("USB accessory detached broadcast")
                     return
                 }
-                // беспроводную сессию отключение USB-аксессуара не касается
+                // detaching the USB accessory does not affect a wireless session
                 session?.takeIf { it.transportKind == TransportCaps.USB_AOA.kind }?.close("аксессуар отключён (broadcast)")
             }
         }
     }
 
-    /** Режим DESKTOP: USB остановлен физически; 8-секундный grace рабочего стола и активация остаются. */
+    /** DESKTOP mode: USB stopped physically; the 8-second desktop grace and activation remain. */
     private fun observePhysicalUsbDetach(reason: String): Boolean {
         val present = runCatching { getSystemService(UsbManager::class.java).accessoryList.orEmpty().isNotEmpty() }.getOrNull()
         if (!UsbDetachPolicy.confirmedDetached(lastSessionWasUsb, present)) return false
@@ -246,7 +246,7 @@ class BridgeService : Service() {
         AppLog.i("DESKTOP USB отключён: рабочий стол держу 8 с, активация остаётся ($reason)", false)
         val current = session
         if (current?.transportKind == TransportCaps.USB_AOA.kind) current.close("физически отключён USB")
-        else if (host == null) finish()      // grace и закрытие хоста ведёт сам BridgeHost
+        else if (host == null) finish()      // grace and host closing are handled by BridgeHost itself
         return true
     }
 
@@ -254,11 +254,11 @@ class BridgeService : Service() {
         super.onCreate()
         alive = true
         AppLog.init(this)
-        AaPrefs(this).migrateTo30()        // приложение могло запуститься от USB, не открывшись (то же в MainActivity.onCreate)
+        AaPrefs(this).migrateTo30()        // the app may have started from USB without opening (same in MainActivity.onCreate)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_channel_bridge), NotificationManager.IMPORTANCE_LOW))
         registerReceiver(detachReceiver, IntentFilter(UsbManager.ACTION_USB_ACCESSORY_DETACHED), Context.RECEIVER_EXPORTED)
-        // звук не через AutoBridge: музыка на паузе, пока говорит помощник / навигатор в режиме VR (ADR 0077)
+        // audio not through AutoBridge: music paused while the assistant / navigator speaks in VR mode (ADR 0077)
         audioDiag.onSpeech = { on, nav -> host?.core?.onPhoneSpeech(on, nav) }
         com.autobridge.app.launcher.AliceVoice.onActive = { on -> host?.core?.assistantActive(on, "помощник рабочего стола") }
         audioDiag.start(this)
@@ -266,8 +266,8 @@ class BridgeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_HU_DESKTOP) {
-            // долгое «Домой» в лаунчере (h1061): ГУ уходит в своё меню (радио, флешка), возврат - иконкой CarLife на ГУ.
-            // PAUSE/START от ГУ мост рабочего стола обрабатывает сам (onCarlifePause гасит вывод).
+            // long "Home" in the launcher (h1061): the HU goes to its own menu (radio, USB stick); come back via the CarLife icon on the HU.
+            // PAUSE/START from the HU is handled by the desktop bridge itself (onCarlifePause stops output).
             val s = session
             val accepted = !stopRequested && s != null
             AppLog.i("DESKTOP «Домой» долгое: меню ГУ, accepted=$accepted", true)
@@ -276,23 +276,23 @@ class BridgeService : Service() {
             return stickiness()
         }
         if (intent?.action == ACTION_DESKTOP_HOME) {
-            // команда относится только к живой desktop-сессии: опоздавший клик не должен поднимать сервис и новый рабочий стол
+            // the command applies only to a live desktop session: a late click must not bring up the service and a new desktop
             val accepted = !stopRequested && session != null && host?.showDesktop() == true
             AppLog.i("DESKTOP home request accepted=$accepted", false)
             if (session == null && host == null && !linkWaiting && !dongle.on && !box.on) stopSelfResult(startId)
             return stickiness()
         }
         if (intent?.action == ACTION_LAUNCHER_DEBUG) {
-            // стенд лаунчера: экран, раздел, тема и карта без тапов и без окна MainActivity поверх рабочего стола
+            // launcher stand: screen, section, theme and map without taps and without the MainActivity window over the desktop
             com.autobridge.app.launcher.LauncherDebug.apply(this, intent)
             if (session == null && host == null && !linkWaiting && !dongle.on && !box.on) stopSelfResult(startId)
             return stickiness()
         }
         DexState.desktopSession = foregroundMode() == BridgeMode.DESKTOP
-        // startForegroundService требует startForeground в течение 5 с, делаем сразу
+        // startForegroundService requires startForeground within 5 s, do it right away
         val n = HeadswapNotification.build(this, CHANNEL, NOTIF_ID)
         if (intent == null) {
-            // процесс убит системой (LMK посреди сессии по воздуху, h610), Android поднял сервис по START_STICKY
+            // process killed by the system (LMK in the middle of an over-the-air session, h610), Android restarted the service via START_STICKY
             try {
                 startForegroundTyped(n)
             } catch (e: Exception) {
@@ -310,15 +310,15 @@ class BridgeService : Service() {
     }
 
     /**
-     * Беспровод или авторежим включён: после убийства процесса Android перезапустит сервис ([onStickyRestart]).
-     * Сам ACL_CONNECTED не придёт - Bluetooth машины не рвался, и без этого воздух не поднимался до следующей поездки (h610).
+     * Wireless or auto mode is on: after the process is killed Android will restart the service ([onStickyRestart]).
+     * ACL_CONNECTED itself will not come - the car's Bluetooth did not drop, and without this the air link did not come up until the next trip (h610).
      */
     private fun stickiness() =
         if ((wifiBMode || autoMode || (box.wanted && WlModePrefs(this).mode == WlMode.BOX)) && !stopRequested) START_STICKY else START_NOT_STICKY
 
     /**
-     * Перезапуск после убийства процесса: состояние потеряно; выбранная машина рядом по Bluetooth - ждём её, как по
-     * ACL_CONNECTED. Режим BOX: бокс на связи по Bluetooth - подключаемся к нему (по CarBtState).
+     * Restart after the process was killed: state is lost; the selected car is nearby over Bluetooth - wait for it, as on
+     * ACL_CONNECTED. BOX mode: the box is connected over Bluetooth - connect to it (via CarBtState).
      */
     private fun onStickyRestart() {
         AppLog.i("сервис: перезапущен системой после убийства процесса")
@@ -330,7 +330,7 @@ class BridgeService : Service() {
         }
         CarBtState.check(this, mac) { near ->
             WLog.ev(WLog.TRIGGER, "sticky-restart", "near" to near)
-            if (session != null || wifiBMode || stopRequested || box.on) return@check      // пока проверяли, пришла команда (ACL, кабель, Стоп)
+            if (session != null || wifiBMode || stopRequested || box.on) return@check      // a command arrived while we were checking (ACL, cable, Stop)
             if (near && WlModePrefs(this).mode == WlMode.BOX) {
                 box.arm()
                 box.start()
@@ -347,7 +347,7 @@ class BridgeService : Service() {
                 deskRecovery.cancel()
             }
             wifiBMode = false
-            autoMode = false      // до следующего ACL_CONNECTED
+            autoMode = false      // until the next ACL_CONNECTED
             autoStarted = false
             cancelAutoOff()
             cancelHint()
@@ -357,24 +357,24 @@ class BridgeService : Service() {
             btProbe.stop("стоп")
             pendingTcp6?.abort()
             dongle.stop("стоп")
-            box.cancelRearm()      // до следующего ACL_CONNECTED бокса или ACTION_BOX
+            box.cancelRearm()      // until the next box ACL_CONNECTED or ACTION_BOX
             box.stop("стоп")
             val wl = WlModePrefs(this)
             if (wl.mode == WlMode.BOX) {
-                // «Стоп» держится до следующей поездки; сам Стоп тоже считаем ACL-событием, иначе после долгой сессии (бокс рвёт BT) глушить нечем
+                // "Stop" holds until the next trip; Stop itself also counts as an ACL event, otherwise after a long session (the box drops BT) there is nothing to silence
                 wl.boxMuted = true
                 wl.boxSeenMs = System.currentTimeMillis()
-            } else wl.carMuted = true      // иначе каждый onResume с машиной на BT снова поднял бы ожидание (CarAutoStart.onOpen)
+            } else wl.carMuted = true      // otherwise every onResume with the car on BT would bring up waiting again (CarAutoStart.onOpen)
             val s = session
             if (s != null) {
-                s.close("остановлено пользователем")        // onSessionClosed увидит stopRequested: AA закрывается сразу
+                s.close("остановлено пользователем")        // onSessionClosed will see stopRequested: AA closes immediately
             } else {
                 val h = host
                 if (h != null) h.shutdown("стоп пользователем") else finish()
             }
             return
         }
-        // автостарт по Bluetooth машины: обрабатываем до проверки session, при идущей сессии нужен только флаг
+        // auto start via the car's Bluetooth: handled before the session check; with a running session only the flag is needed
         if (intent?.action == ACTION_WIFI_B_AUTO) {
             onCarAuto()
             return
@@ -394,7 +394,7 @@ class BridgeService : Service() {
             return
         }
 
-        // только debug-сборка: вместо USB-аксессуара TCP к эмулятору ГУ на ПК (adb reverse), в release port() всегда null
+        // debug build only: instead of the USB accessory, TCP to the HU emulator on the PC (adb reverse); in release port() is always null
         val dbgPort = DebugTransport.port(intent)
         if (dbgPort != null) {
             AppLog.i("сервис: debug-транспорт, подключаюсь к 127.0.0.1:$dbgPort")
@@ -414,12 +414,12 @@ class BridgeService : Service() {
             return
         }
 
-        // только debug-сборка: беспроводной формат, 6 TCP-сокетов на 127.0.0.1 (adb forward), ГУ подключается сама
+        // debug build only: wireless format, 6 TCP sockets on 127.0.0.1 (adb forward), the HU connects itself
         if (DebugTransport.tcp6(intent)) {
             startTcp6Debug(DebugTransport.tcp6Bind(intent))
             return
         }
-        // беспровод, ветка B (хотспот телефона + маяк): кнопка в настройках бета-сборки или debug-вход
+        // wireless, branch B (phone hotspot + beacon): button in the beta build settings or debug entry
         if (intent?.action == ACTION_WIFI_B || DebugTransport.wifiB(intent)) {
             if (!BuildConfig.WIRELESS_BETA && !DebugTransport.wifiB(intent)) {
                 AppLog.i("сервис: беспровод в этой сборке выключен")
@@ -427,28 +427,28 @@ class BridgeService : Service() {
                 return
             }
             if (wifiBMode && linkWaiting && !stopRequested) {
-                // повторное нажатие, ожидание уже идёт: счётчики accept/TARGET_INFO не сбрасываем (иначе ложный bt-hint, h126)
+                // repeated press, waiting already in progress: accept/TARGET_INFO counters are not reset (otherwise a false bt hint, h126)
                 autoStarted = false
                 WLog.ev(WLog.TRIGGER, "manual-mark", "why" to "waiting")
                 return
             }
             wifiBMode = true
-            autoStarted = false      // ручной запуск: уход машины по Bluetooth его не гасит
+            autoStarted = false      // manual start: the car leaving over Bluetooth does not stop it
             stopRequested = false
             WlModePrefs(this).carMuted = false
             beginWait()
             startWifiB()
-            btProbe.start()      // после WLog.begin в startWifiB: t= в строках WL bt от начала попытки
+            btProbe.start()      // after WLog.begin in startWifiB: t= in WL bt lines counted from the start of the attempt
             return
         }
-        // свисток: стик в USB ГУ подключается к телефону по Wi-Fi и несёт поток аксессуара одним TCP-сокетом
+        // dongle: a stick in the HU's USB connects to the phone over Wi-Fi and carries the accessory stream over one TCP socket
         if (intent?.action == ACTION_DONGLE) {
             dongle.start()
             return
         }
-        // режим бокса: телефон сам идёт к боксу (BT-рукопожатие AA → Wi-Fi бокса → :6733)
+        // box mode: the phone goes to the box itself (AA BT handshake → box Wi-Fi → :6733)
         if (intent?.action == ACTION_BOX) {
-            box.arm()      // явный старт снимает «остановлено человеком»
+            box.arm()      // an explicit start clears "stopped by the user"
             WlModePrefs(this).boxMuted = false
             box.start()
             return
@@ -482,8 +482,8 @@ class BridgeService : Service() {
         }
         AppLog.i("сервис: аксессуар открыт: ${MainActivity.describe(acc)}")
         if (wifiBMode || pendingTcp6 != null) {
-            // кабель побеждает воздух: ожидание машины по Wi-Fi отменяем; после USB-сессии возобновим, только если
-            // машина рядом по Bluetooth и кабеля нет (usbToAir)
+            // cable beats air: waiting for the car over Wi-Fi is cancelled; after the USB session it resumes only if
+            // the car is nearby over Bluetooth and there is no cable (usbToAir)
             AppLog.i("сервис: кабель подключён, ожидание по Wi-Fi отменяю (USB побеждает)")
             WLog.ev(WLog.LINK, "usb-wins")
             wifiBMode = false
@@ -498,16 +498,16 @@ class BridgeService : Service() {
         startSession(StreamTransport.fromPfd(pfd, TransportCaps.USB_AOA, MainActivity.describe(acc)))
     }
 
-    /** debug tcp6: слушать 6 портов на loopback, ждать ГУ (pc-headunit --transport tcp6), затем обычная сессия. */
+    /** debug tcp6: listen on 6 ports on loopback, wait for the HU (pc-headunit --transport tcp6), then a normal session. */
     private fun startTcp6Debug(bind: String) = startTcp6("tcp6", bind, TCP6_WAIT_MS, beacon = null)
 
     /**
-     * Ветка B (хотспот телефона): маяк «CarlifeHost» на 7999 и ответчик 8999, 6 портов на 0.0.0.0, пускаем только
-     * адреса из подсетей, куда идёт маяк. Хотспот включает человек. Пока только debug-вход (`--ez debug_wifi_b true`).
+     * Branch B (phone hotspot): "CarlifeHost" beacon on 7999 and responder on 8999, 6 ports on 0.0.0.0, only
+     * addresses from the subnets the beacon goes to are allowed. The user turns the hotspot on. Debug entry only for now (`--ez debug_wifi_b true`).
      */
     private fun startWifiB() {
         CarLifeState.wireless = waitingText("…")
-        // телефон уже в сети машины (WifiNetworkSpecifier): маяк и ответчик только в ней, сокеты привязаны к этой сети
+        // the phone is already on the car network (WifiNetworkSpecifier): beacon and responder only there, sockets bound to that network
         val carIface = carNetImpl?.ifaceName
         val carNetwork = if (carIface != null) carNetImpl?.current else null
         CarLifeState.wlStage = if (carNetwork != null) WlStage.LINK else WlStage.WAIT
@@ -515,7 +515,7 @@ class BridgeService : Service() {
             ifaces = { LanIface.scan().let { all -> if (carNetwork != null) all.filter { it.name == carIface } else all } },
             bindNetwork = carNetwork,
             onIfaces = { list ->
-                // Wi-Fi Direct-машине хотспот не нужен, а включённый он занимает Wi-Fi Direct (h214): не просим его включить
+                // a Wi-Fi Direct car does not need the hotspot, and when on it occupies Wi-Fi Direct (h214): do not ask to turn it on
                 CarLifeState.wireless = if (list.isEmpty()) {
                     if (wifiDirectCar) waitingText("Wi-Fi Direct") else getString(R.string.wl_state_no_hotspot)
                 }
@@ -531,7 +531,7 @@ class BridgeService : Service() {
         if (linkWaiting) scheduleCarNet()
     }
 
-    /** Новое ожидание по Wi-Fi (авто или ручное): сброс счётчиков и таймер подсказки про Bluetooth. */
+    /** New Wi-Fi wait (auto or manual): reset the counters and the Bluetooth hint timer. */
     private fun beginWait() {
         waitSince = SystemClock.elapsedRealtime()
         carNetFails = 0
@@ -551,8 +551,8 @@ class BridgeService : Service() {
     private fun sinceCarMs(): Long? = if (carSeenAt == 0L) null else SystemClock.elapsedRealtime() - carSeenAt
 
     /**
-     * Запрос сети машины: через [CAR_NET_DELAY_MS] от начала ожидания (если сеть задана), а если машина только что была
-     * на связи - сразу ([CarNetPolicy.delayMs]). Wi-Fi Direct-машине не нужен.
+     * Car network request: [CAR_NET_DELAY_MS] after the wait starts (if the network is set), or immediately if the car was just
+     * connected ([CarNetPolicy.delayMs]). Not needed for a Wi-Fi Direct car.
      */
     private fun scheduleCarNet() {
         main.removeCallbacks(carNetTick)
@@ -569,7 +569,7 @@ class BridgeService : Service() {
         if (delay > 0L) checkCarBtNear()
     }
 
-    /** Выбранная машина подключена по Bluetooth: она рядом, сеть машины просим сразу. Без выбранной машины не смотрим (наушники). */
+    /** The selected car is connected over Bluetooth: it is nearby, request the car network right away. Without a selected car we do not look (headphones). */
     private fun checkCarBtNear() {
         val mac = CarProfile(this).btMac ?: return
         CarBtState.check(this, mac) { near ->
@@ -579,7 +579,7 @@ class BridgeService : Service() {
         }
     }
 
-    /** Сеть машины задана и выбранный режим её допускает ([WlPolicy.useCarWifi]): в P2P/хотспоте/боксе её не просим. */
+    /** The car network is set and the selected mode allows it ([WlPolicy.useCarWifi]): in P2P/hotspot/box it is not requested. */
     private fun carWifiInMode(): Boolean = CarWifi(this).isSet && WlPolicy.useCarWifi(WlModePrefs(this).mode)
 
     private fun requestCarNet() {
@@ -600,7 +600,7 @@ class BridgeService : Service() {
         carNet.request(ssid, w.pass, CAR_NET_TIMEOUT_MS, ::onCarNetAvailable, ::onCarNetUnavailable, ::onCarNetLost)
     }
 
-    /** Остановка ожидания (или смерть сервиса): снять отложенный запрос и, по [CarNetPolicy], сам запрос сети. */
+    /** Stop waiting (or service death): cancel the delayed request and, per [CarNetPolicy], the network request itself. */
     private fun stopCarNet(event: CarNetEvent, why: String) {
         main.removeCallbacks(carNetTick)
         restartingForCarNet = false
@@ -613,20 +613,20 @@ class BridgeService : Service() {
         WLog.ev(WLog.LINK, "car-skip", "why" to "wifi-direct")
     }
 
-    /** ГУ прислала TARGET_INFO (Wi-Fi Direct): сеть машины не нужна, wifi-подсказка тоже. */
+    /** The HU sent TARGET_INFO (Wi-Fi Direct): the car network is not needed, nor is the Wi-Fi hint. */
     private fun onBtTargetInfo(mac: String?) {
         if (!wifiBMode || stopRequested) return
         val profile = CarProfile(this)
-        // машина выбрана и это она: запоминаем навсегда; не выбрана или чужая - только на это ожидание
+        // a car is selected and it is this one: remember forever; not selected or a different one - only for this wait
         if (CarMac.same(profile.btMac, mac)) profile.connMode = CarConnMode.BT_CARLIFE
         p2pThisWait = true
         main.removeCallbacks(carNetTick)
-        if (carNetBusy) carNetImpl?.release("p2p")      // колбэки снимаются без вызовов: onUnavailable/onLost не придут
+        if (carNetBusy) carNetImpl?.release("p2p")      // callbacks are removed without calls: onUnavailable/onLost will not come
         if (CarWifi(this).isSet) logCarSkip()
         cancelHint()
     }
 
-    /** discoverPeers вернул BUSY: на Samsung это включённая точка доступа, просим её выключить. */
+    /** discoverPeers returned BUSY: on Samsung this means the hotspot is on, ask to turn it off. */
     private fun onP2pBusy() {
         if (!wifiBMode || stopRequested || !linkWaiting) return
         CarLifeState.wireless = getString(R.string.wl_state_p2p_busy)
@@ -640,16 +640,16 @@ class BridgeService : Service() {
 
     private fun onCarNetAvailable(@Suppress("UNUSED_PARAMETER") network: Network) {
         markCarSeen()
-        carNetFails = 0      // после потери сети повтор снова с 5 с, не с 20
-        if (wifiBMode && session == null && !stopRequested) CarLifeState.wlStage = WlStage.LINK      // телефон в сети машины
+        carNetFails = 0      // after losing the network retry again from 5 s, not from 20
+        if (wifiBMode && session == null && !stopRequested) CarLifeState.wlStage = WlStage.LINK      // the phone is on the car network
         restartForCarNet()
     }
 
-    /** Сеть машины появилась или пропала, пока ждём: ожидание заново, чтобы маяк шёл (или перестал идти) через неё. Сессию не трогаем. */
+    /** The car network appeared or disappeared while waiting: restart the wait so the beacon goes (or stops going) through it. The session is not touched. */
     private fun restartForCarNet() {
         if (!wifiBMode || stopRequested || session != null || sixReady || !linkWaiting || wifiDirectCar) return
         val l = pendingTcp6
-        if (l == null) {      // слушатель ещё открывается (или уже отдал результат): повторим, пока ждём
+        if (l == null) {      // the listener is still opening (or has already returned a result): retry while waiting
             main.postDelayed({ restartForCarNet() }, 300)
             return
         }
@@ -660,7 +660,7 @@ class BridgeService : Service() {
 
     private fun onCarNetUnavailable(reason: String) {
         if (wifiDirectCar) return
-        if (autoMode && !hintShown) showWifiHint()      // сети машины не будет: пусть человек подключит Wi-Fi сам
+        if (autoMode && !hintShown) showWifiHint()      // there will be no car network: let the user connect to Wi-Fi themselves
         if (!wifiBMode || stopRequested || !linkWaiting || session != null) return
         val ms = CarNetPolicy.retryMs(reason, CarWifi(this).proven, carNetFails) ?: return
         carNetFails++
@@ -676,10 +676,10 @@ class BridgeService : Service() {
         scheduleCarNet()
     }
 
-    /** Статус ожидания; в авторежиме с пометкой, что машина рядом по Bluetooth. */
+    /** Waiting status; in auto mode marked as the car being nearby over Bluetooth. */
     private fun waitingText(ifaces: String) = getString(if (autoMode) R.string.wl_state_auto else R.string.wl_state_waiting, ifaces)
 
-    /** ACL_CONNECTED выбранной машины: ждать по Wi-Fi, пока она рядом. Идущую сессию (USB или воздух) не трогаем. */
+    /** ACL_CONNECTED of the selected car: wait over Wi-Fi while it is nearby. A running session (USB or air) is not touched. */
     private fun onCarAuto() {
         if (!BuildConfig.WIRELESS_BETA) {
             AppLog.i("сервис: беспровод в этой сборке выключен")
@@ -694,7 +694,7 @@ class BridgeService : Service() {
             return
         }
         if (wifiBMode && linkWaiting) {
-            // всплеск ACL: ожидание уже идёт. Без RFCOMM и группы перезапускаем пробник - ГУ открывает SPP на свежих слушателях (h211)
+            // ACL burst: waiting is already running. Without RFCOMM and a group, restart the probe - the HU opens SPP on fresh listeners (h211)
             val restart = btProbe.idle()
             WLog.ev(WLog.TRIGGER, "auto-mark", "why" to "waiting", "btRestart" to restart)
             if (restart) btProbe.restart("ACL вернулся")
@@ -709,10 +709,10 @@ class BridgeService : Service() {
         WLog.ev(WLog.TRIGGER, "auto-start")
     }
 
-    /** ACL_DISCONNECTED выбранной машины: гасим не сразу (всплески ACL у ГУ), а через [AUTO_OFF_DEBOUNCE_MS]. */
+    /** ACL_DISCONNECTED of the selected car: not stopped immediately (HU ACL bursts), but after [AUTO_OFF_DEBOUNCE_MS]. */
     private fun onCarAutoOff() {
         if (session == null && host == null && !linkWaiting && !wifiBMode && !dongle.on && !box.on) {
-            // сервис поднят с нуля только ради отбоя (процесс убит, ресивер дошёл до пустого сервиса): гасить нечего
+            // the service was started from scratch only for the debounce (process killed, receiver reached an empty service): nothing to stop
             autoMode = false
             finish()
             return
@@ -728,17 +728,17 @@ class BridgeService : Service() {
         main.removeCallbacks(autoOffTick)
     }
 
-    /** Машина ушла по Bluetooth и новый ACL_CONNECTED не пришёл: авторежим выключаем. USB-сессию не трогаем никогда. */
+    /** The car left over Bluetooth and no new ACL_CONNECTED came: turn auto mode off. The USB session is never touched. */
     private fun applyAutoOff() {
         autoMode = false
         cancelHint()
         if (session != null) {
-            // сессия идёт (воздух: ГУ может держать Wi-Fi дольше Bluetooth; кабель - не наше дело); после её конца ожидание не возобновим
+            // a session is running (air: the HU may hold Wi-Fi longer than Bluetooth; cable - not our business); waiting is not resumed after it ends
             WLog.ev(WLog.TRIGGER, "auto-off", "session" to true)
             return
         }
         if (wifiBMode && autoStarted) {
-            // порядок важен: режим выключен до abort, ветка отказа в startTcp6 увидит wifiBMode=false
+            // order matters: the mode is off before abort, so the failure branch in startTcp6 sees wifiBMode=false
             wifiBMode = false
             autoStarted = false
             CarLifeState.wireless = null
@@ -754,8 +754,8 @@ class BridgeService : Service() {
     }
 
     /**
-     * Через [USB_TO_AIR_MS] после конца USB-сессии: кабеля нет (на G6S EIO часто тут же переподключает аксессуар),
-     * машина рядом по Bluetooth - уведомление «пробую по воздуху» и ожидание, как по ACL_CONNECTED.
+     * [USB_TO_AIR_MS] after the end of a USB session: no cable (on G6S an EIO often reconnects the accessory right away),
+     * the car is nearby over Bluetooth - a "trying over the air" notification and waiting, as on ACL_CONNECTED.
      */
     private fun usbToAir() {
         usbToAirPending = false
@@ -774,7 +774,7 @@ class BridgeService : Service() {
         onCarAuto()
     }
 
-    /** Снять обе подсказки ожидания (про Wi-Fi и про Bluetooth) и их таймеры. */
+    /** Clear both waiting hints (Wi-Fi and Bluetooth) and their timers. */
     private fun cancelHint() {
         main.removeCallbacks(hintTick)
         notices.cancelWifiHint()
@@ -794,8 +794,8 @@ class BridgeService : Service() {
     }
 
     /**
-     * Вход в группу ГУ упёрся в выключенный Wi-Fi (Android держит P2P выключенным, discover отвечает BUSY): просим включить
-     * Wi-Fi и выключить точку доступа. Wi-Fi включили - снимаем просьбу, P2pJoin входит сам. Нажатие открывает панель Wi-Fi.
+     * Joining the HU group hit Wi-Fi being off (Android keeps P2P off, discover answers BUSY): ask to turn on
+     * Wi-Fi and turn off the hotspot. Once Wi-Fi is on, the request is cleared and P2pJoin joins by itself. Tapping opens the Wi-Fi panel.
      */
     private fun onP2pWifi(on: Boolean) {
         if (on) {
@@ -810,18 +810,18 @@ class BridgeService : Service() {
         WLog.ev(WLog.TRIGGER, "wifi-off-hint")
     }
 
-    /** 30 с ожидания в авторежиме, а 6/6 нет: ГУ, возможно, не в сети телефона. Нажатие открывает панель Wi-Fi. */
+    /** 30 s of waiting in auto mode with no 6/6: the HU may not be on the phone's network. Tapping opens the Wi-Fi panel. */
     private fun showWifiHint() {
         if (!autoMode || !wifiBMode || !linkWaiting || session != null || hintShown) return
-        if (wifiDirectCar) return      // Wi-Fi Direct: телефон сам входит в группу ГУ, Wi-Fi подключать не нужно
-        // сеть машины запрашивается или уже получена: человеку подключать Wi-Fi не нужно, подсказка придёт по onUnavailable
+        if (wifiDirectCar) return      // Wi-Fi Direct: the phone joins the HU group itself, no need to connect Wi-Fi
+        // the car network is being requested or already obtained: the user does not need to connect Wi-Fi, a hint will come via onUnavailable
         if (carNetBusy) return
         hintShown = true
         notices.wifiHint()
         WLog.ev(WLog.TRIGGER, "wifi-hint")
     }
 
-    /** 15 с ожидания, а ГУ к RFCOMM `carlife` не подключалась: если телефон с машиной по Bluetooth, просим переподключить его. */
+    /** 15 s of waiting and the HU has not connected to RFCOMM `carlife`: if the phone is connected to the car over Bluetooth, ask to reconnect it. */
     private fun checkBtHint() {
         if (!wifiBMode || stopRequested || session != null || btHintShown || btAcceptsThisWait > 0 || p2pThisWait) return
         CarBtState.check(this, CarProfile(this).btMac) { carBt ->
@@ -840,7 +840,7 @@ class BridgeService : Service() {
         }
     }
 
-    /** Нажатие открывает настройки Bluetooth. */
+    /** Tapping opens Bluetooth settings. */
     private fun showBtHint(carBt: Boolean, mode: CarConnMode) {
         btHintShown = true
         notices.btHint()
@@ -860,7 +860,7 @@ class BridgeService : Service() {
         CarLifeState.status = "$kind: жду ГУ"
         val waitStart = SystemClock.elapsedRealtime()
         Thread({
-            var hotspotPeer = false      // 6/6 собрала не P2P-группа ГУ, а подсеть маяка
+            var hotspotPeer = false      // 6/6 was gathered not by the HU P2P group but by the beacon subnet
             val result: Any = try {
                 val peerOk: (java.net.InetAddress) -> Boolean =
                     if (beacon == null) { _ -> true } else { a -> beacon.current.any { it.contains(a) } || btProbe.ownsPeer(a) }
@@ -882,9 +882,9 @@ class BridgeService : Service() {
                     result is CarTransport && session != null -> result.close()
                     result is CarTransport -> {
                         sixReady = true
-                        // подключение без Wi-Fi Direct: этой машине P2P не нужен (если в этом ожидании TARGET_INFO был, режим не трогаем)
+                        // connection without Wi-Fi Direct: this car does not need P2P (if TARGET_INFO came in this wait, the mode is left alone)
                         if (hotspotPeer && !p2pThisWait) CarProfile(this).connMode = CarConnMode.HOTSPOT
-                        // 6/6 пришли из сети машины (маяк ходил только в ней): дальше просим её сразу, без CAR_NET_DELAY_MS
+                        // 6/6 came from the car network (the beacon went only there): from now on request it right away, without CAR_NET_DELAY_MS
                         if (hotspotPeer && carNetImpl?.current != null) CarWifi(this).let { w ->
                             if (w.isSet && !w.proven) {
                                 w.markProven()
@@ -892,12 +892,12 @@ class BridgeService : Service() {
                             }
                         }
                         if (beacon != null) {
-                            cancelHint()      // 6/6: подсказка про Wi-Fi больше не нужна
+                            cancelHint()      // 6/6: the Wi-Fi hint is no longer needed
                             CarLifeState.wireless = getString(R.string.wl_state_connected)
                         }
                         startSession(result)
                     }
-                    // abort ради нового маяка в сети машины: не сдача, режим и статус не трогаем, через паузу ждём заново
+                    // abort for a new beacon on the car network: not giving up, mode and status untouched, wait again after a pause
                     restarting && beacon != null && wifiBMode && !stopRequested && session == null -> {
                         main.postDelayed({
                             if (wifiBMode && !stopRequested && session == null && !linkWaiting) startWifiB()
@@ -907,8 +907,8 @@ class BridgeService : Service() {
                         val msg = (result as Exception).message
                         if (result !is LinkSetupException) AppLog.e(kind, result)
                         AppLog.i("сервис: $msg")
-                        // авторежим: машина рядом по Bluetooth, таймаут не сдача, а новый круг ожидания. Отказ раньше срока
-                        // (порт занят и т.п.) сюда не попадает: иначе цикл раз в 1,5 с
+                        // auto mode: the car is nearby over Bluetooth, a timeout is not giving up but a new waiting round. An early failure
+                        // (port busy etc.) does not land here: otherwise it would loop every 1.5 s
                         val timedOut = SystemClock.elapsedRealtime() - waitStart >= waitMs
                         if (beacon != null && wifiBMode && autoMode && !stopRequested && session == null && timedOut) {
                             WLog.ev(WLog.LINK, "rearm", "after" to "timeout-auto")
@@ -921,12 +921,12 @@ class BridgeService : Service() {
                             wifiBMode = false
                             autoStarted = false
                             cancelHint()
-                            stopCarNet(CarNetEvent.AUTO_OFF, "gave-up")      // ожидание закончилось: сеть машины больше не нужна
+                            stopCarNet(CarNetEvent.AUTO_OFF, "gave-up")      // waiting is over: the car network is no longer needed
                             btProbe.stop("не дождались")
                             CarLifeState.wireless = getString(R.string.wl_state_gave_up, (WIFI_B_WAIT_MS / 60_000).toInt())
                             CarLifeState.wlStage = WlStage.OFF
                         }
-                        // отмена ожидания кабелем: статус уже USB-сессии, не перетираем
+                        // waiting cancelled by the cable: the status already belongs to the USB session, do not overwrite it
                         if (session == null) CarLifeState.status = msg ?: "$kind: ошибка"
                         failStart()
                     }
@@ -939,26 +939,26 @@ class BridgeService : Service() {
         main.removeCallbacks(usbToAirTick)
         usbToAirPending = false
         notices.cancelUsbToAir()
-        main.removeCallbacks(carNetTick)      // сессия идёт: новых запросов сети машины нет (сам запрос держим, CarNetEvent.SESSION_START)
+        main.removeCallbacks(carNetTick)      // a session is running: no new car network requests (the request itself is kept, CarNetEvent.SESSION_START)
         cancelBtHint()
         CarLifeState.accessory = transport.label
         CarLifeState.wirelessSession = transport.caps.kind == TransportCaps.TCP6.kind
-        if (CarLifeState.wirelessSession) CarLifeState.wlStage = WlStage.UP      // 6/6: ГУ уже подключилась (бокс - см. onBoxSocket)
+        if (CarLifeState.wirelessSession) CarLifeState.wlStage = WlStage.UP      // 6/6: the HU has already connected (box - see onBoxSocket)
         if (transport.caps.kind != TransportCaps.TCP6.kind) WLog.begin(transport.caps.kind)
 
-        // режим моста снимается на подключение; DESKTOP на Android ниже 13 трактуется как Android Auto
+        // the bridge mode is captured at connection; DESKTOP below Android 13 is treated as Android Auto
         val wantedMode = BridgeMode.effective(AaPrefs(this).bridgeMode, Build.VERSION.SDK_INT)
         if (wantedMode == BridgeMode.DESKTOP && desktopNotActivated(transport)) return
         reconcileHostMode(wantedMode)
         sessionMode = wantedMode
         DexState.desktopSession = wantedMode == BridgeMode.DESKTOP
-        // AutoBridge: Android Auto удалён, единственный режим - свой рабочий стол
+        // AutoBridge: Android Auto removed, the only mode is our own desktop
         startDesktopSession(transport)
     }
 
     /**
-     * Живой хост (grace после обрыва USB) другого режима новой сессии не годится: закрываем его, новый хост создастся
-     * под нужный режим и дождётся закрытия прежнего (previous). Хост того же режима не трогаем.
+     * A live host (grace after a USB drop) of another mode does not fit the new session: close it, the new host will be created
+     * for the required mode and will wait for the previous one to close (previous). A host of the same mode is left alone.
      */
     private fun reconcileHostMode(wanted: BridgeMode) {
         val h = host
@@ -969,13 +969,13 @@ class BridgeService : Service() {
         hostMode = wanted
     }
 
-    /** Режим, под который сейчас работает сервис: идущая сессия держит свой, иначе берём настройку. */
+    /** The mode the service is currently working in: a running session keeps its own, otherwise take the setting. */
     private fun foregroundMode(): BridgeMode =
         if (session != null) sessionMode else BridgeMode.effective(AaPrefs(this).bridgeMode, Build.VERSION.SDK_INT)
 
     /**
-     * Режим DESKTOP без активации с ПК: сессия не стартует, причина в логе, статусе и отдельном уведомлении
-     * (foreground-уведомление уйдёт вместе с сервисом). true = старт отменён.
+     * DESKTOP mode without activation from the PC: the session does not start; the reason goes to the log, status and a separate notification
+     * (the foreground notification goes away with the service). true = start cancelled.
      */
     private fun desktopNotActivated(transport: CarTransport): Boolean {
         if (DesktopAccess.isReady(this)) return false
@@ -989,32 +989,32 @@ class BridgeService : Service() {
         return true
     }
 
-    /** Сессия в режиме DESKTOP (DelegatedDexConnector вместо AA): видео с виртуального дисплея, CarLife-звук по настройке. */
+    /** Session in DESKTOP mode (DelegatedDexConnector instead of AA): video from the virtual display, CarLife audio per setting. */
     private fun startDesktopSession(transport: CarTransport) {
         notices.cancelDesktopNotActivated()
         desktopUsed = true
         val isUsb = transport.caps.kind == TransportCaps.USB_AOA.kind
-        lastSessionWasUsb = isUsb      // физический USB телефона: свисток и debug-TCP сюда не входят
+        lastSessionWasUsb = isUsb      // the phone's physical USB: dongle and debug TCP are not included
         if (isUsb) usbReopen.sessionStarted()
         physicalUsbDetached = false
         DexState.error = null
 
         val aaPrefs = AaPrefs(this)
         val dexPrefs = DexPrefs(this)
-        // размер дисплея - то же разрешение, что выбрано в разделе «Видео»
+        // display size - the same resolution as selected in the "Video" section
         val desktopVideo = DesktopVideoSelection.forAaVideo(aaPrefs.videoGeometry.effective(aaPrefs.transcode), dexPrefs.desktopDensity)
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
         val cfg = SessionConfig(
             screenOn, false, dexPrefs.desktopFps,
-            // Музыку кормит DesktopMediaMeta из MediaSession (h1054); с false MEDIA_INFO резался в sendMediaInfo
+            // Music is fed by DesktopMediaMeta from MediaSession (h1054); with false, MEDIA_INFO was cut in sendMediaInfo
             metaMusic = aaPrefs.metaMusic, metaArt16k = aaPrefs.metaArt16k, metaNavi = aaPrefs.metaNavi, naviField6 = aaPrefs.naviField6, desktopVideo = desktopVideo,
         )
         MetaRelay.PROGRESS_UNIT = if (aaPrefs.progressSeconds) 1 else 1000
         applyVideoTime(aaPrefs)
 
-        // новое физическое подключение: бюджет восстановления заново; восстановление его не обновляет
+        // new physical connection: fresh recovery budget; recovery does not refresh it
         deskRecovery.newConnection()
-        // источник рабочего стола переживает короткий обрыв USB в grace BridgeHost
+        // the desktop source survives a short USB drop within the BridgeHost grace
         var h = host
         val wantGeometry: VideoGeometry = desktopVideo.initialGeometry()
         val wantDensity = desktopVideo.densityFor(wantGeometry)
@@ -1022,7 +1022,7 @@ class BridgeService : Service() {
             h = createDesktopHost(aaPrefs, wantGeometry, wantDensity, previous = h)
             host = h
             if (h == null) {
-                // источник не собрался: открытый USB без видео оставлять нельзя
+                // the source failed to build: an open USB without video must not be left
                 transport.close()
                 CarLifeState.status = AaState.setupError ?: "мост не стартовал"
                 failStart()
@@ -1032,12 +1032,12 @@ class BridgeService : Service() {
             AppLog.i("DEX: источник уже есть, переиспользую (grace=${h.isInGrace})")
         }
         val owner: BridgeHost = h
-        // темп кадров CarLife, повтор статичных кадров и энкодер остаются как в основном видеоконвейере
+        // CarLife frame rate, repeating static frames and the encoder stay as in the main video pipeline
         owner.core.transcodeEnabled = true
         owner.core.videoLimitedRange = dexPrefs.effectiveLimitedRange(aaPrefs.carPreset)
         owner.core.crvDesktopPacing = aaPrefs.carPreset?.settings?.crvDesktopPacing == true
         owner.core.carVwId = aaPrefs.carPreset == CarPreset.VW_ID_UNYX
-        // кнопка голоса: системный помощник клавишей KEYCODE_ASSIST (как долгое нажатие питания), см. createDesktopHost
+        // voice button: the system assistant via KEYCODE_ASSIST (like a long power press), see createDesktopHost
         acquireSessionWakeLocks()
         CarLifeState.running = true
         stopRequested = false
@@ -1049,11 +1049,11 @@ class BridgeService : Service() {
             screenMemory = com.autobridge.app.dex.PrefsScreenMemory(this)) { reason -> main.post { onSessionClosed(sref[0]!!, reason) } }
         sref[0] = s
         session = s
-        // tcp-debug (эмулятор ГУ) и свисток (usb-tcp) для ГУ тот же USB-аксессуар: звук и захват рабочего стола как по кабелю
+        // tcp-debug (HU emulator) and dongle (usb-tcp) are the same USB accessory for the HU: audio and desktop capture as over the cable
         val audioUsb = transport.caps.usbLike
-        // h658: по Wi-Fi (tcp6) звук CarLife в режиме AA ходит, а BT A2DP ГУ рвёт сама — захват рабочего стола тоже пускаем в tcp6
+        // h658: over Wi-Fi (tcp6) CarLife audio in AA mode works, while the HU drops BT A2DP itself — desktop capture is allowed on tcp6 too
         val desktopAudioLink = audioUsb || transport.caps === TransportCaps.TCP6
-        // h1407: пауза плеера при обрыве нужна и по Wi-Fi — там звук тоже идёт через захват
+        // h1407: pausing the player on a drop is needed over Wi-Fi as well — audio goes through capture there too
         DesktopMusicPlayback.attach(applicationContext, this, s, desktopAudioLink,
             ready = { session === s && DexState.running && s.hasFreshDesktopVideo() },
             audioReady = { !DexPrefs(this).usbPlaybackAudio || !owner.core.audioViaUsb || DesktopAudioState.running })
@@ -1062,7 +1062,7 @@ class BridgeService : Service() {
         owner.onUsbSessionStarted()
     }
 
-    /** Режим DESKTOP использует видеоконвейер CarLife; сертификаты Android Auto не нужны. */
+    /** DESKTOP mode uses the CarLife video pipeline; Android Auto certificates are not needed. */
     private fun createDesktopHost(
         aaPrefs: AaPrefs, mode: VideoGeometry, densityOverride: Int, previous: BridgeHost?, recoveredCore: AaBridgeCore? = null,
     ): BridgeHost? {
@@ -1085,22 +1085,22 @@ class BridgeService : Service() {
             core.micModeProvider = { MicMode.CAR }
             core.phoneMic = null
             core.usbAudioEnabled = false
-            core.audioViaHuProvider = { DesktopAudioState.running }   // звук рабочего стола к ГУ идёт захватом
+            core.audioViaHuProvider = { DesktopAudioState.running }   // desktop audio reaches the HU via capture
             core.mapHomeKey = true
             core.desktopInputEnabled = true
             core.volumeSwipeProvider = { aaPrefs.volumeSwipe }
             core.railHiddenProvider = { DesktopKeys.rail?.hidden() }
             core.railToggle = { hide -> DesktopKeys.rail?.setHidden(hide) }
-            DesktopNavHints.target = core   // подсказки навигатора рабочего стола (свой хост Car App, теневая AA) в MetaRelay
-            com.autobridge.app.dex.DesktopMediaMeta.start(this, core)   // трек плеера телефона на приборку (h1054)
-            core.mediaChunkProvider = { aaPrefs.mediaChunk }   // в DESKTOP тоже: иначе настройки пакета/частоты музыки не действуют
+            DesktopNavHints.target = core   // desktop navigator hints (our own Car App host, shadow AA) into MetaRelay
+            com.autobridge.app.dex.DesktopMediaMeta.start(this, core)   // the phone player's track to the cluster (h1054)
+            core.mediaChunkProvider = { aaPrefs.mediaChunk }   // in DESKTOP too: otherwise music package/rate settings have no effect
             core.musicRateProvider = { aaPrefs.musicRate }
             core.voiceChunkProvider = { aaPrefs.voiceChunk }
             core.ttsPrerollProvider = { aaPrefs.ttsPreroll }
-            core.navChannelProvider = { aaPrefs.navChannel }   // h1318: голос навигатора лаунчера (nav-микс) -> VR/TTS
+            core.navChannelProvider = { aaPrefs.navChannel }   // h1318: launcher navigator voice (nav mix) -> VR/TTS
             core.touchDecimationProvider = { aaPrefs.touchDecimation }
             core.dupDownFilterProvider = { aaPrefs.dupDownFilter }
-            EqLive.settings = aaPrefs.eq   // иначе в свежем процессе EQ плоский, пока не тронешь ползунок (Тимур, CN7, 01.12)
+            EqLive.settings = aaPrefs.eq   // otherwise in a fresh process the EQ is flat until you touch a slider (a tester, CN7, 01.12)
             core.transcodeEnabled = true
             core.videoMode = mode
             core.densityOverride = densityOverride
@@ -1110,8 +1110,8 @@ class BridgeService : Service() {
             val conn = DelegatedDexConnector(applicationContext, core) { reason ->
                 main.post { ref[0]?.let { deskRecovery.onSourceFailed(it, reason) } }
             }
-            // кнопка голоса: панель Алисы в своём лаунчере (DesktopKeys); лаунчер не на экране или чужой - Алиса на весь
-            // дисплей рабочего стола (dex/PhoneAssistant, ADR 0026). Лямбда зовётся не с главного потока
+            // voice button: Alice panel in our own launcher (DesktopKeys); launcher not on screen or a different one - Alice full-screen
+            // on the desktop display (dex/PhoneAssistant, ADR 0026). The lambda is not called from the main thread
             core.phoneAssistant = {
                 if (DesktopKeys.sink?.voice() != true) {
                     AppLog.i("ASSIST панель не взята лаунчером, Алиса на весь дисплей")
@@ -1144,32 +1144,32 @@ class BridgeService : Service() {
         if (session == null && host == null && !linkWaiting && !wifiBMode && !usbToAirPending && !dongle.on && !box.on) finish()
     }
 
-    /** Закрытие сессии режима DESKTOP: физический detach USB, звук, музыка, восстановление. */
+    /** Closing a DESKTOP mode session: physical USB detach, audio, music, recovery. */
     private fun onDesktopSessionClosing(s: CarLifeSession) {
         if (!stopRequested && s.transportKind == TransportCaps.USB_AOA.kind) {
             observePhysicalUsbDetach("USB session closed and accessory absent")
         }
-        // h1407/h1408: пауза до снятия захвата — иначе музыка сразу уходит в динамик телефона
+        // h1407/h1408: pause before releasing capture — otherwise music immediately goes to the phone speaker
         DesktopMusicPlayback.linkClosed(s, capturing = DesktopAudioState.running, stopRequested = stopRequested,
             physicalUsb = s.transportKind == TransportCaps.USB_AOA.kind)
         desktopAudioImpl?.detach()
         deskRecovery.cancel()
     }
 
-    /** Единицы поля time видеопакета на это подключение (раздел для разработчиков) + строка в лог, чтобы по логу было видно режим. */
+    /** Units of the video packet time field for this connection (developer section) + a log line so the mode is visible in the log. */
     private fun applyVideoTime(aaPrefs: AaPrefs) {
         CarLifeSession.VIDEO_TIME_MS = aaPrefs.videoTimeMs
         AppLog.i("видео: time пакета в ${if (CarLifeSession.VIDEO_TIME_MS) "мс" else "секундах"}")
     }
 
     /**
-     * Foreground-тип connectedDevice; microphone добавляем, только если есть RECORD_AUDIO и микрофон телефона
-     * вообще может понадобиться (режим не «машина»): иначе SecurityException. Из фона Android 14+ тип microphone
-     * не даёт (while-in-use) - тогда остаёмся на connectedDevice.
+     * Foreground type connectedDevice; microphone is added only if RECORD_AUDIO is granted and the phone microphone
+     * may be needed at all (mode is not "car"): otherwise SecurityException. From the background Android 14+ does not grant
+     * the microphone type (while-in-use) - then we stay on connectedDevice.
      */
     private fun startForegroundTyped(n: Notification) {
         if (foregroundMode() == BridgeMode.DESKTOP) {
-            // AutoBridge Desktop не снимает микрофон ни телефона, ни ГУ: только connectedDevice
+            // AutoBridge Desktop takes the microphone of neither the phone nor the HU: connectedDevice only
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
             return
         }
@@ -1180,15 +1180,15 @@ class BridgeService : Service() {
         try {
             startForeground(NOTIF_ID, n, type)
             if (micWanted) AppLog.i("сервис: foreground-тип connectedDevice|microphone")
-        } catch (e: Exception) {      // SecurityException или ForegroundServiceStartNotAllowedException
+        } catch (e: Exception) {      // SecurityException or ForegroundServiceStartNotAllowedException
             AppLog.e("сервис: foreground-тип с microphone не дали, остаюсь на connectedDevice", e)
             startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         }
     }
 
-    /** Старт не удался: если жив AA-хост (идёт grace), сервис не гасим, иначе finish. */
+    /** Start failed: if the AA host is alive (grace running), the service is not stopped, otherwise finish. */
     private fun failStart() {
-        if (linkWaiting || dongle.on || box.on) return      // идёт ожидание машины по воздуху, свистка или бокса: сервис нужен
+        if (linkWaiting || dongle.on || box.on) return      // waiting for the car over the air, the dongle or the box: the service is needed
         val h = host
         if (h != null && !h.isDead) return
         if (h == null) finish()
@@ -1203,7 +1203,7 @@ class BridgeService : Service() {
         CarLifeState.wirelessSession = false
         dongle.onSessionClosed(reason)
         if (wifiBMode && autoStarted && !autoMode && !stopRequested) {
-            // машина ушла по Bluetooth, пока шла беспроводная сессия (ГУ держала Wi-Fi): ожидание заново не начинаем
+            // the car left over Bluetooth during a wireless session (the HU held Wi-Fi): do not start waiting again
             wifiBMode = false
             autoStarted = false
             CarLifeState.wireless = null
@@ -1213,14 +1213,14 @@ class BridgeService : Service() {
             WLog.ev(WLog.TRIGGER, "auto-off", "after" to "session")
         }
         if (!wifiBMode && autoMode && !stopRequested && BuildConfig.WIRELESS_BETA && s.transportKind == TransportCaps.USB_AOA.kind) {
-            // кабель выдернули, а машина рядом по Bluetooth: новый ACL не придёт, ждать по воздуху начнём сами (h214)
+            // the cable was pulled while the car is nearby over Bluetooth: no new ACL will come, start waiting over the air ourselves (h214)
             usbToAirPending = true
             main.removeCallbacks(usbToAirTick)
             main.postDelayed(usbToAirTick, USB_TO_AIR_MS)
             WLog.ev(WLog.LINK, "usb-to-air-armed", "ms" to USB_TO_AIR_MS)
         }
-        // бокс: коннектор сессии отпускаем (раньше поле жило до finish, и следующий startBox отвечал «уже иду»);
-        // в режиме BOX переподключаемся сами
+        // box: release the session connector (previously the field lived until finish, and the next startBox answered "already going");
+        // in BOX mode we reconnect ourselves
         val wasBox = box.connecting
         box.stop("сессия закрыта")
         if (box.wanted && !stopRequested) box.scheduleRearm(afterSession = true)
@@ -1230,17 +1230,17 @@ class BridgeService : Service() {
         if (h == null) {
             if ((!wifiBMode && !usbToAirPending && !dongle.on && !box.on) || stopRequested) finish()
         } else {
-            // обрыв USB: CarLife закрыт, AA держим graceMs (или закрываем сразу, если Стоп)
+            // USB drop: CarLife closed, AA kept for graceMs (or closed immediately on Stop)
             h.onUsbSessionClosed(immediate = stopRequested)
             if (sessionMode == BridgeMode.DESKTOP && !stopRequested && s.transportKind == TransportCaps.USB_AOA.kind) {
-                // часть прошивок обновляет accessoryList чуть позже сообщения об ошибке чтения
+                // some firmware updates accessoryList slightly after the read error message
                 for (delay in longArrayOf(250, 1000)) main.postDelayed({
                     if (!stopRequested && session == null && host === h) observePhysicalUsbDetach("post-close USB absence check")
                 }, delay)
             }
         }
         if (wifiBMode && !stopRequested) {
-            // беспровод: ГУ ушла (обрыв Wi-Fi, выключили машину) - снова маяк и ожидание, AA пока тёплая (grace)
+            // wireless: the HU left (Wi-Fi drop, car turned off) - beacon and waiting again, AA still warm (grace)
             CarLifeState.wireless = getString(R.string.wl_state_lost)
             CarLifeState.wlStage = WlStage.WAIT
             WLog.ev(WLog.LINK, "rearm", "after" to reason)
@@ -1250,7 +1250,7 @@ class BridgeService : Service() {
         }
     }
 
-    /** ADR 0121: кабель на месте, сессия упала - открыть аксессуар снова (бюджет и задержки - [usbReopen]). */
+    /** ADR 0121: cable in place, session fell - open the accessory again (budget and delays - [usbReopen]). */
     private fun scheduleUsbReopen() {
         val delay = usbReopen.onClosed(stopRequested, physicalUsbDetached) ?: return
         AppLog.i("USB: сессия закрыта при вставленном кабеле, повторное открытие через $delay мс")
@@ -1270,7 +1270,7 @@ class BridgeService : Service() {
 
     /** Partial wake lock: keep the bridge and the encoders running while the session is live. */
     private fun acquireSessionWakeLocks() {
-        // таймаут 4 ч снимает lock сам, но объект остаётся: проверяем isHeld, не null
+        // the 4 h timeout releases the lock itself, but the object remains: check isHeld, not null
         val wl = wakeLock ?: getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:session")
             .apply { setReferenceCounted(false) }
@@ -1287,7 +1287,7 @@ class BridgeService : Service() {
     }
 
     private fun finish() {
-        main.removeCallbacks(usbReopenTick)      // сервис уходит: повторное открытие аксессуара больше некому вести
+        main.removeCallbacks(usbReopenTick)      // the service is going away: nobody is left to drive accessory reopening
         usbReopen.reset()
         dongle.stop("finish")
         box.cancelRearm()
@@ -1328,7 +1328,7 @@ class BridgeService : Service() {
         }
         session?.close("сервис уничтожен")
         host?.shutdown("сервис уничтожен")
-        scheduler.shutdownNow()      // после stopRequested BridgeHost закрывается сразу (immediate), grace больше не планируется
+        scheduler.shutdownNow()      // after stopRequested BridgeHost closes right away (immediate), no further grace is scheduled
         releaseSessionWakeLocks()
         super.onDestroy()
     }
@@ -1337,54 +1337,54 @@ class BridgeService : Service() {
 
     companion object {
         const val ACTION_STOP = "com.autobridge.app.STOP"
-        /** Режим DESKTOP: показать рабочий стол (кнопка HOME для идущей сессии). Только к живой сессии, сервис сам не поднимает. */
+        /** DESKTOP mode: show the desktop (HOME button for a running session). Only to a live session, does not start the service itself. */
         const val ACTION_DESKTOP_HOME = "com.autobridge.app.DESKTOP_HOME"
-        /** Режим DESKTOP: CarLife GO_TO_DESKTOP - ГУ показывает своё меню. Только к живой сессии. */
+        /** DESKTOP mode: CarLife GO_TO_DESKTOP - the HU shows its own menu. Only to a live session. */
         const val ACTION_HU_DESKTOP = "com.autobridge.app.HU_DESKTOP"
         /** adb shell am startservice -a com.autobridge.app.LAUNCHER_DEBUG --es area settings --es page music --es theme light --es map left */
         const val ACTION_LAUNCHER_DEBUG = "com.autobridge.app.LAUNCHER_DEBUG"
-        /** Беспровод (бета): ждать машину по Wi-Fi, ветка B (хотспот телефона + маяк). */
+        /** Wireless (beta): wait for the car over Wi-Fi, branch B (phone hotspot + beacon). */
         const val ACTION_WIFI_B = "com.autobridge.app.WIFI_B"
-        /** Свисток: слушать :7250, стик в USB ГУ подключается по Wi-Fi и несёт поток аксессуара. Выключается общим [ACTION_STOP]. */
+        /** Dongle: listen on :7250, a stick in the HU's USB connects over Wi-Fi and carries the accessory stream. Turned off by the common [ACTION_STOP]. */
         const val ACTION_DONGLE = "com.autobridge.app.DONGLE"
-        /** Режим бокса: телефон идёт к боксу smartBox (BT-рукопожатие AA → Wi-Fi бокса → :6733). Выключается [ACTION_STOP]. */
+        /** Box mode: the phone goes to the smartBox box (AA BT handshake → box Wi-Fi → :6733). Turned off by [ACTION_STOP]. */
         const val ACTION_BOX = "com.autobridge.app.BOX"
-        /** Режим BOX: Bluetooth бокса подключился (ACL_CONNECTED) - подключаться к нему, после обрыва переподключаться. */
+        /** BOX mode: the box's Bluetooth connected (ACL_CONNECTED) - connect to it, reconnect after a drop. */
         const val ACTION_BOX_AUTO = "com.autobridge.app.BOX_AUTO"
-        /** Новый сокет свистка ждёт закрытия старой сессии: 15 × 200 мс. */
-        /** Выбранная машина подключилась по Bluetooth (ACL_CONNECTED): ждать по Wi-Fi, пока она рядом. */
+        /** A new dongle socket waits for the old session to close: 15 × 200 ms. */
+        /** The selected car connected over Bluetooth (ACL_CONNECTED): wait over Wi-Fi while it is nearby. */
         const val ACTION_WIFI_B_AUTO = "com.autobridge.app.WIFI_B_AUTO"
-        /** Машина отключилась по Bluetooth (ACL_DISCONNECTED): через debounce снять ожидание. */
+        /** The car disconnected over Bluetooth (ACL_DISCONNECTED): stop waiting after a debounce. */
         const val ACTION_WIFI_B_AUTO_OFF = "com.autobridge.app.WIFI_B_AUTO_OFF"
         private const val CHANNEL = "bridge"
         private const val NOTIF_ID = 1
-        /** Пауза после конца USB-сессии перед ожиданием по воздуху: успеть увидеть переподключение аксессуара. */
+        /** Pause after the end of a USB session before waiting over the air: time to see the accessory reconnect. */
         private const val USB_TO_AIR_MS = 3_000L
         private const val USB_TO_AIR_NOTIF_MS = 60_000L
 
-        /** Из UI (приложение на экране): startService, не startForegroundService, чтобы не требовать startForeground для команды без сессии. */
+        /** From the UI (app on screen): startService, not startForegroundService, so a command without a session does not require startForeground. */
         fun requestDesktopHome(ctx: Context) {
             ctx.startService(Intent(ctx, BridgeService::class.java).setAction(ACTION_DESKTOP_HOME))
         }
 
-        /** Лаунчер рабочего стола: выйти в меню ГУ. Без живого сервиса не шлём - нечего будить. */
+        /** Desktop launcher: exit to the HU menu. Not sent without a live service - nothing to wake. */
         fun requestHuDesktop(ctx: Context) {
             if (!alive) return
             ctx.startService(Intent(ctx, BridgeService::class.java).setAction(ACTION_HU_DESKTOP))
         }
 
-        /** Сервис создан и не уничтожен (один процесс): ресиверу ACL незачем будить пустой сервис ради отбоя. */
+        /** Service created and not destroyed (single process): the ACL receiver has no reason to wake an empty service for a debounce. */
         @Volatile var alive = false
             private set
-        /** debug tcp6: сколько ждать все 6 сокетов ГУ. */
+        /** debug tcp6: how long to wait for all 6 HU sockets. */
         private const val TCP6_WAIT_MS = 60_000L
-        /** Ветка B: сколько маячить и ждать ГУ (человек включает хотспот и открывает CarLife на ГУ). */
+        /** Branch B: how long to beacon and wait for the HU (the user turns on the hotspot and opens CarLife on the HU). */
         private const val WIFI_B_WAIT_MS = 10 * 60_000L
-        /** Пауза перед новым ожиданием после обрыва беспроводной сессии. */
+        /** Pause before a new wait after a wireless session drop. */
         private const val WIFI_B_REARM_MS = 1_500L
-        /** Авторежим: сколько ждать нового ACL_CONNECTED после ACL_DISCONNECTED, прежде чем гасить ожидание. */
+        /** Auto mode: how long to wait for a new ACL_CONNECTED after ACL_DISCONNECTED before stopping the wait. */
         private const val AUTO_OFF_DEBOUNCE_MS = 10_000L
-        /** Авторежим: через сколько ожидания без 6/6 показать подсказку про Wi-Fi. */
+        /** Auto mode: after how much waiting without 6/6 to show the Wi-Fi hint. */
         private const val AUTO_HINT_MS = 30_000L
     }
 }

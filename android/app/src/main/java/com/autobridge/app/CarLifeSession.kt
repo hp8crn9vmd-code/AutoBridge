@@ -36,55 +36,55 @@ import com.autobridge.app.link.CarTransport
 import com.autobridge.app.link.TransportCaps
 import com.autobridge.app.link.diag.WLog
 
-/** Настройки сессии, снятые в момент старта. */
+/** Session settings captured at start. */
 class SessionConfig(
     val screenOn: Boolean = true,
-    /** Вместе с MIC_RECORD_* слать MODULE_STATUS VR 1/0, как Baidu (prepareShowVr / prepareCloseVr). */
+    /** Send MODULE_STATUS VR 1/0 together with MIC_RECORD_*, like Baidu (prepareShowVr / prepareCloseVr). */
     val micVrStatus: Boolean = true,
-    /** Частота кадров: Авто (как просит ГУ) или фиксированная. В passthrough не действует. */
+    /** Frame rate: Auto (as the HU asks) or fixed. Has no effect in passthrough. */
     val fpsSetting: FpsSetting = FpsSetting.DEFAULT,
-    /** Трек, обложка и прогресс из AA (MEDIA_INFO / MEDIA_PROGRESS_BAR). */
+    /** Track, artwork and progress from AA (MEDIA_INFO / MEDIA_PROGRESS_BAR). */
     val metaMusic: Boolean = true,
-    /** Обложка в MEDIA_INFO не больше [MetaImages.MAX_BYTES_16K] (приборки, которые не берут ~25 КБ). */
+    /** Artwork in MEDIA_INFO no larger than [MetaImages.MAX_BYTES_16K] (clusters that reject ~25 KB). */
     val metaArt16k: Boolean = false,
-    /** Подсказки поворотов из AA (NAVI_NEXT_TURN_INFO по подписке ГУ moduleID=0). */
+    /** Turn hints from AA (NAVI_NEXT_TURN_INFO on HU subscription moduleID=0). */
     val metaNavi: Boolean = true,
-    /** Поле 6 NAVI_NEXT_TURN_INFO: иконка и/или time. */
+    /** Field 6 of NAVI_NEXT_TURN_INFO: icon and/or time. */
     val naviField6: NaviField6 = NaviField6.BOTH,
     val desktopVideo: DesktopVideoSelection? = null,
 )
 
 /**
- * Одна сессия с ГУ поверх транспорта (USB-поток или 6 сокетов): отвечает как MD, отдаёт мосту видео/звук/тач, пишет всё в лог.
- * Потоки: чтение и запись в транспорте (sink и onWritten сериализованы), enc-drain/render (VideoSource заглушки),
- * scheduler (статистика, watchdog тишины, отложенный MODULE_STATUS).
- * Протокол CarLife 2.0 по поведению MD Baidu CarLife 8.6.7, см. docs/carlife-v2-handshake.md.
+ * One session with the HU over a transport (USB stream or 6 sockets): answers as the MD, hands video/audio/touch to the bridge, logs everything.
+ * Threads: transport read and write (sink and onWritten are serialized), enc-drain/render (stub VideoSource),
+ * scheduler (statistics, silence watchdog, delayed MODULE_STATUS).
+ * CarLife 2.0 protocol following the behavior of the Baidu CarLife 8.6.7 MD, see docs/carlife-v2-handshake.md.
  */
 class CarLifeSession(
     private val transport: CarTransport,
     private val cfg: SessionConfig,
     private val bridge: AaBridgeCore,
-    /** Нагрев телефона: по нему перекодирование снижает fps и битрейт. */
+    /** Phone heating: based on it transcoding lowers fps and bitrate. */
     private val thermal: ThermalSource = ThermalSource.NONE,
-    /** Состояние звонка телефона: о нём сообщаем ГУ, как Baidu (h428). */
+    /** Phone call state: reported to the HU, like Baidu (h428). */
     private val calls: CallStateSource = CallStateSource.NONE,
-    /** Размер кадра из VIDEO_ENCODER_INIT ГУ (для подсказки «Как просит ГУ» в разделе для разработчиков). */
+    /** Frame size from the HU's VIDEO_ENCODER_INIT (for the "As the HU asks" hint in the developer section). */
     private val onHuSize: (Int, Int) -> Unit = { _, _ -> },
-    /** Лестница энкодера рабочего стола (ADR 0088): проба кодеков и память по ГУ; NONE - без лестницы. */
+    /** Desktop encoder ladder (ADR 0088): codec probing and per-HU memory; NONE - no ladder. */
     private val encoderProbe: com.autobridge.app.aa.EncoderProbe = com.autobridge.app.aa.EncoderProbe.NONE,
     private val encoderMemory: com.autobridge.app.aa.EncoderMemory = com.autobridge.app.aa.EncoderMemory.NONE,
-    /** Настройки рабочего стола своей для каждого экрана ГУ (ADR 0090); NONE - общие. */
+    /** Desktop settings per HU screen (ADR 0090); NONE - shared. */
     private val screenMemory: com.autobridge.app.aa.ScreenMemory = com.autobridge.app.aa.ScreenMemory.NONE,
     private val onClosed: (String) -> Unit,
 ) : VideoSource.Listener, CarlifeLink {
 
-    /** Видео-режим хоста, снятый при подключении: одинаков для INIT_DONE, энкодера и тача в течение всей сессии. */
+    /** Host video mode captured at connection: the same for INIT_DONE, the encoder and touch for the whole session. */
     @Volatile private var mode: VideoGeometry = bridge.videoMode
 
-    /** Транспорт сессии: usb-aoa, tcp-debug или tcp6. */
+    /** Session transport: usb-aoa, tcp-debug or tcp6. */
     val transportKind: String get() = transport.caps.kind
 
-    /** Воздух (6 сокетов): своя лесенка битрейта, PAUSE-keepalive чаще, WL-строки видео. USB и tcp-debug - как было. */
+    /** Air (6 sockets): its own bitrate ladder, more frequent PAUSE keepalive, WL video lines. USB and tcp-debug - as before. */
     private val air = transport.caps == TransportCaps.TCP6
     private val bitrateProfile = if (air) BitrateProfile.WIFI else BitrateProfile.USB
     private val legacyBitratePolicy = BitratePolicy(mode.bitrate, profile = bitrateProfile)
@@ -93,9 +93,9 @@ class CarLifeSession(
     // The source starts after this session is constructed. Select its independent policy
     // only when the direct Surface encoder is requested, never from an early source flag.
     private val bitratePolicy: BitratePolicy get() = if (encodingSurface) surfaceBitratePolicy else legacyBitratePolicy
-    /** Потолки битрейта под ГУ (VW ID, Pioneer, Mazda, Bon-Auto, Honda 20772122) и страховки по размеру IDR. */
+    /** Bitrate ceilings per HU (VW ID, Pioneer, Mazda, Bon-Auto, Honda 20772122) and IDR-size safeguards. */
     private val ceilings = HuBitrateCeilings(bridge) { bitratePolicy }
-    /** Нагрев (ADR 0104): опрос и ступень; только нить cl-sched. */
+    /** Heating (ADR 0104): polling and level; cl-sched thread only. */
     private val sessionThermal = SessionThermal(thermal, bridge, air, targetFps = { targetFps }, policy = { bitratePolicy })
     private val thermalThrottle: ThermalThrottle get() = sessionThermal.throttle
     private val pauseKeepaliveMs = if (air) PAUSE_KEEPALIVE_AIR_MS else PAUSE_KEEPALIVE_MS
@@ -120,42 +120,42 @@ class CarLifeSession(
     fun hasFreshDesktopVideo(): Boolean = !closed.get() &&
         desktopVideoDelivery.isFlowing(SystemClock.elapsedRealtime())
 
-    // протокол
+    // protocol
     @Volatile private var matchSent = false
     private val protocolHandshake = ProtocolHandshake(cfg.screenOn, PhoneDeviceInfo::read)
     private var pendingW = 0
     private var pendingH = 0
     private var pendingFps = FPS
 
-    /** Целевой fps транскодера: из INIT (по настройке), в Авто меняется по FRAME_RATE_CHANGE; новый транскодер стартует с него. */
+    /** Transcoder target fps: from INIT (per setting), in Auto changes on FRAME_RATE_CHANGE; a new transcoder starts from it. */
     @Volatile private var targetFps = FPS
     private var videoInited = false
     private var source: VideoSource? = null
     @Volatile private var csd: ByteArray? = null
-    @Volatile private var stubCropped = false      // заглушка в кадре AA, её SPS режется как у AA (h529)
+    @Volatile private var stubCropped = false      // stub in the AA frame, its SPS is cut like AA's (h529)
     @Volatile private var csdPending = true
     @Volatile private var paused = false
 
     // Mobis CCNC (h242)
-    private var mobisApplied = false                    // нить чтения: реакции флага уже включены
+    private var mobisApplied = false                    // read thread: flag reactions already enabled
     private var mobisMicScheduled = false
     @Volatile private var huFeatureItems: List<Pair<String, Int>>? = null
     private var mobisBeatLogged = false
     private var mobisAdaptLogged = false
-    // потолок размера IDR (h242): у транскодера и заглушки свой, каждый ведёт битрейт своего энкодера
+    // IDR size ceiling (h242): the transcoder and the stub each have their own, each drives its encoder's bitrate
     private val mobisAaCeiling = IdrBitrateCeiling(AaBridgeCore.MOBIS_BITRATE)
     private val mobisStubCeiling = IdrBitrateCeiling(AaBridgeCore.MOBIS_BITRATE)
 
-    // находки для итогового резюме
+    // findings for the final summary
     private var huVersion = "-"
     private var sawAuthRequest = false
     private var authRandom: String? = null
-    /** brand + model + sdk из отправленного MD_INFO: ключ ветки авторизации 2.0. */
+    /** brand + model + sdk from the sent MD_INFO: key of the 2.0 authorization branch. */
     private var mdInfoKey = ""
     private var huAuthResult: String? = null
-    /** Этап 2 (ADR 0103): касание -> следующий кадр. Объявлен до [touchInput]: тот получает его в конструкторе. */
+    /** Stage 2 (ADR 0103): touch -> next frame. Declared before [touchInput]: it receives it in the constructor. */
     private val touchToFrame = TouchToFrame()
-    /** Касания и кнопки ГУ (ADR 0104). */
+    /** HU touches and buttons (ADR 0104). */
     private val touchInput = CarLifeTouchInput(bridge, touchToFrame)
     private val rxByType = java.util.TreeMap<Int, Int>()
     private var huInfo: String? = null
@@ -165,31 +165,31 @@ class CarLifeSession(
     private var requested = "-"
     private var chosen = "-"
 
-    // видео статистика
+    // video statistics
     @Volatile private var lastVideoTx = 0L
     private var idleBeatLogged = false
     private var vFrames = 0L
     private var vBytes = 0L
     private var vKeys = 0L
-    @Volatile private var vMaxWin = 0        // макс. кадр за окно статистики, Б (h1111)
-    @Volatile private var vMaxKeyWin = 0     // макс. ключевой кадр за окно статистики, Б
-    @Volatile private var vSplitWin = 0      // кадров, порезанных на куски за окно статистики
+    @Volatile private var vMaxWin = 0        // max frame per statistics window, B (h1111)
+    @Volatile private var vMaxKeyWin = 0     // max key frame per statistics window, B
+    @Volatile private var vSplitWin = 0      // frames cut into chunks per statistics window
     private var vBeats = 0L
     private var vDropped = 0L
     private var audioTx = 0L
-    private var ttsTxSinceInit = 0       // TTS_DATA после последнего TTS_INIT: первые TTS_TX_LOGGED с временем отправки
+    private var ttsTxSinceInit = 0       // TTS_DATA after the last TTS_INIT: the first TTS_TX_LOGGED with send time
     @Volatile private var micRxPackets = 0L
     @Volatile private var micRxBytes = 0L
-    /** Когда сами слали MODULE_STATUS VR=1: ответный MODULE_CONTROL VR=1 сразу после него считаем эхом. */
+    /** When we sent MODULE_STATUS VR=1 ourselves: a MODULE_CONTROL VR=1 reply right after it is treated as an echo. */
     @Volatile private var lastOwnVrOnMs = 0L
 
-    // заглушка (VideoSource с текстом) или AA-видео; переключается ядром моста
+    // stub (VideoSource with text) or AA video; switched by the bridge core
     private val videoLock = Any()
     private val srcLock = Any()
     @Volatile private var bannerText: String? = null
     @Volatile private var acceptEncoder = true
     @Volatile private var carlifeStarted = false
-    private val vrReassembler = DataReassembler()  // h425: Delphi режет VR MIC_DATA на кадры по 256 Б
+    private val vrReassembler = DataReassembler()  // h425: Delphi cuts VR MIC_DATA into 256 B frames
 
     fun start() {
         bridge.attach(this)
@@ -214,28 +214,28 @@ class CarLifeSession(
         callsOn = calls.start { state ->
             try {
                 sched.execute { onCallState(state) }
-            } catch (_: java.util.concurrent.RejectedExecutionException) {   // сессия уже закрывается
+            } catch (_: java.util.concurrent.RejectedExecutionException) {   // the session is already closing
             }
         }
         AppLog.i("звонки: ${if (callsOn) "слежу (VW CNS2 Delphi, VW CNS3 20082122: сообщаю ГУ MODULE_STATUS PHONE + TELE_STATE)" else "не слежу (флажок выкл или нет READ_PHONE_STATE)"}")
     }
 
-    /** Подписка на звонки вышла (флажок включён и разрешение есть); строка журнала настроек - один раз после START. */
+    /** Call subscription succeeded (checkbox on and permission granted); settings log line - once after START. */
     @Volatile private var callsOn = false
     private var callsLedgered = false
 
-    /** Нить cl-sched. Последнее состояние звонка, отправленное ГУ. */
+    /** cl-sched thread. The last call state sent to the HU. */
     private var callState = CallStateSource.IDLE
 
     /**
-     * Как Baidu PhoneManager.onCallStateChanged: RINGING - MODULE_STATUS PHONE=1 + TELE_STATE_CHANGE_INCOMING,
-     * OFFHOOK - PHONE=2 + OUTGOING, IDLE - PHONE=0 + IDLE + FOREGROUND. Номер в INCOMING не кладём (нет READ_CALL_LOG).
-     * Первое IDLE при подписке не шлём: PHONE=0 уже ушёл в стартовом списке модулей.
+     * Like Baidu PhoneManager.onCallStateChanged: RINGING - MODULE_STATUS PHONE=1 + TELE_STATE_CHANGE_INCOMING,
+     * OFFHOOK - PHONE=2 + OUTGOING, IDLE - PHONE=0 + IDLE + FOREGROUND. No number in INCOMING (no READ_CALL_LOG).
+     * The first IDLE on subscription is not sent: PHONE=0 already went out in the initial module list.
      */
     private fun onCallState(state: Int) {
         if (closed.get()) return
-        // h425: мост узнаёт о звонке первым и независимо от рукопожатия и дедупа ниже: на VW CNS2 Delphi хвост музыки
-        // надо гасить до того, как ГУ уйдёт в своё окно звонка; стартовое состояние новой сессии тоже должно дойти до моста
+        // h425: the bridge learns about the call first, independently of the handshake and dedup below: on VW CNS2 Delphi the music tail
+        // must be silenced before the HU switches to its call window; the initial state of a new session must reach the bridge too
         bridge.onPhoneCallState(state)
         if (state == callState) return
         callState = state
@@ -243,7 +243,7 @@ class CarLifeSession(
             AppLog.i("звонки: state=$state до рукопожатия, ГУ не сообщаю")
             return
         }
-        if (!bridge.huReportsCalls) {       // h428-путь: VW CNS2 Delphi (h425), VW CNS3 20082122 (h1239); другим ГУ звонок не сообщаем
+        if (!bridge.huReportsCalls) {       // h428 path: VW CNS2 Delphi (h425), VW CNS3 20082122 (h1239); calls are not reported to other HUs
             AppLog.i("звонки: state=$state, ГУ не VW CNS2 Delphi/CNS3 20082122, не сообщаю")
             return
         }
@@ -298,7 +298,7 @@ class CarLifeSession(
         onClosed(reason)
     }
 
-    // ---------------- чтение ----------------
+    // ---------------- reading ----------------
 
     private fun dispatch(chan: Int, inner: ByteArray) {
         if (Ch.isCmdStyle(chan)) {
@@ -336,7 +336,7 @@ class CarLifeSession(
         }
     }
 
-    /** Микрофон ГУ (VR 0x58001): тело = PCM16 mono 16 кГц, шифрования нет. В лог: первый пакет и каждый 200-й. */
+    /** HU microphone (VR 0x58001): body = PCM16 mono 16 kHz, no encryption. Logged: the first packet and every 200th. */
     private fun onMicData(m: DataMsg) {
         micRxPackets++
         micRxBytes += m.data.size
@@ -359,7 +359,7 @@ class CarLifeSession(
                 }
                 if (reply.repeated) {
                     if (cfg.desktopVideo == null) {
-                        // Baidu: ConnectClient.geHasMatch() -> второй MATCH не шлём (CarlifeConnectHsgHandler :308-310)
+                        // Baidu: ConnectClient.geHasMatch() -> a second MATCH is not sent (CarlifeConnectHsgHandler :308-310)
                         AppLog.i("== ПОВТОРНЫЙ HU_PROTOCOL_VERSION $huVersion, второй MATCH не шлю (как Baidu)")
                         return
                     }
@@ -371,22 +371,22 @@ class CarLifeSession(
                 }
                 huVersion = "${reply.major}.${reply.minor}"
                 CarLifeState.protocol = "ГУ шлёт версию $huVersion"
-                // бокс: TCP до бокса был LINK, ГУ заговорила - сессия идёт
+                // box: TCP to the box was LINK, the HU spoke - the session is running
                 if (CarLifeState.wlStage == com.autobridge.app.link.car.WlStage.LINK) CarLifeState.wlStage = com.autobridge.app.link.car.WlStage.UP
                 AppLog.i("== ВЕРСИЯ ПРОТОКОЛА ГУ: major=${reply.major} minor=${reply.minor}")
                 WLog.ev(WLog.HS, "HU_PROTOCOL_VERSION", "version" to huVersion)
                 matchSent = true
-                // стартовая пачка сразу, ничего не ждём от ГУ: MATCH, FOREGROUND, SCREEN_ON, MD_INFO
+                // initial batch right away, nothing awaited from the HU: MATCH, FOREGROUND, SCREEN_ON, MD_INFO
                 mdInfoKey = reply.mdInfoKey
                 for (c in reply.commands) sendCmd(c.type, c.body)
                 val mod = Handshake.moduleStatus(reply.major)
                 try {
                     sched.schedule({
                         sendCmd(mod.type, mod.body)
-                        bridge.onModuleListSent()   // пачка всё обнулила: вернуть MUSIC/NAVI, если уже подняты (h1054)
+                        bridge.onModuleListSent()   // the batch reset everything: restore MUSIC/NAVI if already up (h1054)
                     }, Handshake.MODULE_STATUS_DELAY_MS, TimeUnit.MILLISECONDS)
                 } catch (_: java.util.concurrent.RejectedExecutionException) {
-                    // сессия уже закрывается
+                    // the session is already closing
                 }
                 CarLifeState.status = "handshake: стартовая пачка отправлена"
             }
@@ -402,7 +402,7 @@ class CarLifeSession(
                 }
                 applyMobis()
                 logDesay()
-                // ответа нет: Baidu только сохраняет (CarlifeDeviceInfoManager.setCarDeviceInfo)
+                // no reply: Baidu only stores it (CarlifeDeviceInfoManager.setCarDeviceInfo)
             }
             Msg.STATISTIC_INFO -> {
                 huStatistic = PbText.render(m.body, Schemas.statisticsInfo)
@@ -428,9 +428,9 @@ class CarLifeSession(
                 AppLog.i("== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue=$authRandom")
                 AppLog.i("== AUTHEN randomValue ${if (v2) "начинается с \"2.0;\"" else "не начинается с \"2.0;\""}")
                 CarLifeState.auth = "HU_AUTHEN_REQUEST пришёл, ${if (v2) "2.0;" else "не 2.0;"}"
-                // как Baidu 8.6.7 (PrivateKeyManager.encryptContentProcess): сразу по запросу подпись приватным ключом Baidu,
-                // для "2.0;" md5-код от MD_INFO; MD_AUTHEN_RESULT{true} по-прежнему уходит после STATISTIC_INFO
-                // Mobis CCNC (h242) шлёт "1": у Baidu versionVerify падает на substring(-1), ответа нет вовсе - делаем так же
+                // like Baidu 8.6.7 (PrivateKeyManager.encryptContentProcess): signed with the Baidu private key right on request,
+                // for "2.0;" an md5 code from MD_INFO; MD_AUTHEN_RESULT{true} still goes out after STATISTIC_INFO
+                // Mobis CCNC (h242) sends "1": in Baidu versionVerify fails on substring(-1), no reply at all - we do the same
                 val baiduSilent = bridge.huMobisNx4c && rndStr != null && !HuAuth.isV2Branch(rndStr) && !rndStr.contains('_')
                 val enc = if (rndStr == null || baiduSilent) null else try {
                     HuAuth.encryptValue(rndStr, mdInfoKey)
@@ -453,8 +453,8 @@ class CarLifeSession(
             }
             Msg.HU_FEATURE_CONFIG_RESPONSE -> onFeatureConfig(m)
             Msg.BT_START_IDENTIFY_REQ -> {
-                // Baidu BtDeviceManager :436-457: без HFP с ГУ и BLUETOOTH_AUTO_CONNECT - status=0 с адресом ГУ.
-                // Остальным ГУ не отвечаем, как раньше (живут и без ответа)
+                // Baidu BtDeviceManager :436-457: without HFP with the HU and BLUETOOTH_AUTO_CONNECT - status=0 with the HU address.
+                // Other HUs get no reply, as before (they work without one)
                 val addr = PbReader.parse(m.body)?.let { PbReader.str(it, 1) }
                 if (bridge.huMobisNx4c && !addr.isNullOrEmpty()) {
                     AppLog.i("== BT_START_IDENTIFY_REQ $addr: Mobis CCNC, отвечаю BT_IDENTIFY_RESULT_IND status=0")
@@ -473,7 +473,7 @@ class CarLifeSession(
             Msg.CARLIFE_DATA_SUBSCRIBE_START, Msg.CARLIFE_DATA_SUBSCRIBE_STOP -> {
                 val on = m.type == Msg.CARLIFE_DATA_SUBSCRIBE_START
                 val ids = Msgs.subscribeIds(m.body)
-                // навигация выключена в настройках: подписку ГУ не передаём, NAVI_NEXT_TURN_INFO не уйдёт
+                // navigation disabled in settings: the HU subscription is not passed on, NAVI_NEXT_TURN_INFO will not go out
                 val pass = ids.filter { it != SUB_NAVI || cfg.metaNavi }
                 AppLog.i("== SUBSCRIBE_${if (on) "START" else "STOP"} moduleID=$ids" +
                     (if (pass.size != ids.size) ", навигация выключена в настройках" else ""))
@@ -484,7 +484,7 @@ class CarLifeSession(
                 sendCmd(Msg.VIDEO_ENCODER_JPEG_ACK, null)
             }
             Msg.REQUEST_MD_THEME_STATE -> {
-                // наша тема = последняя, что прислало ГУ (её же показывает AA), до CHANGE_MD_THEME - светлая
+                // our theme = the last one the HU sent (AA shows it too); light until CHANGE_MD_THEME
                 val mode = bridge.huTheme
                 AppLog.i("== REQUEST_MD_THEME_STATE: отвечаю themeModes=$mode (${AaBridgeCore.themeName(mode)})")
                 sendCmd(Msg.RESPONSE_MD_THEME_STATE, Msgs.themeState(mode))
@@ -507,7 +507,7 @@ class CarLifeSession(
             Msg.VIDEO_ENCODER_PAUSE -> {
                 paused = true
                 desktopVideoDelivery.pause()
-                if (pauseHeartbeatHu) { // первый heartbeat сразу; Desay по USB - как раньше, через 2 с
+                if (pauseHeartbeatHu) { // first heartbeat right away; Desay over USB - as before, after 2 s
                     lastVideoTx = 0L
                     pauseHeartbeat()
                 }
@@ -527,7 +527,7 @@ class CarLifeSession(
                 if (allowed) {
                     onFrameRateChange(fps)
                     sendCmd(Msg.VIDEO_ENCODER_FRAME_RATE_CHANGE_DONE, Msgs.frameRate(fps))
-                    // h1254: CN7 после камеры ждёт SPS/PPS; второй раз через 2 с, если первый IDR съела очередь
+                    // h1254: CN7 waits for SPS/PPS after the camera; a second time after 2 s in case the queue ate the first IDR
                     bridge.onCarlifeFrameRateChange()
                     sched.schedule({ bridge.onCarlifeFrameRateChange() }, FRC_IDR_REPEAT_MS, TimeUnit.MILLISECONDS)
                 } else {
@@ -535,8 +535,8 @@ class CarLifeSession(
                 }
             }
             Msg.MODULE_CONTROL -> {
-                // ГУ спрашивает состояние модуля (moduleID=3 MUSIC; Desay G6S шлёт пачку status=1 после хендшейка и
-                // при возврате на CarLife-музыку): отвечаем по факту, играет ли MEDIA, или по решению моста
+                // the HU asks for a module state (moduleID=3 MUSIC; Desay G6S sends a batch of status=1 after the handshake and
+                // on return to CarLife music): answer with the facts, whether MEDIA is playing, or per the bridge's decision
                 val f = PbReader.parse(m.body)
                 val module = f?.let { PbReader.int(it, 1) }
                 val status = f?.let { PbReader.int(it, 2) }
@@ -545,7 +545,7 @@ class CarLifeSession(
                     AppLog.i("== MODULE_CONTROL MUSIC status=$status, отвечаю MODULE_STATUS MUSIC=${if (on) 1 else 0}", ui = false)
                     sendModuleStatus(CarlifeAudio.MODULE_MUSIC, if (on) 1 else 0)
                 } else if (module == MODULE_VR) {
-                    // Кнопка голоса на ГУ/руле: Baidu на VR=1 открывает голосовой ввод (openVrAndDialog), 0/3 - закрывает
+                    // Voice button on the HU/wheel: Baidu opens voice input on VR=1 (openVrAndDialog), 0/3 closes it
                     val sinceOwn = SystemClock.elapsedRealtime() - lastOwnVrOnMs
                     when {
                         status != 1 -> AppLog.i("== MODULE_CONTROL VR status=$status: игнор")
@@ -555,12 +555,12 @@ class CarLifeSession(
                 }
             }
             Msg.BT_HFP_CONNECTION -> {
-                // поле 1: 2 = телефон подключился к ГУ по BT, 0 = отключился; после подключения AA сам запускает автоплей
+                // field 1: 2 = phone connected to the HU over BT, 0 = disconnected; after connecting AA starts autoplay itself
                 val state = PbReader.parse(m.body)?.let { PbReader.int(it, 1) }
                 bridge.onHuBtHfpConnection(state)
             }
             Msg.BT_HFP_INDICATION -> {
-                // схемы нет; f1: 1 входящий, 2 исходящий, 3 разговор, 4 звонок закончен (логи h1049, Hyundai CN7)
+                // no schema; f1: 1 incoming, 2 outgoing, 3 in call, 4 call ended (logs h1049, Hyundai CN7)
                 val state = PbReader.parse(m.body)?.let { PbReader.int(it, 1) }
                 bridge.onHuBtHfpIndication(state)
             }
@@ -575,11 +575,11 @@ class CarLifeSession(
                 }
             }
             Msg.MD_EXIT -> close("ГУ прислало MD_EXIT")
-            else -> Unit // всё остальное только в логе
+            else -> Unit // everything else only in the log
         }
     }
 
-    /** Авто: целевой fps транскодера = max(fps ГУ, 10) на лету; фиксированная настройка: только ответ DONE. Passthrough не трогаем (выброс P-кадров ломает поток). */
+    /** Auto: transcoder target fps = max(HU fps, 10) on the fly; fixed setting: only the DONE reply. Passthrough is not touched (dropping P-frames breaks the stream). */
     private fun onFrameRateChange(fps: Int) {
         if (bridge.huMobisNx4c) {
             AppLog.i("видео: FRAME_RATE_CHANGE fps=$fps, Mobis CCNC: отвечаю DONE, энкодер держит ${AaBridgeCore.MOBIS_FPS} fps, как Baidu")
@@ -605,10 +605,10 @@ class CarLifeSession(
         AppLog.i("видео: FRAME_RATE_CHANGE fps=$fps, целевой fps $old -> $applied$hu$heat${if (live) "" else " (транскодер ещё не создан, применится при старте)"}")
     }
 
-    /** Частота из настроек; профиль экрана ГУ может заменить её до INIT_DONE (ADR 0090). */
+    /** Frame rate from settings; the HU screen profile may replace it before INIT_DONE (ADR 0090). */
     @Volatile private var fpsSetting: com.autobridge.app.aa.FpsSetting = cfg.fpsSetting
 
-    /** Экран ГУ узнан (HU_INFO/STATISTIC_INFO до INIT + размер из INIT): его частота, плотность и диапазон. */
+    /** HU screen recognized (HU_INFO/STATISTIC_INFO before INIT + size from INIT): its frame rate, density and range. */
     private fun applyScreenProfile(reqW: Int, reqH: Int) {
         val selection = cfg.desktopVideo ?: return
         val key = com.autobridge.app.aa.EncoderMemory.key(CarLifeState.huName, CarLifeState.huChannel, reqW, reqH)
@@ -622,7 +622,7 @@ class CarLifeSession(
 
     private fun resolveDesktopGeometry(width: Int = 0, height: Int = 0) {
         val selection = cfg.desktopVideo ?: return
-        // портрет ГУ - в полном размере: объявления кодека строже железа, уменьшение (4.6.1) было лишним
+        // HU portrait - at full size: codec declarations are stricter than the hardware, the downscale (4.6.1) was unnecessary
         applyDesktopGeometry(selection.resolve(width, height))
     }
 
@@ -652,22 +652,22 @@ class CarLifeSession(
         AppLog.i("== ГУ ПРОСИТ РАЗРЕШЕНИЕ: ${rw}x$rh fps=$rf")
         WLog.ev(WLog.HS, "VIDEO_ENCODER_INIT", "size" to "${rw}x$rh", "fps" to rf)
         if (videoInited && pendingW > 0) {
-            // как VideoMsgHandler (:84-88): повторный INIT -> только INIT_DONE с прежним размером
+            // like VideoMsgHandler (:84-88): a repeated INIT -> only INIT_DONE with the previous size
             AppLog.i("== повторный INIT, отвечаю INIT_DONE ${pendingW}x$pendingH fps=$pendingFps")
             sendCmd(Msg.VIDEO_ENCODER_INIT_DONE, Msgs.videoEncoderInfo(pendingW, pendingH, pendingFps))
             return
         }
         applyScreenProfile(rw, rh)
         resolveDesktopGeometry(rw, rh)
-        // Mobis CCNC (h242): INIT_DONE с тем fps, что просила ГУ, а энкодер Baidu при этом идёт на 20 fps
+        // Mobis CCNC (h242): INIT_DONE with the fps the HU asked for, while the Baidu encoder runs at 20 fps
         val mobis = bridge.huMobisNx4c
         var fps = if (mobis) (if (rf in 1..30) rf else Handshake.DEFAULT_FPS) else chooseVideoFps(rf)
-        // лестница энкодера: размер и частота, которые кодек телефона правда поднимает (до INIT_DONE - потом размер не сменить)
+        // encoder ladder: size and frame rate the phone codec can really handle (before INIT_DONE - the size cannot change later)
         if (cfg.desktopVideo != null && !mobis) ladder.climb(rw, rh, fps)?.let { t ->
             if (t.w != mode.outW || t.h != mode.outH) applyDesktopGeometry(com.autobridge.app.aa.NativeDesktopGeometry(t.w, t.h, mode.bitrate))
             fps = t.fps
         }
-        // размер задаёт видео-режим (по умолчанию 1280x720 fps 30: ГУ Honda принимает и показывает целиком, проверено в машине)
+        // the size is set by the video mode (default 1280x720 fps 30: the Honda HU accepts and shows it whole, verified in the car)
         val (w, h, why) = Triple(mode.outW, mode.outH, "мост: режим ${mode.label}")
         pendingW = w
         pendingH = h
@@ -681,7 +681,7 @@ class CarLifeSession(
         updateReport { it.copy(reqW = rw, reqH = rh, reqFps = rf, appW = w, appH = h, appFps = fps) }
         sendCmd(Msg.VIDEO_ENCODER_INIT_DONE, Msgs.videoEncoderInfo(w, h, fps))
         sendCmd(Msg.FOREGROUND, null)
-        // VW Tharu XR 2026 (CarLife 2.1) после INIT_DONE START не шлёт, ждёт видео и через ~5.5 с рвёт USB
+        // VW Tharu XR 2026 (CarLife 2.1) does not send START after INIT_DONE, waits for video and drops USB after ~5.5 s
         try {
             sched.schedule({
                 if (!closed.get() && !carlifeStarted) {
@@ -690,7 +690,7 @@ class CarLifeSession(
                 }
             }, Handshake.START_FALLBACK_MS, TimeUnit.MILLISECONDS)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            // сессия уже закрывается
+            // the session is already closing
         }
     }
 
@@ -703,8 +703,8 @@ class CarLifeSession(
     }
 
     /**
-     * Mobis CCNC (h242): реакции режима Baidu, которым нужен флаг ещё до STATISTIC_INFO. Флаг приходит по HU_INFO
-     * (запасной признак - канал в STATISTIC_INFO), поэтому зовётся после обоих. Один раз за сессию.
+     * Mobis CCNC (h242): Baidu-mode reactions that need the flag even before STATISTIC_INFO. The flag comes via HU_INFO
+     * (fallback sign - the channel in STATISTIC_INFO), so this is called after both. Once per session.
      */
     private fun applyMobis() {
         if (!bridge.huMobisNx4c || mobisApplied) return
@@ -713,14 +713,14 @@ class CarLifeSession(
         AppLog.i("== Mobis CCNC: запись в AOA как у Baidu (8 байт заголовка и весь inner по одному write), пустой VIDEO_DATA после ${MOBIS_KEEPALIVE_MS} мс тишины")
     }
 
-    /** Через [Handshake.MIC_INIT_DELAY_MS] после STATISTIC_INFO Baidu инициализирует голос (CarlifeConnectHsgHandler :490-495). */
+    /** [Handshake.MIC_INIT_DELAY_MS] after STATISTIC_INFO Baidu initializes voice (CarlifeConnectHsgHandler :490-495). */
     private fun scheduleMobisMic() {
         if (!bridge.huMobisNx4c || mobisMicScheduled) return
         mobisMicScheduled = true
         try {
             sched.schedule({ sendMobisMic() }, Handshake.MIC_INIT_DELAY_MS, TimeUnit.MILLISECONDS)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            // сессия уже закрывается
+            // the session is already closing
         }
     }
 
@@ -751,7 +751,7 @@ class CarLifeSession(
         huFeature = fc.items.joinToString(" ") { "${it.first}=${it.second}" }
         huFeatureItems = fc.items
         bridge.onHuFeatureConfig(fc.value("AUDIO_TRANSMISSION_MODE"))
-        // Baidu FeatureConfigManager.excute :241-243: VOICE_MIC -> MODULE_STATUS{moduleID=6, statusID=значение} сразу
+        // Baidu FeatureConfigManager.excute :241-243: VOICE_MIC -> MODULE_STATUS{moduleID=6, statusID=value} right away
         val voiceMic = fc.value("VOICE_MIC")
         if (bridge.huMobisNx4c && voiceMic != null) {
             AppLog.i("== VOICE_MIC=$voiceMic: Mobis CCNC, шлю MODULE_STATUS moduleID=$MODULE_MIC statusID=$voiceMic, как Baidu")
@@ -768,7 +768,7 @@ class CarLifeSession(
         }
     }
 
-    /** START: гейт AA сбрасывается, заглушка (если активна) стартует с SPS+PPS+IDR. */
+    /** START: the AA gate is reset, the stub (if active) starts with SPS+PPS+IDR. */
     @Synchronized private fun onVideoStart() {
         paused = false
         desktopVideoDelivery.start(SystemClock.elapsedRealtime())
@@ -802,7 +802,7 @@ class CarLifeSession(
                 cur.requestKeyFrame()
                 return
             }
-            // Pioneer RM56E8B (h277), Mazda 20622111 (h359): и заглушка на USB не выше потолка ГУ (без setEncoderBitrate: тут держим srcLock)
+            // Pioneer RM56E8B (h277), Mazda 20622111 (h359): the stub on USB also stays under the HU ceiling (without setEncoderBitrate: srcLock is held here)
             val stubBps = when {
                 bridge.huPioneerRm56 -> minOf(mode.bitrate, AaBridgeCore.PIONEER_RM56_CEILING_BPS)
                 bridge.huMazda20622111 -> minOf(mode.bitrate, AaBridgeCore.MAZDA_20622111_CEILING_BPS)
@@ -810,8 +810,8 @@ class CarLifeSession(
                 bridge.huHonda20772122 -> minOf(mode.bitrate, AaBridgeCore.HONDA_20772122_CEILING_BPS)
                 else -> mode.bitrate
             }
-            // h529: в passthrough с SPS-кропом заглушка в кадре AA с теми же полями, ГУ не видит смены размера на AA.
-            // На воздухе тоже: с галкой «И по Wi-Fi» там passthrough (stubInAaGeometry сам проверяет перекодирование)
+            // h529: in passthrough with SPS cropping the stub is in the AA frame with the same margins, the HU sees no size change on AA.
+            // On air too: with the "Also over Wi-Fi" checkbox it is passthrough there (stubInAaGeometry checks transcoding itself)
             val mobis = bridge.huMobisNx4c
             stubCropped = !mobis && bridge.stubInAaGeometry
             val s = if (mobis) {
@@ -852,7 +852,7 @@ class CarLifeSession(
         if (closed.get() || paused) return false
         synchronized(videoLock) {
             if (videoOverflow()) return false
-            // под тем же замком, что и onFrame заглушки: после AA-IDR ни один её кадр уже не уйдёт
+            // under the same lock as the stub's onFrame: after an AA IDR none of its frames will go out
             acceptEncoder = false
             lastVideoTx = SystemClock.elapsedRealtime()
             sendVideoData(withFixedSps(payload))
@@ -861,14 +861,14 @@ class CarLifeSession(
     }
 
     /**
-     * Mazda 20622111 (h238/h359): на VIDEO_DATA больше ~16 КиБ ГУ перестаёт читать USB целиком. Кадр режется на куски
-     * по [AaBridgeCore.MAZDA_20622111_MAX_VIDEO_PACKET] байт, каждый отдельным VIDEO_DATA подряд (расчёт на то, что ГУ
-     * склеивает поток перед декодером). Остальные ГУ получают кадр одним пакетом, как раньше.
+     * Mazda 20622111 (h238/h359): on VIDEO_DATA larger than ~16 KiB the HU stops reading USB entirely. The frame is cut into chunks
+     * of [AaBridgeCore.MAZDA_20622111_MAX_VIDEO_PACKET] bytes, each as a separate consecutive VIDEO_DATA (assuming the HU
+     * joins the stream before the decoder). Other HUs get the frame in one packet, as before.
      */
-    /** ГУ, которые режут/вешают USB на пакетах больше ~16 КиБ: Mazda 20622111 (h359), Bon-Auto 20362105 (h1111: IDR > ~18 КБ = каша, потом ГУ перестаёт читать). */
+    /** HUs that cut/hang USB on packets larger than ~16 KiB: Mazda 20622111 (h359), Bon-Auto 20362105 (h1111: IDR > ~18 KB = garbage, then the HU stops reading). */
     private val huSmallPackets get() = bridge.huMazda20622111 || bridge.huBonAuto20362105
 
-    /** Этап 2 (ADR 0103): процессор и память процесса и касание -> кадр; в лог раз в [RESOURCE_LOG_MS]. */
+    /** Stage 2 (ADR 0103): process CPU and memory and touch -> frame; logged every [RESOURCE_LOG_MS]. */
     private val cpuMeter = CpuMeter()
     private var resourceLoggedAt = 0L
 
@@ -886,7 +886,7 @@ class CarLifeSession(
 
     private fun sendVideoData(data: ByteArray) {
         if (data.isNotEmpty()) touchToFrame.onFrame(SystemClock.elapsedRealtime())
-        // размер кадра целиком, до нарезки: на TX видны только куски, там максимум всегда упирается в лимит (h1063)
+        // whole frame size, before slicing: TX sees only chunks, where the maximum always hits the limit (h1063)
         if (data.size > vMaxWin) vMaxWin = data.size
         if (data.size > vMaxKeyWin && AnnexB.nalTypes(data).contains(5)) vMaxKeyWin = data.size
         val max = AaBridgeCore.MAZDA_20622111_MAX_VIDEO_PACKET
@@ -908,7 +908,7 @@ class CarLifeSession(
         }
     }
 
-    /** Весь H.264 в ГУ (мост, перехват, заглушка) идёт через AnnexB.fixSps: подпись SPS Exynos ГУ не принимает. */
+    /** All H.264 to the HU (bridge, interception, stub) goes through AnnexB.fixSps: the HU does not accept the Exynos SPS signature. */
     private fun withFixedSps(payload: ByteArray): ByteArray {
         val out = AnnexB.fixSps(payload, pendingW, pendingH)
         if (out !== payload && !spsFixLogged) {
@@ -922,9 +922,9 @@ class CarLifeSession(
     }
 
     /**
-     * Видео-очередь переполнена: уже стоящих кадров больше 30 или их байт больше ~500 мс слива (пока слив не измерен - 512 КБ).
-     * Проверяется до добавления нового кадра: в пустую очередь IDR принимается всегда. Отказ = вызывающий выбрасывает кадр
-     * и ждёт IDR (мост: outGotIdr=false; заглушка: csdPending=true), P после потерянного кадра слать нельзя.
+     * Video queue overflow: more than 30 frames already queued or their bytes exceed ~500 ms of drain (512 KB until the drain is measured).
+     * Checked before adding a new frame: an IDR is always accepted into an empty queue. Rejection = the caller drops the frame
+     * and waits for an IDR (bridge: outGotIdr=false; stub: csdPending=true); a P-frame after a lost frame must not be sent.
      */
     private fun videoOverflow(): Boolean {
         val over = VideoQueueLimit.overflow(transport.queuedVideoFrames, transport.queuedVideoBytes, transport.drainBytesPerSec)
@@ -942,8 +942,8 @@ class CarLifeSession(
     }
 
     /**
-     * Адаптация битрейта энкодера (раз в 100 мс): бэклог и слив -> BitratePolicy -> MediaCodec.setParameters на лету.
-     * Только перекодирование: в passthrough H.264 AA идёт как есть, битрейт не менялся бы.
+     * Encoder bitrate adaptation (every 100 ms): backlog and drain -> BitratePolicy -> MediaCodec.setParameters on the fly.
+     * Transcoding only: in passthrough AA H.264 goes as is, the bitrate would not change.
      */
     private fun adaptBitrate() {
         try {
@@ -962,7 +962,7 @@ class CarLifeSession(
                 }
                 return
             }
-            // на воздухе политика ведёт и заглушку (CBR на потолке, пока AA стартует); на USB заглушку не трогаем
+            // on air the policy also drives the stub (CBR at the ceiling while AA starts); on USB the stub is not touched
             val placeholder = if (air && !bridge.isTranscoding) source else null
             if (!bridge.isTranscoding && placeholder == null) return
             val now = SystemClock.elapsedRealtime()
@@ -985,7 +985,7 @@ class CarLifeSession(
         }
     }
 
-    /** Страховка VW ID / Honda 20772122 и Mobis: размер IDR правит битрейт ([HuBitrateCeilings]); кадр уже ушёл. */
+    /** VW ID / Honda 20772122 and Mobis safeguard: IDR size adjusts the bitrate ([HuBitrateCeilings]); the frame has already gone. */
     override fun onEncodedKeyFrame(size: Int) {
         if (bridge.huMobisNx4c) {
             ceilings.mobisKeyFrame(size, mobisAaCeiling, "энкодера") { bridge.setEncoderBitrate(it) }
@@ -994,30 +994,30 @@ class CarLifeSession(
         ceilings.onEncodedKeyFrame(size)
     }
 
-    /** Аудио моста: канал MEDIA/TTS, заголовок 12 байт; time = millis & 0xFFFFFFFF в DATA, 0 в INIT/STOP (как Baidu). */
+    /** Bridge audio: MEDIA/TTS channel, 12-byte header; time = millis & 0xFFFFFFFF in DATA, 0 in INIT/STOP (like Baidu). */
     override fun sendAudio(channel: Int, type: Int, payload: ByteArray): Boolean {
         if (closed.get()) return false
-        if (payload.isNotEmpty() && transport.queueSize(channel) > MAX_AUDIO_QUEUE) return false   // звук не должен душить видео в очереди
+        if (payload.isNotEmpty() && transport.queueSize(channel) > MAX_AUDIO_QUEUE) return false   // audio must not choke video in the queue
         val isData = type == CarlifeAudio.MEDIA_DATA || type == CarlifeAudio.TTS_DATA || type == CarlifeAudio.VR_DATA
         val time = if (isData) (System.currentTimeMillis() and 0xFFFFFFFFL).toInt() else 0
         send(channel, Wire.dataInner(type, time, payload))
         return true
     }
 
-    /** h425: хвост MEDIA_DATA, ещё не записанный в USB, выбрасываем (ГУ ушло в звонок и не читает). Очередь общая: другие каналы не трогаем. */
+    /** h425: the MEDIA_DATA tail not yet written to USB is dropped (the HU went into a call and does not read). The queue is shared: other channels are not touched. */
     override fun dropQueuedMedia(): Int {
         if (closed.get()) return 0
         return transport.dropQueued(Ch.MEDIA) { it.size >= 12 && Wire.u32(it, 8) == CarlifeAudio.MEDIA_DATA }
     }
 
-    /** MODULE_STATUS об одном модуле (NAVI перед TTS, MUSIC при MEDIA INIT/PAUSE), как Baidu ModuleStatusManage. */
+    /** MODULE_STATUS about one module (NAVI before TTS, MUSIC on MEDIA INIT/PAUSE), like Baidu ModuleStatusManage. */
     override fun sendModuleStatus(module: Int, status: Int): Boolean {
         if (closed.get()) return false
         sendCmd(Msg.MODULE_STATUS, Msgs.moduleStatusSingle(module, status))
         return true
     }
 
-    /** CMD GO_TO_DESKTOP (MD -> ГУ, пустое тело): ГУ показывает свой рабочий стол. */
+    /** CMD GO_TO_DESKTOP (MD -> HU, empty body): the HU shows its own desktop. */
     override fun goToDesktop() {
         if (closed.get()) return
         AppLog.i("-> ГУ: GO_TO_DESKTOP")
@@ -1025,8 +1025,8 @@ class CarLifeSession(
     }
 
     /**
-     * Запись микрофона на ГУ как у Baidu MD: старт = MIC_RECORD_RECOG_START (VrManager.sendStartRecogMsgToVehicle)
-     * и MODULE_STATUS VR=1 (prepareShowVr); стоп = MIC_RECORD_END (sendRecordEndMsgToVehicle) и VR=0 (prepareCloseVr).
+     * Microphone recording on the HU like the Baidu MD: start = MIC_RECORD_RECOG_START (VrManager.sendStartRecogMsgToVehicle)
+     * and MODULE_STATUS VR=1 (prepareShowVr); stop = MIC_RECORD_END (sendRecordEndMsgToVehicle) and VR=0 (prepareCloseVr).
      */
     override fun requestMicRecord(start: Boolean): Boolean {
         if (closed.get()) return false
@@ -1047,7 +1047,7 @@ class CarLifeSession(
         return true
     }
 
-    // ---------------- метаданные AA -> CarLife: CarLifeMeta (ADR 0109, порция 9) ----------------
+    // ---------------- AA metadata -> CarLife: CarLifeMeta (ADR 0109, portion 9) ----------------
 
     override fun sendMediaInfo(info: CarlifeMediaInfo): Boolean = meta.sendMediaInfo(info)
 
@@ -1055,7 +1055,7 @@ class CarLifeSession(
 
     override fun sendNaviTurn(info: NaviTurnInfo): Boolean = meta.sendNaviTurn(info)
 
-    /** Транскодер моста: декодер AA (кадр режима) -> кроп -> Surface энкодера (выход режима). null, если MediaCodec не поднялся. */
+    /** Bridge transcoder: AA decoder (mode frame) -> crop -> encoder Surface (mode output). null if MediaCodec failed to start. */
     override fun createTranscoder(out: TranscodeOutput): VideoTranscoder? = createBridgeEncoder(out, false)
 
     override fun createSurfaceEncoder(out: TranscodeOutput): VideoTranscoder? = createBridgeEncoder(out, true)
@@ -1069,20 +1069,20 @@ class CarLifeSession(
                 appKbps = (t?.currentBitrate ?: 0) / 1000) }
         }
 
-    /** Обновить [CarLifeState.report] (с любой нити: запись одной ссылки). */
+    /** Update [CarLifeState.report] (from any thread: a single reference write). */
     private fun updateReport(change: (VideoReport) -> VideoReport) {
         if (closed.get()) return
         CarLifeState.report = change(CarLifeState.report ?: VideoReport())
     }
 
-    /** Последний созданный энкодер: его текущий битрейт (адаптивный) идёт в «применено». */
+    /** The last created encoder: its current (adaptive) bitrate goes into "applied". */
     @Volatile private var lastEncoder: VideoTranscoder? = null
     private var reportAt = 0L
     private var reportFrames = 0L
     private var reportBytes = 0L
     private var reportLoggedAt = 0L
 
-    /** Раз в 5 с: измеренные частота и битрейт, сбросы, очередь, ошибка рабочего стола; раз в 30 с (и при новых замечаниях) - строка в лог. */
+    /** Every 5 s: measured frame rate and bitrate, drops, queue, desktop error; every 30 s (and on new findings) - a log line. */
     private fun measureReport(now: Long) {
         val window = now - reportAt
         val (fps, kbps) = VideoReport.measure(vFrames - reportFrames, vBytes - reportBytes, window)
@@ -1107,7 +1107,7 @@ class CarLifeSession(
             encodingSurface = true
         }
         ceilings.applyAll()
-        val mobis = bridge.huMobisNx4c   // Baidu: 20 fps, VBR до 3,84 Мбит/с, битрейт ведёт только потолок IDR (mobisKeyFrame)
+        val mobis = bridge.huMobisNx4c   // Baidu: 20 fps, VBR up to 3.84 Mbit/s, bitrate driven only by the IDR ceiling (mobisKeyFrame)
         if (directSurface) {
             // A thermal transition may have happened while the lower-bitrate placeholder
             // was active. Apply that same level to the newly selected Surface policy.
@@ -1126,7 +1126,7 @@ class CarLifeSession(
             srcWidth = if (directSurface) mode.outW else mode.aaW,
             srcHeight = if (directSurface) mode.outH else mode.aaH,
             crop = if (directSurface) com.autobridge.app.aa.VideoCrop.NONE else mode.cropFor(bridge.marginsAtBottom),
-            tuning = if (bridge.huHonda20772122) "iqpmin=${AaBridgeCore.HONDA_20772122_I_QP_MIN}" else "",   // флаг ГУ ставится по STATISTIC_INFO до создания энкодера
+            tuning = if (bridge.huHonda20772122) "iqpmin=${AaBridgeCore.HONDA_20772122_I_QP_MIN}" else "",   // the HU flag is set by STATISTIC_INFO before the encoder is created
             baidu = mobis, directSurface = directSurface,
             preferredEncoder = if (directSurface) ladder.pick?.encoder else null,
             capabilityFps = if (mobis) AaBridgeCore.MOBIS_FPS else targetFps,
@@ -1170,34 +1170,34 @@ class CarLifeSession(
 
     // ---------------- TOUCH ----------------
 
-    // ---------------- запись ----------------
+    // ---------------- writing ----------------
 
     private fun sendCmd(type: Int, body: ByteArray?) = send(Ch.CMD, Wire.cmdInner(type, body))
 
     private fun send(chan: Int, inner: ByteArray) {
         if (closed.get()) return
         if (huSmallPackets && inner.size > AaBridgeCore.MAZDA_20622111_MAX_VIDEO_PACKET + 12) {
-            // страховка h359: VIDEO_DATA уже нарезан, всё прочее больше лимита ГУ не шлём - иначе ГУ перестаёт читать USB
+            // h359 safeguard: VIDEO_DATA is already sliced, anything else larger than the HU limit is not sent - otherwise the HU stops reading USB
             AppLog.i("Mazda 20622111: пакет ch$chan ${inner.size} Б больше лимита ГУ, не отправляю")
             return
         }
         transport.send(chan, inner)
     }
 
-    /** После записи в транспорт (нить писателя). */
+    /** After writing to the transport (writer thread). */
     private fun logTx(chan: Int, inner: ByteArray) {
         desktopAudioOutputLease.writeCompleted(SystemClock.elapsedRealtime())
         if (Ch.isCmdStyle(chan)) {
             val m = Wire.parseCmd(inner) ?: return
             val decoded = if (m.body.isEmpty()) null else PbText.render(m.body, Schemas.byType[m.type])
-            // прогресс трека - раз в секунду, обновление дистанции (action 2) - тоже: в файл, не в UI
+            // track progress - once a second, distance update (action 2) - too: to the file, not the UI
             val quiet = m.type == Msg.MEDIA_PROGRESS_BAR ||
                 (m.type == Msg.NAVI_NEXT_TURN_INFO && PbReader.parse(m.body)?.let { PbReader.int(it, 1) } == 2)
             AppLog.msg("TX", chan, inner.size, m.type, m.declaredLen, decoded, inner, ui = !quiet)
         } else {
             val m = Wire.parseData(inner) ?: return
             desktopVideoDelivery.writeCompleted(chan, m.type, m.data.size, SystemClock.elapsedRealtime())
-            if (chan != Ch.VIDEO) { // аудио моста: INIT/STOP всегда, DATA - первые и каждый 200-й
+            if (chan != Ch.VIDEO) { // bridge audio: INIT/STOP always, DATA - the first ones and every 200th
                 audioTx++
                 if (m.type == CarlifeAudio.TTS_INIT) ttsTxSinceInit = 0
                 val ttsHead = m.type == CarlifeAudio.TTS_DATA && ++ttsTxSinceInit <= TTS_TX_LOGGED
@@ -1209,7 +1209,7 @@ class CarLifeSession(
                 }
                 return
             }
-            if (m.data.isEmpty()) { // keepalive на PAUSE: пустой VIDEO_DATA (Desay) или VIDEO_HEARTBEAT (VW 20082120)
+            if (m.data.isEmpty()) { // keepalive on PAUSE: empty VIDEO_DATA (Desay) or VIDEO_HEARTBEAT (VW 20082120)
                 vBeats++
                 if (vBeats <= 3) AppLog.msg("TX", chan, inner.size, m.type, m.declaredLen, null, inner)
                 return
@@ -1226,7 +1226,7 @@ class CarLifeSession(
         }
     }
 
-    // ---------------- видео из энкодера ----------------
+    // ---------------- video from the encoder ----------------
 
     override fun onConfig(csd: ByteArray) {
         this.csd = csd
@@ -1243,7 +1243,7 @@ class CarLifeSession(
     override fun onFrame(data: ByteArray, key: Boolean) {
         if (closed.get() || paused) return
         synchronized(videoLock) {
-            if (!acceptEncoder) return   // заглушка скрыта (идёт AA-видео): остаток кадров кодера не нужен
+            if (!acceptEncoder) return   // stub hidden (AA video running): the remaining encoder frames are not needed
             onEncoderFrame(data, key)
         }
     }
@@ -1252,10 +1252,10 @@ class CarLifeSession(
         if (key && bridge.huMobisNx4c) ceilings.mobisKeyFrame(data.size, mobisStubCeiling, "заглушки") { source?.setBitrate(it) }
         if (!key && csdPending) {
             vDropped++
-            return // до первого IDR ничего не шлём (первый пакет обязан начинаться с SPS)
+            return // nothing is sent before the first IDR (the first packet must start with SPS)
         }
         if (videoOverflow()) {
-            // кадр потерян: P после него слать нельзя, снова ждём IDR (csdPending), запрос IDR не чаще раза в 1.5 с
+            // frame lost: no P-frame may follow it, wait for an IDR again (csdPending), IDR requested no more than once per 1.5 s
             vDropped++
             csdPending = true
             if (placeholderIdr.tryRequest(SystemClock.elapsedRealtime())) source?.requestKeyFrame()
@@ -1277,26 +1277,26 @@ class CarLifeSession(
         CarLifeState.status = "ОШИБКА: $msg: ${t?.message}"
     }
 
-    // ---------------- таймер ----------------
+    // ---------------- timer ----------------
 
     private var lastStatsAt = 0L
     private var lastStatsFrames = 0L
 
-    // Пустых keepalive при идущем видео НЕТ: кадры обеспечивает энкодер (repeat-previous-frame-after 100 мс).
-    // На PAUSE (ГУ в своём меню/на своём источнике) канал иначе молчит:
-    // - Desay G6S (Mazda CX-5) через ~22 с тишины рвёт USB (EIO, лог Ивана 2026-10-12): пустой VIDEO_DATA 0x20001,
-    //   как Baidu sendEmptyPacketBackground, раз в 2 с по USB и раз в ~1 с на воздухе (ГУ на Wi-Fi рвут видео-сокет быстрее);
-    // - VW channel 20082120 рвёт канал через 3,6-4 с после PAUSE даже при 0x20001 раз в 1-2 с (h93, логи 2026-10-15 USB
-    //   и 2026-10-16 Wi-Fi), реконнект с FOREGROUND выдёргивал юзера из меню ГУ в CarLife: VIDEO_HEARTBEAT 0x20002 сразу
-    //   и раз в 100 мс, как Baidu Recorder.sendEmptyPacketBackground (~50 мс). VW CNS3 channel 20082122 так же,
-    //   через ~5,6 с (h222, 2026-10-17 USB).
-    // - Desay G6S на воздухе (h211, задний ход): пустой VIDEO_DATA раз в 900 мс не держит, через 24-28 с ГУ снимает
-    //   Wi-Fi Direct; переживали только паузы до 25 с. Baidu на паузе шлёт именно VIDEO_HEARTBEAT (Recorder:906-926),
-    //   ставим его раз в 100 мс, по USB у Desay остаётся VIDEO_DATA.
+    // There are NO empty keepalives while video is running: frames are provided by the encoder (repeat-previous-frame-after 100 ms).
+    // On PAUSE (HU in its menu/on its own source) the channel is otherwise silent:
+    // - Desay G6S (Mazda CX-5) drops USB after ~22 s of silence (EIO, a tester's log 2026-10-12): empty VIDEO_DATA 0x20001,
+    //   like Baidu sendEmptyPacketBackground, every 2 s over USB and every ~1 s on air (HUs on Wi-Fi drop the video socket sooner);
+    // - VW channel 20082120 drops the channel 3.6-4 s after PAUSE even with 0x20001 every 1-2 s (h93, logs 2026-10-15 USB
+    //   and 2026-10-16 Wi-Fi), the FOREGROUND reconnect pulled the user from the HU menu into CarLife: VIDEO_HEARTBEAT 0x20002 right away
+    //   and every 100 ms, like Baidu Recorder.sendEmptyPacketBackground (~50 ms). VW CNS3 channel 20082122 the same,
+    //   after ~5.6 s (h222, 2026-10-17 USB).
+    // - Desay G6S on air (h211, reversing): empty VIDEO_DATA every 900 ms does not hold, after 24-28 s the HU tears down
+    //   Wi-Fi Direct; only pauses up to 25 s survived. On pause Baidu sends exactly VIDEO_HEARTBEAT (Recorder:906-926),
+    //   we send it every 100 ms; over USB Desay keeps VIDEO_DATA.
     /**
-     * ГУ, которым на PAUSE нужен VIDEO_HEARTBEAT раз в 100 мс: VW 20082120/20082122 (h93, h222), VW BT 1420 по воздуху
-     * (Павел 2026-10-18: без keepalive на PAUSE ГУ закрыла сокет через ~1 мин, с пустым VIDEO_DATA рвала на START)
-     * и Desay G6S по воздуху (h211).
+     * HUs that need VIDEO_HEARTBEAT every 100 ms on PAUSE: VW 20082120/20082122 (h93, h222), VW BT 1420 on air
+     * (a tester 2026-10-18: without keepalive on PAUSE the HU closed the socket after ~1 min, with empty VIDEO_DATA it dropped on START)
+     * and Desay G6S on air (h211).
      */
     private val pauseHeartbeatHu: Boolean
         get() = bridge.huVw20082120 || (air && (bridge.huVwBt1420 || bridge.huDesayG6S))
@@ -1317,10 +1317,10 @@ class CarLifeSession(
     }
 
     /**
-     * VW CNS2 Delphi 20082114 (h425, лог 2026-10-24): AA на статичном экране не шлёт кадров, через 6,4 с без видео ГУ
-     * порвала USB (EIO), паузы до 5,1 с проходили. Вне PAUSE после [IDLE_HEARTBEAT_MS] без кадров шлём VIDEO_HEARTBEAT,
-     * как на PAUSE, и дальше с тем же шагом, пока AA молчит. Skoda CNS3 21290002 так же (h625, 2026-10-30: EIO через
-     * 5,7 с простоя AA).
+     * VW CNS2 Delphi 20082114 (h425, log 2026-10-24): AA sends no frames on a static screen, after 6.4 s without video the HU
+     * dropped USB (EIO), pauses up to 5.1 s passed. Outside PAUSE, after [IDLE_HEARTBEAT_MS] without frames send VIDEO_HEARTBEAT,
+     * as on PAUSE, and then with the same step while AA is silent. Skoda CNS3 21290002 the same (h625, 2026-10-30: EIO after
+     * 5.7 s of AA idle).
      */
     private fun idleHeartbeat() {
         if (!bridge.huIdleVideoHeartbeat || !carlifeStarted || vFrames == 0L) return
@@ -1335,10 +1335,10 @@ class CarLifeSession(
     }
 
     /**
-     * Mobis CCNC (h242): как Baidu (Recorder.sendEmptyPacketForeground, VideoOutputThread :404-410, :545-581) -
-     * после START и пока нет PAUSE, если VIDEO_DATA не уходил >= 200 мс, шлём пустой VIDEO_DATA (длина 0, time = unix-секунды)
-     * и повторяем каждые 200 мс тишины. Включая промежуток между START и первым IDR (lastVideoTx ставит onVideoStart).
-     * Не VIDEO_HEARTBEAT 0x20002. На PAUSE работает прежний [pauseHeartbeat].
+     * Mobis CCNC (h242): like Baidu (Recorder.sendEmptyPacketForeground, VideoOutputThread :404-410, :545-581) -
+     * after START and until PAUSE, if no VIDEO_DATA went out for >= 200 ms, send an empty VIDEO_DATA (length 0, time = unix seconds)
+     * and repeat every 200 ms of silence. Including the gap between START and the first IDR (lastVideoTx is set by onVideoStart).
+     * Not VIDEO_HEARTBEAT 0x20002. On PAUSE the existing [pauseHeartbeat] works.
      */
     private fun mobisKeepalive() {
         if (closed.get() || !bridge.huMobisNx4c || !carlifeStarted || paused) return
@@ -1354,7 +1354,7 @@ class CarLifeSession(
         }
     }
 
-    /** Этап 4 (ADR 0089): запись висит - ссылка слабеет; в лог один раз на эпизод, до того как придёт EIO/таймаут. */
+    /** Stage 4 (ADR 0089): writing hangs - the link weakens; logged once per episode, before EIO/timeout arrives. */
     private var linkStallLogged = false
 
     private fun checkLinkStall(now: Long) {
@@ -1369,7 +1369,7 @@ class CarLifeSession(
         }
     }
 
-    /** ADR 0102: на слабой ссылке сразу шаг битрейта вниз, не дожидаясь EIO; Mobis и passthrough не трогаем. */
+    /** ADR 0102: on a weak link step the bitrate down right away, without waiting for EIO; Mobis and passthrough are not touched. */
     private fun linkWeakBitrate(now: Long) {
         if (!bridge.transcodeEnabled || bridge.huMobisNx4c) return
         val old = bitratePolicy.current
@@ -1426,54 +1426,54 @@ class CarLifeSession(
     companion object {
         const val FPS = Handshake.DEFAULT_FPS
 
-        private const val TTS_TX_LOGGED = 8           // TTS_DATA после INIT с временем записи в транспорт (h222)
+        private const val TTS_TX_LOGGED = 8           // TTS_DATA after INIT with the transport write time (h222)
         private const val RESOURCE_LOG_MS = 30_000L
-        private const val LINK_STALL_WARN_MS = 1500L   // запись дольше - в лог «LINK WEAK» (ADR 0089)
-        private const val MAX_AUDIO_QUEUE = 180       // звук не принимается, если в общей очереди больше пакетов
+        private const val LINK_STALL_WARN_MS = 1500L   // a longer write - "LINK WEAK" in the log (ADR 0089)
+        private const val MAX_AUDIO_QUEUE = 180       // audio is not accepted if the shared queue holds more packets
         private const val BITRATE_POLL_MS = 100L
-        /** Вторая копия MEDIA_INFO: ГУ обновляет иконку на приборке только при перечитывании медиасессии. */
+        /** Second copy of MEDIA_INFO: the HU updates the cluster icon only when re-reading the media session. */
         private const val NEVER_MS = Long.MIN_VALUE
 
         private const val SILENCE_MS = 10_000L
-        /** Сколько лестница энкодера может держать INIT_DONE (ГУ ждёт ответа). */
-        private const val PAUSE_KEEPALIVE_MS = 2_000L  // Desay G6S: пустой VIDEO_DATA
-        private const val PAUSE_HEARTBEAT_MS = 100L    // VW 20082120: пустой VIDEO_HEARTBEAT
-        private const val IDLE_HEARTBEAT_MS = 1_000L   // Delphi 20082114: AA без кадров дольше секунды
+        /** How long the encoder ladder may hold INIT_DONE (the HU waits for a reply). */
+        private const val PAUSE_KEEPALIVE_MS = 2_000L  // Desay G6S: empty VIDEO_DATA
+        private const val PAUSE_HEARTBEAT_MS = 100L    // VW 20082120: empty VIDEO_HEARTBEAT
+        private const val IDLE_HEARTBEAT_MS = 1_000L   // Delphi 20082114: AA without frames for longer than a second
 
-        /** На воздухе раз в ~1 с: ГУ на Wi-Fi рвут видео-сокет быстрее (план 5.2 п.4). */
+        /** On air every ~1 s: HUs on Wi-Fi drop the video socket sooner (plan 5.2 item 4). */
         private const val PAUSE_KEEPALIVE_AIR_MS = 900L
 
         private const val FEATURE_CONTENT_ENCRYPTION = "CONTENT_ENCRYPTION"
 
-        /** moduleID подписки CARLIFE_DATA_SUBSCRIBE на навигацию (CarlifeDataSubscribe: 0 навигация, 2 музыка). */
+        /** moduleID of the CARLIFE_DATA_SUBSCRIBE subscription for navigation (CarlifeDataSubscribe: 0 navigation, 2 music). */
         private const val SUB_NAVI = 0
 
-        /** moduleID голосового помощника в MODULE_STATUS (ModuleStatusManage: 4 = VR). */
+        /** moduleID of the voice assistant in MODULE_STATUS (ModuleStatusManage: 4 = VR). */
         private const val MODULE_VR = 4
 
-        /** moduleID телефона в MODULE_STATUS (ModuleStatusManage: 1 = PHONE; 0 idle, 1 входящий, 2 исходящий/разговор). */
+        /** moduleID of the phone in MODULE_STATUS (ModuleStatusManage: 1 = PHONE; 0 idle, 1 incoming, 2 outgoing/in call). */
         private const val MODULE_PHONE = 1
         private const val VR_ECHO_MS = 1500L
-        /** h1254: повтор SPS-IDR после FRAME_RATE_CHANGE на CN7; не чаще IdrThrottle (1,5 с), чтобы не забить канал. */
+        /** h1254: repeat SPS-IDR after FRAME_RATE_CHANGE on CN7; no more often than IdrThrottle (1.5 s), so as not to clog the channel. */
         private const val FRC_IDR_REPEAT_MS = 2000L
 
-        /** moduleID микрофона ГУ в MODULE_STATUS (ModuleStatusManage.setCarlifeModuleStatus(6, VOICE_MIC)). */
+        /** moduleID of the HU microphone in MODULE_STATUS (ModuleStatusManage.setCarlifeModuleStatus(6, VOICE_MIC)). */
         private const val MODULE_MIC = 6
 
-        /** Mobis CCNC: пустой VIDEO_DATA после >= 200 мс без видео (Baidu Recorder/VideoOutputThread), опрос чаще шага. */
+        /** Mobis CCNC: empty VIDEO_DATA after >= 200 ms without video (Baidu Recorder/VideoOutputThread), polled more often than the step. */
         private const val MOBIS_KEEPALIVE_MS = 200L
         private const val MOBIS_KEEPALIVE_POLL_MS = 50L
 
         /**
-         * Время видеопакета в мс (раздел для разработчиков, по умолчанию выкл). Выставляет BridgeService на подключение
-         * из AaPrefs.videoTimeMs; эксперимент: проверяем, лечит ли это видео на проблемных ГУ.
+         * Video packet time in ms (developer section, off by default). Set by BridgeService on connection
+         * from AaPrefs.videoTimeMs; experiment: checking whether it fixes video on problematic HUs.
          */
         @Volatile @JvmStatic var VIDEO_TIME_MS = false
 
         /**
-         * Поле time видеопакета. По умолчанию unix-секунды, как в оригинале (Recorder.sendVideoData :930-962):
-         * у всех кадров одной секунды одинаковый time. С [VIDEO_TIME_MS] - младшие 32 бита unix-миллисекунд,
-         * как у MEDIA/TTS/VR_DATA (sendAudio).
+         * Video packet time field. Default is unix seconds, as in the original (Recorder.sendVideoData :930-962):
+         * all frames within one second share the same time. With [VIDEO_TIME_MS] - the low 32 bits of unix milliseconds,
+         * like MEDIA/TTS/VR_DATA (sendAudio).
          */
         internal fun videoTime(nowMs: Long, ms: Boolean): Int =
             if (ms) (nowMs and 0xFFFFFFFFL).toInt() else (nowMs / 1000).toInt()
