@@ -120,3 +120,4 @@
 | 0111 | [Этап 07, шаг 2: вернуть «Сообщать ГУ о звонках» (`callsToHu`)](0111-stable-07-rewire-calls.md) | принято, ждёт проверки в машине |
 | 0112 | [Этап 07, шаг 3: журнал настроек сессии (`SettingsLedger`)](0112-stable-07-settings-ledger.md) | принято |
 | 0113 | [Эмулятор ГУ: CarLife по Wi-Fi и планшет вместо компьютера для `adb tcpip 5555`; разбор FT](0113-emulator-wifi-and-adb.md) | принято |
+| 0114 | [Эмулятор ГУ: совместимость с FT, ADB по USB и по Wi-Fi (tcpip, shell)](0114-emulator-ft-and-adb-wifi.md) | принято |

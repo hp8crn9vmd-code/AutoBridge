@@ -24,6 +24,7 @@ class HuEngine(
     events: HuSession.Events,
     private val clock: () -> Long = { System.currentTimeMillis() },
     randomValue: (() -> String)? = null,
+    strictAuth: Boolean = true,
 ) {
     private val stopped = AtomicBoolean(false)
     private val exec = Executors.newSingleThreadScheduledExecutor { Thread(it, "hu-session") }
@@ -42,7 +43,7 @@ class HuEngine(
     }
 
     val session: HuSession = if (randomValue != null)
-        HuSession(profile, ::enqueue, wrapped, clock, randomValue) else HuSession(profile, ::enqueue, wrapped, clock)
+        HuSession(profile, ::enqueue, wrapped, clock, randomValue, strictAuth) else HuSession(profile, ::enqueue, wrapped, clock, strictAuth = strictAuth)
 
     fun start() {
         writer = Thread(::writeLoop, "hu-writer").also { it.start() }

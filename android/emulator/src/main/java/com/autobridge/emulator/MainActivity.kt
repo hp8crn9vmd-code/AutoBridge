@@ -195,6 +195,60 @@ class MainActivity : Activity(), EmuController.Ui {
             .show()
     }
 
+    /**
+     * ADR 0114: the tablet as the computer, over USB or Wi-Fi ADB. The command is typed as on a computer, so FT's
+     * "computer command" for its helper pastes as is; presets cover what AutoBridge and FT ask a computer for.
+     */
+    private fun askAdb() {
+        val pad = dp(this, 20f)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        val via = android.widget.RadioGroup(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val usbBtn = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "USB" }
+        val wifiBtn = android.widget.RadioButton(this).apply { id = View.generateViewId(); text = "Wi-Fi" }
+        via.addView(usbBtn); via.addView(wifiBtn)
+        via.check(if (prefs.getBoolean("adbWifi", false)) wifiBtn.id else usbBtn.id)
+        val host = android.widget.EditText(this).apply {
+            hint = "عنوان الهاتف (فارغ = نقطة اتصال الهاتف)"
+            setText(prefs.getString("adbHost", ""))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val command = android.widget.EditText(this).apply {
+            hint = "مثل: tcpip 5555 أو adb shell \"…\""
+            setText(prefs.getString("adbCommand", "tcpip 5555"))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        fun syncHost() { host.visibility = if (via.checkedRadioButtonId == wifiBtn.id) View.VISIBLE else View.GONE }
+        via.setOnCheckedChangeListener { _, _ -> syncHost() }
+        syncHost()
+        val presets = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((label, line) in ADB_PRESETS) presets.addView(android.widget.Button(this).apply {
+            text = label
+            isAllCaps = false
+            setOnClickListener { command.setText(line) }
+        })
+        box.addView(via)
+        box.addView(host)
+        box.addView(command)
+        box.addView(HorizontalScrollView(this).apply { addView(presets) })
+        android.app.AlertDialog.Builder(this)
+            .setTitle("التابلت كحاسوب: ADB")
+            .setMessage("USB: فعّل تصحيح USB على الهاتف. Wi-Fi: بعد tcpip 5555 والتابلت على شبكة الهاتف.")
+            .setView(box)
+            .setPositiveButton("تنفيذ") { _, _ ->
+                val wifi = via.checkedRadioButtonId == wifiBtn.id
+                val line = command.text.toString()
+                prefs.edit().putBoolean("adbWifi", wifi).putString("adbHost", host.text.toString().trim()).putString("adbCommand", line).apply()
+                statusText.text = "ADB…"
+                ctl.adb(if (wifi) host.text.toString().trim() else null, line) { r ->
+                    statusText.text = r.lineSequence().first()
+                    if (r.contains('\n')) android.app.AlertDialog.Builder(this).setTitle("رد الهاتف")
+                        .setMessage(r).setPositiveButton("حسنًا", null).show()
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
     private fun connect() {
         val p = sized(profile)
         ctl.connect(p)
@@ -242,13 +296,13 @@ class MainActivity : Activity(), EmuController.Ui {
         topLink.setTextColor(color)
         statusPill.text = text.ifBlank { "اضغط «بدء الاتصال» بعد توصيل الهاتف" }
         statusText.text = when (p) {
-            Phase.IDLE -> "وصّل الهاتف بالكابل لعرض AutoBridge"
-            Phase.CONNECTED -> "AutoBridge متصل"
+            Phase.IDLE -> "وصّل الهاتف بالكابل لعرض AutoBridge أو FT"
+            Phase.CONNECTED -> "تطبيق الهاتف متصل"
             else -> "جارٍ الاتصال بالهاتف…"
         }
         startBtn.text = if (p == Phase.IDLE) "بدء الاتصال" else "إلغاء"
         if (p == Phase.CONNECTED) {
-            waitText.text = "بانتظار AutoBridge…"
+            waitText.text = "بانتظار تطبيق الهاتف…"
             waitText.visibility = View.VISIBLE
             show(session)
         }
@@ -330,7 +384,7 @@ class MainActivity : Activity(), EmuController.Ui {
         statusText = Glass.text(c, "", 26f, Glass.TEXT, true)
         card.addView(statusText, Glass.lp().apply { topMargin = dp(c, 6f); bottomMargin = dp(c, 16f) })
         listOf("وصّل الهاتف بمنفذ USB في التابلت (كابل بيانات)", "اسمح للتابلت بالوصول إلى الهاتف",
-            "اختر AutoBridge على الهاتف عند السؤال").forEachIndexed { i, s ->
+            "اختر AutoBridge أو FT على الهاتف عند السؤال").forEachIndexed { i, s ->
             card.addView(Glass.text(c, "${i + 1}   $s", 16f, Glass.TEXT2), Glass.lp().apply { bottomMargin = dp(c, 10f) })
         }
         val actions = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -345,7 +399,9 @@ class MainActivity : Activity(), EmuController.Ui {
         val more = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         more.addView(Glass.button(c, "عبر Wi-Fi", false) { if (ctl.phase == Phase.IDLE) askWifi() else ctl.disconnect() },
             Glass.lp(-2, -2).apply { marginEnd = dp(c, 14f) })
-        more.addView(Glass.button(c, "تفعيل ADB لاسلكي", false) { ctl.enableWifiAdb { statusText.text = it } }, Glass.lp(-2, -2))
+        more.addView(Glass.button(c, "تفعيل ADB لاسلكي", false) { ctl.enableWifiAdb { statusText.text = it } },
+            Glass.lp(-2, -2).apply { marginEnd = dp(c, 14f) })
+        more.addView(Glass.button(c, "أوامر ADB", false) { askAdb() }, Glass.lp(-2, -2))
         card.addView(more, Glass.lp().apply { topMargin = dp(c, 12f) })
         row.addView(card, Glass.lp(0, -2, 1.25f).apply { marginEnd = dp(c, 18f) })
 
@@ -407,7 +463,7 @@ class MainActivity : Activity(), EmuController.Ui {
         videoBox.addView(windowFrame, FrameLayout.LayoutParams(0, 0))
         videoBox.addView(surfaceView, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         videoBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitVideo() }
-        waitText = Glass.text(c, "بانتظار AutoBridge…", 20f, Glass.TEXT2).apply { gravity = Gravity.CENTER }
+        waitText = Glass.text(c, "بانتظار تطبيق الهاتف…", 20f, Glass.TEXT2).apply { gravity = Gravity.CENTER }
         videoBox.addView(waitText, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         col.addView(videoBox, Glass.lp(-1, 0, 1f))
         keyBar = buildKeyBar()
@@ -601,6 +657,13 @@ class MainActivity : Activity(), EmuController.Ui {
     }
 
     companion object {
+        /** What AutoBridge and FT ask a computer for. FT's helper needs its own token: paste FT's "computer command". */
+        val ADB_PRESETS = listOf(
+            "تفعيل Wi-Fi ADB" to "tcpip 5555",
+            "فتح AutoBridge" to "am start -n com.autobridge.app/.MainActivity",
+            "فتح FT" to "monkey -p app.ft -c android.intent.category.LAUNCHER 1",
+            "حالة الهاتف" to "getprop ro.product.model; getprop ro.build.version.release; getprop service.adb.tcp.port",
+        )
         const val BAR_DP = 84f
         const val MOVE_MS = 16L
         const val LOG_LINES = 400

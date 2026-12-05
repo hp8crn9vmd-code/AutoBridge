@@ -23,6 +23,7 @@ class AdbSessionTest {
         var opened: String? = null
         var gotPublicKey: String? = null
         var closed = false
+        var closedByUs = false
 
         init { require(key.pair.public is RSAPublicKey) }
 
@@ -67,9 +68,14 @@ class AdbSessionTest {
                 Adb.OPEN -> {
                     opened = String(m.data).trimEnd('\u0000')
                     reply(AdbMessage(Adb.OKAY, 7, m.arg0))
-                    reply(AdbMessage(Adb.WRTE, 7, m.arg0, "restarting in TCP mode port: 5555\n".toByteArray()))
+                    if (opened!!.startsWith("shell:")) {
+                        reply(AdbMessage(Adb.WRTE, 7, m.arg0, "Pixel 8\n".toByteArray()))
+                        reply(AdbMessage(Adb.WRTE, 7, m.arg0, "14\n".toByteArray()))
+                        reply(AdbMessage(Adb.CLSE, 7, m.arg0))
+                    } else reply(AdbMessage(Adb.WRTE, 7, m.arg0, "restarting in TCP mode port: 5555\n".toByteArray()))
                 }
-                Adb.OKAY -> closed = true      // adbd restarts: the USB link is gone
+                Adb.OKAY -> if (opened!!.startsWith("tcpip:")) closed = true      // adbd restarts: the USB link is gone
+                Adb.CLSE -> closedByUs = true
             }
         }
 
@@ -102,6 +108,30 @@ class AdbSessionTest {
         val phone = FakeAdbd(key, knows = false, allows = false)
         val r = AdbSession(phone, key, "emu@tablet") {}.tcpip(5555, ioWaitMs = 300, authWaitMs = 300)
         assertEquals(AdbSession.Result.Failed("لم يُسمح بتصحيح USB على الهاتف"), r)
+    }
+
+    @Test
+    fun shellReturnsTheOutput() {
+        val phone = FakeAdbd(key, knows = true, allows = false)
+        val r = AdbSession(phone, key, "emu@tablet") {}.shell("getprop ro.product.model; getprop ro.build.version.release")
+        assertEquals(AdbSession.Result.Done("Pixel 8\n14"), r)
+        assertEquals("shell:getprop ro.product.model; getprop ro.build.version.release", phone.opened)
+        assertTrue(phone.closedByUs)
+    }
+
+    @Test
+    fun commandsAsTypedOnAComputer() {
+        assertEquals(Adb.Command.Tcpip(5555), Adb.parse("adb tcpip 5555"))
+        assertEquals(Adb.Command.Tcpip(5555), Adb.parse(" tcpip 5555 "))
+        assertEquals(Adb.Command.Shell("rm -f /x; CLASSPATH=/a.apk nohup app_process / M token=1 >/x 2>&1 &"),
+            Adb.parse("adb shell \"rm -f /x; CLASSPATH=/a.apk nohup app_process / M token=1 >/x 2>&1 &\""))
+        assertEquals(Adb.Command.Shell("am start -n a/.B"), Adb.parse("shell am start -n a/.B"))
+        assertEquals(Adb.Command.Shell("getprop"), Adb.parse("getprop"))
+        assertEquals(Adb.Command.Shell("echo \"a\" \"b\""), Adb.parse("adb shell echo \"a\" \"b\""))
+        assertEquals(null, Adb.parse("adb shell"))
+        assertEquals(null, Adb.parse("tcpip 99999"))
+        assertEquals("10.0.0.2" to 5555, AdbTcp.split("10.0.0.2", 5555))
+        assertEquals("10.0.0.2" to 37000, AdbTcp.split("10.0.0.2:37000", 5555))
     }
 
     @Test

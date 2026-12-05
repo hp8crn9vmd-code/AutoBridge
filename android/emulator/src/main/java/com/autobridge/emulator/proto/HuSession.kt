@@ -18,6 +18,11 @@ class HuSession(
     private val events: Events = object : Events {},
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val randomValue: () -> String = { "2.0;" + SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.US).format(Date()) },
+    /**
+     * true: a wrong MD_AUTHEN_RESPONSE ends the session (AutoBridge must pass). false: logged and shown as auth=false, the
+     * session goes on as most cars do, so phone apps that answer best-effort (FT echoes the random) still project.
+     */
+    private val strictAuth: Boolean = true,
 ) {
     enum class State { IDLE, WAIT_MD_INFO, AUTHENTICATING, NEGOTIATING, STREAMING, PAUSED, ENDED }
 
@@ -77,7 +82,7 @@ class HuSession(
         check(state == State.IDLE) { "session already started" }
         t0 = clock()
         lastHeartbeat = t0
-        setState(State.WAIT_MD_INFO, "بانتظار AutoBridge")
+        setState(State.WAIT_MD_INFO, "بانتظار تطبيق الهاتف")
         cmd(Msg.HU_PROTOCOL_VERSION, Pb.join(Pb.int(1, 4), Pb.int(2, 2)))
     }
 
@@ -136,6 +141,8 @@ class HuSession(
             Msg.MD_INFO -> onMdInfo(m.body)
             Msg.MD_AUTHEN_RESPONSE -> onAuthResponse(m.body)
             Msg.VIDEO_ENCODER_INIT_DONE -> onInitDone(m.body)
+            Msg.MD_FEATURE_CONFIG_REQUEST -> cmd(Msg.HU_FEATURE_CONFIG_RESPONSE, featureConfig())
+            Msg.MD_RSA_PUBLIC_KEY_REQUEST -> log("phone asks for content encryption: not offered, the session stays in plaintext")
             Msg.MIC_RECORD_WAKEUP_START, Msg.MIC_RECORD_RECOG_START -> setMic(true)
             Msg.MIC_RECORD_END -> setMic(false)
             Msg.MEDIA_INFO -> Pb.parse(m.body)?.let { events.nowPlaying(it.str(2), it.str(3)) }
@@ -188,13 +195,13 @@ class HuSession(
         random = null
         authSentAt = 0
         authOk = ok
-        cmd(Msg.HU_AUTHEN_RESULT, Pb.int(1, if (ok) 1 else 0))
-        if (!ok) {
+        cmd(Msg.HU_AUTHEN_RESULT, Pb.int(1, if (ok || !strictAuth) 1 else 0))
+        if (!ok && strictAuth) {
             log("AUTH FAIL expected=$expected got=$got")
             fail("المصادقة فشلت: رد الهاتف غير صحيح")
             return
         }
-        log("AUTH OK")
+        log(if (ok) "AUTH OK" else "AUTH MISMATCH expected=$expected got=${got.take(40)}${if (got == r) " (echo of the random)" else ""}, accepted (lenient)")
         if (profile.subscribe.isNotEmpty()) cmd(Msg.CARLIFE_DATA_SUBSCRIBE, Module.subscribeList(profile.subscribe),
             profile.subscribe.joinToString { Module.subscribeName(it) })
         setState(State.NEGOTIATING, "الاتفاق على الفيديو")

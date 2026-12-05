@@ -36,6 +36,21 @@ class AdbMessage(val command: Int, val arg0: Int, val arg1: Int, val data: ByteA
 }
 
 object Adb {
+    /** What the user typed, as on a computer: «adb shell "x"», «shell x», «adb tcpip 5555» or a bare command. */
+    sealed class Command {
+        data class Tcpip(val port: Int) : Command()
+        data class Shell(val line: String) : Command()
+    }
+
+    fun parse(input: String): Command? {
+        var t = input.trim()
+        if (t.startsWith("adb ")) t = t.removePrefix("adb ").trim()
+        Regex("""^tcpip\s+(\d{1,5})$""").find(t)?.let { m -> return m.groupValues[1].toInt().takeIf { it in 1..65535 }?.let { Command.Tcpip(it) } }
+        if (t == "shell" || t.startsWith("shell ")) t = t.removePrefix("shell").trim()
+        if (t.length >= 2 && (t[0] == '"' || t[0] == '\'') && t.last() == t[0] && t.indexOf(t[0], 1) == t.length - 1) t = t.substring(1, t.length - 1)
+        return if (t.isEmpty()) null else Command.Shell(t)
+    }
+
     const val CNXN = 0x4e584e43
     const val AUTH = 0x48545541
     const val OPEN = 0x4e45504f
@@ -110,14 +125,16 @@ interface AdbIo {
 }
 
 /**
- * The computer's side of `adb tcpip <port>`: CNXN, RSA auth (signature first; unknown key - public key, the phone asks
- * «Allow USB debugging?»), then the `tcpip:` service. adbd answers «restarting in TCP mode port: N» and restarts, so the
- * USB link drops right after: that is success. Pure Kotlin.
+ * The computer's side of adb over one link (USB bulk or TCP 5555): CNXN, RSA auth (signature first; unknown key - public
+ * key, the phone asks «Allow debugging?»), then one service: `tcpip:<port>` or `shell:<command>`. For tcpip adbd answers
+ * «restarting in TCP mode port: N» and restarts, so the link drops right after: that is success. Pure Kotlin.
  */
 class AdbSession(private val io: AdbIo, private val key: AdbKey, private val name: String, private val log: (String) -> Unit) {
     private val pending = ByteArray(Adb.MAX_DATA_IN + AdbMessage.HEADER)
     private var have = 0
     private val chunk = ByteArray(16 * 1024)
+    private var connected = false
+    private var nextLocal = 1
 
     sealed class Result {
         data class Done(val reply: String) : Result()
@@ -126,16 +143,32 @@ class AdbSession(private val io: AdbIo, private val key: AdbKey, private val nam
 
     /** [askUser] runs when the phone needs the user to allow this tablet; [authWaitMs] is how long we wait for that. */
     fun tcpip(port: Int, askUser: () -> Unit = {}, ioWaitMs: Int = 5_000, authWaitMs: Int = 60_000): Result {
+        connect(askUser, ioWaitMs, authWaitMs)?.let { return it }
+        val text = service("tcpip:$port", ioWaitMs, restarts = true).trim()
+        return if (text.contains("restarting", ignoreCase = true) || text.contains("$port")) Result.Done(text)
+            else Result.Failed(if (text.isEmpty()) "لا رد من خدمة tcpip" else text)
+    }
+
+    /** `adb shell <command>`: the output until adbd closes the stream or stays quiet for [idleMs]. */
+    fun shell(command: String, askUser: () -> Unit = {}, ioWaitMs: Int = 5_000, authWaitMs: Int = 60_000, idleMs: Int = 10_000): Result {
+        connect(askUser, ioWaitMs, authWaitMs)?.let { return it }
+        return Result.Done(service("shell:$command", idleMs, restarts = false).trimEnd())
+    }
+
+    /** null = connected; else why not. */
+    private fun connect(askUser: () -> Unit, ioWaitMs: Int, authWaitMs: Int): Result? {
+        if (connected) return null
         send(AdbMessage(Adb.CNXN, Adb.VERSION, Adb.MAX_DATA, "host::\u0000".toByteArray()))
         var sentSignature = false
         var sentKey = false
         while (true) {
             val m = receive(if (sentKey) authWaitMs else ioWaitMs)
-                ?: return Result.Failed(if (sentKey) "لم يُسمح بتصحيح USB على الهاتف" else "الهاتف لا يرد على ADB")
+                ?: return Result.Failed(if (sentKey) "لم يُسمح بالتصحيح لهذا التابلت على الهاتف" else "الهاتف لا يرد على ADB")
             when (m.command) {
                 Adb.CNXN -> {
                     log("ADB: متصل (${String(m.data).trimEnd('\u0000').take(80)})")
-                    break
+                    connected = true
+                    return null
                 }
                 Adb.AUTH -> if (m.arg0 != Adb.AUTH_TOKEN) return Result.Failed("ADB: AUTH غير متوقع ${m.arg0}")
                     else if (!sentSignature) {
@@ -143,35 +176,41 @@ class AdbSession(private val io: AdbIo, private val key: AdbKey, private val nam
                         send(AdbMessage(Adb.AUTH, Adb.AUTH_SIGNATURE, 0, key.sign(m.data)))
                     } else if (!sentKey) {
                         sentKey = true
-                        log("ADB: الهاتف لا يعرف مفتاح التابلت، اسمح بتصحيح USB على الهاتف")
+                        log("ADB: الهاتف لا يعرف مفتاح التابلت، اسمح بالتصحيح على الهاتف")
                         send(AdbMessage(Adb.AUTH, Adb.AUTH_RSAPUBLICKEY, 0, key.publicKeyPayload(name)))
                         askUser()
                     } else return Result.Failed("رفض الهاتف مفتاح التابلت")
-                else -> log("ADB: تجاهل ${m} قبل الاتصال")
+                else -> log("ADB: تجاهل $m قبل الاتصال")
             }
         }
-        val local = 1
-        send(AdbMessage(Adb.OPEN, local, 0, "tcpip:$port\u0000".toByteArray()))
-        val reply = StringBuilder()
+    }
+
+    /** Opens [service], acks every WRTE, returns what it wrote. [restarts]: a dropped link ends it (adbd restarting). */
+    private fun service(service: String, waitMs: Int, restarts: Boolean): String {
+        val local = nextLocal++
+        send(AdbMessage(Adb.OPEN, local, 0, "$service\u0000".toByteArray()))
+        val reply = java.io.ByteArrayOutputStream()
         while (true) {
             val m = try {
-                receive(ioWaitMs)
+                receive(waitMs)
             } catch (e: IOException) {
-                null     // adbd restarts right after its answer
+                if (restarts) null else throw e
             } ?: break
+            if (m.arg1 != local && m.command != Adb.CNXN) continue
             when (m.command) {
                 Adb.OKAY -> Unit
                 Adb.WRTE -> {
-                    reply.append(String(m.data, Charsets.UTF_8))
+                    reply.write(m.data)
                     send(AdbMessage(Adb.OKAY, local, m.arg0))
                 }
-                Adb.CLSE -> break
+                Adb.CLSE -> {
+                    if (m.arg0 != 0) send(AdbMessage(Adb.CLSE, local, m.arg0))
+                    break
+                }
                 else -> log("ADB: تجاهل $m")
             }
         }
-        val text = reply.toString().trim()
-        return if (text.contains("restarting", ignoreCase = true) || text.contains("$port")) Result.Done(text)
-            else Result.Failed(if (text.isEmpty()) "لا رد من خدمة tcpip" else text)
+        return String(reply.toByteArray(), Charsets.UTF_8)
     }
 
     private fun send(m: AdbMessage) {

@@ -98,6 +98,29 @@ class HuSessionTest {
         assertEquals(1, failures.size)
     }
 
+    @Test fun lenientAuthAcceptsAnEchoLikeFt() {
+        s = HuSession(HuProfile.VEZEL, { c, i -> sent += Frames.parseInner(c, i)!! }, events, { now }, { "2.0;2026-10-14-12-01-33" },
+            strictAuth = false)
+        s.start(); mdInfo()
+        cmd(Msg.MD_AUTHEN_RESPONSE, Pb.str(1, "2.0;2026-10-14-12-01-33"))
+        assertEquals(1, Pb.parse(sent.last { it.type == Msg.HU_AUTHEN_RESULT }.body)!!.int(1))
+        assertEquals(false, s.authOk)
+        assertTrue(failures.isEmpty())
+        initDone()
+        assertEquals(HuSession.State.STREAMING, s.state)
+    }
+
+    @Test fun featureConfigOnRequestAndNoEncryption() {
+        s.start(); mdInfo()
+        val before = sent.count { it.type == Msg.HU_FEATURE_CONFIG_RESPONSE }
+        cmd(Msg.MD_FEATURE_CONFIG_REQUEST)
+        assertEquals(before + 1, sent.count { it.type == Msg.HU_FEATURE_CONFIG_RESPONSE })
+        val n = sent.size
+        cmd(Msg.MD_RSA_PUBLIC_KEY_REQUEST)
+        assertEquals(n, sent.size)
+        assertEquals(HuSession.State.AUTHENTICATING, s.state)
+    }
+
     @Test fun badInitDoneEnds() {
         s.start(); mdInfo(); authOk()
         initDone(5000, 720)
