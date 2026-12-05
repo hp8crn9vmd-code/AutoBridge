@@ -1,28 +1,30 @@
-# 0013. Legacy ADB-режим — отдельный APK с пакетом com.baidu.carlife
+# 0013. Legacy ADB mode is a separate APK with the package com.baidu.carlife
 
-- Статус: принято (в `main` не влито, живёт в ветке `claude/carlife-adb-release`)
-- Дата: 2026-10-19 (решение про отдельный APK), 2026-10-30 (ветки не удалять)
-- Источники: кейс h60, ветки `claude/carlife-adb-release`, `claude/carlife-adb-diag` (`origin`), `link/CarTransport.kt`
+- Status: accepted (not merged into `main`, lives in the `claude/carlife-adb-release` branch)
+- Date: 2026-10-19 (the separate-APK decision), 2026-10-30 (do not delete the branches)
+- Sources: case h60, branches `claude/carlife-adb-release`, `claude/carlife-adb-diag` (`origin`), `link/CarTransport.kt`
 
-## Контекст
+## Context
 
-Старые ГУ (h60, Subaru) запускают CarLife сами: `am start com.baidu.carlife/.CarlifeActivity`, пушат `bdim.jar` и ищут
-именно пакет `com.baidu.carlife`. Обычный Headswap (`com.autobridge.app`) для такого ГУ невидим.
+Old head units (h60, Subaru) start CarLife themselves: `am start com.baidu.carlife/.CarlifeActivity`, push `bdim.jar`
+and look for the `com.baidu.carlife` package specifically. Regular Headswap (`com.autobridge.app`) is invisible to such
+a head unit.
 
-## Решение
+## Decision
 
-Отдельная сборка с `applicationId = com.baidu.carlife`, `versionName = 8.6.7`, `versionCode = 259` (как у настоящего CarLife:
-ГУ может смотреть версию пакета). Собирается `gradlew assembleDebug -PcarlifePackage` (в ветке: `android/app/build.gradle.kts:15`).
-Связь с ГУ по ADB — через `MultiSocketTransport` с `TransportCaps.TCP_ADB` (ветка, `CarTransport.kt:23`; в `main` такой
-константы нет, там только `USB_AOA`, `TCP_DEBUG`, `TCP6`). Проверка обновлений выключена (0012).
-Егор 30.10: ветки `claude/carlife-adb-release` и `claude/carlife-adb-diag` не удалять, поддержка продолжается.
+A separate build with `applicationId = com.baidu.carlife`, `versionName = 8.6.7`, `versionCode = 259` (as in the real
+CarLife: the head unit may check the package version). Built with `gradlew assembleDebug -PcarlifePackage` (in the
+branch: `android/app/build.gradle.kts:15`). The link to the head unit over ADB goes through `MultiSocketTransport` with
+`TransportCaps.TCP_ADB` (branch, `CarTransport.kt:23`; `main` has no such constant, only `USB_AOA`, `TCP_DEBUG`,
+`TCP6`). The update check is off (0012).
+Owner, 30.10: do not delete the `claude/carlife-adb-release` and `claude/carlife-adb-diag` branches; support continues.
 
-## Альтернативы
+## Alternatives
 
-- Переключатель режима в обычном Headswap — не работает: ГУ ищет пакет с конкретным именем.
-- Заглушка-APK с флажком в основном приложении (19.10) — отвергнута, чтобы не смешивать legacy и прод.
+- A mode switch in regular Headswap — does not work: the head unit looks for a package with a specific name.
+- A stub APK with a flag in the main app (19.10) — rejected, so as not to mix legacy and production.
 
-## Последствия
+## Consequences
 
-- Две линии приложения: правки общего кода (`aa/`, `CarLifeSession`) придётся подтягивать в ветку вручную.
-- Ветка живёт отдельно и в `main` не вливается — по той же причине: legacy и прод не смешиваем.
+- Two app lines: changes in shared code (`aa/`, `CarLifeSession`) have to be brought into the branch by hand.
+- The branch lives separately and is not merged into `main` — for the same reason: legacy and production are not mixed.

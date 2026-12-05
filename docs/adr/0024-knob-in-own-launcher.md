@@ -1,34 +1,35 @@
-# 0024. Шайба и кнопки ГУ в своём лаунчере идут в процесс приложения, а не инжектом в дисплей
+# 0024. Head-unit knob and buttons in our launcher go to the app process, not injected into the display
 
-- Статус: принято
-- Дата: 2026-11-04
-- Источники: лог Mazda CX-5 G6S (channel 20622116, 4.0.0-beta5, 04.11), макет «Шайба · фокус как в AA» на холсте лаунчера 4.0,
-  `DesktopKeys`, `LauncherKnob`, `KnobLogic`
+- Status: accepted
+- Date: 2026-11-04
+- Sources: Mazda CX-5 G6S log (channel 20622116, 4.0.0-beta5, 04.11), mockup "Knob · focus as in AA" on the launcher 4.0
+  canvas, `DesktopKeys`, `LauncherKnob`, `KnobLogic`
 
-## Контекст
+## Context
 
-В режиме рабочего стола мост отдавал кнопки ГУ коннектору как в AA. Поворот шайбы (keycode 6/7) уходил в `sendRotary`,
-которого у коннектора не было, и терялся молча: за поездку 75 поворотов. NAVI превращался в AA-код 65538 и отбрасывался
-фильтром `0..1000`. Наклоны и OK доходили до окна стрелками, но у кнопок лаунчера не было фокуса.
+In desktop mode the bridge handed head-unit buttons to the connector as in AA. Knob rotation (keycode 6/7) went to
+`sendRotary`, which the connector did not have, and was silently lost: 75 rotations in one drive. NAVI turned into AA
+code 65538 and was dropped by the `0..1000` filter. Tilts and OK reached the window as arrows, but the launcher's buttons
+had no focus.
 
-## Решение
+## Decision
 
-Лаунчер живёт в процессе приложения, поэтому коннектор сначала отдаёт поворот и кнопки ему (`DesktopKeys.sink`).
-Поворот двигает фокус Compose на следующую/предыдущую кнопку, наклоны - к соседу по направлению, OK нажимает.
-NAVI, MEDIA и HOME вызывают действия лаунчера. Рамка как в AA: первое движение после касания только показывает её,
-касание прячет. Фокус и рамка встроены в `Pressable`, так что остановкой шайбы стала каждая кнопка.
+The launcher lives in the app process, so the connector first gives rotation and buttons to it (`DesktopKeys.sink`).
+Rotation moves Compose focus to the next/previous button, tilts to the neighbour in that direction, OK presses. NAVI,
+MEDIA and HOME call launcher actions. A frame as in AA: the first movement after a touch only shows it, a touch hides
+it. Focus and the frame are built into `Pressable`, so every button became a knob stop.
 
-Нет приёмника (чужой лаунчер, активность не на экране) - клавиши идут инжектом, поворот - стрелками вниз/вверх.
-BACK по-прежнему инжектом: окно лаунчера отдаёт его в `hardwareBack`.
+No receiver (another launcher, the activity not on screen) — keys are injected, rotation as down/up arrows. BACK is still
+injected: the launcher window passes it to `hardwareBack`.
 
-## Альтернативы
+## Alternatives
 
-- Поворот как TAB / Shift+TAB инжектом: в `injectKey` нет мета-состояния, пришлось бы менять AIDL сервиса с правами
-  shell, а NAVI и MEDIA всё равно не клавиши.
-- Поворот как стрелки вниз/вверх: стрелки ищут соседа по геометрии, по карточкам главного экрана так не пройти подряд.
+- Rotation as injected TAB / Shift+TAB: `injectKey` has no meta state; the shell-privileged service's AIDL would have to
+  change, and NAVI and MEDIA are not keys anyway.
+- Rotation as down/up arrows: arrows find a neighbour by geometry, which cannot walk the home-screen cards in order.
 
-## Последствия
+## Consequences
 
-- Внутри встроенных окон (навигатор, приложение) шайба ходит только по рейке: у дочерних дисплеев свой фокус.
-- Карточки с тапом по всей площади (музыка, телефон, карта) - отдельная остановка рядом со своими кнопками.
-- Код кнопки «Избранное» Mazda неизвестен, нужен лог с её нажатием.
+- Inside embedded windows (navigator, app) the knob moves only along the rail: child displays have their own focus.
+- Cards tappable over their whole area (music, phone, map) are a separate stop next to their own buttons.
+- The code of the Mazda "Favourites" button is unknown; a log with it pressed is needed.

@@ -1,20 +1,27 @@
-# 0063. Новогоднее оформление: пресеты, гирлянда, отсчёт в плитке часов
+# 0063. New Year look: presets, garland, countdown in the clock tile
 
-- Статус: принято
-- Дата: 2026-11-24
-- Источники: `launcher/GarlandLogic`, `launcher/GarlandUi`, `launcher/NewYearLogic`, `launcher/EmbedUi.ClockFace`, `launcher/LauncherSettings.PresetsCard`
+- Status: accepted
+- Date: 2026-11-24
+- Sources: `launcher/GarlandLogic`, `launcher/GarlandUi`, `launcher/NewYearLogic`, `launcher/EmbedUi.ClockFace`, `launcher/LauncherSettings.PresetsCard`
 
-## Решение
+## Decision
 
-- Гирлянда привязана к праздничным наборам («Ёлка», «Новогодний»), а не к датам. Егор: пресет без праздника («Как было») без гирлянды. Pref `garland`.
-- Цвет гирлянды считается от акцента текущей палитры, отдельного пресета нет. Егор отказался от «Зимней ночи».
-- Отсчёт до Нового года (31.12, 23:00–24:00) только в плитке часов, не в рейке: Егор убрал отсчёт из рейки.
-- Поздравление держится 01–05.01 вместе с часами в той же плитке, от набора цветов не зависит.
-- «Пресеты» встали на место подсказки на странице «Цвета»: свободного места больше нет, подсказка там была последним рядом.
-- Праздничные пресеты ставят свои обои «Ёлка» и «Дорога» (сгенерированы fal.ai, Егор выбрал ёлку и зимнюю дорогу). Они подменяют плитку «Без обоев» на время праздничного пресета (pref `festive_preset`). Егор: «Огоньки убираем, при Ёлке — ёлку, при Новогоднем — дорогу».
-- «Новогодний» — красный акцент на тёмно-бордовом фоне, чтобы не повторять зелёную «Ёлку». Зелёный акцент пробовали — Егор: «красный же должен быть».
+- The garland is tied to festive sets ("Christmas tree", "New Year"), not to dates. Owner: a preset without a holiday
+  ("As before") has no garland. Pref `garland`.
+- The garland colour is derived from the current palette's accent; there is no separate preset. The owner declined
+  "Winter night".
+- The countdown to New Year (31.12, 23:00–24:00) is only in the clock tile, not on the rail: the owner removed it from
+  the rail.
+- The greeting stays 01–05.01 together with the clock in the same tile, independent of the colour set.
+- "Presets" took the place of the hint on the "Colours" page: there is no more free room, and the hint was the last row
+  there.
+- The festive presets set their own wallpapers "Christmas tree" and "Road" (generated with fal.ai; the owner chose the
+  tree and a winter road). They replace the "No wallpaper" tile while a festive preset is active (pref
+  `festive_preset`). Owner: "drop the lights; with Christmas tree — the tree, with New Year — the road".
+- "New Year" is a red accent on a dark burgundy background, so as not to repeat the green "Christmas tree". A green
+  accent was tried — owner: "it has to be red".
 
-## Последствия
+## Consequences
 
-Гирлянда только в ландшафте при видимой строке статуса. Над полоской уведомлений в ней разрыв. Время для проверки отсчёта
-подменяется только debug-интентом (`--es now`).
+The garland only in landscape with the status bar visible. It has a gap above the notification stripe. The time for
+checking the countdown is overridden only by a debug intent (`--es now`).

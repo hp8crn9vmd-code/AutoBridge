@@ -1,27 +1,28 @@
-# 0032. Без строки статуса уведомления висят чёлкой
+# 0032. Without a status bar notifications hang as a notch
 
-- Статус: принято (стенд)
-- Дата: 2026-11-07
-- Источники: `launcher/NotificationsUi.kt` (`NotificationsOverlay`, `NotchBody`), `launcher/LauncherRoot.kt` (`StatusBar`), `ui/DevScreen.kt`
+- Status: accepted (stand)
+- Date: 2026-11-07
+- Sources: `launcher/NotificationsUi.kt` (`NotificationsOverlay`, `NotchBody`), `launcher/LauncherRoot.kt` (`StatusBar`), `ui/DevScreen.kt`
 
-## Контекст
+## Context
 
-На части VW ГУ сверху своя строка с часами и значками, наша её дублирует. Её хотят прятать, но к нижнему краю строки
-привязаны язычок и шторка уведомлений, а золотая полоска лежит на самой строке.
+Some VW head units have their own top bar with a clock and icons; ours duplicates it. Users want to hide it, but the
+notification tab and shade are attached to the bar's bottom edge, and the gold stripe lies on the bar itself.
 
-## Решение
+## Decision
 
-Тумблер «Скрыть строку статуса» в «Для разработчиков», по умолчанию выключен. Без строки от верхнего края экрана
-висит чёлка цвета панелей с золотой полоской (пока есть непрочитанные). Язычок и шторка не выезжают сверху,
-а вырастают из чёлки и сворачиваются в неё обратно (Егор: «как будто за неё тянут»). Полоска — отдельный слой,
-прибитый по X над стыком плиток: внутри растущей панели она ездила вбок.
+A "Hide status bar" switch in "For developers", off by default. Without the bar a notch in the panel colour hangs from
+the top edge with a gold stripe (while there are unread items). The tab and the shade do not slide from the top but grow
+out of the notch and fold back into it (owner: "as if pulled from it"). The stripe is a separate layer pinned in X above
+the tiles' seam: inside the growing panel it drifted sideways.
 
-## Альтернативы
+## Alternatives
 
-- Одна тонкая золотая линия по верху без плашки — нет: в машине в неё не попасть пальцем, похожа на артефакт картинки.
-- Чёлка прячется, язычок выезжает отдельно (первый макет) — нет, Егору не понравилась анимация.
+- A single thin gold line along the top without a plate — no: impossible to hit with a finger in a car, looks like a
+  picture artefact.
+- The notch hides and the tab slides out separately (the first mockup) — no, the owner disliked the animation.
 
-## Последствия
+## Consequences
 
-- Чёлка только там, где была бы строка (главный, настройки, вызовы); поверх окон приложений её нет.
-- В узкой рейке время жило в строке — при скрытой строке часов нет, их показывает ГУ.
+- The notch is only where the bar would be (home, settings, calls); there is none over app windows.
+- In the narrow rail the time lived in the bar — with the bar hidden there is no clock; the head unit shows it.

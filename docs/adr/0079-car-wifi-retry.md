@@ -1,22 +1,22 @@
-# 0079. «Wi-Fi машины»: повтор запроса после мгновенного отказа
+# 0079. "Car Wi-Fi": retry the request after an instant refusal
 
-- Статус: принято, дополняет ADR 0053
-- Дата: 2026-11-30
-- Источники: h1527 (VW Unyx, ГУ «VW BT 2013», S24 A17), логи 28.11 (4.3.5) и 30.11 (h1527test1)
+- Status: accepted, complements ADR 0053
+- Date: 2026-11-30
+- Sources: h1527 (VW Unyx, head unit "VW BT 2013", S24 A17), logs 28.11 (4.3.5) and 30.11 (h1527test1)
 
-## Контекст
+## Context
 
-Android отказывает в сети машины за десятки миллисекунд, даже не поискав её: ГУ ещё не подняла точку или на телефоне
-включена своя точка доступа (S24 не умеет обе сразу). Повтора не было, следующий запрос шёл только по таймауту
-ожидания через 10 минут.
+Android refuses the car network within tens of milliseconds without even searching for it: the head unit has not
+brought up its access point yet, or the phone has its own hotspot on (the S24 cannot do both at once). There was no
+retry; the next request came only on the wait timeout 10 minutes later.
 
-## Решение
+## Decision
 
-После отказа «сети нет» повторяем запрос через 5, 10, дальше каждые 20 с, пока ждём ГУ без сессии. Только для сети,
-к которой телефон уже подключался: у новой сети отказ может быть «нет» в системном диалоге, и повтор показывал бы его
-каждые 20 с. После подключения паузы снова с 5 с.
+After a "no network" refusal the request is repeated after 5, 10, then every 20 s while waiting for the head unit
+without a session. Only for a network the phone has joined before: for a new network the refusal may be a "no" in the
+system dialog, and a retry would show it every 20 s. After a connection the pauses start from 5 s again.
 
-## Последствия
+## Consequences
 
-На h1527test1 сеть машины нашлась на 6-й попытке через 77 с, дальше 13 минут без обрывов. Пока на телефоне включена
-точка доступа, повторы бесполезны — предупреждения об этом пока нет.
+On h1527test1 the car network was found on the 6th attempt after 77 s, then 13 minutes without drops. While the phone's
+hotspot is on, retries are useless — there is no warning about it yet.

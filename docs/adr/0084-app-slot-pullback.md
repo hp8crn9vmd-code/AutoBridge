@@ -1,26 +1,40 @@
-# 0084. Задачи приложения со стола возвращаются в окно слота app
+# 0084. App tasks return from the desktop into the app slot window
 
-- Статус: принято
-- Дата: 2026-12-03
-- Источники: кейс h1635, `dex/PhoneAssistant.kt` (`pullBackApp`), `dex/TaskPullback.kt`, ADR 0026, 0034, 0074
+- Status: accepted
+- Date: 2026-12-03
+- Sources: case h1635, `dex/PhoneAssistant.kt` (`pullBackApp`), `dex/TaskPullback.kt`, ADR 0026, 0034, 0074
 
-## Контекст
+## Context
 
-vivo на Android 16, дочерние окна на shell-хосте VirtualDevice (ADR 0074). Приложения с заставкой (антирадар, Яндекс Погода, Яндекс Карты) после запуска в слот app оказываются не в дочернем дисплее, а на дисплее стола поверх лаунчера: лаунчер встаёт на паузу (`onPause`), рейку не вернуть свайпом, приложение закрывает весь стол. Навигатор и Яндекс Музыка встраиваются нормально. Как именно побег происходит (заставка поднимает главную activity новой задачей на стол или подхватывается старая задача пакета, лежащая на столе), неизвестно.
+vivo on Android 16, child windows on the shell VirtualDevice host (ADR 0074). Apps with a splash screen (a radar
+detector, Yandex Weather, Yandex Maps), after launching into the app slot, end up not on the child display but on the
+desktop display over the launcher: the launcher pauses (`onPause`), the rail cannot be brought back by a swipe, the app
+covers the whole desktop. The navigator and Yandex Music embed fine. How exactly the escape happens (the splash raises
+the main activity as a new task on the desktop, or an old task of the package lying on the desktop is picked up) is
+unknown.
 
-## Решение
+## Decision
 
-Ловец как у Алисы (`PhoneAssistant.watch`, ADR 0026/0034), но для слота app: сразу перед запуском `EmbedHost` стартует `PhoneAssistant.pullBackApp`. 8 с с шагом 40 мс он переносит в окно слота (`moveRootTaskToDisplay`) задачи только запущенного пакета и только с дисплея стола, не больше 3 раз на задачу. С телефона и других дисплеев не тянет. Кончается по таймеру, при закрытии окна и при следующем запуске слота. Выбор задач — чистый `TaskPullback.select`, общий с Алисой. Каждый перенос пишется в лог (`EMBED app: возврат ...`). Пока `taskState` не 2, в лог трижды (через 100 мс, 1 с, 3 с) пишутся задачи пакета: id, дисплей, base/top, видимость — по ним отличим новую задачу от старой.
+A catcher as for Alice (`PhoneAssistant.watch`, ADR 0026/0034), but for the app slot: right before launching,
+`EmbedHost` starts `PhoneAssistant.pullBackApp`. For 8 s at a 40 ms step it moves into the slot window
+(`moveRootTaskToDisplay`) tasks of the just-launched package only, and only from the desktop display, at most 3 times per
+task. It does not pull from the phone or other displays. It ends on the timer, when the window closes and on the next
+slot launch. Task selection is the pure `TaskPullback.select`, shared with Alice. Every move is logged
+(`EMBED app: возврат ...`). While `taskState` is not 2, the package's tasks are logged three times (after 100 ms, 1 s,
+3 s): id, display, base/top, visibility — enough to tell a new task from an old one.
 
-Не гейтится флагом ГУ: это поведение телефона, не ГУ.
+Not gated by a head-unit flag: this is phone behaviour, not head-unit behaviour.
 
-Почему: «лаунчер не должен вставать на паузу» (Егор).
+Why: "the launcher must not pause" (owner).
 
-## Альтернативы
+## Alternatives
 
-- Чистить задачи пакета на столе перед запуском — не поможет, если задача новая.
-- `TaskStackListener` вместо опроса — скрытый AIDL, свой на каждую версию Android.
+- Clearing the package's tasks on the desktop before launch — does not help if the task is new.
+- `TaskStackListener` instead of polling — hidden AIDL, different for each Android version.
 
-## Последствия
+## Consequences
 
-Не проверено на машине (vivo A16). Если лаунчер всё равно успевает встать на паузу, смотреть диагностические строки в логе и менять момент старта ловца или способ запуска. Ловец трогает только задачи запущенного пакета с дисплея стола: пакет, открытый на столе иначе, в первые 8 с после запуска слота тоже уйдёт в окно.
+Not tested in a car (vivo A16). If the launcher still manages to pause, look at the diagnostic lines in the log and
+change the moment the catcher starts or the launch method. The catcher touches only tasks of the launched package from
+the desktop display: a package opened on the desktop another way will also go into the window in the first 8 s after a
+slot launch.

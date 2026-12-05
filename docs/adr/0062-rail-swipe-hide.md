@@ -1,20 +1,22 @@
-# 0062. Левая рейка прячется свайпом по экрану ГУ
+# 0062. The left rail hides on a swipe on the head-unit screen
 
-- Статус: принято
-- Дата: 2026-11-23
-- Источники: `aa/RailSwipe`, `AaBridgeCore.onCarlifeTouch`, `launcher/LauncherModel.railHidden`, `dex/DesktopKeys.Rail`
+- Status: accepted
+- Date: 2026-11-23
+- Sources: `aa/RailSwipe`, `AaBridgeCore.onCarlifeTouch`, `launcher/LauncherModel.railHidden`, `dex/DesktopKeys.Rail`
 
-## Контекст
+## Context
 
-Рейка съедает ширину окна навигатора. Кнопка-«пимпочка» на экране неудобна. Мультитача у ГУ Егора нет.
+The rail eats the navigator window's width. A small on-screen button is awkward. The owner's head unit has no
+multi-touch.
 
-## Решение
+## Decision
 
-Один палец, горизонтальный свайп: рейка видна — влево, скрыта — вправо. Старт только в коридоре 10–35% ширины (возврат — 0–35%: на стенде открывали от самого края) и
-30–70% высоты кадра: в навигаторах левую часть в середине по вертикали так явно не тянут (довод Егора). Ловим в мосту,
-а не в Compose: единая точка до децимации и есть образец `VolumeSwipe` (ADR 0038). Compose-вариант отвергнут: UP с ГУ
-приходит с задержкой 200–500 мс, а поверх окна приложения (TextureView) жест надо ловить до него.
-Касание не задерживаем: до опознания события идут в приложение как есть, карта под пальцем может чуть сдвинуться.
-На срабатывании (MOVE, не UP) шлём CANCEL и съедаем события до отпускания. Состояние не сохраняется, только ландшафт.
+One finger, a horizontal swipe: rail visible — left, hidden — right. The start only in the 10–35% width corridor
+(return — 0–35%: on the stand it was opened from the very edge) and 30–70% of the frame height: in navigators nobody
+drags the left part in the vertical middle like that (the owner's argument). Caught in the bridge, not in Compose: a
+single point before decimation, and `VolumeSwipe` is the model (ADR 0038). The Compose variant was rejected: UP from the
+head unit arrives 200–500 ms late, and over an app window (TextureView) the gesture must be caught before it.
+The touch is not delayed: until recognition events go to the app as they are; the map under the finger may move a
+little. On trigger (MOVE, not UP) we send CANCEL and swallow events until release. The state is not saved; landscape only.
 
-Проверено: стенд 23.11, Vezel 24.11 (railtest2) — прячется и возвращается.
+Tested: stand 23.11, Vezel 24.11 (railtest2) — hides and comes back.

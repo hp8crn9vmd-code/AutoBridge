@@ -1,27 +1,27 @@
-# 0037. Шайба ГУ во встроенное окно на всю область идёт стрелками DPAD
+# 0037. The head-unit knob goes into a full-area embedded window as DPAD arrows
 
-- Статус: принято
-- Дата: 2026-11-08
-- Источники: видео Mazda CX-5 G6S 4.0.1 (07.11), стенд `stand.ps1 -Hu mazda`, ADR 0024
+- Status: accepted
+- Date: 2026-11-08
+- Sources: Mazda CX-5 G6S video 4.0.1 (07.11), stand `stand.ps1 -Hu mazda`, ADR 0024
 
-## Контекст
+## Context
 
-По ADR 0024 шайба внутри встроенных окон ходила только по рейке лаунчера: в дочерний дисплей уходили тачи и BACK.
-Егор хотел управлять шайбой чужими приложениями (навигатор окном, приложение из списка).
+Per ADR 0024 the knob inside embedded windows moved only along the launcher rail: touches and BACK went to the child
+display. The owner wanted to control other apps with the knob (a navigator in a window, an app from the list).
 
-## Решение
+## Decision
 
-Новая транзакция сервиса `injectChildKey` (22) нажимает навигационную клавишу на дочернем дисплее, допустимы только
-стрелки, центр, Enter, Tab и листание. Когда на экране навигатор окном или приложение на всю область, `LauncherKnob`
-отдаёт поворот (стрелки вниз/вверх), наклоны и OK (`DPAD_CENTER`) в это окно. HOME, NAVI и MUSIC остаются лаунчеру,
-BACK идёт как раньше. Навигатор через свой хост Car App не затронут: его кнопки наши, по ним ходит фокус Compose.
+A new service transaction `injectChildKey` (22) presses a navigation key on the child display; only arrows, centre,
+Enter, Tab and paging are allowed. When a navigator window or a full-area app is on screen, `LauncherKnob` sends
+rotation (down/up arrows), tilts and OK (`DPAD_CENTER`) into that window. HOME, NAVI and MUSIC stay with the launcher,
+BACK goes as before. A navigator on our Car App host is not affected: its buttons are ours, Compose focus walks them.
 
-## Проверено на стенде
+## Tested on the stand
 
-AliExpress шайбой управляется. Мобильный Яндекс Навигатор клавиши получает (фокус ввода у `NavigatorActivity`), но
-DPAD игнорирует.
+AliExpress is controlled by the knob. Mobile Yandex Navigator receives the keys (input focus on `NavigatorActivity`) but
+ignores DPAD.
 
-## Последствия
+## Consequences
 
-- Для мобильного Навигатора шайбой нужны жесты (щипок, свайп), для машинного режима - зум и сдвиг карты через Car App.
-- Пока клавиши уходят в окно, рейка шайбой недоступна; выход - Назад или Домой.
+- Mobile Navigator needs gestures for the knob (pinch, swipe); the car mode needs map zoom and pan through Car App.
+- While keys go into the window the rail is not reachable by the knob; the way out is Back or Home.

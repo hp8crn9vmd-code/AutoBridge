@@ -1,20 +1,20 @@
-# 0074. Хост VirtualDevice на Android 16: тумблер без привязки к вендору
+# 0074. VirtualDevice host on Android 16: a switch not tied to the vendor
 
-- Статус: принято, расширяет ADR 0033
-- Дата: 2026-11-29
-- Источники: h1091 (Samsung A53), h1541 (vivo V2515), `dex/VdmHostPolicy.java`
+- Status: accepted, extends ADR 0033
+- Date: 2026-11-29
+- Sources: h1091 (Samsung A53), h1541 (vivo V2515), `dex/VdmHostPolicy.java`
 
-## Контекст
+## Context
 
-Тумблер «Хост VirtualDevice на Android 16» был только для Samsung (h1091). На vivo V2515 с Android 16 (h1541) та же беда:
-экран телефона гаснет по таймауту, группа дисплеев рабочего стола уходит в Dozing, хотя wake lock держим. Лаунчер на паузе,
-картинка на ГУ застывает, звук и тачи идут.
+The "VirtualDevice host on Android 16" switch was Samsung only (h1091). A vivo V2515 on Android 16 (h1541) has the same
+trouble: the phone screen turns off on timeout, the desktop display group goes to Dozing although we hold a wake lock.
+The launcher is paused, the picture on the head unit freezes, audio and touches still work.
 
-## Решение
+## Decision
 
-Тумблер показывается на любом телефоне с Android 16, по умолчанию выключен (Егор 29.11: «без привязки к самсунгу
-или каждому новому vivo»). Автодетекта нет, как и раньше.
+The switch is shown on any phone with Android 16, off by default (owner 29.11: "not tied to Samsung or every new vivo").
+There is no auto-detection, as before.
 
-## Последствия
+## Consequences
 
-Хост на не-Samsung с Android 16 не проверен на машине. Отладка по USB по-прежнему требуется только на Samsung.
+The host on a non-Samsung Android 16 phone was not tested in a car. USB debugging is still required only on Samsung.

@@ -1,29 +1,29 @@
-# 0018. С 3.0 видео по умолчанию идёт прямым пробросом, частота кадров «Авто»
+# 0018. From 3.0 video defaults to passthrough, frame rate "Auto"
 
-- Статус: принято
-- Дата: 2026-11-01
-- Источники: PR #129, заменяет 0004, `aa/AaSettings.kt` (`transcode`, `migrateTo30`), `aa/FpsSetting.kt`, `aa/CarPreset.kt`, `ui/Upgrade30Notice.kt`
+- Status: accepted
+- Date: 2026-11-01
+- Sources: PR #129, supersedes 0004, `aa/AaSettings.kt` (`transcode`, `migrateTo30`), `aa/FpsSetting.kt`, `aa/CarPreset.kt`, `ui/Upgrade30Notice.kt`
 
-## Контекст
+## Context
 
-Прямой проброс со своим IDR (0005) и SPS-кропом (#120) работает на Vezel, VW, Tucson/Mobis, Corolla Cross, Mazda G6S.
-Перекодирование греет телефон, тратит батарею и добавляет ~60 мс задержки.
+Passthrough with our own IDR (0005) and the SPS crop (#120) works on Vezel, VW, Tucson/Mobis, Corolla Cross, Mazda G6S.
+Transcoding heats the phone, drains the battery and adds ~60 ms of latency.
 
-## Решение
+## Decision
 
-Прямой проброс — режим по умолчанию: `transcode = false`, `FpsSetting.DEFAULT = AUTO`; все пресеты «Мой автомобиль»
-тоже на пробросе и «Авто», разрешения прежние. Исключение — Elantra 7 (ГУ CN7): проброс моргает (h638), пресет
-ставит перекодирование 1280×480 на 15 кадрах, а без пресета мост сам включает перекодирование по флагу `huHyundaiCn7`
-(как у Pioneer RM56 и Mobis CCNC). Обновившихся один раз переводит `AaPrefs.migrateTo30()` (из MainActivity
-и BridgeService, на случай запуска от USB). Один раз показывается окно «Прямой проброс видео»: если что-то не так —
-включить перекодирование, как раньше.
+Passthrough is the default: `transcode = false`, `FpsSetting.DEFAULT = AUTO`; all "My car" presets are on passthrough
+and "Auto" too, resolutions unchanged. The exception is Elantra 7 (CN7 head unit): passthrough flickers (h638); the
+preset sets transcoding 1280×480 at 15 fps, and without the preset the bridge itself enables transcoding by the
+`huHyundaiCn7` flag (as for Pioneer RM56 and Mobis CCNC). Upgrading users are migrated once by `AaPrefs.migrateTo30()`
+(from MainActivity and BridgeService, in case of a USB start). A "Video passthrough" dialog is shown once: if something
+is wrong — enable transcoding, as before.
 
-## Альтернативы
+## Alternatives
 
-- Менять только значение по умолчанию — нет: у тех, кто трогал переключатель, осталось бы перекодирование.
+- Changing only the default value — no: those who had touched the switch would keep transcoding.
 
-## Последствия
+## Consequences
 
-- В пробросе частоту задаёт AA, битрейт не регулируется (0008).
-- Прежний выбор fps миграция перезаписывает на «Авто». Пресеты CR-V (h72: полосы на «Авто») и Outlander (h10, h41:
-  заработало на 15) проверить на новых значениях.
+- In passthrough AA sets the frame rate and the bitrate is not adjustable (0008).
+- The migration overwrites the previous fps choice with "Auto". The CR-V presets (h72: stripes on "Auto") and Outlander
+  (h10, h41: worked at 15) need checking with the new values.

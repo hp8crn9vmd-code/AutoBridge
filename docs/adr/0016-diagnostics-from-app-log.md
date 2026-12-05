@@ -1,32 +1,34 @@
-# 0016. Диагностика только по логу приложения; формат лога — контракт
+# 0016. Diagnostics only from the app log; the log format is a contract
 
-- Статус: принято
-- Дата: 2026-10-22 (PR #99, #102), начало 2026-10-14 (PR #7)
-- Источники: PR #7, #99, #102, #65 (внешний, закрыт), `tools/logdiag.py`, `tools/logdiag_rules.json`, `tools/logdigest.py`, `diag/LogDiag.kt`, `android/app/build.gradle.kts:77-96`
+- Status: accepted
+- Date: 2026-10-22 (PR #99, #102), started 2026-10-14 (PR #7)
+- Sources: PR #7, #99, #102, #65 (external, closed), `tools/logdiag.py`, `tools/logdiag_rules.json`, `tools/logdigest.py`, `diag/LogDiag.kt`, `android/app/build.gradle.kts:77-96`
 
-## Контекст
+## Context
 
-Обращений по подключению сотни, пользователи не могут снять `adb logcat`. Единственный источник — лог, который пишет
-само приложение и который пользователь присылает архивом.
+There are hundreds of connection reports, and users cannot capture `adb logcat`. The only source is the log the app
+writes itself and the user sends as an archive.
 
-## Решение
+## Decision
 
-- `tools/logdiag.py` по правилам из `tools/logdiag_rules.json` выдаёт 1–3 причины с доказательством, советом и
-  уточняющим вопросом; `logdigest.py` даёт сводку поездки.
-- Kotlin-порт `diag/LogDiag.kt` читает тот же файл правил; в сборку он копируется в `assets/logdiag_rules.json`
-  (`build.gradle.kts:77-96`), в git дубля нет. Диагностика работает офлайн, лог не уходит с телефона (PR #102).
-- Сверка Python и Kotlin на 340 логах даёт одинаковый top-3; правило `fixed_in` сверяет версию приложения.
-- Формат строк лога — контракт: правила держатся на маркерах. Строки, на которые опираются правила, не переименовывать
-  и не сворачивать без правки `logdiag_rules.json` и тестов.
+- `tools/logdiag.py`, using rules from `tools/logdiag_rules.json`, gives 1–3 causes with evidence, advice and a
+  clarifying question; `logdigest.py` summarises a drive.
+- The Kotlin port `diag/LogDiag.kt` reads the same rules file; the build copies it into `assets/logdiag_rules.json`
+  (`build.gradle.kts:77-96`), there is no duplicate in git. Diagnostics work offline; the log does not leave the phone
+  (PR #102).
+- Python and Kotlin give the same top-3 on 340 logs; the `fixed_in` rule checks the app version.
+- The log line format is a contract: rules depend on markers. Lines the rules rely on are not renamed or collapsed
+  without changing `logdiag_rules.json` and the tests.
 
-## Альтернативы
+## Alternatives
 
-- Просить `adb logcat` у пользователей — не работает на практике, отвергнуто.
-- `LogThrottle` из внешнего PR #65: не берём, пока `logdigest.py`/`logdiag.py` считают строки медиа поштучно —
-  схлопывание строк ломает подсчёт.
+- Asking users for `adb logcat` — does not work in practice, rejected.
+- `LogThrottle` from external PR #65: not taken while `logdigest.py`/`logdiag.py` count media lines one by one —
+  collapsing lines breaks the count.
 
-## Последствия
+## Consequences
 
-- Любая правка текста логов (особенно строк сессии, EIO, PAUSE, проб) должна пройти `tools/test_logdiag.py` и сверку.
-- Строки пробы сервера ГУ не должны совпадать с маркерами LogDiag (учтено в коммите 7e8e44c, 0003).
-- Пересмотреть, если `logdigest.py`/`logdiag.py` перестанут считать строки медиа поштучно: тогда править оба разборщика сразу.
+- Any change to log text (especially session, EIO, PAUSE and probe lines) must pass `tools/test_logdiag.py` and the
+  cross-check.
+- Head-unit server probe lines must not match LogDiag markers (handled in commit 7e8e44c, 0003).
+- Revisit if `logdigest.py`/`logdiag.py` stop counting media lines one by one: then change both parsers at once.

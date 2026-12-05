@@ -1,55 +1,57 @@
-# 0005. В прямом пробросе телефон собирает и шлёт ГУ свой IDR
+# 0005. In passthrough the phone builds and sends the head unit its own IDR
 
-- Статус: принято
-- Дата: 2026-10-27 (PR #115, влит в #116 28.10), доработка 2026-10-30 (PR #122)
-- Источники: PR #115, #116, #122, #82, кейсы h295, h529, `docs/research/idr-latency.md`, коммит 3690d5c
+- Status: accepted (removed in 1.0.2, see 0107)
+- Date: 2026-10-27 (PR #115, merged into #116 on 28.10), rework 2026-10-30 (PR #122)
+- Sources: PR #115, #116, #122, #82, cases h295, h529, `docs/research/idr-latency.md`, commit 3690d5c
 
-## Контекст
+## Context
 
-Honda (Vezel, Civic 11, h295) после камеры заднего хода или меню молча сбрасывает декодер и не шлёт PAUSE/START.
-AA в пробросе даёт IDR раз в минуту, поэтому экран остаётся чёрным до следующего IDR.
+Honda (Vezel, Civic 11, h295) silently resets its decoder after the reversing camera or the menu and sends no
+PAUSE/START. In passthrough AA gives an IDR once a minute, so the screen stays black until the next IDR.
 
-## Решение
+## Decision
 
-Телефон декодирует поток AA (`aa/RefDecoder.kt`), раз в 2 с (`IDR_SPLICE_MS`, `BridgeService.kt:1060`) собирает
-из последней картинки свой IDR и шлёт его ГУ. Декодеры H.264 восстанавливают кадр бит-в-бит одинаково, поэтому
-картинка декодера телефона совпадает с той, что на ГУ.
+The phone decodes the AA stream (`aa/RefDecoder.kt`), every 2 s (`IDR_SPLICE_MS`, `BridgeService.kt:1060`) builds its
+own IDR from the latest picture and sends it to the head unit. H.264 decoders reconstruct a frame bit-exactly, so the
+phone decoder's picture matches the one on the head unit.
 
-- **Без потерь, если влезает:** I_PCM / I16x16 без остатка (`IdrSplice`), картинка на ГУ бит-в-бит. Не влезает
-  в 300 КБ — сжатый I16x16 (`IdrIntra`, QP от 22 в пределах 18–40, 4 слайса параллельно). Больше
-  `SPLICE_MAX_BYTES = 560_000` (буфер ГУ 600 КиБ) — не шлём.
-- **Выброс P + 1:** свой IDR не добавляется к потоку, а заменяет кадры AA. Кадр AA с той же картинкой ГУ не получает
-  (его место занял IDR), и ещё один P-кадр перед ним выбрасывается (`spliceDrop = 1`): IDR встаёт вместо 2 кадров AA.
-  Зачем: ГУ показывает кадры с постоянной частотой, и каждый лишний кадр навсегда добавляет задержку. Без выброса
-  за минуту набегало до 5–6 с отставания (`docs/research/idr-latency.md`). H.264 не умеет «не показывать» кадр,
-  поэтому место под IDR освобождаем выбросом. P-кадр после нашего IDR ссылается только на его картинку, поэтому
-  поток не ломается.
-- **IDR сразу за своей картинкой:** иначе ГУ применит следующие P-кадры AA к другой картинке, и в движении она
-  поедет. Пока AA шлёт кадры, они придерживаются до готовности IDR, не дольше 250 мс (`SPLICE_HOLD_MAX_MS`); не успели —
-  кадры уходят как есть, IDR выбрасывается. На статике (пауза в кадрах AA ≥ 200 мс) IDR собирается в фоне без
-  придержки, пришедший за это время кадр делает его устаревшим.
-- SPS/PPS через раз: Honda после сброса ждёт их в кадре (h295), Java-ГУ CarLife берёт только голый IDR.
-- При пропусках декодера делается пауза 5 с и повтор, а не отключение до конца сессии (PR #122).
-- Выключается галкой в «Для разработчиков» (`AaPrefs.ownIdr`, по умолчанию включён). Просил Дима: его VW после камеры
-  картинку не теряет, свой IDR там только лишний трафик и нагрузка.
+- **Lossless if it fits:** I_PCM / I16x16 without residual (`IdrSplice`), the picture on the head unit is bit-exact.
+  If it does not fit into 300 KB — compressed I16x16 (`IdrIntra`, QP from 22 within 18–40, 4 slices in parallel).
+  Above `SPLICE_MAX_BYTES = 560_000` (head-unit buffer 600 KiB) — not sent.
+- **Drop P + 1:** our IDR is not added to the stream but replaces AA frames. The head unit does not get the AA frame
+  with the same picture (the IDR took its place), and one more P-frame before it is dropped (`spliceDrop = 1`): the IDR
+  replaces 2 AA frames. Why: the head unit shows frames at a constant rate, and every extra frame adds latency for good.
+  Without the drop, up to 5–6 s of lag built up within a minute (`docs/research/idr-latency.md`). H.264 cannot "not
+  show" a frame, so room for the IDR is made by dropping. The P-frame after our IDR references only its picture, so the
+  stream does not break.
+- **The IDR right after its picture:** otherwise the head unit applies the next AA P-frames to a different picture and
+  it drifts in motion. While AA sends frames, they are held until the IDR is ready, at most 250 ms
+  (`SPLICE_HOLD_MAX_MS`); if late, frames go as they are and the IDR is dropped. On a static picture (a gap in AA frames
+  ≥ 200 ms) the IDR is built in the background without holding; a frame arriving meanwhile makes it stale.
+- SPS/PPS every other time: Honda after a reset expects them in the frame (h295), Java CarLife head units take only a
+  bare IDR.
+- On decoder gaps there is a 5 s pause and a retry, not a shutdown until the end of the session (PR #122).
+- Disabled by a checkbox in "For developers" (`AaPrefs.ownIdr`, on by default). Dima asked for it: his VW keeps the
+  picture after the camera, and our own IDR there is only extra traffic and load.
 
-## Альтернативы
+## Alternatives
 
-- Цикл VideoFocus NATIVE → PROJECTED по тапу (PR #82): удалён, картинку возвращает свой IDR или IDR от AA (решение
-  Егора). На Civic 2021 цикл рвал USB в первые 5 с.
-- Встряска по таймеру и «мягкий PROJECTED» (коммит 3690d5c) — не помогли.
-- Реже слать IDR — отвергнуто Егором. Период своего IDR — это максимальное время чёрного экрана после камеры заднего
-  хода или возврата из меню ГУ: ГУ молча сбросила декодер и ждёт ключевой кадр. Сейчас экран возвращается почти сразу,
-  в худшем случае меньше чем за 2 с; дольше — пользователь нервничает и думает, что всё сломалось. Трафик (+0,6 Мбит/с)
-  — приемлемая цена.
-- Экспериментальные VUI, метка времени, слайсы, «лёгкий» IDR — вычищены в #116.
-- IDR в добавку к кадрам AA, без выброса (`spliceDrop = 0`, осталось только для тестов) — копит задержку.
+- A VideoFocus NATIVE → PROJECTED cycle on tap (PR #82): removed, the picture comes back via our own IDR or the IDR from
+  AA (the owner's decision). On a 2021 Civic the cycle dropped USB within the first 5 s.
+- A shake on a timer and a "soft PROJECTED" (commit 3690d5c) — did not help.
+- Sending the IDR less often — rejected by the owner. The own IDR period is the maximum black-screen time after the
+  reversing camera or returning from the head-unit menu: the head unit silently reset its decoder and waits for a key
+  frame. Now the screen comes back almost at once, at worst in under 2 s; longer and the user gets nervous and thinks
+  everything broke. Traffic (+0.6 Mbit/s) is an acceptable price.
+- Experimental VUI, timestamp, slices, a "light" IDR — cleaned out in #116.
+- An IDR in addition to AA frames, without the drop (`spliceDrop = 0`, kept only for tests) — accumulates latency.
 
-## Последствия
+## Consequences
 
-- Проброс держит второй декодер и работу на CPU/GPU телефона; нагрев и придержка кадров (до 250 мс раз в 2 с) — цена
-  за экран после камеры.
-- Трафик в ГУ растёт: свой IDR раз в 2 с добавил около +0,6 Мбит/с к потоку AA (замер в сессии, со слов Егора).
-  Для ГУ с потолком по USB (VW ID, Mazda 20622111, Mobis — 0008, 0009) это заметная доля. Если на них пойдут обрывы
-  в пробросе, первым делом смотреть размер своих IDR в логе (`BRIDGE свой IDR #…: N Б`).
-- Размер своего IDR надо держать под 560 КБ (буфер ГУ 600 КиБ), иначе кадр пропускается и ГУ ждёт следующего.
+- Passthrough keeps a second decoder and CPU/GPU work on the phone; heat and frame holding (up to 250 ms every 2 s) are
+  the price of the screen after the camera.
+- Traffic to the head unit grows: our IDR every 2 s added about +0.6 Mbit/s to the AA stream (measured in a session,
+  per the owner). For head units with a USB cap (VW ID, Mazda 20622111, Mobis — 0008, 0009) this is a noticeable share.
+  If they start dropping in passthrough, first look at the size of our IDRs in the log ("BRIDGE own IDR #…: N B").
+- Our IDR must stay under 560 KB (head-unit buffer 600 KiB), otherwise the frame is skipped and the head unit waits for
+  the next one.

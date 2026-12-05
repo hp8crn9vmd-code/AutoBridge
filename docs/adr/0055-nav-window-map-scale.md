@@ -1,29 +1,31 @@
-# 0055. Окну навигатора — плотность стола и «Масштаб карты»
+# 0055. The navigator window gets the desktop density and "Map scale"
 
-- Статус: принято
-- Дата: 2026-11-21
-- Источники: жалобы юзеров на мелкую карту и контролы после 4.3 (21.11), стенд 21.11 (Google Карты в плитке на 96 DPI),
-  макет «Масштаб карты в окне» в Claude Design; `launcher/EmbedRenderPolicy.geometry`, `LauncherSettings.MapScaleCard`;
-  уточняет ADR 0051
+- Status: accepted
+- Date: 2026-11-21
+- Sources: user complaints about a small map and controls after 4.3 (21.11), stand 21.11 (Google Maps in a tile at
+  96 DPI), Claude Design mockup "Map scale in a window"; `launcher/EmbedRenderPolicy.geometry`,
+  `LauncherSettings.MapScaleCard`; refines ADR 0051
 
-## Контекст
+## Context
 
-ADR 0051 дал окну любого приложения плотность, при которой оно не уже 600 dp. Навигаторам это не нужно: они не портретные.
-А плитка карты на главном узкая (356×596 на 720p), и Google Карты, 2ГИС, Waze упирались в нижний предел 96 DPI:
-подписи, кнопки и поиск в два раза мельче, чем на столе.
+ADR 0051 gave any app window the density at which it is at least 600 dp wide. Navigators do not need it: they are not
+portrait. And the home-screen map tile is narrow (356×596 at 720p), so Google Maps, 2GIS and Waze hit the 96 DPI floor:
+labels, buttons and search were half the size of the desktop's.
 
-## Решение
+## Decision
 
-Навигаторам (`NavigatorPick.KNOWN` и `KNOWN_ZH`) в окне — плотность стола × ступень «Масштаба карты»:
-Мельче / Авто / Крупнее / Ещё крупнее = ×0,6 / ×0,75 / ×1 / ×1,2, на 720p это 120 / 150 / 200 / 240 DPI. Сначала по макету
-было ×0,75 / ×1 / ×1,2 / ×1,4; на стенде Егор сдвинул всё на ступень вниз: 240 «слишком большой», 280 не нужен. Настройка та же, что у своего хоста Car App (`map_scale:<пакет>`, по навигатору), теперь видна и для окна;
-скрыта только у Google через теневую AA, там карту рисует Android Auto. Ступень меняется на лету, `resizeChildDisplay`.
+Navigators (`NavigatorPick.KNOWN` and `KNOWN_ZH`) in a window get the desktop density × the "Map scale" step:
+Smaller / Auto / Larger / Even larger = ×0.6 / ×0.75 / ×1 / ×1.2; at 720p that is 120 / 150 / 200 / 240 DPI. The mockup
+first had ×0.75 / ×1 / ×1.2 / ×1.4; on the stand the owner moved everything one step down: 240 was "too big", 280 not
+needed. The setting is the same as for our Car App host (`map_scale:<package>`, per navigator), now visible for the
+window too; hidden only for Google via the shadow AA, where Android Auto draws the map. The step changes on the fly,
+`resizeChildDisplay`.
 
-Яндекс Навигатор и Яндекс Карты остаются с суперсэмплингом ADR 0050: ступень множит плотность, буфер тот же, поэтому
-меняются кнопки и подписи, а охват карты — нет.
+Yandex Navigator and Yandex Maps keep the supersampling of ADR 0050: the step multiplies the density with the same
+buffer, so buttons and labels change but the map coverage does not.
 
-## Последствия
+## Consequences
 
-- Навигатор не из списка (например, OsmAnd) идёт по ADR 0051 и в плитке остаётся мелким.
-- Один индекс ступени значит разное в окне и на своём хосте Car App: там «Авто» ≈ 107 DPI от базы 160.
-- Навигатор с жёстким портретом в окне снова шёл бы столбиком; среди известных таких нет.
+- A navigator not on the list (for example, OsmAnd) follows ADR 0051 and stays small in a tile.
+- One step index means different things in a window and on our Car App host: there "Auto" ≈ 107 DPI from a base of 160.
+- A navigator with a fixed portrait would be a column in a window again; none of the known ones is.

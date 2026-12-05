@@ -1,30 +1,32 @@
-# 0015. AA видит ГУ как «Google / Desktop Head Unit»; марка машины не входит в идентичность ГУ
+# 0015. AA sees the head unit as "Google / Desktop Head Unit"; the car brand is not part of the head-unit identity
 
-- Статус: принято
-- Дата: 2026-10-16
-- Источники: PR #39, #70, `aa/AapMessages.kt:331-335`, `:388-394`, тест `AapProtocolTest.serviceDiscoveryResponseHeadUnitIdentityIgnoresCarMake` (`AapProtocolTest.kt:219`), `ui/HuApps.kt:13`
+- Status: accepted (the Android Auto stack was later removed from AutoBridge)
+- Date: 2026-10-16
+- Sources: PR #39, #70, `aa/AapMessages.kt:331-335`, `:388-394`, test `AapProtocolTest.serviceDiscoveryResponseHeadUnitIdentityIgnoresCarMake` (`AapProtocolTest.kt:219`), `ui/HuApps.kt:13`
 
-## Контекст
+## Context
 
-На pc-headunit 16.10 с выбранной маркой Fermata и зеркало пропали из сетки AA. Без марки (`make = Google`) они на месте.
-С чужой маркой AA перестаёт считать ГУ девелоперским и не показывает сторонние видеоприложения.
+On pc-headunit on 16.10, with a brand selected, Fermata and the mirror disappeared from the AA grid. Without a brand
+(`make = Google`) they are there. With another brand AA stops treating the head unit as a developer one and hides
+third-party video apps.
 
-## Решение
+## Decision
 
-В `ServiceDiscoveryResponse` поля `head_unit_make`/`head_unit_model` всегда «Google» / «Desktop Head Unit»
-(`AapMessages.kt:390`, `:393-394`); их не меняет ни марка, ни пресет «Мой автомобиль» (PR #70). Выбранная пользователем
-марка попадает только в поле `make` (по умолчанию `Google`, `:335`), в `vehicleId` и в подпись плитки выхода в лаунчере AA.
-Выбор марки оставлен и подписан в настройках («Без марки (видео и YouTube через Fermata работают)»). Поведение закреплено тестом.
+In `ServiceDiscoveryResponse` the `head_unit_make`/`head_unit_model` fields are always "Google" / "Desktop Head Unit"
+(`AapMessages.kt:390`, `:393-394`); neither the brand nor the "My car" preset changes them (PR #70). The brand the user
+picks goes only into the `make` field (default `Google`, `:335`), into `vehicleId` and into the exit-tile label in the
+AA launcher. Brand choice stays and is labelled in settings ("No brand (video and YouTube via Fermata work)"). The
+behaviour is pinned by a test.
 
-## Альтернативы
+## Alternatives
 
-- Представляться ГУ реальной машины целиком — отвергнуто: пропадают приложения «dev-ГУ» (Fermata, зеркало), проверено
-  на pc-headunit.
-- Убрать выбор марки совсем — не сделано: его просил пользователь. По умолчанию марки нет.
+- Presenting as the real car's head unit entirely — rejected: the "dev head unit" apps disappear (Fermata, mirror),
+  tested on pc-headunit.
+- Removing brand choice altogether — not done: a user asked for it. The default is no brand.
 
-## Последствия
+## Consequences
 
-- Список приложений на «dev-ГУ» (`ui/HuApps.kt`) зависит от этой идентичности: менять поля `head_unit_*` нельзя без
-  проверки в живом AA.
-- Тест `serviceDiscoveryResponseHeadUnitIdentityIgnoresCarMake` должен оставаться зелёным.
-- Если пользователь выберет марку, часть видеоприложений в AA пропадёт — это известная цена, а не баг.
+- The app list on a "dev head unit" (`ui/HuApps.kt`) depends on this identity: the `head_unit_*` fields must not change
+  without checking in live AA.
+- The `serviceDiscoveryResponseHeadUnitIdentityIgnoresCarMake` test must stay green.
+- If the user picks a brand, some video apps in AA disappear — a known price, not a bug.

@@ -1,36 +1,38 @@
-# 0030. Что листают «Слои», выбирают в настройках «Экран»: встроенные виды и любые приложения
+# 0030. What "Layers" pages is chosen in the "Screen" settings: built-in views and any apps
 
-- Статус: принято
-- Дата: 2026-11-06
-- Источники: разговор с Егором 06.11, макет на холсте «Headswap Desktop — лаунчер 4.0» (SettingsHomeLayout,
+- Status: accepted
+- Date: 2026-11-06
+- Sources: conversation with the owner 06.11, mockup on the "Headswap Desktop — launcher 4.0" canvas (SettingsHomeLayout,
   SettingsHomeLayers), `launcher/HomeTilesLogic.kt` (`Layer`, `LayerList`, `HomeTilesLogic`), `launcher/LayersUi.kt`
 
-## Контекст
+## Context
 
-«Слои» на рейке листали жёстко: навигатор, YouTube, музыка (только в двух плашках), часы. Егор хотел, чтобы кнопка
-листала выбранные им приложения.
+"Layers" on the rail paged a fixed list: navigator, YouTube, music (only with two tiles), clock. The owner wanted the
+button to page apps of their choice.
 
-## Решение
+## Decision
 
-- Блок «Слои» (значок и подпись) в разделе «Экран», под «Раскладкой». До него листают прокруткой. «Раскладка» ужата до
-  0,87 высоты, чтобы снизу выглядывала шапка «Слоёв» и было видно, что ниже есть ещё.
-- Выбор как на нижней панели главного: иконки строкой и «+», до 5 штук (было 4, Егор 29.11 попросил пятый). Убирает только крестик в углу иконки, тап по
-  самой иконке ничего не делает. Последний слой не убирается.
-- «+» открывает выбор приложения (тот же экран, что у «+» нижней панели). Сначала убранные встроенные виды —
-  навигатор, музыка, часы, — потом установленные приложения, кроме уже выбранных и навигатора.
-- Слой-приложение встаёт в плашку-приложение (бывшая плашка YouTube) — тем же встроенным окном, с «Развернуть».
-  YouTube теперь обычный слой-приложение. Слой хранится по пакету, ключ запуска берётся из каталога.
-- По умолчанию слои — навигатор, YouTube, музыка, часы: без настройки всё листается как раньше.
+- A "Layers" block (icon and caption) in the "Screen" section, under "Layout". It is reached by scrolling. "Layout" was
+  shrunk to 0.87 of the height so the "Layers" header peeks from below and it is clear there is more.
+- The choice works like the home screen's bottom bar: a row of icons and "+", up to 5 items (was 4; the owner asked for
+  a fifth on 29.11). Only the cross in the icon's corner removes; tapping the icon itself does nothing. The last layer
+  cannot be removed.
+- "+" opens the app picker (the same screen as the bottom bar's "+"). First the removed built-in views — navigator,
+  music, clock — then installed apps, except those already chosen and the navigator.
+- An app layer goes into the app tile (formerly the YouTube tile) — in the same embedded window, with "Expand". YouTube
+  is now an ordinary app layer. A layer is stored by package; the launch key comes from the catalogue.
+- Default layers: navigator, YouTube, music, clock — without setup everything pages as before.
 
-## Альтернативы
+## Alternatives
 
-- Сжать «Раскладку» до трёх рядов и поставить «Слои» под ней без прокрутки, с номерами порядка и подписью
-  «по кругу» — Егор отказался: раскладка должна остаться как была.
-- Выбор только из четырёх встроенных видов — Егор отказался: по «+» нужно любое приложение с телефона.
+- Shrinking "Layout" to three rows and putting "Layers" under it without scrolling, with order numbers and a "round
+  robin" caption — the owner declined: the layout must stay as it was.
+- Choosing only among the four built-in views — the owner declined: "+" must offer any app on the phone.
 
-## Последствия
+## Consequences
 
-- Окно приложения одно (слот `EmbedHost.app`): на экране одна плашка-приложение. Пока приложение в малой плашке,
-  «Слои» пропускают слои-приложения. Листание между двумя приложениями запускает уходящее заново.
-- Навигатор слоем-приложением не бывает: его пакет живёт в своём окне.
-- В «Экране» впервые прокрутка. Если касание ГУ (DOWN/UP с задержкой) не потянет список, понадобится кнопка вниз.
+- There is one app window (slot `EmbedHost.app`): one app tile on screen. While an app is in the small tile, "Layers"
+  skips app layers. Paging between two apps restarts the outgoing one.
+- The navigator is never an app layer: its package lives in its own window.
+- "Screen" scrolls for the first time. If the head unit's touch (DOWN/UP with a delay) cannot drag the list, a down
+  button will be needed.

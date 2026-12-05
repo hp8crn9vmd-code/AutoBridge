@@ -1,26 +1,26 @@
-# 0073. Тихая переактивация при открытии и порт 5555 на всех брендах
+# 0073. Silent re-activation on open and port 5555 on all brands
 
-- Статус: принято, расширяет ADR 0033 и 0072
-- Дата: 2026-11-29
-- Источники: issue #285 (Xiaomi 15, HyperOS), `dex/PhoneActivation.kt`, `dex/PhoneActivationService.kt`, `dex/VdmHostRestart.kt`
+- Status: accepted, extends ADR 0033 and 0072
+- Date: 2026-11-29
+- Sources: issue #285 (Xiaomi 15, HyperOS), `dex/PhoneActivation.kt`, `dex/PhoneActivationService.kt`, `dex/VdmHostRestart.kt`
 
-## Контекст
+## Context
 
-Активация пропадает со смертью процесса (ADR 0072). Повторная активация с телефона без нового кода уже есть, но
-каждый раз нужна беспроводная отладка, а Android гасит её вне Wi-Fi.
+Activation is lost when the process dies (ADR 0072). Re-activation from the phone without a new code already exists,
+but it needs wireless debugging every time, and Android turns it off outside Wi-Fi.
 
-## Решение
+## Decision
 
-Тумблер «Восстанавливать активацию» в «Режим › Свой лаунчер», по умолчанию выключен (решение Егора 29.11).
+A "Restore activation" switch in "Mode › Own launcher", off by default (the owner's decision on 29.11).
 
-- `MainActivity.onResume`: активация слетела, режим рабочего стола, пара сохранена - тихий запуск активации.
-  Без `pair()` и без поля для кода. Порты на loopback по очереди: прошлой активации, 5555, `service.adb.tls.port`,
-  затем mDNS при Wi-Fi. Повтор не чаще раза в 5 минут (`autoTriedMs`), иначе падающая попытка зациклит рестарты.
-- Через 15 с после READY (лаунчер вышел из cgroup adbd) приложение просит adbd `tcpip:5555`, пока есть Wi-Fi.
-  Раньше это было только на Samsung; теперь на всех брендах, но только с тумблером (решение Егора 29.11).
+- `MainActivity.onResume`: activation is lost, desktop mode, a pairing is saved — a silent activation start. No `pair()`
+  and no code field. Loopback ports in turn: the previous activation's, 5555, `service.adb.tls.port`, then mDNS on Wi-Fi.
+  A retry at most once per 5 minutes (`autoTriedMs`), otherwise a failing attempt would loop restarts.
+- 15 s after READY (the launcher left adbd's cgroup) the app asks adbd for `tcpip:5555` while Wi-Fi is there. This used
+  to be Samsung only; now on all brands, but only with the switch (the owner's decision on 29.11).
 
-## Последствия
+## Consequences
 
-До перезагрузки adb слушает TCP 5555 во всех сетях, пускает только с нашим ключом. Без «Отладки по USB» adbd вне Wi-Fi
-останавливается вместе с портом. На HyperOS не проверено. Активация перезапускает приложение: юзер открыл Headswap,
-через пару секунд оно открывается заново. Из фона (машина подключилась, приложение не открыто) не запускается.
+Until reboot adb listens on TCP 5555 on all networks and admits only our key. Without "USB debugging" adbd stops outside
+Wi-Fi together with the port. Not tested on HyperOS. Activation restarts the app: the user opened Headswap, and a couple
+of seconds later it opens again. It does not start from the background (the car connected, the app not open).

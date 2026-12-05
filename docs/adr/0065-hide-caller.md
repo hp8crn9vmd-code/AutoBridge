@@ -1,17 +1,21 @@
-# 0065. «Скрывать номера» на главном экране
+# 0065. "Hide numbers" on the home screen
 
-- Статус: принято
-- Дата: 2026-11-25
-- Источники: `launcher/PhoneCard.phoneView`, `launcher/LauncherSettings` (раздел «Система»), pref `hide_caller`; тикет h1431
+- Status: accepted
+- Date: 2026-11-25
+- Sources: `launcher/PhoneCard.phoneView`, `launcher/LauncherSettings` ("System" section), pref `hide_caller`; ticket h1431
 
-## Решение
+## Decision
 
-- Водитель такси просил, чтобы пассажиры не видели номера на экране ГУ. Флаг подменяет только имя в карточке «Телефон» и в портретной полосе звонка: «2 вызова» со временем, время последнего звонка, «Звонок». Шапки, кнопки и перезвон остаются.
-- У последнего вызова вместо имени время: сначала было слово «Телефон», на стенде Егор спросил, в чём смысл. Выбрал вариант со временем на макете.
-- Входящий и разговор тоже без имени: Егор так решил на макете.
-- Экран «Вызовы» флаг не трогает. Туда водитель заходит сам, когда нужен журнал.
-- Настройка стоит в «Системе» на ГУ. В альбоме пять рядов уже заняты, поэтому она делит ряд с «Уведомлениями» и идёт без подписи. В портрете у неё свой ряд с подписью.
+- A taxi driver asked that passengers not see numbers on the head-unit screen. The flag replaces only the name in the
+  "Phone" card and in the portrait call strip: "2 calls" with the time, the time of the last call, "Call". Headers,
+  buttons and call-back stay.
+- The last call shows the time instead of the name: at first it was the word "Phone"; on the stand the owner asked what
+  the point was. They chose the variant with the time on the mockup.
+- Incoming and talking are also without a name: the owner decided so on the mockup.
+- The "Calls" screen is not affected by the flag. The driver goes there deliberately when the log is needed.
+- The setting is in "System" on the head unit. In landscape all five rows are taken, so it shares a row with
+  "Notifications" and has no caption. In portrait it has its own row with a caption.
 
-## Последствия
+## Consequences
 
-Новый пункт в альбомной «Системе» опять упрётся в пять рядов.
+A new item in landscape "System" will hit the five-row limit again.

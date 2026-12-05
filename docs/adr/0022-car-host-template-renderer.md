@@ -1,32 +1,33 @@
-# 0022. Хост Car App объявляет и берёт себе TEMPLATE_RENDERER, чтобы его пускали навигаторы со списком хостов
+# 0022. The Car App host declares and takes TEMPLATE_RENDERER so navigators with a host list accept it
 
-- Статус: принято
-- Дата: 2026-11-04
-- Источники: стенд 04.11 (Яндекс Навигатор 31.1.4, эмулятор ГУ 1280×720), `AndroidManifest.xml`, ADR 0021
+- Status: accepted
+- Date: 2026-11-04
+- Sources: stand 04.11 (Yandex Navigator 31.1.4, head-unit emulator 1280×720), `AndroidManifest.xml`, ADR 0021
 
-## Контекст
+## Context
 
-2ГИС пускает любой хост. У Яндекс Навигатора стоит стандартный `hosts_allowlist_sample` из Car App Library,
-там только подписи Android Auto и Automotive templates host. Нашему хосту рукопожатие отвечает «Unknown host»,
-и навигатор открывается окном. В окне курсор огромный, подсказок на ГУ нет.
+2GIS accepts any host. Yandex Navigator ships the standard `hosts_allowlist_sample` from Car App Library, which holds
+only the Android Auto and Automotive templates host signatures. The handshake answers our host with "Unknown host", and
+the navigator opens as a window. In a window the cursor is huge and there are no hints on the head unit.
 
-## Решение
+## Decision
 
-`HostValidator` из Car App Library пускает ещё и хост с выданным `android.car.permission.TEMPLATE_RENDERER`. На телефоне
-это разрешение никто не объявляет. Headswap объявляет его сам (`protectionLevel="normal"`) и запрашивает. Android 16
-выдаёт его при установке. На стенде Яндекс принял хост: маршрут, ведение, лимит скорости с камерами и подсказки
-манёвра на ГУ работают.
+The Car App Library `HostValidator` also accepts a host that holds `android.car.permission.TEMPLATE_RENDERER`. Nobody
+declares this permission on a phone. Headswap declares it itself (`protectionLevel="normal"`) and requests it. Android 16
+grants it at install. On the stand Yandex accepted the host: route, guidance, the speed limit with cameras and manoeuvre
+hints on the head unit work.
 
-Машинная часть Яндекса работает только с подпиской Яндекс Плюс. Так задумано Яндексом, не нами.
+Yandex's car part works only with a Yandex Plus subscription. That is Yandex's design, not ours.
 
-## Альтернативы
+## Alternatives
 
-- Яндекс окном + исправление DPI: не даёт подсказок на ГУ.
-- Подделать подпись Android Auto: невозможно.
+- Yandex as a window + the DPI fix: gives no hints on the head unit.
+- Faking the Android Auto signature: impossible.
 
-## Последствия
+## Consequences
 
-- Если поставить приложение, которое объявляет это разрешение раньше нас (Android Automotive или будущий хост Google),
-  установка Headswap может упасть на конфликте разрешений. На телефонах сейчас его не объявляет никто.
-- Нас пускает любое приложение на Car App Library, у которого стандартный валидатор. Хост и так рассчитан на любого вендора (ADR 0021).
-- Защиту могут ужесточить новые версии Car App Library или Android. Тогда навигатор откатится в окно, это штатный путь отказа.
+- If an app that declares this permission before us is installed (Android Automotive or a future Google host), the
+  Headswap install may fail on a permission conflict. No phone app declares it now.
+- Any Car App Library app with the standard validator accepts us. The host is built for any vendor anyway (ADR 0021).
+- New versions of Car App Library or Android may tighten the protection. Then the navigator falls back to a window, the
+  normal failure path.

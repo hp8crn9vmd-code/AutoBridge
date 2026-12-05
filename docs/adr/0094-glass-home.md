@@ -1,27 +1,29 @@
-# 0094. Главный экран машины «стекло»: Телефон, Карты, четыре приложения и Gemini Live
+# 0094. The "glass" car home screen: Phone, Maps, four apps and Gemini Live
 
-Статус: принято
+Status: accepted
 
-## Контекст
+## Context
 
-Пользователь попросил переделать экран машины: только «Телефон», «Карты», четыре приложения на выбор и виджет
-Gemini Live; всё на матовом стекле, движется легко, цвет отражения на стекле тихо меняется. Макеты
-`LauncherP.dc.html` (портрет 960×1280) и `LauncherL.dc.html` (1280×720) в холсте Claude Design одобрены.
+The user asked to redo the car screen: only "Phone", "Maps", four apps of choice and a Gemini Live widget; everything on
+frosted glass, moving lightly, the reflection colour on the glass changing quietly. The mockups `LauncherP.dc.html`
+(portrait 960×1280) and `LauncherL.dc.html` (1280×720) on the Claude Design canvas were approved.
 
-## Решение
+## Decision
 
-- `launcher/GlassHome.kt` показывается на весь экран, пока `area == Area.Home`; панель ADR 0086 остаётся только в открытом
-  приложении. Портрет - колонка (часы, Gemini, две большие плитки, ряд из четырёх), горизонталь - левая колонка
-  с часами и Gemini и плитки справа. Размеры из макета: единица - ширина/960 в портрете, высота/720 в горизонтали.
-- Движение: один `rememberInfiniteTransition` (оборот света по кромке 28 с, цвет отражения туда-обратно 20 с, общая
-  фаза 48 с). Значения читаются только в `drawBehind`/`graphicsLayer`, экран не перекомпонуется каждый кадр.
-  Выключенные анимации (`LauncherModel.animations`) - тот же вид без движения.
-- Стекло рисуется сами, без `blur`: на виртуальном дисплее ГУ размытие RenderEffect дорогое и не везде есть (API 31+).
-- `AppList.MAX` 6 → 4: те же четыре и на плитках, и на панели. Звонилка и навигатор из списка на плитки не попадают:
-  у них свои большие плитки (`GlassHomeLogic.homeApps`). «Телефон» открывает звонилку по умолчанию (`TelecomManager`)
-  в окне, как приложение; нет в каталоге - известные пакеты (`GlassHomeLogic.pickDialer`).
+- `launcher/GlassHome.kt` is shown full screen while `area == Area.Home`; the ADR 0086 panel stays only in an open app.
+  Portrait is a column (clock, Gemini, two large tiles, a row of four), landscape is a left column with the clock and
+  Gemini and tiles on the right. Sizes from the mockup: the unit is width/960 in portrait, height/720 in landscape.
+- Motion: one `rememberInfiniteTransition` (light travelling around the edge in 28 s, the reflection colour back and
+  forth in 20 s, a common phase of 48 s). Values are read only in `drawBehind`/`graphicsLayer`; the screen does not
+  recompose every frame. With animations off (`LauncherModel.animations`) — the same look without motion.
+- The glass is drawn by ourselves, without `blur`: on the head unit's virtual display RenderEffect blur is expensive and
+  not everywhere (API 31+).
+- `AppList.MAX` 6 → 4: the same four on the tiles and the panel. The dialer and the navigator from the list do not go on
+  tiles: they have their own large tiles (`GlassHomeLogic.homeApps`). "Phone" opens the default dialer
+  (`TelecomManager`) in a window, like an app; if it is not in the catalogue — known packages
+  (`GlassHomeLogic.pickDialer`).
 
-## Последствия
+## Consequences
 
-- Выбранные раньше 5-е и 6-е приложения отбрасываются при чтении (`AppList.decode` берёт первые четыре).
-- На машине не проверено: плавность на слабых ГУ - смотреть по логу/видео после выпуска.
+- Previously chosen 5th and 6th apps are dropped on read (`AppList.decode` takes the first four).
+- Not tested in a car: smoothness on weak head units — look at the log/video after release.

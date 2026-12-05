@@ -1,35 +1,36 @@
-# 0003. Сервер 5277 одноразовый: не гасить, живость проверять только полным рукопожатием
+# 0003. Server 5277 is one-shot: never shut it down, check liveness only by a full handshake
 
-- Статус: принято (проба на главном проверяется в бете 3.0)
-- Дата: 2026-10-24
-- Источники: PR #108, #118, `aa/AaServerCheck.kt:38-45`, `aa/AaProbe.kt:11`, `aa/AapSession.kt:53-55`
+- Status: accepted (the home-screen probe is checked in the 3.0 beta)
+- Date: 2026-10-24
+- Sources: PR #108, #118, `aa/AaServerCheck.kt:38-45`, `aa/AaProbe.kt:11`, `aa/AapSession.kt:53-55`
 
-## Контекст
+## Context
 
-Сервер ГУ в AA после закрытия любой сессии глохнет: нужен ручной перезапуск. Голый `connect`/`close` на 5277 тоже
-ломает его: TCP принимается, а `VERSION_RESPONSE` больше не приходит (24.10). Короткая проба «рукопожатие → SDR →
-ByeBye» вредна: следующее подключение получало 27 с `ECONNREFUSED`. Без службы спецвозможностей (0002) перезапускать некому.
+The AA head-unit server goes dead after any session closes: it needs a manual restart. A bare `connect`/`close` on 5277
+breaks it too: TCP is accepted, but `VERSION_RESPONSE` never comes again (24.10). A short "handshake → SDR → ByeBye"
+probe is harmful: the next connection got 27 s of `ECONNREFUSED`. Without an accessibility service (0002) nobody can
+restart it.
 
-## Решение
+## Decision
 
-- Сессию всегда закрываем штатно: ByeBye, `shutdownOutput`, дочитать до EOF, `close` (`AapSession.kt:53`).
-- Автопроба при старте убрана; проба осталась кнопкой в «Для разработчиков» (PR #108), диагностика идёт через
-  `AaProbe` с ByeBye.
-- Статус сервера на главном считается пробой при открытии экрана (PR #118) вместо фейкового флажка «Готов к поездке».
-  Проба — настоящая AA-сессия до открытия каналов, держится `HOLD_MS = 1000` и закрывается ByeBye
-  (`AaServerCheck.kt:141`); закрытие ровно на SDR сервер вешает (комментарий `AaServerCheck.kt:42`).
-  Идея не ждать видео, а закрывать сессию с фокусом NATIVE через 1 с после AuthComplete — Дима;
-  проверено 3/3 чисто.
-- Мост ждёт конец идущей пробы перед подключением (`AWAIT_MS`).
+- A session is always closed properly: ByeBye, `shutdownOutput`, read to EOF, `close` (`AapSession.kt:53`).
+- The automatic probe at start was removed; the probe stayed as a button in "For developers" (PR #108), diagnostics go
+  through `AaProbe` with ByeBye.
+- The server status on the home screen is computed by a probe when the screen opens (PR #118) instead of a fake "Ready
+  to drive" flag. The probe is a real AA session up to channel opening, held for `HOLD_MS = 1000` and closed with ByeBye
+  (`AaServerCheck.kt:141`); closing exactly at SDR hangs the server (comment `AaServerCheck.kt:42`).
+  The idea of not waiting for video but closing a session with NATIVE focus 1 s after AuthComplete came from Dima;
+  tested clean 3/3.
+- The bridge waits for a running probe to end before connecting (`AWAIT_MS`).
 
-## Альтернативы
+## Alternatives
 
-- Голый connect как проба живости — ломает сервер, отвергнуто после проверки 24.10.
-- Проба «SDR + ByeBye» — вешает сервер: 85+ с без `VERSION_RESPONSE` (воспроизведено).
+- A bare connect as a liveness probe — breaks the server, rejected after the 24.10 test.
+- An "SDR + ByeBye" probe — hangs the server: 85+ s without `VERSION_RESPONSE` (reproduced).
 
-## Последствия
+## Consequences
 
-- Любая новая проба или диагностика обязана проходить рукопожатие целиком и закрываться штатно.
-- Проба «SDR + ByeBye» (85+ с молчания, заметка 30.10) — старый вариант. Его заменила полная короткая сессия
-  с удержанием 1 с (6 чистых прогонов подряд), она и встроена в бету 3.0. Окончательное подтверждение — бета 3.0:
-  если после открытия главного появятся `AA нет VERSION_RESPONSE`, начинать с этой пробы.
+- Any new probe or diagnostic must complete the whole handshake and close properly.
+- The "SDR + ByeBye" probe (85+ s of silence, note of 30.10) is the old variant. It was replaced by a full short session
+  held for 1 s (6 clean runs in a row), which is what the 3.0 beta ships. Final confirmation is the 3.0 beta: if
+  "AA no VERSION_RESPONSE" appears after opening the home screen, start with this probe.

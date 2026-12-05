@@ -1,23 +1,24 @@
-# 0050. Окно Я.Навигатора и Я.Карт — буфер крупнее окна
+# 0050. The Yandex Navigator and Yandex Maps window: a buffer larger than the window
 
-- Статус: принято, на ГУ не проверено
-- Дата: 2026-11-20
-- Источники: HSD Ильдара Садыкова (`DesktopRenderPolicy.geometry`, «compact map symbols», 0.8.3), `launcher/EmbedRenderPolicy.kt`,
-  `EmbedHost.reconcileInternal`, стенд 20.11 (окно 712×501, рабочий стол 200 DPI)
+- Status: accepted, not tested on a head unit
+- Date: 2026-11-20
+- Sources: Ildar Sadykov's HSD (`DesktopRenderPolicy.geometry`, "compact map symbols", 0.8.3), `launcher/EmbedRenderPolicy.kt`,
+  `EmbedHost.reconcileInternal`, stand 20.11 (window 712×501, desktop 200 DPI)
 
-## Контекст
+## Context
 
-Жалобы: жёлтая стрелка Навигатора в окне слишком крупная. На рабочем столе ГУ (160–200 DPI) карта в окне огрублённая:
-огромные стрелка и значки, мало подписей, охват маленький (масштабная линейка 150 м).
+Complaints: Navigator's yellow arrow in a window is too large. On the head-unit desktop (160–200 DPI) the map in a
+window is coarse: a huge arrow and icons, few labels, a small coverage (scale bar 150 m).
 
-## Решение
+## Decision
 
-Как в HSD: для `ru.yandex.yandexnavi` и `ru.yandex.yandexmaps` буфер дочернего дисплея и его плотность растут в
-`400 / DPI` раз, TextureView ужимает буфер в окно, касания пересчитываются по размеру буфера. Пределы — 3840×2160,
-1280 DPI и половина общего бюджета пикселей хоста на окно. Навигатор не патчим, `wm density` не трогаем.
-Цель 400 DPI выбрал Егор на стенде из 320/400/480: у HSD 320 — стрелка всё ещё крупная, 480 — мелкие подписи
-не читаются. Стрелка и подписи масштабируются вместе, отдельно стрелку так не уменьшить. Кнопки прежние, тап точный.
+As in HSD: for `ru.yandex.yandexnavi` and `ru.yandex.yandexmaps` the child display buffer and its density grow by
+`400 / DPI`, TextureView shrinks the buffer into the window, touches are recomputed by the buffer size. Limits: 3840×2160,
+1280 DPI and half of the host's total pixel budget per window. Navigator is not patched, `wm density` is not touched.
+The 400 DPI target was chosen by the owner on the stand out of 320/400/480: HSD's 320 still gives a large arrow, at 480
+small labels cannot be read. The arrow and the labels scale together; the arrow alone cannot be shrunk this way. Buttons
+are unchanged, taps are exact.
 
-## Последствия
+## Consequences
 
-Телефон рисует карту в 2–4 раза больше пикселей; нагрузку проверить на Vezel. Остальные приложения без изменений.
+The phone renders the map at 2–4 times more pixels; check the load on the Vezel. Other apps are unchanged.

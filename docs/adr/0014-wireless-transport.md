@@ -1,36 +1,38 @@
-# 0014. Беспроводной CarLife: CarTransport, Wi-Fi Direct и маяк сети машины
+# 0014. Wireless CarLife: CarTransport, Wi-Fi Direct and the car network beacon
 
-- Статус: принято
-- Дата: 2026-10-15 (2.0.0), уточнения до 2026-10-30
-- Источники: PR #24, #30, #32, #38, #48, #59, #68, #72, #117, `docs/wireless-carlife.md`, `link/CarTransport.kt:7-26`, `link/bt/P2pJoin.kt`, `link/wifi/HotspotBeacon.kt`, `link/wifi/HotspotDetect.kt`
+- Status: accepted
+- Date: 2026-10-15 (2.0.0), refinements through 2026-10-30
+- Sources: PR #24, #30, #32, #38, #48, #59, #68, #72, #117, `docs/wireless-carlife.md`, `link/CarTransport.kt:7-26`, `link/bt/P2pJoin.kt`, `link/wifi/HotspotBeacon.kt`, `link/wifi/HotspotDetect.kt`
 
-## Контекст
+## Context
 
-CarLife по воздуху устроен по-разному. У Mazda G6S — Bluetooth RFCOMM плюс Wi-Fi Direct. У VW BT 1420 — сеть самой
-машины, телефон подключается к ней и шлёт UDP-маяк (порт 7999). У Honda Vezel 2024 беспровода нет (`docs/wireless-carlife.md`).
-Протокол (`CarLifeSession`) не должен знать, как каналы лежат на проводе.
+Wireless CarLife works differently on different cars. Mazda G6S: Bluetooth RFCOMM plus Wi-Fi Direct. VW BT 1420: the
+car's own network; the phone joins it and sends a UDP beacon (port 7999). Honda Vezel 2024 has no wireless
+(`docs/wireless-carlife.md`). The protocol (`CarLifeSession`) must not know how channels lie on the wire.
 
-## Решение
+## Decision
 
-- `CarTransport` с `TransportCaps`: `usb-aoa`, `tcp-debug` (один поток с внешним заголовком), `tcp6` (6 сокетов Baidu без
-  внешнего заголовка). Разбор вариантов A и B взят из LifeAuto Lite 0.1.6 (PR #30).
-- Ветка A (Mazda): телефон — RFCOMM-сервер `carlife`, в P2P-группу ГУ входит клиентом (`P2pJoin.kt`); `MD_WIFI_IP` отвечает на
-  `IP_REQUEST` (`BtFrames.kt:16-17`). При распаде группы и живом BT идёт rejoin (PR #48, #68, общая логика).
-- VW BT 1420: сеть машины и UDP-маяк (`HotspotBeacon.kt`).
-- Хотспот мост не поднимает; `HotspotDetect` (PR #117) только подсказывает, включён ли он.
-- `targetSdk = 37` и `ACCESS_LOCAL_NETWORK` (`build.gradle.kts:20`, `AndroidManifest.xml:26`): без разрешения входящий TCP
-  из LAN молча режется, loopback (AA 5277) разрешения не требует.
+- `CarTransport` with `TransportCaps`: `usb-aoa`, `tcp-debug` (one stream with an outer header), `tcp6` (6 Baidu sockets
+  without an outer header). The analysis of variants A and B comes from LifeAuto Lite 0.1.6 (PR #30).
+- Branch A (Mazda): the phone is the RFCOMM server `carlife` and joins the head unit's P2P group as a client
+  (`P2pJoin.kt`); `MD_WIFI_IP` answers `IP_REQUEST` (`BtFrames.kt:16-17`). When the group falls apart and BT is alive,
+  it rejoins (PR #48, #68, shared logic).
+- VW BT 1420: the car network and the UDP beacon (`HotspotBeacon.kt`).
+- The bridge does not bring up a hotspot; `HotspotDetect` (PR #117) only hints whether it is on.
+- `targetSdk = 37` and `ACCESS_LOCAL_NETWORK` (`build.gradle.kts:20`, `AndroidManifest.xml:26`): without the permission
+  incoming TCP from the LAN is silently cut; loopback (AA 5277) needs no permission.
 
-## Альтернативы
+## Alternatives
 
-- LocalOnlyHotspot для лечения молчащего 5277: Егор 24.10 решил чинить USB-сторону (0002).
-- PR #38 (targetSdk 37) перенесён в #59.
-- 15 с паузы перед запросом «Wi-Fi машины» на каждом старте — убрано, если машина была на связи меньше минуты назад
-  (PR #72, #79: переход провод → воздух был ~35 с). Mazda работает через Wi-Fi Direct, сети машины у неё нет, поэтому
-  запрос для неё пропускается совсем.
+- LocalOnlyHotspot to heal a silent 5277: on 24.10 the owner decided to fix the USB side (0002).
+- PR #38 (targetSdk 37) moved into #59.
+- A 15 s pause before the "car Wi-Fi" request on every start — removed if the car was connected less than a minute ago
+  (PR #72, #79: the cable → wireless switch took ~35 s). Mazda works through Wi-Fi Direct and has no car network, so the
+  request is skipped for it entirely.
 
-## Последствия
+## Consequences
 
-- Транспорт — отдельный интерфейс: новые `TransportCaps` добавляются, не расширяя `CarLifeSession`.
-- Каждая смена `targetSdk` требует проверить права на локальную сеть, иначе беспровод молча перестанет работать.
-- Обрывы по воздуху разбирать по лог-диагностике (0016): часть вызвана VPN и Wi-Fi хотспота на телефоне (h328, h307).
+- The transport is a separate interface: new `TransportCaps` are added without extending `CarLifeSession`.
+- Every `targetSdk` change requires checking local network permissions, otherwise wireless silently stops working.
+- Wireless drops are analysed with the log diagnostics (0016): some are caused by a VPN and the phone's hotspot Wi-Fi
+  (h328, h307).

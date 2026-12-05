@@ -1,34 +1,53 @@
-# 0070. «По воздуху»: человек один раз выбирает способ из четырёх, бокс выбирается как Bluetooth-устройство
+# 0070. "Over the air": the person chooses one of four methods once, the box is chosen like a Bluetooth device
 
-- Статус: принято
-- Дата: 2026-11-28
-- Источники: решение Егора 2026-11-28; `link/car/WlModePrefs.kt`, `link/car/WlScreenModel.kt`, `ui/SettingsScreen.kt` (`wirelessCard`), `BridgeService` (`ACTION_BOX`, `ACTION_BOX_AUTO`), `link/box/BoxConnector.kt`
+- Status: accepted
+- Date: 2026-11-28
+- Sources: the owner's decision of 2026-11-28; `link/car/WlModePrefs.kt`, `link/car/WlScreenModel.kt`, `ui/SettingsScreen.kt` (`wirelessCard`), `BridgeService` (`ACTION_BOX`, `ACTION_BOX_AUTO`), `link/box/BoxConnector.kt`
 
-## Контекст
+## Context
 
-В разделе «По воздуху» в одной карточке лежали три кнопки запуска (машина по Wi-Fi, свисток, бокс), выбор машины и поля сети машины. Человек не понимал, какая кнопка к его машине. Бокс стартовал только кнопкой, хотя Bluetooth и Wi-Fi к нему телефон поднимает сам.
+The "Over the air" section had one card with three start buttons (car over Wi-Fi, dongle, box), the car choice and the
+car network fields. People did not understand which button was for their car. The box started only by a button,
+although the phone brings up Bluetooth and Wi-Fi to it by itself.
 
-## Решение
+## Decision
 
-Егор, 2026-11-28: человек один раз выбирает способ из четырёх: Wi-Fi Direct, Wi-Fi машины, точка доступа на телефоне, бокс в USB. Дальше экран показывает только шаги этого способа.
+Owner, 2026-11-28: the person chooses one of four methods once: Wi-Fi Direct, car Wi-Fi, a hotspot on the phone, a box in
+USB. After that the screen shows only that method's steps.
 
-- Бокс выбирается как Bluetooth-устройство, так же как машина в Wi-Fi Direct, и дальше подключается сам по ACL этого устройства. После выбора бокс стартует сразу.
-- «Ждать свисток» из настроек убрано: вместо свистка бокс. Движок свистка (`ACTION_DONGLE`, `DongleListener`) остался в коде без входа из настроек.
-- Что показывать, решает чистая `WlScreenLogic.screen` (режим, этап, выбрано ли устройство, BT рядом, точка включена); отрисовка читает только её результат.
+- The box is chosen as a Bluetooth device, the same as the car in Wi-Fi Direct, and then connects by itself on that
+  device's ACL. After the choice the box starts at once.
+- "Wait for a dongle" was removed from settings: the box replaces the dongle. The dongle engine (`ACTION_DONGLE`,
+  `DongleListener`) stays in the code without an entry from settings.
+- What to show is decided by the pure `WlScreenLogic.screen` (mode, stage, whether a device is chosen, BT nearby,
+  hotspot on); rendering reads only its result.
 
-## Альтернативы
+## Alternatives
 
-- Узнавать бокс по имени «Dongle» без выбора — отклонено Егором: бокс выбирается явно, как машина. Подробнее причину он не объяснял.
-- Отдельный тумблер «Подключаться самому» — не нужен: запомненное устройство и есть автоподключение.
-- Сузить движок трёх машинных способов по выбранному режиму — не стали, нет машин для проверки. Режим ограничивает только использование сохранённой сети машины (`WlPolicy.useCarWifi`).
+- Recognising the box by the "Dongle" name without a choice — rejected by the owner: the box is chosen explicitly, like
+  the car. They did not explain the reason further.
+- A separate "Connect by itself" switch — not needed: a remembered device is the auto-connect.
+- Narrowing the engine of the three car methods by the chosen mode — not done, no cars to test. The mode limits only the
+  use of the saved car network (`WlPolicy.useCarWifi`).
 
-## Последствия
+## Consequences
 
-- Выбор хранится в prefs `wl_mode` (`WlModePrefs`, отдельный файл: `CarProfile.clear` его не стирает).
-- Инвариант: устройство в `CarProfile` — бокс тогда и только тогда, когда `WlMode == BOX`. Переход через BOX забывает устройство (`WlPolicy.forgetOnSwitch`). Работающий сервис `set` не останавливает: перед сменой режима экран шлёт `ACTION_STOP`.
-- ACL разводится по режиму: `ACTION_BOX_AUTO` против `WIFI_B_AUTO*`. Отбоя по ACL у бокса нет: он сам рвёт Bluetooth, как только поднялся Wi-Fi (проверено на телефоне 2026-11-28), и отбой гасил бы идущее подключение.
-- Бокс в режиме BOX не одноразовый: перевзвод через 2 с после сессии, через 4 с после первых трёх неудач подряд и 10 с после следующих; после 8 неудач подряд перевзвод прекращается до следующего ACL_CONNECTED или ручного старта.
-- «Стоп» глушит автостарт, пока ACL-события бокса идут чаще раза в 3 минуты (`boxMuted`, `boxSeenMs` в `WlModePrefs`); ручной старт снимает глушение.
-- Второй триггер автостарта - открытие приложения (`MainActivity.onResume`), если сервиса нет. После force stop и переактивации бокс не подключался сам: ACL повторно не приходит, бокс уже рвёт Bluetooth после подъёма Wi-Fi. «Стоп» открытие не снимает. Так же открытие приложения запускает ожидание машины в остальных режимах, если она подключена по BT (`WlPolicy.carOpenCheck`): люди жаловались, что после убийства приложения надо переподключать BT, потому что ACL не повторяется (Егор). После «Стопа» открытие ожидание не поднимает (`carMuted`) до ACL_CONNECTED или ручного старта.
-- `CarLifeState.wlStage` (OFF/WAIT/LINK/UP/NO_LINK) — этап для экрана; пишет сервис.
-- На машинах не проверено.
+- The choice is stored in prefs `wl_mode` (`WlModePrefs`, a separate file: `CarProfile.clear` does not erase it).
+- Invariant: the device in `CarProfile` is a box if and only if `WlMode == BOX`. Switching through BOX forgets the device
+  (`WlPolicy.forgetOnSwitch`). `set` does not stop a running service: before a mode change the screen sends
+  `ACTION_STOP`.
+- ACL is routed by mode: `ACTION_BOX_AUTO` versus `WIFI_B_AUTO*`. There is no hang-up on ACL for the box: it drops
+  Bluetooth itself as soon as Wi-Fi is up (tested on a phone 2026-11-28), and a hang-up would kill a connection in
+  progress.
+- In BOX mode the box is not one-shot: re-armed 2 s after a session, 4 s after the first three failures in a row and
+  10 s after later ones; after 8 failures in a row re-arming stops until the next ACL_CONNECTED or a manual start.
+- "Stop" mutes the auto start while the box's ACL events come more often than once per 3 minutes (`boxMuted`,
+  `boxSeenMs` in `WlModePrefs`); a manual start lifts the mute.
+- The second auto-start trigger is opening the app (`MainActivity.onResume`) when there is no service. After a force
+  stop and re-activation the box did not connect by itself: ACL does not come again, the box already drops Bluetooth
+  after Wi-Fi is up. Opening does not lift "Stop". Likewise opening the app starts waiting for the car in the other
+  modes if it is connected over BT (`WlPolicy.carOpenCheck`): people complained that after the app was killed they had
+  to reconnect BT because ACL does not repeat (owner). After "Stop" opening does not raise waiting (`carMuted`) until
+  ACL_CONNECTED or a manual start.
+- `CarLifeState.wlStage` (OFF/WAIT/LINK/UP/NO_LINK) is the stage for the screen; the service writes it.
+- Not tested in cars.

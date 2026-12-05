@@ -1,25 +1,25 @@
-# 0047. Bon-Auto 20362105: видео мелкими пакетами и потолок 1 Мбит/с, как у Mazda 20622111
+# 0047. Bon-Auto 20362105: video in small packets and a 1 Mbit/s cap, like Mazda 20622111
 
-- Статус: принято
-- Дата: 2026-11-18
-- Источники: h1063, h1111, `AaBridgeCore.huBonAuto20362105`, `CarLifeSession.huSmallPackets`
+- Status: accepted
+- Date: 2026-11-18
+- Sources: h1063, h1111, `AaBridgeCore.huBonAuto20362105`, `CarLifeSession.huSmallPackets`
 
-## Контекст
+## Context
 
-На Mitsubishi Outlander с ГУ Bon-Auto (channel 20362105, протокол 1.1) низ экрана — блочная каша при любом
-разрешении и режиме. Ключевые кадры у этой ГУ 20–80 КБ, одним `VIDEO_DATA`. Похоже на Mazda 20622111 (ADR 0009):
-ГУ не переваривает пакет больше ~16 КиБ.
+On a Mitsubishi Outlander with a Bon-Auto head unit (channel 20362105, protocol 1.1) the bottom of the screen is block
+mush at any resolution and mode. Key frames on this head unit are 20–80 KB in one `VIDEO_DATA`. Looks like Mazda
+20622111 (ADR 0009): the head unit cannot digest a packet above ~16 KiB.
 
-## Решение
+## Decision
 
-Флаг `huBonAuto20362105` по каналу. Включает то же, что у Mazda: `VIDEO_DATA` больше 15000 Б режется на подряд
-идущие пакеты, обложка ≤ 12 КБ, прочие пакеты больше лимита не шлются. Плюс потолок битрейта 1 Мбит/с. Тест
-h1111test2 у h1063 (рабочий стол): «помехи прошли», на релизе 4.2.2 вернулись.
+A `huBonAuto20362105` flag by channel. It enables the same as for Mazda: `VIDEO_DATA` above 15000 B is split into
+consecutive packets, the cover ≤ 12 KB, other packets above the limit are not sent. Plus a 1 Mbit/s bitrate cap. Test
+h1111test2 with h1063 (desktop): "the artefacts are gone"; on release 4.2.2 they came back.
 
-## Альтернативы
+## Alternatives
 
-- Только нарезка или только потолок. В тесте h1063 работали оба, по логу не разделить, какой помог. Оставили оба.
+- Only splitting or only the cap. In the h1063 test both were on; the log cannot tell which helped. Both kept.
 
-## Последствия
+## Consequences
 
-Обрывы USB (EIO) у этой ГУ нарезка не лечит: в тесте 2 обрыва за 10 мин. Это отдельная проблема.
+Splitting does not cure USB drops (EIO) on this head unit: 2 drops in 10 min in the test. That is a separate problem.

@@ -1,34 +1,33 @@
-# 0041. В китайском интерфейсе навигаторы только Amap и Amap Auto
+# 0041. In the Chinese UI the only navigators are Amap and Amap Auto
 
-- Статус: принято
-- Дата: 2026-11-16
-- Источники: форк TNTfish/headswap (коммиты 870d2943, ce9cd6cc, e8ccde54, de8b96e1), закрытые PR #200 и #213,
+- Status: accepted (the Chinese UI was later removed: AutoBridge ships English and Arabic only)
+- Date: 2026-11-16
+- Sources: fork TNTfish/headswap (commits 870d2943, ce9cd6cc, e8ccde54, de8b96e1), closed PR #200 and #213,
   `launcher/LauncherLogic.kt` (`NavigatorPick`), `launcher/LauncherSettings.kt`, `AppLocale.kt`
 
-## Контекст
+## Context
 
-Для китайских ГУ нужны Amap (`com.autonavi.minimap`) и Amap Auto (`com.autonavi.amapauto`). Китайский интерфейс
-шёл в глобальную ветку лаунчера вместе с ar/fr (`KNOWN_AR`: Google Карты и Waze), поэтому Amap там не было
-(это же заметили в PR #200). В TNTfish оба Amap добавлены во все ветки, а у страницы «Навигатор» число рядов
-сетки растёт с 5 до 6.
+Chinese head units need Amap (`com.autonavi.minimap`) and Amap Auto (`com.autonavi.amapauto`). The Chinese UI fell into
+the launcher's global branch together with ar/fr (`KNOWN_AR`: Google Maps and Waze), so Amap was not there (PR #200
+noticed this too). TNTfish added both Amaps to all branches, and the "Navigator" page grows its grid from 5 to 6 rows.
 
-## Решение
+## Decision
 
-У китайского интерфейса своя ветка навигаторов `KNOWN_ZH`: только Amap и Amap Auto. Google и Waze там убраны,
-потому что в Китае они не работают (Егор 16.11). Ветки ar/fr и ru/en не изменились. По остальным сервисам
-(музыка) китайский по-прежнему глобальный. Amap запускается окном, как Waze (`noHints`): машинной части Car App
-у него нет. Тег «zh-CN» из prefs на Android 10–12 разбирается по language (`AppLocale.languageOf`), иначе
-китайский интерфейс не попадал ни в одну из этих веток.
+The Chinese UI gets its own navigator branch `KNOWN_ZH`: only Amap and Amap Auto. Google and Waze are removed there
+because they do not work in China (owner, 16.11). The ar/fr and ru/en branches did not change. For other services
+(music) Chinese is still global. Amap starts as a window, like Waze (`noHints`): it has no Car App car part. The
+"zh-CN" tag from prefs on Android 10–12 is parsed by language (`AppLocale.languageOf`), otherwise the Chinese UI fell
+into none of these branches.
 
-## Альтернативы
+## Alternatives
 
-- Динамическое число рядов, как в TNTfish: кнопки разделов слева стоят на той же сетке, при входе в «Навигатор»
-  они бы прыгали. На полосе 1280×480 ряд сжался бы с ~66 до ~54 px, и у тумблера пропала бы подпись. Отказались
-  без проверки на машине.
-- Amap в ar/fr или ru/en: серые плитки там, где Amap не нужен.
-- Запуск car-UI Amap (`UcarMapActivity`, `isUcarMode`) из PR #200/#213 — отдельная задача.
+- A dynamic number of rows, as in TNTfish: the section buttons on the left sit on the same grid and would jump when
+  entering "Navigator". On a 1280×480 strip a row would shrink from ~66 to ~54 px and the switch would lose its caption.
+  Declined without a car test.
+- Amap in ar/fr or ru/en: grey tiles where Amap is not needed.
+- Launching the Amap car UI (`UcarMapActivity`, `isUcarMode`) from PR #200/#213 — a separate task.
 
-## Последствия
+## Consequences
 
-Плиток в любой ветке не больше четырёх (тест `navigatorTilesFitTwoRowsAndAreKnown`). Пятому навигатору нужен
-новый макет страницы, а не лишний ряд. Сохранённый Google в китайском не действует: берётся Amap, если он стоит.
+No branch has more than four tiles (test `navigatorTilesFitTwoRowsAndAreKnown`). A fifth navigator needs a new page
+layout, not an extra row. A saved Google does not apply in Chinese: Amap is taken if installed.

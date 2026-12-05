@@ -1,41 +1,43 @@
-# 0063. Плашка плеера поверх навигатора на весь экран
+# 0063. A player plate over the full-screen navigator
 
-- Статус: принято
-- Дата: 2026-11-24
-- Источники: макет «Плеер поверх навигатора» (Claude Design, кадры стенда ЯН / 2ГИС / Google Карты 24.11),
-  `launcher/NavPlayerPlateUi.kt`, `NavPlayerPlate` в `LauncherLogic.kt`, `MusicPolling` в `MusicCard.kt`
+- Status: accepted
+- Date: 2026-11-24
+- Sources: mockup "Player over the navigator" (Claude Design, stand frames of Yandex Navigator / 2GIS / Google Maps 24.11),
+  `launcher/NavPlayerPlateUi.kt`, `NavPlayerPlate` in `LauncherLogic.kt`, `MusicPolling` in `MusicCard.kt`
 
-## Контекст
+## Context
 
-На навигаторе во всю область музыкой не управлять: надо уходить на главный. Референс Егора — плеер поверх карты, как у
-Tesla. Окно навигатора — TextureView внутри нашего Compose-дерева, так что плашка — обычный слой Compose над ним.
+On a full-area navigator music cannot be controlled: you have to go home. The owner's reference is a player over the
+map, as in a Tesla. The navigator window is a TextureView inside our Compose tree, so the plate is an ordinary Compose
+layer above it.
 
-## Решение
+## Decision
 
-- Плашка 476×101 (px макета 1280×720; 340×72 на Vezel мелко, ×2,5 огромная, ×1,4 — «то что надо», Егор 24.11, platetest2;
-  `NavPlayerPlate.SCALE`): обложка, название с исполнителем, prev / play / next. Тап по обложке или названию
-  открывает приложение плеера. Касания мимо плашки идут в карту.
-- Стиль по «Стилю» лаунчера: «Стекло» — подложка шторки уведомлений (`homeGlassPanel`), сплошной — непрозрачный `bar`
-  палитры. `Pal.SURFACE` (белый 7%) не подошёл: на светлой карте Google текст и кнопки пропадали (стенд 24.11).
-  Настоящего размытия нет.
-- **Место выбирает водитель**: долгое нажатие — и плашку можно тащить. Место хранится по пакету навигатора, в долях
-  свободного хода. Фиксированного места, удобного всем, нет. Снизу по центру у ЯН плашка маршрута, у Google шторка.
-  Справа снизу Google держит машину и «где я» (Егор, стенд 24.11). По умолчанию плашка всё же снизу справа от левой
-  панели (выбор Егора): мешает — водитель перетащит.
-- Видна только при сессии плеера, на паузе тоже целиком. Входящий звонок, Алиса, навигатор на своём хосте Car App —
-  плашки нет.
-- Опрос сессий раз в секунду вынесен из MusicCard в `MusicPolling()`: раньше он шёл, только пока карточка музыки на
-  экране.
+- A 476×101 plate (px of the 1280×720 mockup; 340×72 was small on the Vezel, ×2.5 huge, ×1.4 "just right", owner 24.11,
+  platetest2; `NavPlayerPlate.SCALE`): cover, title with artist, prev / play / next. A tap on the cover or the title
+  opens the player app. Touches outside the plate go to the map.
+- Styled by the launcher "Style": "Glass" — the notification shade backing (`homeGlassPanel`), solid — the palette's
+  opaque `bar`. `Pal.SURFACE` (white 7%) did not work: on a light Google map text and buttons disappeared (stand 24.11).
+  There is no real blur.
+- **The driver chooses the place**: a long press, and the plate can be dragged. The place is stored per navigator
+  package as fractions of the free travel. There is no fixed place convenient for everyone. Bottom centre has Yandex's
+  route plate and Google's sheet. Bottom right Google keeps the car and "where am I" (owner, stand 24.11). By default
+  the plate is still bottom right of the left panel (the owner's choice): if it is in the way, the driver drags it.
+- Visible only with a player session, fully shown when paused too. An incoming call, Alice, a navigator on our Car App
+  host — no plate.
+- Polling sessions once a second moved from MusicCard into `MusicPolling()`: before, it ran only while the music card
+  was on screen.
 
-## Альтернативы
+## Alternatives
 
-- Справа от левой панели внизу: перекрывает машину и «где я» в Google Картах.
-- Строго по центру снизу: перекрывает плашку маршрута ЯН и шторку Google. Подходит только 2ГИС.
-- Blur под плашкой (Haze / RenderEffect по TextureView): не проверен, отложен.
-- Сворачивать в кнопку «♪» после паузы дольше 30 с: было в первой версии, Егор убрал 24.11 — на карте свёрнутая
-  плашка выглядит непонятным кружком, не узнать, что это плеер.
+- Right of the left panel at the bottom: covers the car and "where am I" in Google Maps.
+- Strictly bottom centre: covers Yandex's route plate and Google's sheet. Suits only 2GIS.
+- Blur under the plate (Haze / RenderEffect over TextureView): not tested, postponed.
+- Collapsing into a "♪" button after a pause longer than 30 s: in the first version, removed by the owner on 24.11 — on
+  a map a collapsed plate looks like an unclear circle, you cannot tell it is a player.
 
-## Последствия
+## Consequences
 
-Плашка закрывает кусок карты там, куда её поставили. На хосте Car App (подсказки на приборке) её нет: у шаблонов своя
-раскладка, совмещение не делали. Портрет и шайба ГУ не проверены: до кнопок плашки шайба не дотягивается.
+The plate covers a piece of the map where it was placed. On the Car App host (cluster hints) it is absent: templates
+have their own layout, combining them was not done. Portrait and the head-unit knob were not tested: the knob cannot
+reach the plate's buttons.

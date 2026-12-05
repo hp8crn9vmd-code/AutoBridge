@@ -1,20 +1,20 @@
-# 0066. Подсказки навигатора по умолчанию снова в TTS
+# 0066. Navigator prompts go to TTS by default again
 
-- Статус: принято, меняет дефолт из ADR 0060; режимы расширены в ADR 0071
-- Дата: 2026-11-25
-- Источники: h1455 (Hyundai ix35 HSAE 20022155), h1452 (Elantra CN7 20022179), h1450 (Vezel), `aa/NavChannel.kt`
+- Status: accepted, changes the default of ADR 0060; modes extended in ADR 0071
+- Date: 2026-11-25
+- Sources: h1455 (Hyundai ix35 HSAE 20022155), h1452 (Elantra CN7 20022179), h1450 (Vezel), `aa/NavChannel.kt`
 
-## Контекст
+## Context
 
-В 4.3.4 подсказки по умолчанию шли в канал VR (ADR 0060). На других ГУ это ломает музыку: HSAE на VR_INIT шлёт
-MODULE_CONTROL MUSIC=0, мост ставит плеер AA на паузу, и после подсказки музыка не возвращается (h1455). CN7 на каждый
-звук навигатора рвёт MEDIA на 2–3 с (h1452).
+In 4.3.4 prompts went to the VR channel by default (ADR 0060). On other head units this breaks music: HSAE answers
+VR_INIT with MODULE_CONTROL MUSIC=0, the bridge pauses the AA player, and after the prompt music does not come back
+(h1455). The CN7 drops MEDIA for 2–3 s on every navigator sound (h1452).
 
-## Решение
+## Decision
 
-По умолчанию TTS, как до 4.3. VR остаётся в «Для разработчиков» → «Канал подсказок навигации» для ГУ, где нужна
-отдельная громкость голоса (VW CNS3, h1318). Решение Егора 25.11.
+TTS by default, as before 4.3. VR stays in "For developers" → "Navigation prompt channel" for head units that need a
+separate voice volume (VW CNS3, h1318). The owner's decision on 25.11.
 
-## Последствия
+## Consequences
 
-Кто не трогал настройку, переходит на TTS со следующей подсказки. Юзерам CNS3 вроде h1318 VR надо включить вручную.
+Those who did not touch the setting move to TTS from the next prompt. CNS3 users like h1318 have to enable VR by hand.

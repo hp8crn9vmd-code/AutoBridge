@@ -1,15 +1,24 @@
-# 0083. Стол пересоздаётся на перезапущенном VDM-хосте
+# 0083. The desktop is recreated on the restarted VDM host
 
-Статус: принято, 02.12.2026
+Status: accepted, 02.12.2026
 
-## Контекст
+## Context
 
-vivo на Android 16 перезапускает adbd при каждом включении и выключении экрана телефона (h1598, vivo I2507). Shell-хост VirtualDevice умирает, `VdmHostRestart` поднимает его за 1,7–2,9 с, но дисплей стола пропадал вместе с хостом, а ввод получал «Экран уже закрыт» и стол завершался заглушкой: восстановление ждало только `DeadObjectException`.
+vivo on Android 16 restarts adbd every time the phone screen turns on or off (h1598, vivo I2507). The shell
+VirtualDevice host dies, `VdmHostRestart` brings it back in 1.7–2.9 s, but the desktop display disappeared together with
+the host, input got "Display already closed", and the desktop ended with a placeholder: recovery waited only for
+`DeadObjectException`.
 
-## Решение
+## Decision
 
-`VdmHostLink` помнит дисплеи, потерянные со смертью хоста, и обращения к ним падают с `HOST_RESTARTING`. Коннектор отдаёт `DesktopFailure.VDM_HOST_RESTARTING`: восстановление идёт и по Wi-Fi, и при погашенном и заблокированном экране (для `HELPER_UNAVAILABLE` по-прежнему нужны USB и включённый экран), `DesktopRecoveryPolicy` пересоздаёт стол, новый дисплей ждёт перезапущенный хост. Бюджет двух попыток обновляется, если стол прожил 30 с после последней. Всё это только на vivo (`VdmHostRestart.isVivo`), как и закреплённый порт 5555 с обязательной отладкой по USB: на остальных телефонах поведение прежнее.
+`VdmHostLink` remembers displays lost with the host's death, and calls to them fail with `HOST_RESTARTING`. The
+connector reports `DesktopFailure.VDM_HOST_RESTARTING`: recovery runs over Wi-Fi as well as with the screen off and
+locked (`HELPER_UNAVAILABLE` still needs USB and the screen on), `DesktopRecoveryPolicy` recreates the desktop, and the
+new display waits for the restarted host. The budget of two attempts is renewed if the desktop lived 30 s after the last
+one. All of this only on vivo (`VdmHostRestart.isVivo`), as is the pinned port 5555 with mandatory USB debugging: other
+phones behave as before.
 
-## Последствия
+## Consequences
 
-На каждом гашении экрана на ГУ пауза 2–3 с, пока стол пересоздаётся. Если хост не поднялся, стол уходит на обычный дисплей и гаснет с телефоном, как раньше.
+Every time the screen turns off there is a 2–3 s pause on the head unit while the desktop is recreated. If the host does
+not come up, the desktop goes to a regular display and turns off with the phone, as before.

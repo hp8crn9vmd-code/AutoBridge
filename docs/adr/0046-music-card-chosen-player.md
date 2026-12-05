@@ -1,21 +1,23 @@
-# 0046. Карточка музыки — только выбранный на чипе плеер
+# 0046. The music card shows only the player chosen on the chip
 
-- Статус: принято
-- Дата: 2026-11-17
-- Источники: поездки Егора 16–17.11 (Vezel, Xiaomi), `MusicController.kt`, `MusicCard.kt`, `LauncherActions.kt`
+- Status: accepted
+- Date: 2026-11-17
+- Sources: the owner's drives 16–17.11 (Vezel, Xiaomi), `MusicController.kt`, `MusicCard.kt`, `LauncherActions.kt`
 
-## Контекст
+## Context
 
-Карточка брала любую активную медиасессию. Я.Музыка не запущена, у Telegram и Teams сессии на паузе — Play и обложка
-уводили в Telegram, а выбранный на чипе плеер не запускался.
+The card took any active media session. With Yandex Music not running and Telegram and Teams sessions paused, Play and
+the cover led into Telegram, and the player chosen on the chip did not start.
 
-## Решение
+## Decision
 
-Карточка показывает и управляет только плеерами чипа; выбор — `musicPlayer ?: localPlayer ?: lastLocalPlayer`.
-Заиграл на телефоне другой плеер чипа — выбор переходит на него и запоминается. Play без сессии будит плеер через
-MediaBrowser и MEDIA_BUTTON PLAY на его ресивер, через 4 с без сессии открывает приложение на ГУ.
-Проверено в поездке 17.11 на 4.2.1-play3: Музыка Xiaomi поднялась по MEDIA_BUTTON за секунду, Я.Музыка — в свою сессию.
+The card shows and controls only chip players; the choice is `musicPlayer ?: localPlayer ?: lastLocalPlayer`. If
+another chip player starts playing on the phone, the choice moves to it and is remembered. Play without a session wakes
+the player through MediaBrowser and MEDIA_BUTTON PLAY on its receiver; after 4 s without a session it opens the app on
+the head unit. Tested on the 17.11 drive on 4.2.1-play3: Xiaomi Music came up from MEDIA_BUTTON within a second, Yandex
+Music into its own session.
 
-## Последствия
+## Consequences
 
-Голосовые Telegram и прочие чужие сессии карточку не занимают. Плеер не с чипа в карточке не виден.
+Telegram voice messages and other foreign sessions do not take over the card. A player not on the chip is not shown in
+the card.

@@ -1,31 +1,34 @@
-# 0043. Стеклянная рейка, свёртка навигатора повторным нажатием, часы и дата в «Виде»
+# 0043. Glass rail, the navigator collapses on a second tap, clock and date in "Look"
 
-- Статус: принято
-- Дата: 2026-11-17
-- Источники: макет стеклянной рейки (Егор 17.11), `LauncherRoot.kt`, `LauncherSettings.kt`
+- Status: accepted
+- Date: 2026-11-17
+- Sources: glass rail mockup (owner, 17.11), `LauncherRoot.kt`, `LauncherSettings.kt`
 
-## Контекст
+## Context
 
-Сплошная рейка с золотым блоком навигации тяжёлая. Повторное нажатие кнопки навигатора только перепроверяло
-его задачу, свернуть его было нечем. «Вид» делился на крупные карточки с миниатюрами, а формат часов жил в «Экране».
+The solid rail with a gold navigation block is heavy. A second tap on the navigator button only re-checked its task;
+there was no way to collapse it. "Look" was split into large cards with thumbnails, and the clock format lived in
+"Screen".
 
-## Решение
+## Decision
 
-- Настройка «Стиль панели» (`rail_style`): «Сплошная» (по умолчанию) или «Стекло». Стекло только на боковой рейке
-  в альбоме, в портрете игнорируется, строка настройки там скрыта.
-- В стекле рейка - одна прозрачная колонка на всю высоту: белый градиент, светлая кромка у области, без свечения лого.
-  Золотой блок заменён круглой линзой (диаметр кнопки рейки) по центру нижнего ряда плиток, над ней черта посередине
-  зазора. Область справа - сплошной `bgSolid`. Без blur: фон под рейкой статичный.
-- Повторное нажатие навигатора, когда он уже на весь экран, возвращает на главный, как лого на не-главном экране.
-  Перепроверка задачи навигатора при смене экрана осталась (`LaunchedEffect(area)` в `EmbedUi`).
-- «Вид» - список одинаковых рядов с сегментами справа; 12-часовой формат перенесён из «Экрана» в «Вид», рядом новая
-  настройка формата даты (`date_mdy`): «ДД.ММ» по умолчанию или «ММ.ДД».
+- A "Panel style" setting (`rail_style`): "Solid" (default) or "Glass". Glass only on the side rail in landscape; in
+  portrait it is ignored and the setting row is hidden there.
+- In glass the rail is one transparent full-height column: a white gradient, a light edge at the area, no logo glow. The
+  gold block is replaced by a round lens (the diameter of a rail button) centred on the bottom row of tiles, with a line
+  in the middle of the gap above it. The area on the right is solid `bgSolid`. No blur: the background under the rail is
+  static.
+- A second tap on the navigator when it is already full screen returns home, like the logo on a non-home screen.
+  Re-checking the navigator task on a screen change stays (`LaunchedEffect(area)` in `EmbedUi`).
+- "Look" is a list of identical rows with segments on the right; the 12-hour format moved from "Screen" to "Look", next
+  to a new date format setting (`date_mdy`): "DD.MM" by default or "MM.DD".
 
-## Альтернативы
+## Alternatives
 
-- Размытие фона под стеклом (RenderEffect): дорого для видеопотока на ГУ, а фон под рейкой всё равно статичный.
-- Тень рейки на область: не делали, область справа сплошная и без неё читается.
+- Blurring the background under the glass (RenderEffect): expensive for a video stream to the head unit, and the
+  background under the rail is static anyway.
+- A rail shadow on the area: not done; the solid area on the right reads fine without it.
 
-## Последствия
+## Consequences
 
-Физическая кнопка NAVI на ГУ теперь тоже сворачивает открытый навигатор. Миниатюры «Боковой панели» убраны.
+The head unit's physical NAVI button now also collapses an open navigator. The "Side panel" thumbnails were removed.

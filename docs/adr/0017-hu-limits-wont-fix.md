@@ -1,29 +1,32 @@
-# 0017. Ограничения ГУ закрываются как «не чинить»; реестр
+# 0017. Head-unit limitations are closed as "won't fix"; the registry
 
-- Статус: принято (реестр пополняется)
-- Дата: 2026-10-19 (закрыты PR #40, #41)
-- Источники: PR #40, #41 (оба про h177, закрыты: «со стороны приложения не решить»), кейсы h177, h100, h291
+- Status: accepted (the registry grows)
+- Date: 2026-10-19 (PR #40, #41 closed)
+- Sources: PR #40, #41 (both about h177, closed: "cannot be solved on the app side"), cases h177, h100, h291
 
-## Контекст
+## Context
 
-Часть жалоб идёт не от ошибок Headswap, а от ограничений самого ГУ. Чтобы такие жалобы не разбирать заново,
-ограничения фиксируются здесь. Подробности каждого случая — в карточках hNN.
+Some complaints come not from Headswap bugs but from limitations of the head unit itself. So that such complaints are
+not analysed again, the limitations are recorded here. Details of each case are in the hNN cards.
 
-## Решение
+## Decision
 
-Закрываем как ограничение ГУ, в приложении не чиним:
+Closed as a head-unit limitation, not fixed in the app:
 
-- Mazda G6S не шлёт тач в движении (h177); у LifeAuto то же. Клики как тапы (PR #40) и модули без 8/9 (PR #41) не помогли.
-- HSAE вертикальные: ГУ рисует CarLife в окне 16:9, портрет не сделать. Совет пользователю: R720.
-- Honda e:NS1 без музыки (h100): Baidu играет, мы нет. Закрыто без решения; для продолжения нужен лог самого Baidu.
-- Приборка Tharu XR (CNS3): навигацию без подписки ГУ не показывает.
-- Honda Vezel (20832125, ГУ Егора): на приборке не показываются обложка и название песни.
+- Mazda G6S sends no touch while driving (h177); LifeAuto has the same. Clicks as taps (PR #40) and modules without 8/9
+  (PR #41) did not help.
+- HSAE portrait units: the head unit draws CarLife in a 16:9 window, portrait cannot be done. Advice to the user: R720.
+- Honda e:NS1 without music (h100): Baidu plays, we do not. Closed without a solution; continuing needs a log from Baidu
+  itself.
+- Tharu XR cluster (CNS3): the head unit does not show navigation without a subscription.
+- Honda Vezel (20832125, the owner's head unit): the cluster does not show the song cover and title.
 
-## Альтернативы
+## Alternatives
 
-- Обход в приложении — пробовали на h177 (PR #40, #41), не помогло.
+- A workaround in the app — tried on h177 (PR #40, #41), did not help.
 
-## Последствия
+## Consequences
 
-- На такие жалобы отвечать советом (R720 вместо портрета, кабель и т.п.), а не вести задачу.
-- Реестр пересматривается, если появляется новый источник знаний о ГУ (лог Baidu для h100, подписка на данные приборки).
+- Such complaints get an answer with advice (R720 instead of portrait, the cable, etc.), not a task.
+- The registry is revisited when a new source of knowledge about the head unit appears (a Baidu log for h100, a
+  subscription to cluster data).

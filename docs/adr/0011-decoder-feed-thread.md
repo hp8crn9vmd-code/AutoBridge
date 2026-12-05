@@ -1,32 +1,35 @@
-# 0011. Кадры в декодер перекодировщика подаёт отдельная нить (FeedQueue)
+# 0011. A separate thread (FeedQueue) feeds frames to the transcoder's decoder
 
-- Статус: принято
-- Дата: 2026-10-24
-- Источники: PR #106, #65 (закрыт), #63, #55, `aa/FeedQueue.kt:98`, `aa/AaTranscoder.kt:24-37`, `:70`, `:168`
+- Status: accepted
+- Date: 2026-10-24
+- Sources: PR #106, #65 (closed), #63, #55, `aa/FeedQueue.kt:98`, `aa/AaTranscoder.kt:24-37`, `:70`, `:168`
 
-## Контекст
+## Context
 
-В перекодировщике возникала цепочка зависания: энкодер не сливает выход, Surface встаёт, GL-реле встаёт, декодер не
-отдаёт выход, `dequeueInputBuffer(15 мс)` ждёт под монитором моста, энкодер по-прежнему не сливает. Добавлялись
-`createDecoder` (50–740 мс) под тем же монитором и инверсия замков.
+The transcoder had a hang chain: the encoder does not drain its output, the Surface stalls, the GL relay stalls, the
+decoder gives no output, `dequeueInputBuffer(15 ms)` waits under the bridge's monitor, the encoder still does not drain.
+On top of that, `createDecoder` (50–740 ms) ran under the same monitor, and there was a lock inversion.
 
-## Решение
+## Decision
 
-`feedFrame`, `feedConfig`, `resetDecoder` только кладут работу в `FeedQueue`; с декодером работает нить `aa-trans-feed`
-(`AaTranscoder.kt:168`). Колбэки `out.*` вызываются вне `lock`. При переполнении кадр теряется, очередь закрыта до IDR,
-мост получает один `onNeedAaKeyFrame`. Глубина очереди 16 кадров (`FeedQueue.DEFAULT_MAX_FRAMES`, ~0,5 с при 30 fps):
-декодер создаётся 80–300 мс (на 60 fps это до 18 кадров), и эти кадры должны дождаться его, а не выбить IDR-запрос к AA.
-Откат — `tuning="nofeedthread"` (`AaTranscoder.kt:37`, `:70`), оставлен на один релиз.
+`feedFrame`, `feedConfig`, `resetDecoder` only put work into `FeedQueue`; the `aa-trans-feed` thread works with the
+decoder (`AaTranscoder.kt:168`). `out.*` callbacks are called outside `lock`. On overflow a frame is lost, the queue is
+closed until an IDR, and the bridge gets one `onNeedAaKeyFrame`. Queue depth is 16 frames (`FeedQueue.DEFAULT_MAX_FRAMES`,
+~0.5 s at 30 fps): the decoder is created in 80–300 ms (up to 18 frames at 60 fps), and those frames must wait for it
+rather than trigger an IDR request to AA. Rollback — `tuning="nofeedthread"` (`AaTranscoder.kt:37`, `:70`), kept for one
+release.
 
-## Альтернативы
+## Alternatives
 
-- Внешний PR #65 (закрыт 29.10): подача кадра вне блокировки одним куском. Не взят, сделали по-своему (PR #106).
-- PR #63 (AlohaMoscow) автор закрыл сам 17.10 и в ту же минуту открыл вместо него #65.
-- Лимит 32 кадра отвергнут Егором 23.10 в пользу 16. Расхождение: описание PR #106 говорит «4 кадра»; на 4 кадрах
-  пачка из 10 кадров переполняла очередь во время `createDecoder` (`transcode_test` burst 23.10), поэтому в коде 16.
+- External PR #65 (closed 29.10): feeding a frame outside the lock in one piece. Not taken; we did it our own way (PR #106).
+- PR #63 (AlohaMoscow) was closed by its author on 17.10, who opened #65 in its place the same minute.
+- A 32-frame limit was rejected by the owner on 23.10 in favour of 16. Discrepancy: the PR #106 description says
+  "4 frames"; with 4 frames a burst of 10 overflowed the queue during `createDecoder` (`transcode_test` burst 23.10), so
+  the code has 16.
 
-## Последствия
+## Consequences
 
-- При правках перекодировщика не звать декодер из потока вызывающего и не держать `lock` при колбэках `out.*`.
-- Флаг `nofeedthread` оставлен как откат на один релиз, потом его можно убрать.
-- Потеря кадров при переполнении = лишний IDR от AA; на 60 fps очередь в 16 кадров короче 0,5 с.
+- When changing the transcoder, do not call the decoder from the caller's thread and do not hold `lock` during `out.*`
+  callbacks.
+- The `nofeedthread` flag is kept as a rollback for one release, then it can go.
+- Frames lost on overflow = an extra IDR from AA; at 60 fps a 16-frame queue is shorter than 0.5 s.

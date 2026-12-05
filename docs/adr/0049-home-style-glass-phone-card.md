@@ -1,29 +1,31 @@
-# 0049. Стиль «Стекло/Сплошная» на весь главный, новая карточка «Телефон»
+# 0049. "Glass/Solid" style across the whole home screen, a new "Phone" card
 
-- Статус: принято
-- Дата: 2026-11-20
-- Источники: жалоба «скачет изображение во время звонка» (19.11), стенд 1280×720, макет Claude Design «Headswap — звонилка»; `PhoneCard.kt`, `HomeScreen.kt`, `NotificationsUi.kt`, `LauncherRoot.kt`
+- Status: accepted
+- Date: 2026-11-20
+- Sources: complaint "the picture jumps during a call" (19.11), stand 1280×720, Claude Design mockup "Headswap — dialer"; `PhoneCard.kt`, `HomeScreen.kt`, `NotificationsUi.kt`, `LauncherRoot.kt`
 
-## Контекст
+## Context
 
-Экран звонка диалера на ГУ пересоздаётся по кругу: просит портрет, MIUI режет его на альбомном виртуальном дисплее.
-Показывать его на ГУ Егор отказался — звонок управляется карточкой «Телефон» на главном. Карточка была старой:
-зелёные кнопки, иконка звонка рядом с кнопкой «Принять» (две трубки), в узкой карточке не влезал текст.
+The dialer's call screen on the head unit is recreated in a loop: it asks for portrait, and MIUI cuts it on the
+landscape virtual display. The owner declined showing it on the head unit — a call is controlled by the "Phone" card on
+the home screen. The card was old: green buttons, a call icon next to the "Answer" button (two handsets), text did not
+fit in the narrow card.
 
-## Решение
+## Decision
 
-- Карточка: трубки Material (call / call_end), «да» цветом акцента темы, «нет» фиксированным красным `#E56054`,
-  значки белые. Шапка одним словом, имя крупнее, кнопки 0,8T. Входящий пульсирует акцентом, разговор и вызов
-  подсвечены акцентом без пульсации. В узкой карточке входящий без шапки, имя в две строки.
-- Ширина и высота карточки во всех состояниях одинаковые — на смене состояния ничего не прыгает.
-- Настройка «Стиль панели» стала «Стиль» и задаёт весь главный: рейку, нижний ряд, шторку уведомлений, кромку плиток.
-  В стекле строка статуса без полосы и приглушена до 70%, шторка — стеклянная пластина с самого верха без «ушек».
-- На широких экранах в панели приложений пять приложений.
+- The card: Material handsets (call / call_end), "yes" in the theme's accent colour, "no" in a fixed red `#E56054`,
+  white icons. A one-word header, a larger name, 0.8T buttons. Incoming pulses in the accent, talking and dialing are
+  highlighted in the accent without pulsing. In the narrow card incoming has no header and the name takes two lines.
+- The card's width and height are the same in every state — nothing jumps on a state change.
+- The "Panel style" setting became "Style" and covers the whole home screen: rail, bottom row, notification shade, tile
+  edge. In glass the status bar has no stripe and is dimmed to 70%, the shade is a glass plate from the very top without
+  "ears".
+- On wide screens the app panel holds five apps.
 
-Отвергнуто: показывать экран звонка на ГУ с полями; сторож, уводящий экран звонка на телефон (костыль, мигает);
-стеклянная капсула под строкой статуса.
+Rejected: showing the call screen on the head unit with margins; a watchdog moving the call screen to the phone (a hack,
+it flickers); a glass capsule under the status bar.
 
-## Последствия
+## Consequences
 
-Акцент меняется темой — всё золотое в карточке берётся из `LocalAccent`. В портрете строка «Стиль» в настройках
-скрыта, стиль применяется по сохранённому значению.
+The accent changes with the theme — everything gold in the card comes from `LocalAccent`. In portrait the "Style" row in
+settings is hidden; the style applies from the saved value.

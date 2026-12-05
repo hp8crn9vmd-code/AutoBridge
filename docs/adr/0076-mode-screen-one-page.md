@@ -1,28 +1,39 @@
-# 0076. Экран «Режим»: всё на одной странице, ручной ввод портов основной
+# 0076. The "Mode" screen: everything on one page, manual port entry is primary
 
-- Статус: принято
-- Дата: 2026-11-30
-- Источники: решение Егора 2026-11-30 (макет в Claude Design); `ui/SettingsScreen.kt` (`buildMode`, `buildAppsBox`), `ui/PhoneActivationBlock.kt` (карточка при `embedded=false`)
+- Status: accepted (the Android Auto part was later removed)
+- Date: 2026-11-30
+- Sources: the owner's decision of 2026-11-30 (mockup in Claude Design); `ui/SettingsScreen.kt` (`buildMode`, `buildAppsBox`), `ui/PhoneActivationBlock.kt` (card with `embedded=false`)
 
-## Контекст
+## Context
 
-Настройки «Android Auto» и «Свой лаунчер» были разбросаны: под AA на экране «Режим» было пусто, приложения жили отдельным разделом. Активация лаунчера показывала картинку, шаги и прятала поля портов за кнопкой. При этом с этого экрана чаще всего вводят порт и код вручную: на онбординге не вышло или не пришло уведомление.
+The "Android Auto" and "Own launcher" settings were scattered: the "Mode" screen was empty under AA, apps lived in a
+separate section. Launcher activation showed a picture, steps, and hid the port fields behind a button. Yet this screen
+is mostly used to enter the port and code by hand: onboarding failed or the notification did not come.
 
-## Решение
+## Decision
 
-- Раздел «Приложения для магнитолы» убран из меню. Его список стоит прямо под AA на экране «Режим», в режиме лаунчера не показывается.
-- Раздел «Головное устройство» убран. «Марка автомобиля» влияет только на AA — Егор: «его надо переносить в АА настройку», она первой под AA. Переключатель сертификата JVC/HUR ушёл в «Для разработчиков»: случаев, где помог HUR, нет, а подпись «Смените, если AA не подключается» уводила людей не туда.
-- Режим «Свой лаунчер» умещается на одном экране: плашка «Лаунчер активирован / не активирован», выбор лаунчера, строка «Звонки и контакты» (пропадает, когда всё выдано), активация.
-- Три поля всегда раскрыты. Пустые поля — автоактивация с кодом из уведомления, заполненные — ручная. После активации видна только «Активировать заново».
-- Подписи полей задал Егор: «Порт сопряжения» — порт с основного окна «Отладка по Wi-Fi», «Порт подключения» — порт из всплывающего окна с кодом. В терминах adb наоборот (`connect` и `pair`), привязка в коде — по окну, комментарий в `PhoneActivationBlock`.
+- The "Apps for the head unit" section was removed from the menu. Its list sits right under AA on the "Mode" screen and
+  is not shown in launcher mode.
+- The "Head unit" section was removed. "Car brand" affects only AA — owner: "it belongs in the AA settings"; it is the
+  first item under AA. The JVC/HUR certificate switch went to "For developers": there is no case where HUR helped, and
+  the caption "Change it if AA does not connect" sent people the wrong way.
+- "Own launcher" mode fits on one screen: an "Launcher activated / not activated" plate, the launcher choice, a "Calls
+  and contacts" row (disappears when everything is granted), activation.
+- Three fields are always expanded. Empty fields — auto activation with the code from the notification; filled — manual.
+  After activation only "Activate again" is visible.
+- The field captions were set by the owner: "Pairing port" — the port from the main "Wireless debugging" window,
+  "Connection port" — the port from the pop-up with the code. In adb terms it is the other way round (`connect` and
+  `pair`); the code binds by window, with a comment in `PhoneActivationBlock`.
 
-## Альтернативы
+## Alternatives
 
-- Отдельный экран приложений со строкой-переходом с «Режима» — Егор: «не надо ещё на один экран переходить».
-- Пошаговые состояния (выбор → звонки → активация → жду код) — Егор: «надо все настройки уместить на 1 этом экране».
+- A separate apps screen with a link row from "Mode" — owner: "no need to go to yet another screen".
+- Step-by-step states (choice → calls → activation → waiting for the code) — owner: "all settings must fit on this one
+  screen".
 
-## Последствия
+## Consequences
 
-- Онбординг и главный экран (`embedded=true`) показывают активацию по-старому.
-- «Скрыть Headswap из Недавних» внизу экрана в обоих режимах и в AA тоже прячет карточку — Егор: «для АА же тоже актуально». Раньше в AA не прятали, чтобы не потерять карточку.
-- «Восстанавливать активацию» остался под активацией лаунчера.
+- Onboarding and the home screen (`embedded=true`) show activation the old way.
+- "Hide Headswap from Recents" at the bottom of the screen in both modes also hides the card in AA — owner: "it matters
+  for AA too". Previously it was not hidden in AA so as not to lose the card.
+- "Restore activation" stayed under launcher activation.

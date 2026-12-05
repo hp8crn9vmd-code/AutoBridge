@@ -1,36 +1,38 @@
-# 0042. Автотесты UI на стенде ГУ — свои, через OCR Windows и эталоны, без LLM
+# 0042. UI autotests on the head-unit stand are our own, via Windows OCR and references, no LLM
 
-- Статус: принято
-- Дата: 2026-11-16
-- Источники: PR #239, `pc-headunit/autotest/`, README там же
+- Status: accepted
+- Date: 2026-11-16
+- Sources: PR #239, `pc-headunit/autotest/`, its README
 
-## Контекст
+## Context
 
-Перед релизом нужно пройти все экраны рабочего стола на всех языках и с переключением настроек. Вручную на машине
-это долго. Смотрели google/artemis и аналоги, но они рассчитаны на Android-экран, а ГУ видит только видеопоток
-CarLife.
+Before a release every desktop screen has to be walked in every language and with settings toggled. By hand in a car
+this takes long. We looked at google/artemis and similar tools, but they target an Android screen, while the head unit
+sees only the CarLife video stream.
 
-## Решение
+## Decision
 
-Свой фреймворк на Python поверх эмулятора ГУ `carlife_hu.py` (Егор 16.11: «делаем своё»). Тест тапает в пиксели
-видео, текст находит через OCR Windows (`Windows.Media.Ocr`), кадр сравнивает с эталоном PNG по маскам. Без LLM.
-Тексты в сценариях записаны ключами строк приложения, поэтому один сценарий проходит на всех пяти языках.
+Our own Python framework on top of the head-unit emulator `carlife_hu.py` (owner, 16.11: "we build our own"). A test taps
+video pixels, finds text through Windows OCR (`Windows.Media.Ocr`), compares the frame with a reference PNG under masks.
+No LLM. Texts in scenarios are written as the app's string keys, so one scenario runs in every UI language (then five,
+now English and Arabic).
 
-- OCR Windows, а не rapidocr: модели rapidocr читают кириллицу как латиницу («Настройки» → «HacTpoMK»).
-  Для каждого языка нужен свой пакет OCR Windows (`Add-WindowsCapability`). Кадр увеличивается в 1,5 раза, иначе ar
-  и zh теряют короткие слова.
-- Смена языка = перезапуск и повторная активация smoke (~20 с). От языка зависят навигаторы и раскладка, а их
-  `LauncherModel` считает один раз.
-- На время прогона autoplay лаунчера выключен, а медиа стоит на паузе. Иначе подключение запускает последний плеер, и
-  главный экран и порядок плееров меняются от прогона к прогону.
+- Windows OCR, not rapidocr: rapidocr models read Cyrillic as Latin ("Настройки" → "HacTpoMK"). Each language needs its
+  own Windows OCR pack (`Add-WindowsCapability`). The frame is upscaled 1.5×, otherwise ar and zh lose short words.
+- Changing the language = restart and re-activation of smoke (~20 s). Navigators and the layout depend on the language,
+  and `LauncherModel` computes them once.
+- During a run the launcher's autoplay is off and media is paused. Otherwise connecting starts the last player, and the
+  home screen and player order change from run to run.
 
-## Альтернативы
+## Alternatives
 
-- google/artemis и похожие (UI Automator, Espresso): не видят экран ГУ, это виртуальный дисплей в видео.
-- Скриншот-тесты Compose на JVM (Roborazzi): быстрее и без телефона, но не проверяют путь тап → мост → видео.
-  Возможное дополнение для полной матрицы настроек, не замена.
+- google/artemis and similar (UI Automator, Espresso): they do not see the head-unit screen, which is a virtual display
+  inside the video.
+- Compose screenshot tests on the JVM (Roborazzi): faster and without a phone, but they do not check the tap → bridge →
+  video path. A possible addition for the full settings matrix, not a replacement.
 
-## Последствия
+## Consequences
 
-Эталоны зависят от профиля ГУ, размера, языка, темы и цветов: `refs/<hu>-<W>x<H>/<язык>/`. Плавающие области (часы,
-статус, живые плитки) закрываются масками. Маски закрашиваются в сохранённом эталоне, потому что репо публичный.
+References depend on the head-unit profile, size, language, theme and colours: `refs/<hu>-<W>x<H>/<lang>/`. Floating
+areas (clock, status, live tiles) are covered by masks. Masks are painted over in the saved reference because the repo
+is public.

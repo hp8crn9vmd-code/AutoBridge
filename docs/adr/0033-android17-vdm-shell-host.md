@@ -1,50 +1,53 @@
-# 0033. На Android 17 экран рабочего стола держит shell-хост VirtualDevice; требуется отладка по USB
+# 0033. On Android 17 the desktop display is held by the shell VirtualDevice host; USB debugging is required
 
-- Статус: принято
-- Дата: 2026-11-07
-- Источники: логи h782 (Pixel), h827 (S25 Ultra), h768 (A55), h821 (S24+), SM-S942B; проверки на AVD A17;
-  подход MoonClicker (MIT) и Shizuku; `dex/VdmHostMain`, `VdmDesktop`, `VdmHostRestart`
+- Status: accepted
+- Date: 2026-11-07
+- Sources: logs h782 (Pixel), h827 (S25 Ultra), h768 (A55), h821 (S24+), SM-S942B; checks on an A17 AVD;
+  the MoonClicker (MIT) and Shizuku approach; `dex/VdmHostMain`, `VdmDesktop`, `VdmHostRestart`
 
-## Контекст
+## Context
 
-На Android 17 вшит флаг `separate_timeouts`: виртуальный дисплей рабочего стола попадает в группу 0 вместе с экраном
-телефона, `OWN_DISPLAY_GROUP` игнорируется. Гаснет телефон — гаснет экран ГУ.
+Android 17 has the `separate_timeouts` flag built in: the desktop virtual display ends up in group 0 together with the
+phone screen, `OWN_DISPLAY_GROUP` is ignored. The phone screen turns off — the head-unit screen turns off.
 
-## Решение
+## Decision
 
-Свою группу дают только дисплеи VirtualDevice (`DEVICE_DISPLAY_GROUP`). Создать VirtualDevice может только uid 2000
-от имени `com.android.shell`. Поэтому лаунчер активации запускает `VdmHostMain` через app_process. Хост создаёт
-CDM-привязку на shell, держит устройство и отдаёт binder приложению через `VdmHostProvider`. Нет хоста — экран
-создаётся по-старому. Включено только с Android 17: с 16 жалоб нет (Егор).
+Only VirtualDevice displays get their own group (`DEVICE_DISPLAY_GROUP`). Only uid 2000 on behalf of
+`com.android.shell` can create a VirtualDevice. So the activation launcher starts `VdmHostMain` through app_process. The
+host creates a CDM association on shell, holds the device and gives the binder to the app through `VdmHostProvider`. No
+host — the display is created the old way. Enabled only from Android 17: no complaints on 16 (owner).
 
-Хост живёт в группе процессов adbd. На Samsung при каждом подключении и отключении ГУ кабелем меняется USB-режим,
-adbd гасится, и хост гибнет вместе с ним без отчёта. Без отладки по USB adbd так и остаётся выключенным. С ней adbd
-поднимается заново на новом порту, и приложение за ~2,5 с запускает хост снова через свою беспроводную отладку
-(`VdmHostRestart`, порт ищет mDNS); экран ГУ ждёт хост до 12 с. Поэтому на 17 активация и главный экран требуют
-«Отладку по USB», а перезапуск ограничен только неудачными попытками (SM-S942B: 5 удачных за 2 минуты при обрывах USB).
+The host lives in adbd's process group. On Samsung every head-unit cable connect and disconnect changes the USB mode,
+adbd is killed, and the host dies with it without a report. Without USB debugging adbd stays off. With it adbd comes back
+on a new port, and within ~2.5 s the app restarts the host through its own wireless debugging (`VdmHostRestart`, the
+port is found by mDNS); the head-unit screen waits for the host up to 12 s. So on 17 activation and the home screen
+require "USB debugging", and restarts are limited only by failed attempts (SM-S942B: 5 successful in 2 minutes with USB
+drops).
 
-Без Wi-Fi (в машине) mDNS пуст, и перезапуск не находит новый порт (h768, A55). Поэтому после первого удачного
-перезапуска по Wi-Fi приложение один раз просит adbd сервис `tcpip:5555`, как `adb tcpip`. adbd сам ставит
-`service.adb.tcp.port` и дальше слушает 5555 и на loopback; перезапуск хоста сначала пробует `127.0.0.1:5555`.
-Свойство живёт до перезагрузки телефона. Только на Samsung: на Pixel не нужно и не проверено. Проверено у h768 08.11: хост поднимается за 1,5–2 с и при подключении к ГУ,
-запроса на отладку нет.
+Without Wi-Fi (in a car) mDNS is empty and the restart cannot find the new port (h768, A55). So after the first
+successful restart over Wi-Fi the app asks adbd once for the `tcpip:5555` service, like `adb tcpip`. adbd itself sets
+`service.adb.tcp.port` and from then on also listens on 5555 on loopback; the host restart tries `127.0.0.1:5555` first.
+The property lives until the phone reboots. Samsung only: not needed and not tested on Pixel. Tested with h768 on 08.11:
+the host comes up in 1.5–2 s, also when connecting to the head unit, no debugging prompt.
 
-Удачного перезапуска по Wi-Fi может не случиться ни разу: Samsung выключает беспроводную отладку вне Wi-Fi, а в машине
-Wi-Fi нет (h913, h1038). Поэтому 5555 закрепляется ещё и сразу при первом подключении хоста, пока Wi-Fi с активации есть.
-Проверено 11.11 на A17: S24 и A55.
+A successful restart over Wi-Fi may never happen: Samsung turns wireless debugging off outside Wi-Fi, and a car has no
+Wi-Fi (h913, h1038). So 5555 is also pinned right at the host's first connection, while the Wi-Fi from activation is
+still there. Tested on 11.11 on A17: S24 and A55.
 
-## Альтернативы
+## Alternatives
 
-- Привязка CDM на наш пакет (vdm1): на 17 молча не создаётся.
-- Вынести хост из группы adbd, как Shizuku: на 17 shell не может писать ни в один `cgroup.procs`, `/acct` нет.
-- Перезапуск хоста без отладки по USB (vdm4–5): adbd не поднимается, старый порт отклоняет соединение, mDNS пуст.
-- `setprop service.adb.tcp.port` из хоста (h768test1): на Samsung A17 shell это свойство ставить запрещено.
+- A CDM association on our package (vdm1): silently not created on 17.
+- Moving the host out of adbd's group, as Shizuku does: on 17 shell cannot write to any `cgroup.procs`, there is no
+  `/acct`.
+- Restarting the host without USB debugging (vdm4–5): adbd does not come up, the old port refuses, mDNS is empty.
+- `setprop service.adb.tcp.port` from the host (h768test1): on Samsung A17 shell is not allowed to set this property.
 
-## Последствия
+## Consequences
 
-- Дисплей принадлежит shell: приложению нужно право `START_ACTIVITIES_FROM_BACKGROUND`.
-- Окна с `canDisplayOnRemoteDevices=false` на этот экран, вероятно, не пускаются (меню настроек у SM-S942B) — не проверено.
-- Задачи виртуальных столов видны в недавних на телефоне.
-- До перезагрузки adb открыт на TCP 5555 во всех сетях телефона; без нашего (или другого доверенного) ключа не пускает.
-- Требование «Отладки по USB» только на Samsung (h966, 08.11): на Pixel 7 Pro с включённой галочкой приложение
-  читало «выключено», и активация не начиналась вовсе. Без проверки активация на Pixel прошла (h966test1).
+- The display belongs to shell: the app needs the `START_ACTIVITIES_FROM_BACKGROUND` permission.
+- Windows with `canDisplayOnRemoteDevices=false` are probably not allowed on this display (the settings menu on
+  SM-S942B) — not tested.
+- Virtual desktop tasks are visible in Recents on the phone.
+- Until reboot adb is open on TCP 5555 on all the phone's networks; it admits no one without our (or another trusted) key.
+- The "USB debugging" requirement is Samsung only (h966, 08.11): on a Pixel 7 Pro with the box ticked the app read "off"
+  and activation never started. Without the check activation on Pixel went through (h966test1).

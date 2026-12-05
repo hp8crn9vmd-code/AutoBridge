@@ -1,32 +1,33 @@
-# 0023. Плотность рабочего стола подбирается по высоте экрана, чтобы Gboard не делилась пополам
+# 0023. Desktop density is chosen by screen height so Gboard is not split in half
 
-- Статус: принято
-- Дата: 2026-11-04
-- Источники: стенд 04.11 (эмулятор ГУ 1280×720, Gboard 18.5), `DesktopGeometryPolicy.density`, `CarConfigMath.BASE_DPI`
+- Status: accepted
+- Date: 2026-11-04
+- Sources: stand 04.11 (head-unit emulator 1280×720, Gboard 18.5), `DesktopGeometryPolicy.density`, `CarConfigMath.BASE_DPI`
 
-## Контекст
+## Context
 
-Дисплей рабочего стола был 1280×720 при 160 dpi, короткая сторона 720 dp. Gboard считает такой экран планшетом
-и делит клавиатуру на две половины. Набирать адрес в поиске навигатора неудобно.
+The desktop display was 1280×720 at 160 dpi, short side 720 dp. Gboard treats such a screen as a tablet and splits the
+keyboard into two halves. Typing an address into the navigator's search is awkward.
 
-## Решение
+## Decision
 
-По умолчанию (`desktop_density` = 0) плотность считается от высоты: короткая сторона около 576 dp, не меньше 160 dpi.
-Для 720 это 200 dpi, для 480 остаётся 160. На стенде при 200, 213 и 240 клавиатура целая, при 160 делится.
+By default (`desktop_density` = 0) the density is computed from the height: the short side around 576 dp, at least
+160 dpi. For 720 that is 200 dpi, for 480 it stays 160. On the stand at 200, 213 and 240 the keyboard is whole, at 160
+it splits.
 
-Наш лаунчер свёрстан в пикселях, его плотность не меняет. Крупнее становятся клавиатура, системные окна и чужие
-приложения в окнах.
+Our launcher is laid out in pixels; density does not change it. The keyboard, system windows and other apps in windows
+get larger.
 
-«Масштаб карты» навигаторов на своём хосте считается от постоянных 160 dpi, а не от плотности дисплея. Иначе
-выбранная ступень поплыла бы вместе с ней.
+"Map scale" of navigators on our host is computed from a constant 160 dpi, not from the display density. Otherwise the
+chosen step would drift with it.
 
-## Альтернативы
+## Alternatives
 
-- Выключить «Разделённую клавиатуру» в настройках Gboard. На экране телефона пункта нет. На экране ГУ он есть,
-  но после выключения и перезапуска Gboard клавиатура всё равно делится.
-- Своя клавиатура для поиска навигатора: работы много, а в чужих приложениях всё равно осталась бы Gboard.
+- Turning off "Split keyboard" in Gboard settings. The phone screen has no such item. The head-unit screen has it, but
+  after turning it off and restarting Gboard the keyboard still splits.
+- Our own keyboard for navigator search: a lot of work, and other apps would still have Gboard.
 
-## Последствия
+## Consequences
 
-- Чужие приложения в окнах рабочего стола крупнее, в маленькое окно влезает меньше.
-- Порог 600 dp взят из поведения Gboard на стенде. Другие клавиатуры могут вести себя иначе.
+- Other apps in desktop windows are larger; less fits in a small window.
+- The 600 dp threshold comes from Gboard's behaviour on the stand. Other keyboards may behave differently.

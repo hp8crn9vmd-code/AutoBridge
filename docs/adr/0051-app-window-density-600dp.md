@@ -1,45 +1,46 @@
-# 0051. Окну приложения — плотность, при которой оно не уже 600 dp
+# 0051. An app window gets the density at which it is at least 600 dp wide
 
-- Статус: принято. Проверено на VW Bora (Android 17, сборка 4.3.0-dpi-test2: плитка 131 DPI, окно 188 DPI, Яндекс Про
-  в альбоме) и Егором на стенде (Xiaomi, Android 16) почти на всех приложениях
-- Дата: 2026-11-21
-- Источники: h1264 (Яндекс Про столбиком; VW Bora, Desay 20082123, Samsung A56, Android 17), HSD Ильдара Садыкова
-  (стол 128 DPI при 720p), `launcher/EmbedRenderPolicy.wideDensity`, `EmbedHost.reconcileInternal`
+- Status: accepted. Tested on a VW Bora (Android 17, build 4.3.0-dpi-test2: tile 131 DPI, window 188 DPI, Yandex Pro in
+  landscape) and by the owner on the stand (Xiaomi, Android 16) with almost every app
+- Date: 2026-11-21
+- Sources: h1264 (Yandex Pro as a column; VW Bora, Desay 20082123, Samsung A56, Android 17), Ildar Sadykov's HSD
+  (desktop 128 DPI at 720p), `launcher/EmbedRenderPolicy.wideDensity`, `EmbedHost.reconcileInternal`
 
-## Контекст
+## Context
 
-С 4.1.0 на Android 17 дисплеи создаёт shell-хост VirtualDevice (ADR 0033). На таком дисплее задача всегда
-полноэкранная: многооконный запуск портретных приложений (PR #170) режим не меняет, и система рисует приложение
-с жёстким портретом узким столбиком (`letterboxReason=FIXED_ORIENTATION`). Проверено логами: режим окна от приложения
-и от shell, `set-ignore-orientation-request`, compat `OVERRIDE_ANY_ORIENTATION_TO_USER` — не помогают.
+Since 4.1.0 on Android 17 displays are created by the shell VirtualDevice host (ADR 0033). On such a display a task is
+always full-screen: the multi-window launch of portrait apps (PR #170) does not change the mode, and the system draws an
+app with a fixed portrait as a narrow column (`letterboxReason=FIXED_ORIENTATION`). Checked in logs: window mode from
+the app and from shell, `set-ignore-orientation-request`, the `OVERRIDE_ANY_ORIENTATION_TO_USER` compat — none help.
 
-В HSD то же приложение на том же телефоне открывается на весь экран. Отличие — плотность: там короткая сторона
-стола 900 dp, у нас 576 dp (ADR 0023). От 600 dp Android 16+ сам игнорирует жёсткую ориентацию приложения,
-а приложения включают планшетную вёрстку. Сборка со столом 128 DPI это подтвердила.
+In HSD the same app on the same phone opens full screen. The difference is density: there the desktop's short side is
+900 dp, ours is 576 dp (ADR 0023). From 600 dp Android 16+ itself ignores the app's fixed orientation, and apps switch
+to the tablet layout. A build with a 128 DPI desktop confirmed this.
 
-## Решение
+## Decision
 
-Дочернему дисплею окна любого приложения даём плотность `160 · короткая сторона окна / 610`, но не выше плотности
-стола и не ниже 96. Плитка 761×501 — 131 DPI, окно 1210×720 — 188, 1846×1080 — 283. Сам стол остаётся как в ADR 0023.
-Окна Я.Навигатора и Я.Карт идут по ADR 0050, окно помощника — с плотностью стола.
+The child display of any app window gets the density `160 · window short side / 610`, but not above the desktop density
+and not below 96. Tile 761×501 — 131 DPI, window 1210×720 — 188, 1846×1080 — 283. The desktop itself stays as in
+ADR 0023. Yandex Navigator and Yandex Maps windows follow ADR 0050, the assistant window uses the desktop density.
 
-Отвергнуто:
-- только портретным по манифесту: Яндекс Про в манифесте портрет не объявляет (`orientation=-1 portrait=3/88`),
-  просит его кодом; сборка 4.3.0-dpi-test его не распознала. Егор: делать для всех, иначе каждое такое приложение —
-  отдельное обновление;
-- плотность от высоты стола, как у HSD: плитка одного размера в пикселях на столе 720p и 1080p, на 1080p она
-  осталась бы уже 600 dp.
+Rejected:
+- only for apps portrait by manifest: Yandex Pro does not declare portrait in its manifest (`orientation=-1
+  portrait=3/88`), it asks for it in code; build 4.3.0-dpi-test did not recognise it. Owner: do it for everyone,
+  otherwise every such app is a separate update;
+- density from the desktop height, as in HSD: a tile of the same pixel size on a 720p and a 1080p desktop would stay
+  narrower than 600 dp on 1080p.
 
-## Последствия
+## Consequences
 
-- В окнах приложений Gboard делится пополам (то, от чего уходил ADR 0023); Егор: «пусть делится». Samsung Keyboard
-  не делится. Клавиатура на самом столе — как раньше.
-- Интерфейс приложений в плитке мельче в полтора раза и чаще планшетный. При развороте плитки плотность окна
-  меняется; как это переносят приложения, не проверено.
-- Окно ниже 366 px по короткой стороне остаётся уже порога, портретное приложение там столбиком.
-- Не помогает приложениям, которые сами отказались от растягивания: `resizeableActivity=false` и
-  `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY=true` в манифесте (Яндекс Go, Air China; targetSdk 36). Android 17
-  перестаёт слушать отказ только при targetSdk 37. Их на стенде (Android 16) развернул `am compat enable
-  OVERRIDE_ANY_ORIENTATION_TO_USER <пакет>` от shell; на дисплее shell-хоста Android 17 то же переопределение для
-  Яндекс Про в окне уже 600 dp не применилось, шире порога не проверено. Не сделано.
-- На Android 15 и ниже жёсткий портрет плотностью не снять, там остаётся многооконный запуск.
+- In app windows Gboard splits in half (what ADR 0023 avoided); owner: "let it split". Samsung Keyboard does not split.
+  The keyboard on the desktop itself is as before.
+- App UIs in a tile are 1.5× smaller and more often tablet-style. When a tile is expanded the window density changes;
+  how apps cope with that was not tested.
+- A window below 366 px on its short side stays under the threshold; a portrait app is a column there.
+- It does not help apps that opted out of resizing themselves: `resizeableActivity=false` and
+  `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY=true` in the manifest (Yandex Go, Air China; targetSdk 36). Android 17
+  stops honouring the opt-out only at targetSdk 37. On the stand (Android 16) `am compat enable
+  OVERRIDE_ANY_ORIENTATION_TO_USER <package>` from shell expanded them; on the Android 17 shell-host display the same
+  override for Yandex Pro in a window narrower than 600 dp did not apply; wider than the threshold was not tested. Not
+  done.
+- On Android 15 and below a fixed portrait cannot be lifted by density; the multi-window launch stays there.

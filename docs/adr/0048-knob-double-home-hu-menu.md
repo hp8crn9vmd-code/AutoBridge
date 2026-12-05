@@ -1,30 +1,30 @@
-# 0048. Двойное «Домой» на шайбе выводит в меню ГУ
+# 0048. A double "Home" on the knob opens the head-unit menu
 
-- Статус: принято
-- Дата: 2026-11-18
-- Источники: логи Захара (Mazda CX-5, Desay G6S, channel 20622116: h448, h322, h829, h1151), запросы h1118 и h1266,
+- Status: accepted
+- Date: 2026-11-18
+- Sources: Zakhar's logs (Mazda CX-5, Desay G6S, channel 20622116: h448, h322, h829, h1151), requests h1118 and h1266,
   ADR 0024
 
-## Контекст
+## Context
 
-Выход в родное меню ГУ был только долгим нажатием логотипа на экране (PR #207). С шайбы его не было: просили долгое
-нажатие «Домой».
+The only way out to the head unit's own menu was a long press on the logo on screen (PR #207). There was none from the
+knob: users asked for a long press of "Home".
 
-## Решение
+## Decision
 
-ГУ шлёт на нажатие одно сообщение `CarlifeCarHardKeyCode` с кодом клавиши: отпускания, признака удержания и повторов
-нет, долгое нажатие от короткого не отличить. Поэтому жест - два «Домой» подряд за 700 мс (`KnobLogic.doubleHome`).
-Первое сразу ведёт на главный экран, как раньше, второе шлёт `GO_TO_DESKTOP`.
+The head unit sends one `CarlifeCarHardKeyCode` message with the key code per press: there is no release, hold flag or
+repeat, a long press cannot be told from a short one. So the gesture is two "Home" presses within 700 ms
+(`KnobLogic.doubleHome`). The first goes to the home screen at once, as before, the second sends `GO_TO_DESKTOP`.
 
-Двойное нажатие по центру шайбы отвергли: первое нажатие успевает активировать кнопку под рамкой.
+A double press of the knob centre was rejected: the first press manages to activate the button under the frame.
 
-## Последствия
+## Consequences
 
-- Жест привязан к кнопке «Домой», а не к Mazda: работает на любом ГУ, которое её присылает, только в своём лаунчере.
-- В логах Захара самые частые повторы одной кнопки идут с шагом около 1 с, 700 мс их не ловит.
+- The gesture is tied to the "Home" button, not to Mazda: it works on any head unit that sends it, only in our launcher.
+- In Zakhar's logs the most frequent repeats of one button come about 1 s apart; 700 ms does not catch them.
 
-## Проверено на машине
+## Tested in a car
 
-Захар, Mazda CX-5, сборка 4.2.2-h1118test1 (18.11): работает. Слишком быстрые два нажатия не срабатывали, с небольшой
-паузой между ними - стабильно; почему быстрые теряются, по логу не смотрели. Обратно из меню ГУ возвращают кнопки
-«Музыка» и «Навигатор».
+Zakhar, Mazda CX-5, build 4.2.2-h1118test1 (18.11): works. Two presses that were too fast did not trigger; with a small
+pause between them it is reliable; why fast ones are lost was not checked in the log. The "Music" and "Navigator"
+buttons bring you back from the head-unit menu.

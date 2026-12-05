@@ -1,29 +1,30 @@
-# 0007. VIDEO_HEARTBEAT на PAUSE: пустое сообщение раз в 100 мс
+# 0007. VIDEO_HEARTBEAT on PAUSE: an empty message every 100 ms
 
-- Статус: принято
-- Дата: 2026-10-14 (примерно, PR #2, #18), доработки до 2026-10-30 (PR #123)
-- Источники: PR #2, #18, #37, #67, #68, #69, #72, #96, #123, кейсы h93, h222, h224, h425, h625, h211, `CarLifeSession.kt:1259-1303`, `:1463`
+- Status: accepted
+- Date: 2026-10-14 (approximately, PR #2, #18), reworked through 2026-10-30 (PR #123)
+- Sources: PR #2, #18, #37, #67, #68, #69, #72, #96, #123, cases h93, h222, h224, h425, h625, h211, `CarLifeSession.kt:1259-1303`, `:1463`
 
-## Контекст
+## Context
 
-ГУ закрывает USB через 3,6–6 с после `VIDEO_ENCODER_PAUSE`: VW 20082120/22/34 (h93, h222, h224), CNS2 Delphi (h425),
-Skoda 21290002 (h625), VW BT 1420 по воздуху, Desay G6S по воздуху (h211). Baidu во время паузы шлёт `VIDEO_HEARTBEAT`.
+The head unit closes USB 3.6–6 s after `VIDEO_ENCODER_PAUSE`: VW 20082120/22/34 (h93, h222, h224), CNS2 Delphi (h425),
+Skoda 21290002 (h625), VW BT 1420 over the air, Desay G6S over the air (h211). Baidu sends `VIDEO_HEARTBEAT` during a
+pause.
 
-## Решение
+## Decision
 
-На PAUSE сразу шлётся `VIDEO_HEARTBEAT` (0x20002, длина 0) и затем раз в 100 мс (`PAUSE_HEARTBEAT_MS`,
-`CarLifeSession.kt:1463`) — как `Recorder.sendEmptyPacketBackground` у Baidu. Вне паузы после `IDLE_HEARTBEAT_MS = 1 с` без
-кадров шлётся тот же heartbeat (Delphi, Skoda). Desay G6S по USB — прежний пустой `VIDEO_DATA` раз в 2 с, без heartbeat.
-VW BT 1420 по воздуху дополнительно получает START с IDR энкодера, не дожидаясь IDR от AA. Включается для каждого ГУ
-отдельно (0006), см. `pauseHeartbeatHu` (`CarLifeSession.kt:1270`).
+On PAUSE `VIDEO_HEARTBEAT` (0x20002, length 0) is sent at once and then every 100 ms (`PAUSE_HEARTBEAT_MS`,
+`CarLifeSession.kt:1463`) — like Baidu's `Recorder.sendEmptyPacketBackground`. Outside a pause, after
+`IDLE_HEARTBEAT_MS = 1 s` without frames, the same heartbeat is sent (Delphi, Skoda). Desay G6S over USB keeps the old
+empty `VIDEO_DATA` every 2 s, without heartbeat. VW BT 1420 over the air additionally gets START with the encoder's IDR
+without waiting for the IDR from AA. Enabled per head unit (0006), see `pauseHeartbeatHu` (`CarLifeSession.kt:1270`).
 
-## Альтернативы
+## Alternatives
 
-- Пустой `VIDEO_DATA` вместо heartbeat — у BT 1420 ГУ рвала сессию через 0,2–0,4 с после START.
-- Глобальный keepalive — ломал Honda (0006).
-- Самообучаемый heartbeat по поведению ГУ — отложен после 3.0.0 (форк mhzsajan, см. 0006).
+- An empty `VIDEO_DATA` instead of heartbeat — on BT 1420 the head unit dropped the session 0.2–0.4 s after START.
+- A global keepalive — broke Honda (0006).
+- A self-learning heartbeat by head-unit behaviour — postponed until after 3.0.0 (the mhzsajan fork, see 0006).
 
-## Последствия
+## Consequences
 
-- Новый ГУ с обрывом через 3–6 с после PAUSE добавляется в `pauseHeartbeatHu` по каналу, а не общим включением.
-- Интервал 100 мс взят у Baidu (0010).
+- A new head unit that drops 3–6 s after PAUSE is added to `pauseHeartbeatHu` by channel, not by a global switch.
+- The 100 ms interval comes from Baidu (0010).

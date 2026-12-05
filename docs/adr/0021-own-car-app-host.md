@@ -1,43 +1,43 @@
-# 0021. Навигатор на рабочем столе — через свой хост Car App Library
+# 0021. The desktop navigator runs through our own Car App Library host
 
-- Статус: принято
-- Дата: 2026-11-04
-- Источники: стенд 04.11 (2ГИС, эмулятор ГУ 1280×720), хендофф `2026-11-04-car-app-host-feature`, пакет `carapp/`,
+- Status: accepted
+- Date: 2026-11-04
+- Sources: stand 04.11 (2GIS, head-unit emulator 1280×720), handoff `2026-11-04-car-app-host-feature`, package `carapp/`,
   `launcher/NavHostUi.kt`
 
-## Контекст
+## Context
 
-Навигатор в окне рабочего стола — это телефонный интерфейс, мелкий и без подсказок манёвров для ГУ. Показывать
-внутри рабочего стола экран Android Auto Егор отверг: «невизабельно иметь AA внутри». У 2ГИС (и других навигаторов
-на Car App Library) есть машинная часть: CarAppService, которому хост отдаёт поверхность и получает шаблоны и маршрут.
-2ГИС пускает любой хост (HostValidator allowAll).
+A navigator in a desktop window is a phone UI: small and without manoeuvre hints for the head unit. The owner rejected
+showing an Android Auto screen inside the desktop: "having AA inside makes no sense". 2GIS (and other Car App Library
+navigators) has a car part: a CarAppService to which the host gives a surface and from which it gets templates and the
+route. 2GIS accepts any host (HostValidator allowAll).
 
-## Решение
+## Decision
 
-Headswap сам становится хостом Car App: находит навигаторы по CarAppService + категории NAVIGATION, карта рисуется
-в нашу поверхность, шаблоны рисует лаунчер в стиле AA в золоте Headswap, Trip уходит на ГУ подсказками манёвра.
-Хост и отрисовка не привязаны к вендору. Инварианты, найденные на стенде:
+Headswap itself becomes a Car App host: it finds navigators by CarAppService + the NAVIGATION category, the map is drawn
+into our surface, the launcher draws templates in AA style in Headswap gold, Trip goes to the head unit as manoeuvre
+hints. The host and rendering are not tied to a vendor. Invariants found on the stand:
 
-- **visible ≠ stable.** При равных областях 2ГИС прячет лимит скорости, камеры и мини-карту. Наши карточки слева,
-  полоса кнопок справа и верхний ряд вычитаются из visible, stable ещё ниже на 15% высоты.
-- **Одна полноэкранная поверхность.** Карточка на главном показывает вырезку (TextureView.setTransform).
-  Пересдача той же Surface с новым размером вешает 2ГИС.
-- **Состояние держит хост, как AA.** Выбор строки в списке и переключатели 2ГИС обратно не присылает.
-- **APP_ICON в шапке — значок, не «Назад».** 2ГИС ставит его на стартовую страницу.
-- **«Масштаб карты» — dpi, который отдаём навигатору.** Потолок — плотность окна (160 dpi на 1280×720),
-  «Авто» = потолок / 1,5. Наши карточки масштабируются вместе с картой. Курсор 2ГИС держит один экранный
-  размер при любом зуме, менять его можно только dpi.
-- **Своих прав на локацию у Headswap нет.** Пользователь ставит 2ГИС «Разрешать всегда».
+- **visible ≠ stable.** With equal areas 2GIS hides the speed limit, cameras and the mini-map. Our cards on the left, the
+  button strip on the right and the top row are subtracted from visible; stable is a further 15% of the height lower.
+- **One full-screen surface.** The home-screen card shows a cut-out (TextureView.setTransform). Handing over the same
+  Surface with a new size hangs 2GIS.
+- **The host keeps state, as AA does.** 2GIS does not send back the selected list row or switches.
+- **APP_ICON in the header is an icon, not "Back".** 2GIS puts it on the start page.
+- **"Map scale" is the dpi we give the navigator.** The ceiling is the window density (160 dpi on 1280×720),
+  "Auto" = ceiling / 1.5. Our cards scale with the map. The 2GIS cursor keeps one screen size at any zoom; only dpi can
+  change it.
+- **Headswap has no location permission of its own.** The user sets 2GIS to "Allow all the time".
 
-## Альтернативы
+## Alternatives
 
-- Теневая AA в окне — отвергнута Егором.
-- Навигатор обычным окном + исправление DPI Ильдара — остаётся для навигаторов, которые хост не пускают.
+- A shadow AA in a window — rejected by the owner.
+- The navigator as a regular window + Ildar's DPI fix — stays for navigators that reject the host.
 
-## Последствия
+## Consequences
 
-- День/ночь карты: машинная часть 2ГИС берёт её только у хоста. Фар в CarLife нет, CHANGE_MD_THEME ГУ не шлют.
-  Сейчас UNDEFINED, то есть по теме телефона. Почему не иначе: ? (решение Егора открыто).
-- Мини-карта 2ГИС после «шкала → мини-карта» пустая до повторного захода в настройки — баг 2ГИС, хост ни при чём.
-  На мелких ступенях масштаба мини-карта уезжает к краю.
-- Стрелку манёвра 2ГИС шлёт PNG 64×64 при любом dpi.
+- Map day/night: the 2GIS car part takes it only from the host. CarLife has no headlights, head units do not send
+  CHANGE_MD_THEME. Now UNDEFINED, i.e. by the phone theme. Why not otherwise: ? (the owner's decision is open).
+- The 2GIS mini-map after "scale → mini-map" is empty until settings are reopened — a 2GIS bug, not the host's. At small
+  scale steps the mini-map drifts to the edge.
+- 2GIS sends the manoeuvre arrow as a 64×64 PNG at any dpi.

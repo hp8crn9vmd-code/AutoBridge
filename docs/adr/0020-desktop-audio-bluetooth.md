@@ -1,30 +1,32 @@
-# 0020. В режиме рабочего стола звук идёт по Bluetooth, музыку по USB не передаём
+# 0020. In desktop mode audio goes over Bluetooth, music is not sent over USB
 
-- Статус: заменено [0025](0025-desktop-audio-usb-toggle.md)
-- Дата: 2026-11-04
-- Источники: поездка на Vezel 04.11 (лог `headswap-20261104-111645.log`, «звук по USB выключен в UI»),
+- Status: superseded by [0025](0025-desktop-audio-usb-toggle.md)
+- Date: 2026-11-04
+- Sources: Vezel drive on 04.11 (log `headswap-20261104-111645.log`, "USB audio off in the UI"),
   `dex/DexPrefs.kt` (`desktop_usb_playback_audio`), `dex/DesktopAudioLoopback.kt`
 
-## Контекст
+## Context
 
-В режиме рабочего стола звук приложений можно было отдавать в ГУ по USB: захват микса (media/game/unknown,
-с 04.11 ещё голос навигатора) и передача каналом музыки CarLife. Егор проверил на Vezel с выбранным каналом
-Bluetooth: музыка играет нормально, подсказки навигатора тоже идут по Bluetooth, всё звучит как надо.
+In desktop mode app audio could be sent to the head unit over USB: capturing the mix (media/game/unknown, and from 04.11
+the navigator voice too) and sending it as the CarLife music channel. The owner tested on the Vezel with the Bluetooth
+channel selected: music plays fine, navigator prompts go over Bluetooth too, everything sounds right.
 
-## Решение
+## Decision
 
-В режиме рабочего стола отказываемся от музыки по USB. Весь звук телефона, и музыка, и голос навигатора, идёт
-по Bluetooth (A2DP) как у обычного телефона в машине. ГУ на запрос MODULE_CONTROL MUSIC отвечаем MUSIC=0.
+In desktop mode we drop music over USB. All phone audio, both music and the navigator voice, goes over Bluetooth (A2DP)
+as for an ordinary phone in a car. To the head unit's MODULE_CONTROL MUSIC request we answer MUSIC=0.
 
-## Альтернативы
+## Alternatives
 
-- Музыка по USB через захват микса — работала, но по Bluetooth на машине лучше и проще. Голос навигатора пришлось бы
-  отдельно подмешивать в захват (коммит «Desktop: navigator voice into the media mix»). Для Bluetooth ничего не нужно.
+- Music over USB through mix capture — worked, but Bluetooth is better and simpler in the car. The navigator voice would
+  have to be mixed into the capture separately (commit "Desktop: navigator voice into the media mix"). Bluetooth needs
+  nothing.
 
-## Последствия
+## Consequences
 
-- Код не удаляем, а выключаем: `DexPrefs.usbPlaybackAudio` всегда false, строка «Звук через Headswap» в настройках
-  в режиме рабочего стола затемнена с подписью про Bluetooth. Захват микса (`DesktopAudioLoopback`) и сохранённый выбор
-  остаются, чтобы вернуть звук по USB одной правкой.
-- Без Bluetooth-соединения с ГУ звука в режиме рабочего стола не будет: в интерфейсе нужна подсказка подключить телефон по Bluetooth.
-- Режим Android Auto не меняется: там звук по USB остаётся.
+- The code is not deleted but switched off: `DexPrefs.usbPlaybackAudio` is always false, the "Audio through Headswap"
+  row in settings is dimmed in desktop mode with a Bluetooth caption. Mix capture (`DesktopAudioLoopback`) and the saved
+  choice stay, so USB audio can come back with one edit.
+- Without a Bluetooth connection to the head unit there is no audio in desktop mode: the UI needs a hint to connect the
+  phone over Bluetooth.
+- Android Auto mode does not change: audio stays on USB there.

@@ -1,37 +1,38 @@
-# 0069. Honda XR-V 20772122: крупный IDR в ГУ не шлём, минимум QP I-кадра, выученный потолок
+# 0069. Honda XR-V 20772122: a large IDR is not sent to the head unit, minimum I-frame QP, a learned cap
 
-- Статус: принято
-- Дата: 2026-11-28
-- Источники: h1235, `IdrSizeGuard`, `AaBridgeCore.hondaIdrGuard`, `AaTranscoder` (`iqpmin`), ADR 0056
+- Status: accepted
+- Date: 2026-11-28
+- Sources: h1235, `IdrSizeGuard`, `AaBridgeCore.hondaIdrGuard`, `AaTranscoder` (`iqpmin`), ADR 0056
 
-## Контекст
+## Context
 
-ADR 0056 (потолок 6 Мбит/с, срез потолка на IDR > 450 КБ) не закрыл обрыв. На полу 3 Мбит/с карта Яндекс
-Навигатора всё равно давала IDR 588–622 КиБ → EIO через ~0,7 с, реконнект, и потолок стартовал снова с 6 Мбит/с.
-Снижение потолка битрейта размер IDR не держит: на сложной картинке энкодер раздувает I-кадр независимо от битрейта.
+ADR 0056 (a 6 Mbit/s cap, the cap cut on IDR > 450 KB) did not close the drop. At the 3 Mbit/s floor the Yandex
+Navigator map still gave IDRs of 588–622 KiB → EIO after ~0.7 s, reconnect, and the cap started again at 6 Mbit/s.
+Lowering the bitrate cap does not hold the IDR size: on a complex picture the encoder inflates the I-frame regardless of
+the bitrate.
 
-## Решение
+## Decision
 
-Поверх ADR 0056, только для `huHonda20772122`:
+On top of ADR 0056, only for `huHonda20772122`:
 
-- **IDR > 580 КБ в ГУ не отправляем вообще** (`IdrSizeGuard`): запрашиваем новый IDR, P-кадры без опорного
-  IDR выбрасываем, пока не придёт I-кадр, который влезает. 580 КБ — запас до порога обрыва ~600 КиБ.
-- **`KEY_VIDEO_QP_I_MIN = 30`** на энкодере (API 31+), чтобы I-кадр не раздувался на сложной карте. Вендорный
-  ключ ставится только на первой попытке configure, его отказ не валит лесенку уровней.
-- **Пол битрейта 3 → 1,5 Мбит/с**: раз крупный IDR теперь режется жёстко, пол можно опустить без риска обрыва.
-- **Выученный потолок живёт до конца процесса** (`hondaLearnedCeilingBps`): после реконнекта не стартуем снова
-  с 6 Мбит/с, а помним, куда уже спустились.
+- **An IDR > 580 KB is never sent to the head unit** (`IdrSizeGuard`): a new IDR is requested, P-frames without a
+  reference IDR are dropped until an I-frame that fits arrives. 580 KB is a margin below the ~600 KiB drop threshold.
+- **`KEY_VIDEO_QP_I_MIN = 30`** on the encoder (API 31+) so the I-frame does not inflate on a complex map. The vendor
+  key is set only on the first configure attempt; its refusal does not break the level ladder.
+- **Bitrate floor 3 → 1.5 Mbit/s**: since a large IDR is now cut hard, the floor can go lower without risking a drop.
+- **The learned cap lives until the process ends** (`hondaLearnedCeilingBps`): after a reconnect we do not start at
+  6 Mbit/s again but remember how far down we went.
 
-## Альтернативы
+## Alternatives
 
-- Ещё ниже пол без жёсткого среза IDR — картинка мылит, а I-кадр всё равно скачет выше порога.
-- Только QP без hard-limit — вендор может ключ не принять (API < 31 или энкодер игнорирует), гарантии нет.
-- Резать и P-кадры: они доходят до 542 КБ, но в логе 28.11 обрывов не дали; пока не трогаем.
+- An even lower floor without a hard IDR cut — the picture gets blurry, and the I-frame still jumps above the threshold.
+- QP only without a hard limit — the vendor may not accept the key (API < 31 or the encoder ignores it), no guarantee.
+- Cutting P-frames too: they reach 542 KB, but in the 28.11 log they caused no drops; not touched for now.
 
-## Последствия
+## Consequences
 
-28.11 лог test2 (длинный заезд с Навигатором): IDR ≤ 91 КБ (было 540–620 КиБ на 4.3.4), порог 580 КБ даже не
-понадобился, в видимом окне EIO нет. Но в `wireless.log` за день ещё 6 обрывов по read-EIO с обрезанным
-контекстом (лог режется до 4 МиБ хвоста) — причина не установлена, доказать «обрыв закрыт» нельзя.
-Риск на будущее: срез стоит только на IDR, P-кадры до 542 КБ проходят; если у ГУ лимит на любой кадр —
-следующий кандидат на EIO.
+28.11 test2 log (a long drive with Navigator): IDR ≤ 91 KB (was 540–620 KiB on 4.3.4), the 580 KB threshold was not even
+needed, no EIO in the visible window. But `wireless.log` has another 6 read-EIO drops that day with truncated context
+(the log is cut to a 4 MiB tail) — the cause is not established; "the drop is closed" cannot be proven.
+Future risk: the cut applies only to IDRs, P-frames up to 542 KB pass; if the head unit limits any frame, that is the
+next EIO candidate.

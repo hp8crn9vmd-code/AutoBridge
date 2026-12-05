@@ -1,36 +1,39 @@
-# 0006. Обходы под ГУ включаются флагом по каналу/модели, а не глобально
+# 0006. Head-unit workarounds are enabled by a flag per channel/model, not globally
 
-- Статус: принято
-- Дата: 2026-10-14 (PR #18, #10), до 2026-10-30 (PR #113)
-- Источники: PR #10, #18, #56, #72, #89, #113, кейсы h93, `aa/AaBridge.kt:192-214`, `:412-424`, `:642-710`
+- Status: accepted
+- Date: 2026-10-14 (PR #18, #10), through 2026-10-30 (PR #113)
+- Sources: PR #10, #18, #56, #72, #89, #113, case h93, `aa/AaBridge.kt:192-214`, `:412-424`, `:642-710`
 
-## Контекст
+## Context
 
-В 1.1.6 был глобальный keepalive на PAUSE. Правка под Mazda и VW ломала Honda (h93). Разные ГУ рвут связь по разным
-причинам, а опробовать обход можно только на живой машине.
+1.1.6 had a global keepalive on PAUSE. A fix for Mazda and VW broke Honda (h93). Different head units drop the link for
+different reasons, and a workaround can only be tried in a live car.
 
-## Решение
+## Decision
 
-Каждый обход — отдельный флаг в `AaBridge`: `huDesayG6S`, `huVw20082120`, `huVwBt1420`, `huVwCns2Delphi`,
-`huHyundaiCn7`, `huMazda20622111`, `huMobisNx4c` (`AaBridge.kt:192-214`). ГУ опознаётся по
-`HU_INFO` (manufacturer/model/product) или `STATISTIC_INFO.channel` (`:642-710`). Флаги сбрасываются при каждой
-новой сессии, пока ГУ не представится заново (`:412-424`). Обход действует только на своём ГУ, в тестовых сборках тоже.
+Each workaround is a separate flag in `AaBridge`: `huDesayG6S`, `huVw20082120`, `huVwBt1420`, `huVwCns2Delphi`,
+`huHyundaiCn7`, `huMazda20622111`, `huMobisNx4c` (`AaBridge.kt:192-214`; since ADR 0122 they live in `HuQuirks`). The
+head unit is identified by `HU_INFO` (manufacturer/model/product) or `STATISTIC_INFO.channel` (`:642-710`). Flags are
+reset on every new session until the head unit introduces itself again (`:412-424`). A workaround applies only to its
+head unit, in test builds too.
 
-## Альтернативы
+## Alternatives
 
-- Глобальный keepalive (1.1.6) — ошибка, разнесён по ГУ в PR #18.
-- Самообучаемый `PauseKeepalive` — отложен после 3.0.0. Форк github.com/mhzsajan/headswap (reliability-форк на базе
-  2.5.0, сборки `2.5.0-reliability5`), файл `PauseKeepalive.kt`. Идея: канал, оборвавшийся на PAUSE через ≥ 3,5 с
-  с пустым VIDEO_DATA, запоминается по паре «канал/транспорт», и дальше heartbeat шлётся сразу. Заменил бы ручные
-  флаги h93, h222, h224, h425, h211. Исключения: «Стоп» пользователя, heartbeat уже слали, Desay G6S по USB.
-  Отложен, чтобы не смешивать с прямым пробросом (SPS-кроп, свой IDR) в 3.0: иначе не понять, что сработало и что
-  сломалось. Брать отдельной тестовой сборкой.
+- A global keepalive (1.1.6) — a mistake, split per head unit in PR #18.
+- A self-learning `PauseKeepalive` — postponed until after 3.0.0. The fork github.com/mhzsajan/headswap (a reliability
+  fork based on 2.5.0, builds `2.5.0-reliability5`), file `PauseKeepalive.kt`. Idea: a channel that dropped on PAUSE
+  after ≥ 3.5 s with an empty VIDEO_DATA is remembered by the "channel/transport" pair, and from then on the heartbeat is
+  sent at once. It would replace the manual flags h93, h222, h224, h425, h211. Exceptions: the user's "Stop", heartbeat
+  already sent, Desay G6S over USB. Postponed so as not to mix it with passthrough (SPS crop, own IDR) in 3.0: otherwise
+  you cannot tell what worked and what broke. Take it as a separate test build.
 
-## Последствия
+## Consequences
 
-- Привязку для VW пришлось менять. Сначала обход включали по имени BT ГУ («VW BT 4370», «VW BT 9491»), но имя у каждой
-  машины своё, и под каждого нового владельца приходилось дописывать строку. PR #113 перешёл на канал прошивки
-  (20082138) с исключением «VW BT 1420», которой обход вредит, а там, где канал общий с другими машинами, — на пару
-  «канал + имя» (`AaBridge.kt:682-690`, `VW_ID_IDR_LIMIT_HUS`).
-- Все Honda по логам ведут себя одинаково — их фиксы на всю марку. VW и Mazda все разные — их фиксы по модели или каналу.
-- Новый обход добавлять с логом при включении и сбросом на новой сессии; не менять поведение остальных ГУ.
+- The VW binding had to change. At first the workaround was enabled by the head unit's BT name ("VW BT 4370",
+  "VW BT 9491"), but each car has its own name, and every new owner needed another line. PR #113 moved to the firmware
+  channel (20082138) with an exception for "VW BT 1420", which the workaround harms, and where the channel is shared
+  with other cars — to a "channel + name" pair (`AaBridge.kt:682-690`, `VW_ID_IDR_LIMIT_HUS`).
+- All Hondas behave the same in logs — their fixes cover the whole brand. VW and Mazda all differ — their fixes go per
+  model or channel.
+- A new workaround is added with a log line when enabled and a reset on a new session; it must not change the behaviour
+  of other head units.

@@ -1,31 +1,32 @@
-# 0002. Отказ от службы спецвозможностей: сервер ГУ пользователь включает вручную
+# 0002. No accessibility service: the user enables the head-unit server by hand
 
-- Статус: принято
-- Дата: 2026-10-24 (2.6.0)
-- Источники: PR #108, #109, #118, `docs/aa-headunit.md` §10 (автозапуск убран 2026-10-24)
+- Status: accepted
+- Date: 2026-10-24 (2.6.0)
+- Sources: PR #108, #109, #118, `docs/aa-headunit.md` §10 (auto start removed 2026-10-24)
 
-## Контекст
+## Context
 
-Раньше специальная служба (autosrv) сама нажимала в AA «⋮ → Остановить/Запустить сервер ГУ». Для этого пользователю
-приходилось разблокировать экран, снимать «ограниченные настройки» и выдавать спецвозможности. Сервер 5277
-одноразовый (0003): любое закрытие сессии его глушит, службе приходилось перезапускать его после каждой сессии.
+Previously a dedicated service (autosrv) pressed "⋮ → Stop/Start head unit server" in AA by itself. For that the user
+had to unlock the screen, lift "restricted settings" and grant accessibility. Server 5277 is one-shot (0003): closing
+any session kills it, so the service had to restart it after every session.
 
-Решающей оказалась не техника, а распространение: пользователи не хотели выдавать приложению права
-спецвозможностей, и это отпугивало от установки.
+The deciding factor was not technical but adoption: users did not want to give the app accessibility rights, and it
+put them off installing.
 
-## Решение
+## Decision
 
-Служба удалена (PR #108). В манифесте остаётся только `BridgeService` (`AndroidManifest.xml:124`), accessibility-службы нет.
-Пользователь включает сервер ГУ в AA один раз вручную. Смена видео-режима и DPI не закрывает тёплую AA-сессию.
-Кнопка «Остановить» убрана с главного экрана (PR #118). Для обновившихся есть одноразовое окно с объяснением (PR #109).
+The service was removed (PR #108). The manifest keeps only `BridgeService` (`AndroidManifest.xml:124`); there is no
+accessibility service. The user enables the head-unit server in AA once by hand. Changing the video mode or DPI does not
+close a warm AA session. The "Stop" button was removed from the home screen (PR #118). Upgrading users get a one-time
+explanation dialog (PR #109).
 
-## Альтернативы
+## Alternatives
 
-- Вернуть службу тумблером: похоронено 26.10, потому что `<service>` всё равно остаётся в манифесте.
-- Отдельный flavor-APK со службой: не делали.
-- Хотспот или LocalOnlyHotspot, чтобы лечить молчащий 5277: 24.10 Егор сказал чинить USB-сторону.
+- Bring the service back behind a switch: buried on 26.10, because the `<service>` stays in the manifest anyway.
+- A separate flavor APK with the service: not done.
+- A hotspot or LocalOnlyHotspot to heal a silent 5277: on 24.10 the owner said to fix the USB side instead.
 
-## Последствия
+## Consequences
 
-- Если сервер ГУ упал, перезапустить его некому; приложение только сообщает об этом (0003).
-- Нельзя добавлять функции, которым снова нужны спецвозможности.
+- If the head-unit server dies, nobody restarts it; the app only reports it (0003).
+- No feature may be added that needs accessibility again.

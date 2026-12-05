@@ -1,16 +1,18 @@
-# 0064. Отладочные команды MainActivity только в debug
+# 0064. MainActivity debug commands only in debug
 
-- Статус: принято
-- Дата: 2026-11-24
-- Источники: `MainActivity.handleIntent`, `MainActivity.RELEASE_CMDS`
+- Status: accepted
+- Date: 2026-11-24
+- Sources: `MainActivity.handleIntent`, `MainActivity.RELEASE_CMDS`
 
-## Контекст
+## Context
 
-Аудит 24.11.2026: `MainActivity` экспортирован (LAUNCHER), а extra `cmd` исполнялся в release без проверки. Любое приложение
-на переднем плане могло запустить мост в Wi-Fi B (6 портов на 0.0.0.0), слать UDP на любой адрес, отправить маршрут в хост Car App.
+Audit 24.11.2026: `MainActivity` is exported (LAUNCHER), and the `cmd` extra ran in release without checks. Any app in
+the foreground could start the bridge in Wi-Fi B (6 ports on 0.0.0.0), send UDP to any address, send a route to the Car
+App host.
 
-## Решение
+## Decision
 
-В release проходит только allowlist `RELEASE_CMDS` (`phone_card_perm`, `wallpaper_pick` — их шлёт сам лаунчер), остальное при
-`!BuildConfig.DEBUG` пишется в лог и игнорируется. Smoke = `initWith(debug)`, стенд и скрипты не задеты.
-Отвергнуто: отдельная debug-activity: больше кода, а стенд и скрипты шлют команды на `MainActivity`.
+In release only the `RELEASE_CMDS` allowlist passes (`phone_card_perm`, `wallpaper_pick` — the launcher itself sends
+them); everything else under `!BuildConfig.DEBUG` is logged and ignored. Smoke = `initWith(debug)`, the stand and scripts
+are unaffected.
+Rejected: a separate debug activity: more code, and the stand and scripts send commands to `MainActivity`.

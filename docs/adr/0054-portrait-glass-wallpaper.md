@@ -1,29 +1,30 @@
-# 0054. Стекло и обои в портрете: нижняя стеклянная полоса, «Цвета и обои» отдельной страницей
+# 0054. Glass and wallpaper in portrait: a bottom glass strip, "Colours and wallpaper" as a separate page
 
-- Статус: принято
-- Дата: 2026-11-21
-- Источники: Егор 21.11 («мы забыли про портретные режимы»), макет «Портрет 960×1152 — стекло и обои» в канвасе
-  «левая панель Liquid glass»; `LauncherRoot.BottomRail`, `LauncherSettings` (`SettingsPage.COLORS`); продолжает ADR 0052
+- Status: accepted
+- Date: 2026-11-21
+- Sources: owner 21.11 ("we forgot about portrait modes"), mockup "Portrait 960×1152 — glass and wallpaper" on the
+  "left panel Liquid glass" canvas; `LauncherRoot.BottomRail`, `LauncherSettings` (`SettingsPage.COLORS`); continues ADR 0052
 
-## Контекст
+## Context
 
-В портрете не было выбора «Стиль панели», а «Цвета» были блоком прямо в «Виде». Обои стола жили только на странице
-«Вид › Цвета» альбома, поэтому в портрете их нельзя было ни включить, ни настроить. Сохранённое «Стекло» при этом
-уже красило плитки и рисовало обои, а нижняя рейка оставалась сплошной.
+Portrait had no "Panel style" choice, and "Colours" was a block right inside "Look". Desktop wallpaper lived only on the
+landscape "Look › Colours" page, so in portrait it could be neither enabled nor configured. A saved "Glass" already
+tinted the tiles and drew wallpaper, while the bottom rail stayed solid.
 
-## Решение
+## Decision
 
-- В портретном «Виде» есть «Стиль панели». В «Стекле» нижняя рейка — одна стеклянная полоса на всю ширину,
-  навигация — золотая линза у правого края, как в боковой стеклянной рейке.
-- «Цвета» в портрете снова отдельная страница: в семь рядов «Вида» обои не влезают. В «Виде» осталась карточка-вход.
-  Миниатюры обоев в портрете — в пропорции экрана, чтобы было видно обрезку 16:9 почти до квадрата.
-- Размытие считается от короткой стороны экрана, а не от высоты: в портрете тот же ползунок мажет так же, как в альбоме.
-- В «Сплошном» подпись у обоев не приглушается и пишется акцентом: «Работают только в стиле «Стекло»». Кнопку
-  «Включить «Стекло»» в карточку Егор не захотел.
-- «Сбросить» на этой странице сбрасывает не только набор цветов, но и обои: «Без обоев», размытие и затемнение
-  по умолчанию. Своё фото остаётся в файле и выбирается снова.
+- Portrait "Look" has "Panel style". In "Glass" the bottom rail is one full-width glass strip, navigation is a gold lens
+  at the right edge, as in the side glass rail.
+- "Colours" in portrait is a separate page again: wallpaper does not fit into the seven rows of "Look". "Look" keeps an
+  entry card. Wallpaper thumbnails in portrait follow the screen ratio, to show the 16:9 crop almost to a square.
+- Blur is computed from the screen's short side, not the height: in portrait the same slider blurs the same as in
+  landscape.
+- In "Solid" the wallpaper caption is not dimmed and is written in the accent: "Works only in the "Glass" style". The
+  owner did not want an "Enable Glass" button in the card.
+- "Reset" on this page resets not only the colour set but also the wallpaper: "No wallpaper", default blur and dimming.
+  A custom photo stays in its file and can be chosen again.
 
-## Последствия
+## Consequences
 
-Блок «Цвета» внутри портретного «Вида» (h921) убран. Стол перекрашивается редактируемым набором только на странице
-«Цвета», как в альбоме.
+The "Colours" block inside portrait "Look" (h921) was removed. The desktop is recoloured by the editable set only on the
+"Colours" page, as in landscape.

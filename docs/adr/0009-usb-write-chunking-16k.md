@@ -1,32 +1,34 @@
-# 0009. Запись в USB: заголовок отдельно, тело кусками до 16 КиБ, с исключениями
+# 0009. USB writes: header separately, body in chunks up to 16 KiB, with exceptions
 
-- Статус: принято
-- Дата: 2026-10-20 (PR #89), 2026-10-30 (PR #119)
-- Источники: PR #89, #119, кейсы h238, h242, h359, `Protocol.kt:249`, `:300-321`, `link/StreamTransport.kt:25`, `:150`, `CarLifeSession.kt:746-752`, `:1150`
+- Status: accepted
+- Date: 2026-10-20 (PR #89), 2026-10-30 (PR #119)
+- Sources: PR #89, #119, cases h238, h242, h359, `Protocol.kt:249`, `:300-321`, `link/StreamTransport.kt:25`, `:150`, `CarLifeSession.kt:746-752`, `:1150`
 
-## Контекст
+## Context
 
-Ряд ГУ перестаёт читать USB после пакета больше примерно 16 КиБ. Mazda 20622111: `VIDEO_DATA` 16518 и 19104 Б вешают
-чтение, 16163 Б проходит. Mobis CCNC, наоборот, ждёт тело одним write, как пишет Baidu.
+Some head units stop reading USB after a packet larger than about 16 KiB. Mazda 20622111: `VIDEO_DATA` of 16518 and
+19104 B hang reading, 16163 B passes. Mobis CCNC, on the contrary, expects the body in one write, the way Baidu writes it.
 
-## Решение
+## Decision
 
-- Глобально: 8-байтный внешний заголовок отдельным write, тело кусками не больше `Wire.CHUNK = 16384`
-  (`Protocol.kt:249`, `writeSequence`; применяется в `StreamTransport.kt:150`). Так пишет ГУ Baidu, и на это рассчитан
-  `f_accessory` (комментарий в `Protocol.kt:300`, спека §1.4 `docs/carlife-protocol.md`).
-- Mazda 20622111: `VIDEO_DATA` больше 15000 Б режется на подряд идущие пакеты (`MAZDA_20622111_MAX_VIDEO_PACKET`,
-  `AaBridge.kt:2645`), обложка в `MEDIA_INFO` не больше 12000 Б, `send()` отбрасывает любой пакет больше лимита с записью в лог
-  (`CarLifeSession.kt:1150`).
-- Mobis CCNC: заголовок и весь inner двумя write (`Wire.writeWhole`, `setWholeWrites`, `CarLifeSession.kt:603`).
+- Globally: the 8-byte outer header in a separate write, the body in chunks of at most `Wire.CHUNK = 16384`
+  (`Protocol.kt:249`, `writeSequence`; applied in `StreamTransport.kt:150`). This is how the Baidu head unit writes, and
+  `f_accessory` is designed for it (comment in `Protocol.kt:300`, spec §1.4 `docs/carlife-protocol.md`).
+- Mazda 20622111: `VIDEO_DATA` above 15000 B is split into consecutive packets (`MAZDA_20622111_MAX_VIDEO_PACKET`,
+  `AaBridge.kt:2645`), the cover in `MEDIA_INFO` at most 12000 B, `send()` drops any packet above the limit with a log
+  line (`CarLifeSession.kt:1150`).
+- Mobis CCNC: the header and the whole inner part in two writes (`Wire.writeWhole`, `setWholeWrites`,
+  `CarLifeSession.kt:603`).
 
-## Альтернативы
+## Alternatives
 
-- Для Mazda мало резать запись в USB: ей мешает размер самого сообщения `VIDEO_DATA`, поэтому режется сообщение.
-  Порог ГУ — между 16163 и 16518 Б (похоже на 16 КиБ вместе с заголовками). 15000 — круглое число с запасом,
-  в PR #89 и логах h359 другого обоснования нет.
+- For Mazda, splitting the USB write is not enough: the size of the `VIDEO_DATA` message itself is the problem, so the
+  message is split. The head unit's threshold is between 16163 and 16518 B (looks like 16 KiB including headers). 15000
+  is a round number with a margin; PR #89 and the h359 logs give no other reasoning.
 
-## Последствия
+## Consequences
 
-- Нарезка Mazda рассчитана на то, что ГУ склеивает куски перед декодером (допущение, зафиксировано в комментарии кода).
-- Любой новый пакет в сторону Mazda 20622111 обязан укладываться в лимит, иначе `send()` его отбросит (с записью в лог).
-- В `Protocol.kt` цифра 16384 объяснена только ссылкой на спецификацию; в PR #89 причина выбора числа не расписана.
+- The Mazda split assumes the head unit joins the pieces before the decoder (an assumption, recorded in a code comment).
+- Any new packet towards Mazda 20622111 must fit the limit, otherwise `send()` drops it (with a log line).
+- In `Protocol.kt` the 16384 figure is explained only by a reference to the spec; PR #89 does not spell out the reason
+  for the number.

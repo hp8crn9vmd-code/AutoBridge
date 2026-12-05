@@ -1,27 +1,27 @@
-# 0059. Hyundai CN7: SPS/PPS по FRAME_RATE_CHANGE, заглушка рабочего стола с SPS энкодера
+# 0059. Hyundai CN7: SPS/PPS on FRAME_RATE_CHANGE, the desktop placeholder with the encoder's SPS
 
-- Статус: принято
-- Дата: 2026-11-23
-- Источники: h1254 (Elantra CN7, product `wp_cn7cpe_cn`), `AaBridgeCore.onCarlifeFrameRateChange`, `VideoSource.matchDesktopSps`
+- Status: accepted
+- Date: 2026-11-23
+- Sources: h1254 (Elantra CN7, product `wp_cn7cpe_cn`), `AaBridgeCore.onCarlifeFrameRateChange`, `VideoSource.matchDesktopSps`
 
-## Контекст
+## Context
 
-Когда выключается камера заднего хода, CN7 сбрасывает декодер. START после этого ГУ не шлёт, приходит только
-FRAME_RATE_CHANGE. Голые IDR декодер не берёт, экран зелёный до 22 с. Ещё одна проблема на старте рабочего стола:
-заглушка кодировалась Baseline (лесенка h1207), а рабочий стол — минимальным форматом (High). Смену профиля без START
-CN7 не переваривает, экран зелёный 7–17 с.
+When the reversing camera turns off, the CN7 resets its decoder. The head unit sends no START after that, only
+FRAME_RATE_CHANGE. The decoder does not take bare IDRs; the screen is green for up to 22 s. Another problem at desktop
+start: the placeholder was encoded in Baseline (the h1207 ladder) and the desktop in the minimal format (High). The CN7
+cannot digest a profile change without START; the screen is green for 7–17 s.
 
-## Решение
+## Decision
 
-На FRAME_RATE_CHANGE у CN7 мост разово сбрасывает `outGotIdr` и просит у энкодера IDR. Этот IDR уйдёт с SPS/PPS,
-P-кадры до него выбрасываются. Через 2 с запрос повторяется на случай, если первый IDR съела очередь. В режиме
-рабочего стола заглушка кодируется тем же минимальным форматом, что и рабочий стол, поэтому профиль SPS не меняется.
+On FRAME_RATE_CHANGE on the CN7 the bridge resets `outGotIdr` once and asks the encoder for an IDR. That IDR goes with
+SPS/PPS, P-frames before it are dropped. After 2 s the request repeats in case the queue ate the first IDR. In desktop
+mode the placeholder is encoded in the same minimal format as the desktop, so the SPS profile does not change.
 
-## Альтернативы
+## Alternatives
 
-- SPS/PPS на каждом IDR энкодера (h1254test1): на CN7 постоянный чёрный экран.
+- SPS/PPS on every encoder IDR (h1254test1): a permanent black screen on the CN7.
 
-## Последствия
+## Consequences
 
-h1254test2 и h1254test3 (на 4.3.0) у юзера работают, проблема ушла (подтвердил 23.11). Заглушка без Baseline-лесенки
-только в режиме рабочего стола; в проброске лесенка h1207 остаётся.
+h1254test2 and h1254test3 (on 4.3.0) work for the user; the problem is gone (confirmed 23.11). The placeholder without
+the Baseline ladder is desktop mode only; in passthrough the h1207 ladder stays.

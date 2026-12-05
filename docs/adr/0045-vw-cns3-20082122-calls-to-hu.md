@@ -1,16 +1,17 @@
-# 0045. VW CNS3 20082122: звонок по флажку сообщаем ГУ, как на Delphi
+# 0045. VW CNS3 20082122: calls are reported to the head unit by a flag, as on Delphi
 
-- Статус: принято
-- Дата: 2026-11-17
-- Источники: h1239, h602, `AaBridgeCore.huReportsCalls`
+- Status: accepted
+- Date: 2026-11-17
+- Sources: h1239, h602, `AaBridgeCore.huReportsCalls`
 
-## Контекст
+## Context
 
-На VW Tharu XR (CNS3, channel 20082122) с телефоном по BT собеседник не слышал водителя. Флажок «Сообщать ГУ о
-звонках» был включён, но сообщение ГУ и пауза MEDIA работали только на VW CNS2 Delphi (h425). Фикс h602 на любую ГУ
-в main не попал.
+On a VW Tharu XR (CNS3, channel 20082122) with the phone on BT the other party could not hear the driver. The "Tell the
+head unit about calls" box was ticked, but the message to the head unit and the MEDIA pause worked only on VW CNS2
+Delphi (h425). The h602 fix for any head unit never reached main.
 
-## Решение
+## Decision
 
-Звонок сообщаем и на 20082122: флаг `huVwCns3_20082122`, общий признак `huReportsCalls` = Delphi или CNS3 20082122.
-На прочих ГУ всё как было: обходы только под конкретную ГУ (ADR 0006). Тест h1239test1, юзер: «всё заработало».
+Calls are reported on 20082122 too: the `huVwCns3_20082122` flag, the common signal `huReportsCalls` = Delphi or CNS3
+20082122. Other head units are unchanged: workarounds only for the specific head unit (ADR 0006). Test h1239test1, the
+user: "everything works".
