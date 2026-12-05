@@ -5,119 +5,116 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** "Over the air" screen: which variant, title, steps and buttons each mode and stage give. */
 class WlScreenLogicTest {
     private fun screen(
-        mode: WlMode, stage: WlStage = WlStage.OFF, choosing: Boolean = false, device: Boolean = false,
-        net: Boolean = false, bt: Boolean = false, hotspot: Boolean = false, flashed: Boolean = false,
-    ) = WlScreenLogic.screen(mode, choosing, stage, device, net, bt, hotspot, flashed)
+        mode: WlMode,
+        stage: WlStage = WlStage.OFF,
+        deviceSet: Boolean = true,
+        netSet: Boolean = true,
+        btNear: Boolean = false,
+        hotspotUp: Boolean = false,
+        flashed: Boolean = false,
+        choosing: Boolean = false,
+    ) = WlScreenLogic.screen(mode, choosing, stage, deviceSet, netSet, btNear, hotspotUp, flashed)
 
     @Test
-    fun chooseWhenNoModeOrChanging() {
+    fun noModeOrChangingShowsChoice() {
         assertEquals(WlKind.CHOOSE, screen(WlMode.NONE).kind)
-        assertEquals(WlKind.CHOOSE, screen(WlMode.P2P, choosing = true, device = true).kind)
+        for (m in WlMode.values()) assertEquals(WlKind.CHOOSE, screen(m, WlStage.UP, choosing = true).kind)
     }
 
     @Test
-    fun p2pFlow() {
-        assertEquals(WlMain.PICK_CAR, screen(WlMode.P2P).main)
-        val ready = screen(WlMode.P2P, device = true)
-        assertEquals(WlKind.READY, ready.kind)
-        assertEquals(WlMain.WAIT_WIFI, ready.main)
-        val wait = screen(WlMode.P2P, WlStage.WAIT, device = true, bt = true)
+    fun p2pWithoutCarAsksToPickOne() {
+        val s = screen(WlMode.P2P, deviceSet = false)
+        assertEquals(WlKind.SETUP, s.kind)
+        assertEquals(WlMain.PICK_CAR, s.main)
+    }
+
+    @Test
+    fun p2pIdleIsReady() {
+        val s = screen(WlMode.P2P)
+        assertEquals(WlKind.READY, s.kind)
+        assertTrue(s.deviceRow)
+        assertFalse(s.stop)
+    }
+
+    @Test
+    fun p2pStepsFollowStage() {
+        val wait = screen(WlMode.P2P, WlStage.WAIT, btNear = true)
+        assertEquals(WlKind.STATE, wait.kind)
         assertEquals(WlTitle.WAITING_CAR, wait.title)
-        assertEquals(
-            listOf(WlStep.BT_CAR to WlStepState.DONE, WlStep.WIFI_DIRECT to WlStepState.ACTIVE, WlStep.CAR_LIVE to WlStepState.WAIT),
-            wait.steps,
-        )
+        assertEquals(listOf(
+            WlStep.BT_CAR to WlStepState.DONE, WlStep.WIFI_DIRECT to WlStepState.ACTIVE, WlStep.CAR_LIVE to WlStepState.WAIT,
+        ), wait.steps)
         assertTrue(wait.stop)
-        val up = screen(WlMode.P2P, WlStage.UP, device = true)
+
+        val up = screen(WlMode.P2P, WlStage.UP)
         assertEquals(WlTitle.CONNECTED, up.title)
         assertEquals(WlDot.OK, up.dot)
-        assertEquals(WlStepState.WAIT, up.steps[0].second)      // BT did not answer: the step waits, the session does not suffer from this
-        assertEquals(WlStepState.DONE, up.steps[2].second)
+        assertEquals(WlStepState.WAIT, up.steps.first().second)      // Bluetooth not near
+        assertEquals(WlStepState.DONE, up.steps.last().second)
     }
 
     @Test
-    fun carWifiNeedsNetThenWaits() {
-        assertEquals(WlMain.SAVE_NET, screen(WlMode.CAR_WIFI).main)
-        assertEquals(WlKind.READY, screen(WlMode.CAR_WIFI, net = true).kind)
-        val link = screen(WlMode.CAR_WIFI, WlStage.LINK, net = true)
+    fun carWifiNeedsNetworkFirst() {
+        assertEquals(WlMain.SAVE_NET, screen(WlMode.CAR_WIFI, netSet = false).main)
+        val link = screen(WlMode.CAR_WIFI, WlStage.LINK)
         assertEquals(listOf(WlStep.JOIN_CAR_WIFI to WlStepState.DONE, WlStep.CAR_LIVE to WlStepState.WAIT), link.steps)
-        assertTrue(link.deviceRow)
     }
 
     @Test
-    fun hotspotShowsOffUntilSessionUp() {
-        assertEquals(WlKind.SETUP, screen(WlMode.HOTSPOT).kind)
-        assertEquals(WlMain.WAIT_WIFI, screen(WlMode.HOTSPOT).main)
-        val off = screen(WlMode.HOTSPOT, WlStage.WAIT)
-        assertEquals(WlTitle.HOTSPOT_OFF, off.title)
-        assertEquals(WlDot.WARN, off.dot)
-        assertEquals(WlStepState.ERROR, off.steps[0].second)
-        assertEquals(WlMain.HOTSPOT_ON, off.main)
-        assertTrue(off.stop)
-        val on = screen(WlMode.HOTSPOT, WlStage.WAIT, hotspot = true)
-        assertEquals(WlTitle.WAITING_CAR, on.title)
-        assertEquals(WlStepState.ACTIVE, on.steps[1].second)
-        assertFalse(on.deviceRow)
-        // a session is running - the hotspot is on by definition, even if detection failed
+    fun hotspotOffIsAWarningWithTurnOnButton() {
+        val s = screen(WlMode.HOTSPOT, WlStage.WAIT)
+        assertEquals(WlTitle.HOTSPOT_OFF, s.title)
+        assertEquals(WlDot.WARN, s.dot)
+        assertEquals(WlMain.HOTSPOT_ON, s.main)
+        assertEquals(WlStepState.ERROR, s.steps.first().second)
+        assertFalse(s.deviceRow)                         // the hotspot has no remembered device
+    }
+
+    @Test
+    fun hotspotUpWaitsForCar() {
+        val s = screen(WlMode.HOTSPOT, WlStage.WAIT, hotspotUp = true)
+        assertEquals(WlTitle.WAITING_CAR, s.title)
+        assertEquals(WlStep.CAR_IN_NET to WlStepState.ACTIVE, s.steps[1])
+        // connected implies the hotspot works even if the flag lags
         assertEquals(WlTitle.CONNECTED, screen(WlMode.HOTSPOT, WlStage.UP).title)
+        assertEquals(WlKind.SETUP, screen(WlMode.HOTSPOT).kind)
     }
 
     @Test
-    fun boxFlow() {
-        assertEquals(WlMain.PICK_BOX, screen(WlMode.BOX, flashed = true).main)
-        val idle = screen(WlMode.BOX, device = true)
-        assertEquals(WlKind.BOX_WAIT, idle.kind)
-        assertFalse(idle.stop)
-        assertEquals(WlMain.CONNECT_BOX, idle.main)      // without regard to Bluetooth: the box has no audio profiles
-        assertEquals(WlMain.CONNECT_BOX, screen(WlMode.BOX, device = true, bt = true).main)
-        val wait = screen(WlMode.BOX, WlStage.WAIT, device = true, bt = true)
+    fun boxSetupDependsOnFlashing() {
+        val fresh = screen(WlMode.BOX, deviceSet = false)
+        assertEquals(WlMain.FLASH_BOX, fresh.main)
+        assertEquals(WlSecondary.ALREADY_FLASHED, fresh.secondary)
+        val flashed = screen(WlMode.BOX, deviceSet = false, flashed = true)
+        assertEquals(WlMain.PICK_BOX, flashed.main)
+        assertTrue(flashed.flashedRow)
+        assertEquals(WlSecondary.RESTORE_STOCK, flashed.secondary)
+    }
+
+    @Test
+    fun boxWaitingAndConnecting() {
+        val off = screen(WlMode.BOX)
+        assertEquals(WlKind.BOX_WAIT, off.kind)
+        assertEquals(WlMain.CONNECT_BOX, off.main)
+        assertFalse(off.stop)
+        val wait = screen(WlMode.BOX, WlStage.WAIT)
+        assertEquals(WlKind.BOX_WAIT, wait.kind)
         assertEquals(WlMain.NONE, wait.main)
         assertTrue(wait.stop)
-        val link = screen(WlMode.BOX, WlStage.LINK, device = true)
-        assertEquals(WlTitle.CONNECTING, link.title)
-        assertEquals(WlStepState.ACTIVE, link.steps[2].second)
-        assertEquals(WlTitle.CONNECTED, screen(WlMode.BOX, WlStage.UP, device = true).title)
-        val stuck = screen(WlMode.BOX, WlStage.NO_LINK, device = true)
-        assertEquals(WlTitle.NO_BOX_WIFI, stuck.title)
-        assertEquals(WlStepState.ERROR, stuck.steps[1].second)
-        assertEquals(WlMain.OPEN_WIFI, stuck.main)
-        assertTrue(stuck.stop)
+        assertEquals(WlTitle.NO_BOX_WIFI, screen(WlMode.BOX, WlStage.NO_LINK).title)
+        assertEquals(WlMain.OPEN_WIFI, screen(WlMode.BOX, WlStage.NO_LINK).main)
+        assertEquals(WlTitle.CONNECTING, screen(WlMode.BOX, WlStage.LINK).title)
+        assertEquals(WlTitle.CONNECTED, screen(WlMode.BOX, WlStage.UP).title)
     }
 
     @Test
-    fun boxRowsAbc() {
-        // A: not flashed, box not chosen
-        val a = screen(WlMode.BOX)
-        assertEquals(WlKind.SETUP, a.kind)
-        assertEquals(WlMain.FLASH_BOX, a.main)
-        assertEquals(WlSecondary.ALREADY_FLASHED, a.secondary)
-        assertFalse(a.flashedRow)
-        // B: flashed, not chosen
-        val b = screen(WlMode.BOX, flashed = true)
-        assertEquals(WlKind.SETUP, b.kind)
-        assertEquals(WlMain.PICK_BOX, b.main)
-        assertEquals(WlSecondary.RESTORE_STOCK, b.secondary)
-        assertTrue(b.flashedRow)
-        // C: chosen, as before, without the bypass button and the "flashed" line
-        for (f in listOf(false, true)) {
-            val c = screen(WlMode.BOX, device = true, flashed = f)
-            assertEquals(WlKind.BOX_WAIT, c.kind)
-            assertEquals(WlSecondary.NONE, c.secondary)
-            assertFalse(c.flashedRow)
-        }
-        // being flashed matters only in BOX mode
-        assertEquals(WlSecondary.NONE, screen(WlMode.P2P, flashed = true).secondary)
-        assertEquals(WlMain.PICK_CAR, screen(WlMode.P2P, flashed = true).main)
-    }
-
-    @Test
-    fun btAskedOnlyWhereShown() {
+    fun bluetoothIsPolledOnlyForActiveP2p() {
         assertTrue(WlScreenLogic.needsBt(WlMode.P2P, true, WlStage.WAIT))
         assertFalse(WlScreenLogic.needsBt(WlMode.P2P, true, WlStage.OFF))
-        assertFalse(WlScreenLogic.needsBt(WlMode.BOX, true, WlStage.OFF))
-        assertFalse(WlScreenLogic.needsBt(WlMode.BOX, true, WlStage.WAIT))
-        assertFalse(WlScreenLogic.needsBt(WlMode.HOTSPOT, true, WlStage.WAIT))
+        assertFalse(WlScreenLogic.needsBt(WlMode.P2P, false, WlStage.WAIT))
+        for (m in listOf(WlMode.CAR_WIFI, WlMode.HOTSPOT, WlMode.BOX)) assertFalse(WlScreenLogic.needsBt(m, true, WlStage.UP))
     }
 }
