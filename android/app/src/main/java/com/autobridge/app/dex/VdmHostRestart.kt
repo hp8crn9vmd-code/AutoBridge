@@ -219,6 +219,9 @@ internal object VdmHostRestart {
         (get.invoke(null, "service.adb.tls.port") as? String)?.trim()?.toIntOrNull()
     }.getOrNull() ?: 0
 
+    /** adbd already listens on 5555 (`adb tcpip 5555` from a computer or the tablet over USB, or our own pin). */
+    fun fixedPortOpen(): Boolean = tcpPortProperty() == FIXED_TCP_PORT.toString()
+
     private fun tcpPortProperty(): String? = runCatching {
         val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
         (get.invoke(null, "service.adb.tcp.port") as? String)?.trim()?.takeIf { it.isNotEmpty() }

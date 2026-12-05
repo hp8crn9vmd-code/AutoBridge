@@ -122,3 +122,4 @@
 | 0113 | [Эмулятор ГУ: CarLife по Wi-Fi и планшет вместо компьютера для `adb tcpip 5555`; разбор FT](0113-emulator-wifi-and-adb.md) | принято |
 | 0114 | [Эмулятор ГУ: совместимость с FT, ADB по USB и по Wi-Fi (tcpip, shell)](0114-emulator-ft-and-adb-wifi.md) | принято |
 | 0115 | [Экран подключения на ГУ: только значок AutoBridge](0115-connect-screen-icon-only.md) | принято |
+| 0116 | [Активация только с «Отладкой по USB» через 5555 (без беспроводной отладки)](0116-usb-only-activation.md) | принято |

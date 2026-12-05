@@ -96,6 +96,7 @@ class PhoneActivationService : Service() {
         val state = PhoneActivationState(this)
         try {
             step(PhoneActivation.Step.SEARCHING)
+            if (usbOnly(state)) return
             if (!PhoneAdb.wifiAvailable(this)) throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NO_WIFI)
             startDiscovery()
             if (state.paired && PhoneAdb.hasIdentity(this)) {
@@ -120,6 +121,23 @@ class PhoneActivationService : Service() {
             fail(AdbReason.INTERNAL)
         } finally {
             finishWork()
+        }
+    }
+
+    /**
+     * USB debugging only (ADR 0116): adbd already listens on 5555 because a computer or the tablet emulator ran
+     * `adb tcpip 5555` over USB. Loopback 5555 then needs neither Wi-Fi nor wireless debugging nor a pairing code:
+     * adbd asks «Allow USB debugging?» for our key on this phone. Any failure falls through to the wireless path.
+     */
+    private fun usbOnly(state: PhoneActivationState): Boolean {
+        if (!VdmHostRestart.fixedPortOpen()) return false
+        return try {
+            AppLog.i("PHONE activation: adbd on ${PhoneActivationPolicy.FIXED_TCP_PORT}, trying USB-only (no pairing)")
+            connectAndActivate(PhoneActivationPolicy.FIXED_TCP_PORT, state)
+            true
+        } catch (e: AdbAccessException) {
+            AppLog.i("PHONE activation: USB-only on ${PhoneActivationPolicy.FIXED_TCP_PORT} failed (${e.reason}), wireless debugging next")
+            false
         }
     }
 
