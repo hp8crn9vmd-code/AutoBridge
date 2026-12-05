@@ -2312,7 +2312,6 @@ class AaBridgeCore(
         val b = AnnexB.normalize(annexB)
         val types = AnnexB.nalTypes(b)
         val frameAt = clockMs()
-        aaFrameGapMs = if (lastAaFrameAt > 0) frameAt - lastAaFrameAt else Long.MAX_VALUE
         lastAaFrameAt = frameAt
         aaFrames++
         val t = transcoder
@@ -2413,6 +2412,9 @@ class AaBridgeCore(
             peer?.requestKeyFrame()
         }
     }
+
+    private val guModel = GuQueueModel()
+    private val latStats = LatencyStats()
 
     @Volatile private var disposed = false
 
