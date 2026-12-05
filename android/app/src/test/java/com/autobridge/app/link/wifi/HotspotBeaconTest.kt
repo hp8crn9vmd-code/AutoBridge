@@ -114,6 +114,9 @@ class HotspotBeaconTest {
             }
             assertTrue(b.sent > 0)
             assertEquals(1L, b.probes)
+            // нить маяка пишет «beacon-first» после send: ГУ может принять пакет раньше записи в лог
+            val deadline = System.currentTimeMillis() + 2000
+            while (wl.none { it.startsWith("WL udp beacon-first") } && System.currentTimeMillis() < deadline) Thread.sleep(10)
             assertTrue(wl.any { it.startsWith("WL udp beacon-first iface=\"wlan9 127.0.0.1/30\"") })
             assertTrue(wl.any { it.startsWith("WL udp beacon-stop why=test") })
         }
