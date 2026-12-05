@@ -326,48 +326,50 @@ class AaBridgeCore(
     @Volatile var expectFeatureConfig = false
     @Volatile var featureConfigSeen = false
     @Volatile private var btAudio = false
-    @Volatile var huDesayG6S = false           // ГУ Desay G6S (Mazda CX-5): NAVI=1 глушит штатное радио, маршрутный NAVI не шлём
+    /** Флаги ГУ этой сессии (ADR 0122, шаг 1): одно место, один [HuQuirks.reset] в [attach]. */
+    internal val quirks = HuQuirks()
+    var huDesayG6S: Boolean by quirks::huDesayG6S
         private set
-    @Volatile var huHondaVezel = false         // Honda Vezel (channel 20832125): кнопка звука на ГУ шлёт MUSIC=0/1, на MUSIC=1 возвращаем play
+    var huHondaVezel: Boolean by quirks::huHondaVezel
         private set
-    @Volatile var huToyotaDesay = false        // Toyota Desay G6SA (2105xxxx, h1334): после звонка ГУ сама шлёт MUSIC=1, на него возвращаем play
+    var huToyotaDesay: Boolean by quirks::huToyotaDesay
         private set
-    @Volatile var huHonda20772104 = false      // Honda Civic 2021 (channel 20772104, h629): после задней AA встаёт на паузу извне, ГУ тут же просит MUSIC=1
+    var huHonda20772104: Boolean by quirks::huHonda20772104
         private set
-    @Volatile var huHonda = false              // Honda (STATISTIC_INFO channel 2077xxxx/2083xxxx, HU_INFO пустой): roadName на приборке режется по байтам и клеткам
+    var huHonda: Boolean by quirks::huHonda
         private set
     private var naviRaisedAt = NEVER          // Honda: когда последний раз ушёл MODULE_STATUS NAVI=1
     private var naviShownSinceRaise = false   // Honda: после последнего NAVI=1 уже был SHOW (переход 0->1 приборкой «израсходован»)
-    @Volatile var huVwBt1420 = false           // VW BT 1420 (Павел, канал 20082138): по воздуху без heartbeat на PAUSE рвёт CarLife через ~1 мин
-    @Volatile var huVwCns2Delphi = false       // VW CNS2 Delphi 20082114 (h425): речь AA в голосовой сессии молчит в TTS, шлём в VR
-    @Volatile var huVwCns3_20082122 = false    // VW CNS3 20082122 (Tharu XR, h602/h1239): звонок по флажку сообщаем ГУ, как на Delphi
+    var huVwBt1420: Boolean by quirks::huVwBt1420
+    var huVwCns2Delphi: Boolean by quirks::huVwCns2Delphi
+    var huVwCns3_20082122: Boolean by quirks::huVwCns3_20082122
     /** Звонок (флажок «Сообщать ГУ о звонках») сообщаем ГУ и глушим MEDIA: VW CNS2 Delphi (h425), VW CNS3 20082122 (h1239). */
     val huReportsCalls: Boolean get() = huVwCns2Delphi || huVwCns3_20082122
-    @Volatile var huIdleVideoHeartbeat = false // 20082114 (h425), Skoda CNS3 21290002 (h625): без видео 5-6 с рвёт USB и вне PAUSE
+    var huIdleVideoHeartbeat: Boolean by quirks::huIdleVideoHeartbeat
     private var vrReply = false                // поток ответа ассистента открыт в канале VR (VR_INIT ушёл)
     private var navVr = false                  // h1318: поток подсказок навигации открыт в канале VR (VR_INIT ушёл), без NAVI=1
     private var navVrPackets = 0
     private var desktopVoiceOn = false             // h1318: панель Алисы лаунчера открыта (MODULE_STATUS VR=1): подсказка не снимает VR=0
-    @Volatile var huVw20082120 = false        // VW (STATISTIC_INFO channel 20082120 h93, 20082122 h222): без heartbeat рвёт USB через 3,7-5,6 с PAUSE
+    var huVw20082120: Boolean by quirks::huVw20082120
         private set
-    @Volatile var huVw20082138 = false         // VW ID (channel 20082138 кроме "VW BT 1420"; ID.6 Crozz: 20082128 + "VW BT 9491"; пресет ID. UNYX): IDR > ~600 КиБ рвёт USB EIO
+    var huVw20082138: Boolean by quirks::huVw20082138
         private set
-    @Volatile var huKia20032131 = false        // Kia Seltos sm6150 (channel 20032131, h672): кнопка трубки на руле = LAUNCH_MODE_PHONE
+    var huKia20032131: Boolean by quirks::huKia20032131
         private set
     private var lastLaunchPhoneMs = NEVER       // h672: ГУ шлёт LAUNCH_MODE_PHONE парой за ~200 мс на одно нажатие
     private var huGear = -1                     // h672: последняя передача из HU_GEAR_INFO, -1 = не приходила
-    @Volatile var huHyundaiCn7 = false         // ГУ Hyundai CN7 (product wp_cn7cpe_cn, h218): в режиме «Авто» музыка 32 кГц с ресэмплом 48→32
+    var huHyundaiCn7: Boolean by quirks::huHyundaiCn7
         private set
-    @Volatile var huPioneerRm56 = false        // ГУ Pioneer RM56E8B (Dongfeng DF6, h277): 4-5 Мбит/с рвут USB EIO за 25-30 с, живёт на ~1 Мбит/с и fps ≤ 15
+    var huPioneerRm56: Boolean by quirks::huPioneerRm56
         private set
-    @Volatile var huMazda20622111 = false      // Mazda Connect 2 из Китая (channel 20622111, h238/h359): VIDEO_DATA > ~16 КиБ вешает чтение USB
+    var huMazda20622111: Boolean by quirks::huMazda20622111
         private set
-    @Volatile var huSemidriveX9 = false        // Honda CR-V 6 SEMIDRIVE X9 (channel 21580005, h219/h606): иконку на приборке обновляет только повтор MEDIA_INFO
+    var huSemidriveX9: Boolean by quirks::huSemidriveX9
         private set
-    @Volatile var huHonda20772122 = false      // Honda XR-V 2022 (channel 20772122, h1235): IDR ≥ ~600 КиБ - ГУ сбрасывает USB (EIO)
-    @Volatile var huBonAuto20362105 = false    // Bon-Auto (Mitsubishi Outlander, channel 20362105, h1063/h1111): низ кадра - каша при любом разрешении, EIO; пробуем потолок битрейта
+    var huHonda20772122: Boolean by quirks::huHonda20772122
+    var huBonAuto20362105: Boolean by quirks::huBonAuto20362105
         private set
-    @Volatile var huMobisNx4c = false          // Hyundai Tucson NX4 (Mobis CCNC, channel 20022188, h242): всё как у Baidu (запись AOA, keepalive, MIC, энкодер 20 fps)
+    var huMobisNx4c: Boolean by quirks::huMobisNx4c
         private set
     @Volatile var musicRateProvider: () -> MusicRate = { MusicRate.DEFAULT }
     @Volatile var mediaChunkProvider: () -> MediaChunk = { MediaChunk.DEFAULT }
@@ -698,30 +700,12 @@ class AaBridgeCore(
         lastHuResumeMs = NEVER
         lastExternalStopMs = NEVER
         gotIdr = false
-        huDesayG6S = false                    // HU_INFO / STATISTIC_INFO придут заново в этой сессии
-        huHondaVezel = false                   // STATISTIC_INFO придёт заново в этой сессии
-        huToyotaDesay = false                  // STATISTIC_INFO придёт заново в этой сессии
-        huHonda20772104 = false                // STATISTIC_INFO придёт заново в этой сессии
-        huVw20082120 = false                   // HU_INFO / STATISTIC_INFO придут заново в этой сессии
-        huHonda = false                        // STATISTIC_INFO придёт заново в этой сессии
-        huVwBt1420 = false                     // HU_INFO придёт заново в этой сессии
-        huVw20082138 = false                   // HU_INFO / STATISTIC_INFO придут заново в этой сессии
-        huKia20032131 = false                  // STATISTIC_INFO придёт заново в этой сессии
+        quirks.reset()                         // HU_INFO / STATISTIC_INFO придут заново в этой сессии
         lastLaunchPhoneMs = NEVER
         huGear = -1
         vwIdName = null
         vwIdChannel = null
-        huHyundaiCn7 = false                   // HU_INFO придёт заново в этой сессии
-        huPioneerRm56 = false                  // HU_INFO придёт заново в этой сессии
-        huMazda20622111 = false                // STATISTIC_INFO придёт заново в этой сессии
-        huSemidriveX9 = false                  // STATISTIC_INFO придёт заново в этой сессии
-        huBonAuto20362105 = false              // STATISTIC_INFO придёт заново в этой сессии
-        huHonda20772122 = false                // STATISTIC_INFO придёт заново в этой сессии
         hondaIdrGuard.reset()
-        huMobisNx4c = false                    // HU_INFO / STATISTIC_INFO придут заново в этой сессии
-        huVwCns2Delphi = false                 // STATISTIC_INFO придёт заново в этой сессии
-        huVwCns3_20082122 = false              // STATISTIC_INFO придёт заново в этой сессии
-        huIdleVideoHeartbeat = false           // STATISTIC_INFO придёт заново в этой сессии
         vrReply = false
         navVr = false
         navStopTimer.cancel()
