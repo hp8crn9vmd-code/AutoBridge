@@ -26,7 +26,7 @@ class VideoReportTest {
     }
 
     @Test fun placeholderIsNotJudgedForSlowFrames() {
-        // заглушка шлёт редкие кадры нарочно: это не «медленно»
+        // the placeholder sends rare frames on purpose: that is not "slow"
         assertTrue(VideoReport.Note.FPS_LOW !in ok.copy(placeholder = true, measFps = 2.0).notes())
     }
 

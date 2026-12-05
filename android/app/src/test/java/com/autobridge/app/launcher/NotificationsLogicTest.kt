@@ -40,21 +40,21 @@ class NotificationsLogicTest {
     }
 
     @Test fun fixedLineXPerResolution() {
-        // рейка слева 0..120, музыка 400, поле 16: полоска на стыке музыки и карты, x = 120 + 16 + 400 + 8
+        // rail on the left 0..120, music 400, margin 16: the strip at the junction of music and map, x = 120 + 16 + 400 + 8
         assertEquals(544f, NotifGeom.fixedLineX(120f, 1280f, 16f, 400f, rtl = false), 0.01f)
-        // арабский: рейка справа, область 0..1160 - зеркально, у правой рейки
+        // Arabic: rail on the right, area 0..1160 - mirrored, next to the right rail
         assertEquals(736f, NotifGeom.fixedLineX(0f, 1160f, 16f, 400f, rtl = true), 0.01f)
     }
 
     @Test fun lineAvoidsStatusText() {
         val icons = 900f..1260f
-        // стык левее даты - полоска не двигается
+        // junction left of the date - the strip does not move
         assertEquals(700f, NotifGeom.lineAvoiding(700f, 48f, 16f, listOf(icons), 120f, 1280f), 0.01f)
-        // стык под датой (большая плитка часов) - встаёт левее даты с зазором
+        // junction under the date (the large clock tile) - it moves left of the date with a gap
         assertEquals(836f, NotifGeom.lineAvoiding(950f, 48f, 16f, listOf(icons), 120f, 1280f), 0.01f)
-        // RTL: значки слева - отъезжает вправо
+        // RTL: icons on the left - it shifts right
         assertEquals(484f, NotifGeom.lineAvoiding(400f, 48f, 16f, listOf(60f..420f), 0f, 1160f), 0.01f)
-        // часы слева и значки справа: остаётся между ними
+        // clock on the left and icons on the right: it stays between them
         assertEquals(836f, NotifGeom.lineAvoiding(950f, 48f, 16f, listOf(130f..220f, icons), 120f, 1280f), 0.01f)
     }
 
@@ -146,16 +146,16 @@ class NotificationsLogicTest {
     }
 
     @Test fun tongueWidthScalesWithT() {
-        // 1280x720: T 96, область справа от рейки 1136, «ухо» 32
+        // 1280x720: T 96, the area right of the rail 1136, "ear" 32
         assertEquals(480 to 900, NotifGeom.tongueWidth(96, 1136, 32, 20))
-        // 800x480: T 62 - пропорционально
+        // 800x480: T 62 - proportionally
         val (min, max) = NotifGeom.tongueWidth(62, 707, 21, 14)
         assertEquals(310, min)
         assertEquals(581, max)
     }
 
     @Test fun tongueWidthWiderOnWideArea() {
-        // 1920x836: область ~1700, 900T/96 вышло бы ~880
+        // 1920x836: area ~1700, 900T/96 would come out ~880
         assertEquals(1020, NotifGeom.tongueWidth(94, 1700, 32, 20).second)
     }
 

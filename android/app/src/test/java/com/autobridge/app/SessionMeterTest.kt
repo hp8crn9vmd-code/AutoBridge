@@ -8,13 +8,13 @@ class SessionMeterTest {
     @Test fun touchToFramePairsTheFirstDownWithTheNextFrame() {
         val m = TouchToFrame()
         assertNull(m.stats())
-        m.onFrame(5)                 // кадр без касания - не замер
+        m.onFrame(5)                 // a frame without a touch - not a measurement
         m.onTouchDown(100)
-        m.onTouchDown(120)           // второе касание до кадра не сдвигает начало
+        m.onTouchDown(120)           // a second touch before the frame does not move the start
         m.onFrame(160)
-        m.onFrame(170)               // следующий кадр без нового касания - не замер
+        m.onFrame(170)               // the next frame without a new touch - not a measurement
         m.onTouchDown(1_000)
-        m.onFrame(4_000)             // дольше MAX_MS: экран не изменился, не считаем
+        m.onFrame(4_000)             // longer than MAX_MS: the screen did not change, not counted
         for (d in listOf(40L, 50L, 30L)) { m.onTouchDown(10_000); m.onFrame(10_000 + d) }
         val s = m.stats()!!
         assertEquals(4, s.count)

@@ -24,7 +24,7 @@ class OnboardingPathTest {
 
     @Test
     fun noModeStepWithoutChoice() {
-        // AutoBridge: выбора режима нет (desktopOk = false в экране) - путь лаунчера без шага MODE, «из 9»
+        // AutoBridge: there is no mode choice (desktopOk = false on the screen) - the launcher path without the MODE step, "of 9"
         val q = OnboardingPath.queue(BridgeMode.DESKTOP, false, false, none)
         assertEquals(OnboardingPath.LAUNCHER, q)
         assertFalse(StepId.MODE in q)
@@ -35,7 +35,7 @@ class OnboardingPathTest {
         val q = OnboardingPath.queue(BridgeMode.DESKTOP, true, false, { it == StepId.DEVMODE })
         assertFalse(StepId.DEVMODE in q)
         assertEquals(StepId.NOTIF, q[1])
-        // номер шага считается по очереди без пропущенного
+        // the step number is counted in order without the skipped one
         assertEquals(3 to 9, OnboardingPath.progress(q, StepId.ACTIVATE))
     }
 
@@ -47,7 +47,7 @@ class OnboardingPathTest {
 
     @Test
     fun resumesAfterActivationRestart() {
-        // активация перезапускает приложение: режим отмечен, режим разработчика включён, доступ есть - идём дальше
+        // activation restarts the app: mode marked, developer mode on, access granted - move on
         val done = setOf(StepId.MODE, StepId.DEVMODE, StepId.NOTIF, StepId.ACTIVATE)
         val q = OnboardingPath.queue(BridgeMode.DESKTOP, true, false, { it in done })
         assertEquals(StepId.BACKGROUND, q.first())
@@ -65,7 +65,7 @@ class OnboardingPathTest {
         assertEquals(BridgeMode.DESKTOP, OnboardingPath.modeFor(BridgeMode.ANDROID_AUTO, StepId.ACTIVATE))
         assertEquals(BridgeMode.ANDROID_AUTO, OnboardingPath.modeFor(BridgeMode.ANDROID_AUTO, StepId.MODE))
         assertEquals(BridgeMode.ANDROID_AUTO, OnboardingPath.modeFor(BridgeMode.ANDROID_AUTO, null))
-        // и шаг не выпадает, когда он уже выполнен (режим разработчика включён на отладочном телефоне)
+        // and the step does not drop out when it is already done (developer mode on a debug phone)
         val mode = OnboardingPath.modeFor(BridgeMode.ANDROID_AUTO, StepId.DEVMODE)
         val q = OnboardingPath.queue(mode, true, false, { true }, keep = StepId.DEVMODE)
         assertTrue(StepId.DEVMODE in q)
@@ -77,7 +77,7 @@ class OnboardingPathTest {
         assertEquals(1 to 10, OnboardingPath.progress(launcher, StepId.MODE))
         assertEquals(4 to 10, OnboardingPath.progress(launcher, StepId.ACTIVATE))
         assertEquals(10 to 10, OnboardingPath.progress(launcher, StepId.CAR))
-        assertEquals(1 to 9, OnboardingPath.progress(OnboardingPath.LAUNCHER, StepId.MODE))      // нет в пути - первый
+        assertEquals(1 to 9, OnboardingPath.progress(OnboardingPath.LAUNCHER, StepId.MODE))      // not in the path - the first
     }
 
     @Test

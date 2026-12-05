@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VideoTimeTest {
-    private val now = 1_794_571_200_123L   // 2026-11-13, младшие 32 бита дают отрицательный int
+    private val now = 1_794_571_200_123L   // 2026-11-13, the lower 32 bits give a negative int
 
     @Test
     fun secondsByDefault() {

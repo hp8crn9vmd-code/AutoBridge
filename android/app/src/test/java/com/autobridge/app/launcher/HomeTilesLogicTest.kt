@@ -18,11 +18,11 @@ class HomeTilesLogicTest {
     }
 
     @Test fun defaultLayersCycleLikeBefore() {
-        // четыре плашки: навигатор, YouTube, часы (музыка - своя плашка)
+        // four tiles: navigator, YouTube, clock (music has its own tile)
         var t = HomeTiles(CardView.NAVIGATOR, CardView.MUSIC)
         val seen = List(3) { t = HomeTilesLogic.nextBig(t, HomeLayout.QUAD, all); t.big }
         assertEquals(listOf(CardView.APP, CardView.CLOCK, CardView.NAVIGATOR), seen)
-        // без YouTube - навигатор и часы
+        // without YouTube - navigator and clock
         assertEquals(CardView.CLOCK, HomeTilesLogic.nextBig(HomeTiles(CardView.NAVIGATOR, CardView.MUSIC), HomeLayout.QUAD, { it != yt }).big)
     }
 
@@ -42,7 +42,7 @@ class HomeTilesLogicTest {
     }
 
     @Test fun appLayersSkippedWhileSmallTileIsApp() {
-        // окно приложения одно: в малой плашке приложение - в большую приложение не ставится
+        // one app window: if the app is in the small tile, it is not put into the large one
         val layers = listOf(nav(), Layer.App(tg), clock())
         val t = HomeTilesLogic.nextBig(HomeTiles(CardView.NAVIGATOR, CardView.APP, yt), HomeLayout.WIDE_LEFT, all, layers)
         assertEquals(HomeTiles(CardView.CLOCK, CardView.APP, yt), t)
@@ -59,7 +59,7 @@ class HomeTilesLogicTest {
         var t = HomeTiles(CardView.CLOCK, CardView.NAVIGATOR)
         val seen = List(2) { t = HomeTilesLogic.nextBig(t, HomeLayout.WIDE_LEFT, all, layers); t.big }
         assertEquals(listOf(CardView.MUSIC, CardView.CLOCK), seen)
-        // в списке только малая плашка - большая не меняется
+        // only the small tile in the list - the large one does not change
         assertEquals(HomeTiles(CardView.NAVIGATOR, CardView.MUSIC),
             HomeTilesLogic.nextBig(HomeTiles(CardView.NAVIGATOR, CardView.MUSIC), HomeLayout.WIDE_LEFT, all, listOf(music())))
     }
@@ -72,7 +72,7 @@ class HomeTilesLogicTest {
             HomeTilesLogic.normalize(HomeTiles(CardView.MUSIC, CardView.NAVIGATOR), HomeLayout.QUAD, appOk = true))
         assertEquals(HomeTiles(CardView.CLOCK, CardView.MUSIC),
             HomeTilesLogic.normalize(HomeTiles(CardView.CLOCK, CardView.CLOCK), HomeLayout.WIDE_LEFT, appOk = true))
-        // приложение удалили - плашки возвращаются к навигатору и музыке
+        // the app was removed - the tiles go back to navigator and music
         assertEquals(HomeTiles(CardView.NAVIGATOR, CardView.MUSIC),
             HomeTilesLogic.normalize(HomeTiles(CardView.APP, CardView.APP), HomeLayout.WIDE_LEFT, appOk = false))
     }

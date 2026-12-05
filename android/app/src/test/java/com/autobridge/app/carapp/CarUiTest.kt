@@ -24,7 +24,7 @@ class CarUiTest {
     }
 
     @Test fun arrivalClockInTheAppZone() {
-        // 2026-11-04 11:13 UTC, Калининград UTC+2 -> 13:13
+        // 2026-11-04 11:13 UTC, Kaliningrad UTC+2 -> 13:13
         val utc = java.time.ZonedDateTime.of(2026, 11, 4, 11, 13, 0, 0, java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
         assertEquals("13:13", CarFormat.clock(utc, 7200))
         assertEquals("23:59", CarFormat.clock(59 * 60_000L, -60 * 60))

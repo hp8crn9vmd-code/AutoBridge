@@ -112,7 +112,7 @@ class DesktopHomeLogicTest {
     @Test
     fun errorBeatsRunningAndAbortedRecovery() {
         assertEquals(DesktopPhase.ERROR, DesktopHomeLogic.compute(inp(running = true, desktop = true, error = "x")).phase)
-        // восстановление оборвано (BridgeService:1188): error выставлен, а строка «(1/2)…» осталась в статусе
+        // recovery aborted (BridgeService:1188): error is set, while the "(1/2)…" line stayed in the status
         assertEquals(DesktopPhase.ERROR, DesktopHomeLogic.compute(inp(running = true, error = "x", recovering = true)).phase)
     }
 
@@ -126,7 +126,7 @@ class DesktopHomeLogicTest {
         assertEquals(UiText.res(R.string.home_desk_sub_ok, "AutoBridge"), s.sub)
         assertEquals(StageState.DONE to UiText.raw("CarLife 2.0"), s.stage(1))
         assertEquals(StageState.DONE to UiText.raw("AutoBridge"), s.stage(2))
-        assertEquals(StageState.DONE to UiText.raw("⁦1920×1080⁩"), s.stage(3)) // LTR-изоляция под RTL
+        assertEquals(StageState.DONE to UiText.raw("⁦1920×1080⁩"), s.stage(3)) // LTR isolation under RTL
         assertEquals(StageState.DONE to UiText.raw("Bluetooth"), s.stage(4))
         assertEquals(listOf(DesktopButton.STOP), s.buttons)
     }
@@ -160,7 +160,7 @@ class DesktopHomeLogicTest {
         assertEquals(DesktopPhase.WAITING, waiting.phase)
         assertEquals(Tone.WARN, waiting.tone)
         assertEquals(UiText.res(R.string.home_desk_sub_usb_debug), waiting.sub)
-        // работающий рабочий стол не трогаем
+        // a running desktop is left alone
         assertEquals(DesktopPhase.WORKING, DesktopHomeLogic.compute(inp(running = true, desktop = true, usbDebug = true)).phase)
     }
 }

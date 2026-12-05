@@ -34,10 +34,10 @@ class DesktopPrefsTest {
     }
     @Test fun freshInstallDefaultsAreNativeGeometryAndIndependentDesktopFps() {
         val prefs = DexPrefs(MemoryPrefs())
-        assertEquals(0, prefs.desktopDensity) // авто по высоте: клавиатура не делится пополам
+        assertEquals(0, prefs.desktopDensity) // auto by height: the keyboard is not split in half
         assertEquals(FpsSetting.FPS30, prefs.desktopFps)
         assertNotEquals(FpsSetting.DEFAULT, prefs.desktopFps) // Independent from the AA default.
-        assertTrue(prefs.usbPlaybackAudio) // ADR 0025: по умолчанию звук по USB, как в режиме AA
+        assertTrue(prefs.usbPlaybackAudio) // ADR 0025: audio over USB by default, as in AA mode
         assertEquals(DesktopModePolicy.ANDROID_DESKTOP, prefs.desktopMode)
     }
     @Test fun desktopChoicesSurviveNewPreferenceInstances() {
@@ -72,7 +72,7 @@ class DesktopPrefsTest {
     @Test fun foreignLauncherIsNeverUsed() {
         val context = MemoryPrefs()
         assertNull(DexPrefs(context).desktopComponent)
-        // выбор из прошлой версии (Smart Launcher) не действует
+        // a choice from the previous version (Smart Launcher) has no effect
         context.values["desktop_component"] = "ginlemon.flowerfree/ginlemon.flower.HomeScreen"
         assertNull(DexPrefs(context).desktopComponent)
         DexPrefs(context).desktopComponent = "ie.claudius.cardash/ie.claudius.cardash.HomeActivity"

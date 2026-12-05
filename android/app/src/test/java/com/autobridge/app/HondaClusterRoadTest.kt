@@ -68,7 +68,7 @@ class HondaClusterRoadTest {
 
     @Test
     fun trailingSpaceOfPrefixTrimmed() {
-        // префикс из 14 символов кончается на пробеле: пробел отрезается, S пересчитывается по 13 символам
+        // a 14-character prefix ends in a space: the space is cut off, S is recomputed over 13 characters
         val r = HondaClusterRoad.fit("abcdefghijklm nop")
         assertEquals("abcdefghijklm" + " ".repeat(15), r)
         assertEquals(28, bytes(r))

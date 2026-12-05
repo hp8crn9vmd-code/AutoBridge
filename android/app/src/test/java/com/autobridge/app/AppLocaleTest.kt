@@ -4,10 +4,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Глобальная и китайская ветки лаунчера (без Яндекса; в китайской навигаторы - только Amap) по тегу языка; тесты по мотивам форка TNTfish/headswap. */
+/** Global and Chinese launcher variants (no Yandex; in the Chinese one the only navigator is Amap) by language tag; tests modeled on the TNTfish/headswap fork. */
 class AppLocaleTest {
     @Test fun storedChineseTagUsesGlobalApps() {
-        // Android 10–12: в prefs лежит тег из выбора языка целиком, «zh-CN»
+        // Android 10–12: prefs hold the whole tag from the language choice, "zh-CN"
         assertTrue(AppLocale.usesGlobalAppsForLanguage("zh-CN"))
     }
 

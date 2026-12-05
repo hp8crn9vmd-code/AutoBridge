@@ -53,7 +53,7 @@ class DongleListenerTest {
         val first = accepted.poll(3, TimeUnit.SECONDS)
         assertNotNull(first)
         connect(l)
-        // стик перезагрузился: новый сокет уходит в колбэк, старый сервер закрывает (у клиента EOF/reset)
+        // the stick rebooted: the new socket goes to the callback, the server closes the old one (the client gets EOF/reset)
         assertNotNull(accepted.poll(3, TimeUnit.SECONDS))
         assertTrue(first!!.isClosed)
         val eof = try {

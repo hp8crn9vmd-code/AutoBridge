@@ -9,7 +9,7 @@ class DesktopVolumeGainTest {
     @Test fun endsOfScale() {
         assertEquals(1f, DesktopVolumeGain.forIndex(15, 15))
         assertEquals(0f, DesktopVolumeGain.forIndex(0, 15))
-        assertEquals(1f, DesktopVolumeGain.forIndex(3, 0)) // нет данных - не трогаем
+        assertEquals(1f, DesktopVolumeGain.forIndex(3, 0)) // no data - left alone
     }
 
     @Test fun monotonicAndLowestStepAudible() {

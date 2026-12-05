@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** Те же кейсы, что гоняет tools/test_logdiag.py (TestCases): Python и Android обязаны давать одинаковый ответ. */
+/** The same cases tools/test_logdiag.py runs (TestCases): Python and Android must give the same answer. */
 class LogDiagTest {
     private val toolsDir: File = run {
         var d: File? = File(System.getProperty("user.dir")!!).absoluteFile

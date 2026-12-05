@@ -11,7 +11,7 @@ class ReadinessStepsTest {
 
     @Test
     fun everyStepListedOnceAndKeysUnique() {
-        // выбор режима и шаги лаунчера лежат в EXTRA_STEPS
+        // the mode choice and the launcher steps are in EXTRA_STEPS
         val all = ids + Readiness.EXTRA_STEPS.map { it.id }
         assertEquals(StepId.values().toSet(), all.toSet())
         assertEquals(all.size, all.toSet().size)
@@ -34,7 +34,7 @@ class ReadinessStepsTest {
     @Test
     fun extraOnlyOnBackgroundStep() {
         assertEquals(listOf(StepId.BACKGROUND), Readiness.STEPS.filter { it.extra != null }.map { it.id })
-        // шаг фона без подсказки
+        // the background step without a hint
         assertNull(Readiness.info(StepId.BACKGROUND).hint)
     }
 

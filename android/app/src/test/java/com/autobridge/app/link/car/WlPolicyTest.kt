@@ -10,7 +10,7 @@ class WlPolicyTest {
     @Test
     fun aclGoesToBoxOnlyInBoxMode() {
         assertEquals(AclCmd.BOX_AUTO, WlPolicy.aclCmd(WlMode.BOX, connected = true))
-        assertNull(WlPolicy.aclCmd(WlMode.BOX, connected = false))      // отбоя по ACL у бокса нет
+        assertNull(WlPolicy.aclCmd(WlMode.BOX, connected = false))      // the box has no ACL-based teardown
         for (m in WlMode.entries.filter { it != WlMode.BOX }) {
             assertEquals(AclCmd.CAR_AUTO, WlPolicy.aclCmd(m, connected = true))
             assertEquals(AclCmd.CAR_AUTO_OFF, WlPolicy.aclCmd(m, connected = false))
@@ -38,7 +38,7 @@ class WlPolicyTest {
     @Test
     fun boxRearmDelays() {
         assertEquals(BOX_REARM_AFTER_SESSION_MS, WlPolicy.boxRearmMs(WlMode.BOX, wanted = true, afterSession = true, fails = 0))
-        // первые три неудачи подряд - 4 с, дальше 10 с
+        // the first three failures in a row - 4 s, then 10 s
         for (f in 1..3) assertEquals(BOX_REARM_AFTER_FAIL_MS, WlPolicy.boxRearmMs(WlMode.BOX, wanted = true, afterSession = false, fails = f))
         for (f in 4 until BOX_MAX_FAILS) assertEquals(BOX_REARM_SLOW_MS, WlPolicy.boxRearmMs(WlMode.BOX, wanted = true, afterSession = false, fails = f))
     }
@@ -51,19 +51,19 @@ class WlPolicyTest {
 
     @Test
     fun boxNoRearmWhenStoppedOrOtherMode() {
-        assertNull(WlPolicy.boxRearmMs(WlMode.BOX, wanted = false, afterSession = true, fails = 0))      // Стоп человеком
-        assertNull(WlPolicy.boxRearmMs(WlMode.NONE, wanted = true, afterSession = true, fails = 0))      // старая кнопка: одноразово
+        assertNull(WlPolicy.boxRearmMs(WlMode.BOX, wanted = false, afterSession = true, fails = 0))      // Stop by a person
+        assertNull(WlPolicy.boxRearmMs(WlMode.NONE, wanted = true, afterSession = true, fails = 0))      // old button: one-shot
         assertNull(WlPolicy.boxRearmMs(WlMode.P2P, wanted = true, afterSession = false, fails = 1))
     }
 
     @Test
     fun boxMuteHoldsWhileAclEventsAreFrequent() {
         val now = 10_000_000L
-        assertTrue(WlPolicy.boxAutoStart(muted = false, prevSeenMs = now - 1_000, nowMs = now))      // «Стопа» не было
-        assertFalse(WlPolicy.boxAutoStart(muted = true, prevSeenMs = now - 3_000, nowMs = now))      // тот же заход: глушим
+        assertTrue(WlPolicy.boxAutoStart(muted = false, prevSeenMs = now - 1_000, nowMs = now))      // there was no "Stop"
+        assertFalse(WlPolicy.boxAutoStart(muted = true, prevSeenMs = now - 3_000, nowMs = now))      // the same approach: suppress
         assertFalse(WlPolicy.boxAutoStart(muted = true, prevSeenMs = now - (BOX_MUTE_GAP_MS - 1), nowMs = now))
-        assertTrue(WlPolicy.boxAutoStart(muted = true, prevSeenMs = now - BOX_MUTE_GAP_MS, nowMs = now))      // новая поездка
-        assertTrue(WlPolicy.boxAutoStart(muted = true, prevSeenMs = 0L, nowMs = now))      // событий ещё не было
+        assertTrue(WlPolicy.boxAutoStart(muted = true, prevSeenMs = now - BOX_MUTE_GAP_MS, nowMs = now))      // a new trip
+        assertTrue(WlPolicy.boxAutoStart(muted = true, prevSeenMs = 0L, nowMs = now))      // no events yet
     }
 
     @Test
@@ -75,7 +75,7 @@ class WlPolicyTest {
         assertFalse(go(mode = WlMode.NONE))
         assertFalse(go(set = false))
         assertFalse(go(working = true))
-        assertFalse(go(muted = true))      // «Стоп» снимает только новый ACL бокса или кнопка
+        assertFalse(go(muted = true))      // "Stop" is cleared only by a new box ACL or the button
     }
 
     @Test
@@ -84,8 +84,8 @@ class WlPolicyTest {
             assertTrue(WlPolicy.carOpenCheck(m, carSet = true, working = false, muted = false))
             assertFalse(WlPolicy.carOpenCheck(m, carSet = false, working = false, muted = false))
             assertFalse(WlPolicy.carOpenCheck(m, carSet = true, working = true, muted = false))
-            assertFalse(WlPolicy.carOpenCheck(m, carSet = true, working = false, muted = true))      // «Стоп»
+            assertFalse(WlPolicy.carOpenCheck(m, carSet = true, working = false, muted = true))      // "Stop"
         }
-        assertFalse(WlPolicy.carOpenCheck(WlMode.BOX, carSet = true, working = false, muted = false))      // бокс - свой путь
+        assertFalse(WlPolicy.carOpenCheck(WlMode.BOX, carSet = true, working = false, muted = false))      // the box has its own path
     }
 }

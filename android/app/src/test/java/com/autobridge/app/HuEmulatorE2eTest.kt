@@ -13,12 +13,12 @@ import java.net.Socket
 import java.util.concurrent.TimeUnit
 
 /**
- * Этап 2 плана (ADR 0103): настоящий протокольный код приложения (FrameParser, ProtocolHandshake, HuAuth, Handshake,
- * Wire, Msgs) против независимой реализации ГУ - эмулятора `pc-headunit/carlife_hu.py` по TCP, без телефона.
- * Сессия: HU_PROTOCOL_VERSION -> стартовая пачка и MD_INFO -> STATISTIC_INFO / HU_AUTHEN_REQUEST -> подпись ->
- * VIDEO_ENCODER_INIT -> INIT_DONE -> START -> кадры -> касание ГУ. Итог эмулятор пишет в JSON (--summary-json).
- * CarLifeSession целиком (MediaCodec, сервис) здесь не идёт: это следующий шаг, на устройстве.
- * Python нет - тест пропускается локально; в CI (env CI) это ошибка.
+ * Plan stage 2 (ADR 0103): the app's real protocol code (FrameParser, ProtocolHandshake, HuAuth, Handshake,
+ * Wire, Msgs) against an independent HU implementation - the `pc-headunit/carlife_hu.py` emulator over TCP, no phone.
+ * Session: HU_PROTOCOL_VERSION -> initial burst and MD_INFO -> STATISTIC_INFO / HU_AUTHEN_REQUEST -> signature ->
+ * VIDEO_ENCODER_INIT -> INIT_DONE -> START -> frames -> HU touch. The emulator writes the result to JSON (--summary-json).
+ * The whole CarLifeSession (MediaCodec, service) is not run here: that is the next step, on a device.
+ * No Python - the test is skipped locally; in CI (env CI) that is an error.
  */
 class HuEmulatorE2eTest {
     private val root: File? = generateSequence(File(System.getProperty("user.dir") ?: ".").absoluteFile) { it.parentFile }
@@ -34,7 +34,7 @@ class HuEmulatorE2eTest {
         assumeTrue("нет pc-headunit/carlife_hu.py или python", ok)
     }
 
-    /** Что увидела сторона телефона и сколько это заняло. */
+    /** What the phone side saw and how long it took. */
     class Run(val authOk: Boolean, val initW: Int, val initH: Int, val framesSent: Int, val touches: Int,
         val handshakeMs: Long, val initToFirstFrameMs: Long, val touchAfterFrameMs: Long, val summary: String)
 
@@ -58,7 +58,7 @@ class HuEmulatorE2eTest {
 
     private fun sendCmd(out: OutputStream, type: Int, body: ByteArray?) = send(out, Ch.CMD, Wire.cmdInner(type, body))
 
-    /** Кадр-заглушка Annex-B: SPS+PPS+IDR на первом, дальше P. Эмулятор видео не декодирует, только считает. */
+    /** A stub Annex-B frame: SPS+PPS+IDR on the first, P afterwards. The emulator does not decode video, it only counts. */
     private fun fakeFrame(n: Int): ByteArray {
         val idr = n % 30 == 0
         val head = if (idr) byteArrayOf(0, 0, 0, 1, 0x67, 0x42, 0, 0x1F, 0, 0, 0, 1, 0x68, 0xCE.toByte(), 0x3C, 0x80.toByte(), 0, 0, 0, 1, 0x65)
@@ -67,8 +67,8 @@ class HuEmulatorE2eTest {
     }
 
     /**
-     * Одна сессия. [frames] кадров после START; [waitTouch] - ждать касание ГУ (--touch-test), иначе закрыть сокет
-     * сразу после кадров (как обрыв кабеля).
+     * One session. [frames] frames after START; [waitTouch] - wait for an HU touch (--touch-test), otherwise close the socket
+     * right after the frames (like a cable break).
      */
     private fun session(name: String, frames: Int, waitTouch: Boolean, size: String = "1280x720"): Run {
         val port = freePort()
@@ -146,7 +146,7 @@ class HuEmulatorE2eTest {
                         }
                         lastFrameAt = System.nanoTime()
                     }
-                    // обрыв - только когда ГУ ответило на подпись, иначе эмулятор не успеет её проверить
+                    // break only once the HU has answered the signature, otherwise the emulator will not have time to check it
                     if (!waitTouch && sent > 0 && handshakeMs >= 0) done = true
                 }
             }
@@ -178,7 +178,7 @@ class HuEmulatorE2eTest {
                 "last frame->touch ${r.touchAfterFrameMs} ms (touch delay 300 ms), frames ${r.framesSent}\n")
     }
 
-    /** Этап 2: подряд [cycles] подключений и обрывов, каждое - с аутентификацией и кадрами. */
+    /** Stage 2: [cycles] connects and breaks in a row, each with authentication and frames. */
     @Test fun repeatedConnectAndDropCycles() {
         requireEnv()
         val cycles = System.getProperty("e2e.cycles")?.toIntOrNull() ?: System.getenv("E2E_CYCLES")?.toIntOrNull() ?: 100

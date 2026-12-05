@@ -10,12 +10,12 @@ class TaskPullbackTest {
 
     @Test fun appSlotTakesOnlyPackageTaskFromDesktopDisplay() {
         val tasks = listOf(
-            Cand(1, pkg, 29),                 // заставка на столе: возвращаем
-            Cand(2, pkg, 0),                  // тот же пакет на телефоне: не трогаем
-            Cand(3, pkg, 31),                 // уже в окне
-            Cand(4, "com.mybedy.antiradar", 29), // чужой пакет на столе
-            Cand(5, pkg, 40),                 // другое окно: не трогаем
-            Cand(6, pkg, null),               // дисплей неизвестен
+            Cand(1, pkg, 29),                 // the splash on the desktop: bring it back
+            Cand(2, pkg, 0),                  // the same package on the phone: left alone
+            Cand(3, pkg, 31),                 // already in the window
+            Cand(4, "com.mybedy.antiradar", 29), // a foreign package on the desktop
+            Cand(5, pkg, 40),                 // another window: left alone
+            Cand(6, pkg, null),               // display unknown
         )
         assertEquals(listOf(1), ids(TaskPullback.select(tasks, pkg, 31, 29, emptyMap())))
     }

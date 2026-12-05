@@ -59,7 +59,7 @@ public final class ManualAccessPolicyTest {
         assertTrue(shell.endsWith(" --audio --vdm"));
         assertTrue(ManualAccessPolicy.adbCommand(APK, options("--vdm")).endsWith(" --token " + TOKEN + " --vdm"));
         assertFalse(ManualAccessPolicy.shellCommand(APK, options()).contains("--vdm"));
-        // am instrument его не получает: иначе ownsLauncher не узнал бы собственный процесс запуска
+        // am instrument does not get it: otherwise ownsLauncher would not recognize its own launch process
         assertEquals(ManualAccessPolicy.arguments(options()), ManualAccessPolicy.arguments(options("--vdm")));
         String[] args = shell.substring(shell.indexOf("--package")).split(" ");
         assertTrue(ManualAccessPolicy.Options.parse(args).vdm);

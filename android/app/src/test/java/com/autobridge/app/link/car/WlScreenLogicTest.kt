@@ -33,7 +33,7 @@ class WlScreenLogicTest {
         val up = screen(WlMode.P2P, WlStage.UP, device = true)
         assertEquals(WlTitle.CONNECTED, up.title)
         assertEquals(WlDot.OK, up.dot)
-        assertEquals(WlStepState.WAIT, up.steps[0].second)      // BT не отвечал: ступенька ждёт, сессия от этого не страдает
+        assertEquals(WlStepState.WAIT, up.steps[0].second)      // BT did not answer: the step waits, the session does not suffer from this
         assertEquals(WlStepState.DONE, up.steps[2].second)
     }
 
@@ -60,7 +60,7 @@ class WlScreenLogicTest {
         assertEquals(WlTitle.WAITING_CAR, on.title)
         assertEquals(WlStepState.ACTIVE, on.steps[1].second)
         assertFalse(on.deviceRow)
-        // сессия идёт - точка по определению включена, даже если определить не вышло
+        // a session is running - the hotspot is on by definition, even if detection failed
         assertEquals(WlTitle.CONNECTED, screen(WlMode.HOTSPOT, WlStage.UP).title)
     }
 
@@ -70,7 +70,7 @@ class WlScreenLogicTest {
         val idle = screen(WlMode.BOX, device = true)
         assertEquals(WlKind.BOX_WAIT, idle.kind)
         assertFalse(idle.stop)
-        assertEquals(WlMain.CONNECT_BOX, idle.main)      // без оглядки на Bluetooth: у бокса нет звуковых профилей
+        assertEquals(WlMain.CONNECT_BOX, idle.main)      // without regard to Bluetooth: the box has no audio profiles
         assertEquals(WlMain.CONNECT_BOX, screen(WlMode.BOX, device = true, bt = true).main)
         val wait = screen(WlMode.BOX, WlStage.WAIT, device = true, bt = true)
         assertEquals(WlMain.NONE, wait.main)
@@ -88,26 +88,26 @@ class WlScreenLogicTest {
 
     @Test
     fun boxRowsAbc() {
-        // А: не прошит, бокс не выбран
+        // A: not flashed, box not chosen
         val a = screen(WlMode.BOX)
         assertEquals(WlKind.SETUP, a.kind)
         assertEquals(WlMain.FLASH_BOX, a.main)
         assertEquals(WlSecondary.ALREADY_FLASHED, a.secondary)
         assertFalse(a.flashedRow)
-        // Б: прошит, не выбран
+        // B: flashed, not chosen
         val b = screen(WlMode.BOX, flashed = true)
         assertEquals(WlKind.SETUP, b.kind)
         assertEquals(WlMain.PICK_BOX, b.main)
         assertEquals(WlSecondary.RESTORE_STOCK, b.secondary)
         assertTrue(b.flashedRow)
-        // В: выбран, как раньше, без обводной кнопки и строки «прошит»
+        // C: chosen, as before, without the bypass button and the "flashed" line
         for (f in listOf(false, true)) {
             val c = screen(WlMode.BOX, device = true, flashed = f)
             assertEquals(WlKind.BOX_WAIT, c.kind)
             assertEquals(WlSecondary.NONE, c.secondary)
             assertFalse(c.flashedRow)
         }
-        // прошитость важна только в режиме BOX
+        // being flashed matters only in BOX mode
         assertEquals(WlSecondary.NONE, screen(WlMode.P2P, flashed = true).secondary)
         assertEquals(WlMain.PICK_CAR, screen(WlMode.P2P, flashed = true).main)
     }

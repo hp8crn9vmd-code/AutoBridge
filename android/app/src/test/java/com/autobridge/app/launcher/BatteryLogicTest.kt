@@ -12,7 +12,7 @@ class BatteryLogicTest {
         assertEquals(50, BatteryLogic.percent(127, 254))
         assertEquals(0, BatteryLogic.percent(0, 100))
         assertEquals(100, BatteryLogic.percent(100, 100))
-        // округление, а не отбрасывание дроби
+        // rounding, not truncating the fraction
         assertEquals(67, BatteryLogic.percent(2, 3))
     }
 
@@ -39,7 +39,7 @@ class BatteryLogicTest {
     @Test fun fillSteps() {
         assertEquals(0f, BatteryLogic.fill(-1), 0f)
         assertEquals(0f, BatteryLogic.fill(0), 0f)
-        // почти пустой всё равно виден: минимум одно деление
+        // almost empty is still visible: at least one division
         assertEquals(1 / 8f, BatteryLogic.fill(1), 0f)
         assertEquals(1 / 8f, BatteryLogic.fill(6), 0f)
         assertEquals(0.5f, BatteryLogic.fill(50), 0f)

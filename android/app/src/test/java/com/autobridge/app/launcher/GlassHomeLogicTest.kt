@@ -32,7 +32,7 @@ class GlassHomeLogicTest {
         assertEquals(0.5f, GlassHomeLogic.hueLinear(30_000), 1e-4f)
         assertEquals(1f, GlassHomeLogic.hueLinear(20_000), 1e-4f)
         assertEquals(0.25f, GlassHomeLogic.phase(12_000), 1e-4f)
-        // ~8 шагов в секунду, не 60
+        // ~8 steps per second, not 60
         assert(GlassHomeLogic.TICK_MS >= 100)
     }
 
@@ -41,7 +41,7 @@ class GlassHomeLogicTest {
         assertEquals(night, GlassHomeLogic.sky(23 * 60))
         assertEquals(0xFF2A5592.toInt(), GlassHomeLogic.sky(12 * 60).top)
         assertEquals(0xFFD9774A.toInt(), GlassHomeLogic.sky(18 * 60 + 30).bottom)
-        // между точками - смесь, альфа всегда непрозрачная
+        // between points - a blend, alpha always opaque
         val mid = GlassHomeLogic.sky(465)
         assertEquals(0xFF, mid.top ushr 24)
         assert(mid.top != GlassHomeLogic.sky(390).top && mid.top != GlassHomeLogic.sky(540).top)

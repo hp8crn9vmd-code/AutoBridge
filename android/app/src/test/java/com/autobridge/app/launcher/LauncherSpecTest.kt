@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherSpecTest {
-    /** Спека с 12 ч не равна спеке с 24 ч: иначе remember в LauncherRoot не перестраивает рейку и «—AM—» залипает. */
+    /** A 12 h spec is not equal to a 24 h spec: otherwise remember in LauncherRoot does not rebuild the rail and "—AM—" sticks. */
     @Test fun twelveHourChangesSpecEquality() {
         val a = LauncherSpecs.forSize(1280, 720, RailSize.MEDIUM, twelveHour = false)
         val b = LauncherSpecs.forSize(1280, 720, RailSize.MEDIUM, twelveHour = true)
@@ -23,7 +23,7 @@ class LauncherSpecTest {
         assertEquals(a.clockH + b.clockGap + b.amPmPillH, b.clockH)
     }
 
-    /** «—PM—» одной строкой влезает в «Среднюю» рейку на всех экранах таблицы. */
+    /** "—PM—" fits on one line in the "Medium" rail on all screens of the table. */
     @Test fun amPmInlineFitsOnAllLandscapeSizes() {
         for (row in LauncherSpecs.TABLE) {
             val s = LauncherSpecs.forSize(row[0], row[1], RailSize.MEDIUM, twelveHour = true)
@@ -42,7 +42,7 @@ class LauncherSpecTest {
         val s = LauncherSpecs.forSize(1920, 720)
         assertEquals(135, s.rail)
         assertEquals(132, s.bottomH) // T + 2G
-        assertEquals(132, s.navH) // блок навигации - одна полоса с нижним рядом
+        assertEquals(132, s.navH) // the navigation block is one strip with the bottom row
         assertEquals(18, s.radius)
         assertEquals(40, s.ic)
         assertEquals(54, s.icBig)
@@ -55,11 +55,11 @@ class LauncherSpecTest {
 
     @Test fun railFollowsMockup() {
         val s = LauncherSpecs.forSize(1920, 720)
-        assertEquals(90, s.rb) // все кнопки рейки по T, пока влезают
+        assertEquals(90, s.rb) // all rail buttons at T while they fit
         assertEquals(40, s.ric)
         assertEquals(58, s.logoIn)
-        assertEquals(54, s.backIc) // белый шеврон 54 px на 1920x720
-        // 1280x480: три кнопки, рейка сжата по высоте
+        assertEquals(54, s.backIc) // a white 54 px chevron at 1920x720
+        // 1280x480: three buttons, the rail compressed in height
         val strip = LauncherSpecs.forSize(1280, 480)
         assertEquals(106, strip.navH)
         assertEquals(88, strip.rb)
@@ -87,19 +87,19 @@ class LauncherSpecTest {
         assertEquals(Math.round(90 * 0.62).toInt() + 2 * maxOf(4, Math.round(g4 * 0.8).toInt()), small.rail)
         assertTrue(small.clockInStatus && !small.clockInRail && small.clockH == 0)
         assertTrue(LauncherSpecs.forSize(1920, 720, RailSize.MEDIUM).clockStacked)
-        // без выбора - как раньше
+        // without a choice - as before
         assertEquals(LauncherSpecs.forSize(1920, 720), LauncherSpecs.forSize(1920, 720, RailSize.NORMAL))
         assertFalse(LauncherSpecs.forSize(1920, 720) == small)
     }
 
     @Test fun cutOnlyOnShortScreens() {
-        // выше 500 «Обрезанная» ведёт себя как «Маленькая»
+        // above 500 "Cropped" behaves like "Small"
         val cut = LauncherSpecs.forSize(1280, 720, RailSize.CUT)
         val small = LauncherSpecs.forSize(1280, 720, RailSize.SMALL)
         assertFalse(cut.h480)
         assertEquals(small.rail, cut.rail)
         assertEquals(small.rb, cut.rb)
-        // 800x480: кнопка по 0.8 T
+        // 800x480: buttons at 0.8 T
         val low = LauncherSpecs.forSize(800, 480, RailSize.CUT)
         assertTrue(low.h480)
         assertEquals(Math.round(62 * 0.8).toInt(), low.rb)
@@ -127,7 +127,7 @@ class LauncherSpecTest {
         assertEquals(62, LauncherSpecs.forSize(800, 480).barH)
         for (row in LauncherSpecs.TABLE) {
             val s = LauncherSpecs.forSize(row[0], row[1])
-            // панель не выше пятой части экрана и не ниже цели касания рейки, иконка влезает
+            // the panel no taller than a fifth of the screen and no lower than the rail's touch target, the icon fits
             assertTrue("${row[0]}x${row[1]}", s.barH in 60..110 && s.barH == s.rb && s.barIc < s.barH && s.barH * 10 <= s.h * 2)
         }
     }
@@ -144,7 +144,7 @@ class LauncherSpecTest {
     }
 
     @Test fun gridIsOneToTwo() {
-        val vezel = LauncherSpecs.forSize(1600, 900) // масштаб строки 1920x1080
+        val vezel = LauncherSpecs.forSize(1600, 900) // 1920x1080 row scale
         assertEquals(83, vezel.t)
         assertEquals(125, vezel.rail)
         assertEquals(470, vezel.music)
@@ -155,7 +155,7 @@ class LauncherSpecTest {
     }
 
     @Test fun compactPhoneByFormula() {
-        // на текст меньше 15 * F2 * 0.55
+        // text smaller than 15 * F2 * 0.55
         val compact = setOf("1280x720", "1280x640", "1024x600", "800x480")
         for (row in LauncherSpecs.TABLE) {
             val s = LauncherSpecs.forSize(row[0], row[1])
@@ -168,8 +168,8 @@ class LauncherSpecTest {
         assertTrue(LauncherSpecs.forSize(1280, 480).strip)
         assertFalse(LauncherSpecs.forSize(800, 480).strip)
         assertFalse(LauncherSpecs.forSize(1280, 640).strip)
-        assertEquals(278, LauncherSpecs.forSize(1280, 480).music) // 290/96 T при T 92: обложка по колонке настроек (08.11)
-        assertEquals(92 * 5 - 21, LauncherSpecs.forSize(1280, 480).phone) // только для оверлея входящего
+        assertEquals(278, LauncherSpecs.forSize(1280, 480).music) // 290/96 T at T 92: cover by the settings column (08.11)
+        assertEquals(92 * 5 - 21, LauncherSpecs.forSize(1280, 480).phone) // only for the incoming-call overlay
     }
 
     @Test fun quickAppsFourPlusAddOrFiveInStripAndWide() {
@@ -188,7 +188,7 @@ class LauncherSpecTest {
         assertTrue(LauncherSpecs.forSize(960, 1152).portrait)
         assertTrue(LauncherSpecs.forSize(720, 1280).portrait)
         for (row in LauncherSpecs.TABLE) assertFalse("${row[0]}x${row[1]}", LauncherSpecs.forSize(row[0], row[1]).portrait)
-        // почти квадратная горизонталь остаётся горизонталью и берёт строку из горизонтальной таблицы
+        // an almost square landscape stays landscape and takes a row from the landscape table
         assertFalse(LauncherSpecs.forSize(1138, 960).portrait)
     }
 
@@ -196,7 +196,7 @@ class LauncherSpecTest {
         val s = LauncherSpecs.forSize(960, 1152)
         assertEquals(96, s.t)
         assertEquals(116, s.bottomRailH) // T + G
-        assertEquals(144, s.rail) // блок навигации
+        assertEquals(144, s.rail) // navigation block
         assertEquals(250, s.musicH)
         assertEquals(210, s.musicCover)
         assertEquals(116, s.bottomRowH)
@@ -209,11 +209,11 @@ class LauncherSpecTest {
         assertTrue(s.cardViewInRail)
         assertTrue(s.phoneCompact)
         assertEquals(s.g, s.padEnd)
-        // 960x1138 (запрос ГУ) берёт ту же строку, масштабированную по высоте
+        // 960x1138 (HU request) takes the same row scaled by height
         val hu = LauncherSpecs.forSize(960, 1138)
         assertTrue(hu.portrait)
         assertTrue(hu.t in 95..96)
-        // горизонталь не меняется
+        // landscape does not change
         val land = LauncherSpecs.forSize(1280, 720)
         assertEquals(land.m, land.padEnd)
         assertEquals(land.m, land.padBottom)
@@ -223,13 +223,13 @@ class LauncherSpecTest {
         val s = LauncherSpecs.forSize(1920, 800)
         assertTrue(s.t in 60..120)
         assertTrue(s.rail > 0 && s.music > 0)
-        // больше таблицы - крупнее цель касания
+        // larger than the table - a larger touch target
         assertTrue(LauncherSpecs.forSize(3840, 1440).t > 110)
-        // меньше любой строки таблицы не падает в ноль
+        // smaller than any table row does not drop to zero
         assertTrue(LauncherSpecs.forSize(320, 200).t >= 1)
     }
 
-    /** Линза стеклянной рейки: центр - в центре нижнего ряда плиток, черта - посередине зазора над рядом (1280x720: 652 и 574). */
+    /** The glass rail lens: the center at the center of the bottom tile row, the line in the middle of the gap above the row (1280x720: 652 and 574). */
     @Test fun glassLensAndDividerGeometry() {
         val s = LauncherSpecs.forSize(1280, 720)
         assertEquals(652, s.lensCenterY)
@@ -237,7 +237,7 @@ class LauncherSpecTest {
         assertEquals(s.lensCenterY, s.lensTop + s.rb / 2)
         for (row in LauncherSpecs.TABLE) {
             val sp = LauncherSpecs.forSize(row[0], row[1])
-            // центр линзы - середина нижнего ряда (высота navH, прибит к низу), черта - середина зазора g над ним
+            // the lens center is the middle of the bottom row (height navH, pinned to the bottom), the line is the middle of gap g above it
             assertEquals("${row[0]}x${row[1]}", sp.h - sp.navH / 2, sp.lensCenterY)
             assertEquals("${row[0]}x${row[1]}", sp.h - sp.navH - sp.g / 2, sp.dividerY)
             assertTrue("${row[0]}x${row[1]}", sp.dividerY < sp.lensTop)

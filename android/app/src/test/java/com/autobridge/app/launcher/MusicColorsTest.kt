@@ -28,7 +28,7 @@ class MusicColorsTest {
 
     @Test fun goldAccentKeepsOriginalColors() {
         assertOriginal(MusicColors.of(Pal.GOLD))
-        // золото из «Вид › Цвета» (hsl 46/65/52) отличается от #D4AF37 на единицы
+        // the gold from "View › Colors" (hsl 46/65/52) differs from #D4AF37 by a few units
         assertOriginal(MusicColors.of(LauncherColors.accent(false, 46)))
     }
 
@@ -41,14 +41,14 @@ class MusicColorsTest {
     @Test fun otherAccentRecolorsEverything() {
         val blue = MusicColors.of(LauncherColors.accent(false, 210))
         val gold = MusicColors.of(Pal.GOLD)
-        // золотые тона уходят в синие: у фона и градиента синий канал выше красного
+        // gold tones turn blue: the background and gradient have a blue channel higher than red
         assertTrue(blue.gradFrom.blue > blue.gradFrom.red)
         assertTrue(blue.base.blue > blue.base.red)
         assertTrue(blue.spotA.blue > blue.spotA.red)
         assertTrue(ch(blue.gradFrom.blue) != ch(gold.gradFrom.blue))
-        // светлота прежняя: сумма каналов не уезжает далеко (нет ни выцветания, ни пережога)
+        // the lightness is the same: the channel sum does not drift far (neither washed out nor burned)
         assertEquals(luma(gold.gradFrom), luma(blue.gradFrom), 0.25f)
-        // второй цвет градиента сдвигается вместе с акцентом (+241 градус от золота)
+        // the second gradient color shifts with the accent (+241 degrees from gold)
         assertTrue(blue.gradTo != gold.gradTo)
     }
 

@@ -139,12 +139,12 @@ class EmbeddedDisplayPolicyTest {
     }
 
     @Test fun unspecifiedSplashFollowsPortraitPackage() {
-        // Заставка без ориентации, остальные экраны портретные (Звук)
+        // The splash has no orientation, the other screens are portrait (Sound)
         assertEquals(true, EmbeddedDisplayPolicy.multiWindowLaunch("com.zvooq.openplay", -1, listOf(-1, 1, 1, 1, 7)))
-        // Портретных половина или меньше - как раньше, на весь экран
+        // Half or fewer portrait - as before, full screen
         assertEquals(false, EmbeddedDisplayPolicy.multiWindowLaunch("com.google.android.youtube", -1, listOf(-1, -1, 1, 4)))
         assertEquals(false, EmbeddedDisplayPolicy.multiWindowLaunch("com.example", -1, emptyList()))
-        // Явная ландшафтная заставка пакетом не перебивается
+        // An explicit landscape splash is not overridden by the package
         assertEquals(false, EmbeddedDisplayPolicy.multiWindowLaunch("com.example", 0, listOf(1, 1, 1)))
     }
 

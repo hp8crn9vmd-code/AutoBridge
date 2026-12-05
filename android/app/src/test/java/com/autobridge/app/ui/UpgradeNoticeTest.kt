@@ -18,7 +18,7 @@ class UpgradeNoticeTest {
 
     @Test
     fun oldUserSeesOneWindowPerLaunch() {
-        // обновился с версии до 2.6.0: окно 3.0 сейчас, окно 2.6.0 при следующем запуске, окно 4.0 после них
+        // updated from a version before 2.6.0: the 3.0 window now, the 2.6.0 window on the next launch, the 4.0 window after them
         var v30 = false
         var a11y = false
         var v40 = false

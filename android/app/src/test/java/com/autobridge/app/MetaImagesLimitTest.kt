@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MetaImagesLimitTest {
-    /** Как JPEG 256x256: размер растёт с качеством, q90 ≈ 27 КБ, q50 ≈ 15 КБ. */
+    /** As a 256x256 JPEG: the size grows with quality, q90 ≈ 27 KB, q50 ≈ 15 KB. */
     private fun fakeJpeg(q: Int) = ByteArray(q * 300)
 
     @Test fun limitOffIsUnchanged() {
@@ -32,7 +32,7 @@ class MetaImagesLimitTest {
     @Test fun onFitsUnder16k() {
         val out = MetaImages.fitQuality(MetaImages.artLimit(true, false), ::fakeJpeg)!!
         assertTrue(out.size <= 16384)
-        assertEquals(15000, out.size) // q50: самое лучшее качество, что влезло
+        assertEquals(15000, out.size) // q50: the best quality that fit
     }
 
     @Test fun nullWhenNothingFits() {

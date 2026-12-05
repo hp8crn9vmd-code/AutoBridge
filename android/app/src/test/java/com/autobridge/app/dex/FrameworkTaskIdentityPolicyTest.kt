@@ -26,7 +26,7 @@ class FrameworkTaskIdentityPolicyTest {
         assertEquals(8, FrameworkTaskIdentityPolicy.requestedVisibleTypes(
             "TaskInfo{userId=0 taskId=42 displayId=7 isRunning=true baseIntent=Intent { cmp=x/.A } requestedVisibleTypes=8 " +
                 "topActivityRequestOpenInBrowserEducationTimestamp=0}"))
-        // текст приложения раньше поля не перебивает системное значение
+        // app text before the field does not override the system value
         assertEquals(-9, FrameworkTaskIdentityPolicy.requestedVisibleTypes(
             "TaskInfo{taskDescription=TaskDescription Label: x requestedVisibleTypes=0 requestedVisibleTypes=-9}"))
         assertNull(FrameworkTaskIdentityPolicy.requestedVisibleTypes("TaskInfo{userId=0 taskId=42 displayId=7 isRunning=true}"))

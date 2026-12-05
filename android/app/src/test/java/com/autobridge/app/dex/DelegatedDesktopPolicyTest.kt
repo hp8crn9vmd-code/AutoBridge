@@ -58,10 +58,10 @@ class DelegatedDesktopPolicyTest {
         DelegatedDesktopPolicy.Task(display, user, base, top, visible)
 
     @Test fun taskObserverTellsMovedToBackFromTop() {
-        // Back из корня: задача осталась единственной и topActivity прежний, но её не видно
+        // Back from the root: the task remains the only one and topActivity is the same, but it is not visible
         assertEquals(3, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true, listOf(task(42, visible = false))))
         assertEquals(2, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true, listOf(task(42, visible = true))))
-        // невидимая чужая задача на том же дисплее приложение «сверху» не делает
+        // an invisible foreign task on the same display does not make the app "on top"
         assertEquals(1, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
             listOf(task(42, base = "com.example.music", visible = false), task(42))))
     }
@@ -70,19 +70,19 @@ class DelegatedDesktopPolicyTest {
         val yt = "com.google.android.youtube"
         fun t(display: Int, types: Int?, top: String = yt, visible: Boolean = true, user: Int = 0) =
             DelegatedDesktopPolicy.Task(display, user, top, top, visible, types)
-        val full = 0b1000 // статус- и навигационные панели скрыты, остальное видно
+        val full = 0b1000 // status and navigation bars hidden, the rest visible
         val normal = 0b1011
         assertEquals(1, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, listOf(t(42, full))))
         assertEquals(0, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, listOf(t(42, normal))))
-        // поле не отдали, нет прав, список недоступен - неизвестно
+        // the field was not provided, no permission, list unavailable - unknown
         assertEquals(-1, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, listOf(t(42, null))))
         assertEquals(-1, DelegatedDesktopPolicy.fullscreen(42, 0, yt, false, listOf(t(42, full))))
         assertEquals(-1, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, null))
-        // полноэкранный YouTube на телефоне, другом пользователе или под другим приложением не считается
+        // full-screen YouTube on the phone, for another user or under another app does not count
         assertEquals(0, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, listOf(t(0, full), t(42, full, user = 10))))
         assertEquals(0, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, listOf(t(42, normal, top = "com.example.map"), t(42, full))))
         assertEquals(0, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, listOf(t(42, full, visible = false))))
-        // экран задачи не опознан: по пакету не угадываем
+        // the task's screen is not recognized: no guessing by package
         assertEquals(-1, DelegatedDesktopPolicy.fullscreen(42, 0, yt, true, listOf(t(DelegatedDesktopPolicy.UNKNOWN, full))))
     }
 
@@ -108,14 +108,14 @@ class DelegatedDesktopPolicyTest {
 
     @Test fun unreadableDisplayFallsBackToPackageInsteadOfUnknown() {
         val u = DelegatedDesktopPolicy.UNKNOWN
-        // displayId/userId скрыты: состояние берём по пакету, а не -1
+        // displayId/userId hidden: the state is taken by package, not -1
         assertEquals(2, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true, listOf(task(u, u))))
         assertEquals(3, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true, listOf(task(u, u, visible = false))))
         assertEquals(0, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
             listOf(task(u, u, base = "com.example.music"))))
         assertEquals(1, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
             listOf(task(u, u, base = "com.example.music"), task(u, u, base = "com.example.map", top = "com.example.dialog"))))
-        // читаемые задачи по-прежнему фильтруются по дисплею, нечитаемые чужого пакета не мешают
+        // readable tasks are still filtered by display, unreadable ones of another package do not interfere
         assertEquals(0, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true, listOf(task(0), task(u, u, base = "x.y"))))
         assertEquals(2, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true, listOf(task(u, u, base = "x.y"), task(42))))
     }
@@ -131,7 +131,7 @@ class DelegatedDesktopPolicyTest {
     @Test fun childPackagesNeverGuessWhenPermissionListOrIdentityIsMissing() {
         assertNull(DelegatedDesktopPolicy.childPackages(42, 0, false, listOf(task(42))))
         assertNull(DelegatedDesktopPolicy.childPackages(42, 0, true, null))
-        // нечитаемый экран задачи: пакет мог быть с телефона, списка нет вовсе
+        // the task's screen is unreadable: the package may be from the phone, there is no list at all
         assertNull(DelegatedDesktopPolicy.childPackages(42, 0, true, listOf(task(42), task(DelegatedDesktopPolicy.UNKNOWN, base = "x.y"))))
     }
 

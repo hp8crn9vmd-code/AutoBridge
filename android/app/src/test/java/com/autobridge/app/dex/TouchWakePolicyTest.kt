@@ -21,7 +21,7 @@ class TouchWakePolicyTest {
     @Test fun onlyOnDown() =
         assertFalse(TouchWakePolicy.shouldWake(33, isDown = false, interactive = false, manufacturer = "Xiaomi"))
 
-    /** h1052: S21U A15 пропускает ввод во сне, будить не надо. */
+    /** h1052: S21U A15 lets input through while asleep, no need to wake it. */
     @Test fun noWakeOnSamsung() {
         assertFalse(TouchWakePolicy.shouldWake(35, isDown = true, interactive = false, manufacturer = "samsung"))
         assertFalse(TouchWakePolicy.shouldWake(33, isDown = true, interactive = false, manufacturer = "Samsung"))

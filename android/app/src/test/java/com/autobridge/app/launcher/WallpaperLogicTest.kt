@@ -28,7 +28,7 @@ class WallpaperLogicTest {
 
     @Test fun overscanHidesBlurEdgesAndIsOneWithoutBlur() {
         assertEquals(1f, WallpaperLogic.overscan(0f, 720), 0f)
-        // две ширины размытия на сторону: картинка выше экрана на 4 радиуса в сумме
+        // two blur widths per side: the image is taller than the screen by 4 radii in total
         assertEquals(1f + 64.8f / 720, WallpaperLogic.overscan(32.4f, 720), 0.001f)
     }
 
@@ -39,11 +39,11 @@ class WallpaperLogicTest {
     }
 
     @Test fun sampleSizeStaysCoveringTheTarget() {
-        // 2560x1086 под экран 1280x720: уменьшать нельзя, высоты не хватит
+        // 2560x1086 for a 1280x720 screen: cannot downscale, the height would not be enough
         assertEquals(1, WallpaperLogic.sampleSize(2560, 1086, 1280, 720))
-        // миниатюра 320x180: 4 даёт 640x271, 8 - уже 135 по высоте
+        // a 320x180 thumbnail: 4 gives 640x271, 8 already 135 in height
         assertEquals(4, WallpaperLogic.sampleSize(2560, 1086, 320, 180))
-        // длинная сторона фото не меньше 2560, без ограничения по высоте
+        // the long side of the photo is no less than 2560, no height limit
         assertEquals(2, WallpaperLogic.sampleSize(6000, 4000, 2560, 1))
         assertEquals(1, WallpaperLogic.sampleSize(3000, 4000, 2560, 1))
         assertEquals(1, WallpaperLogic.sampleSize(0, 0, 100, 100))

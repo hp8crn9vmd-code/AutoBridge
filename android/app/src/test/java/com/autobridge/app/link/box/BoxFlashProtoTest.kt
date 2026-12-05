@@ -8,8 +8,8 @@ import org.junit.Test
 
 class BoxFlashProtoTest {
     @Test fun chunkCountMatchesFlashSh() {
-        assertEquals(148, BoxFlashProto.chunks(BoxFlashProto.HEADSWAP.size))      // 1515520 = ровно 148 * 10240, пустого куска нет
-        assertEquals(148, BoxFlashProto.chunks(BoxFlashProto.STOCK.size))         // последний кусок 2048 Б
+        assertEquals(148, BoxFlashProto.chunks(BoxFlashProto.HEADSWAP.size))      // 1515520 = exactly 148 * 10240, no empty chunk
+        assertEquals(148, BoxFlashProto.chunks(BoxFlashProto.STOCK.size))         // the last chunk is 2048 B
         assertEquals(2, BoxFlashProto.chunks(10241))
     }
 

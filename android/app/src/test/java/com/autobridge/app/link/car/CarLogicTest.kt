@@ -24,16 +24,16 @@ class CarLogicTest {
     fun debounceFiresOnlyAfterDelay() {
         var now = 1_000L
         val d = AutoOffDebounce(10_000L) { now }
-        assertFalse(d.fire())      // не взведён
+        assertFalse(d.fire())      // not armed
         d.arm()
         assertTrue(d.pending)
         now += 9_999L
         assertFalse(d.fire())
-        assertTrue(d.pending)      // рано: остаётся взведённым
+        assertTrue(d.pending)      // too early: stays armed
         now += 1L
         assertTrue(d.fire())
         assertFalse(d.pending)
-        assertFalse(d.fire())      // срабатывает один раз
+        assertFalse(d.fire())      // fires once
     }
 
     @Test
@@ -42,7 +42,7 @@ class CarLogicTest {
         val d = AutoOffDebounce(10_000L) { now }
         d.arm()
         now += 5_000L
-        d.cancel()                 // пришёл ACL_CONNECTED
+        d.cancel()                 // ACL_CONNECTED arrived
         now += 60_000L
         assertFalse(d.fire())
         assertFalse(d.pending)
@@ -50,13 +50,13 @@ class CarLogicTest {
 
     @Test
     fun debounceBurstRearmsFromLastDisconnect() {
-        // всплески ACL у ГУ: каждый новый DISCONNECTED сдвигает срок
+        // ACL bursts at the HU: every new DISCONNECTED moves the deadline
         var now = 0L
         val d = AutoOffDebounce(10_000L) { now }
         d.arm()
         now += 7_000L
         d.arm()
-        now += 7_000L              // 14 с от первого, 7 с от второго
+        now += 7_000L              // 14 s from the first, 7 s from the second
         assertFalse(d.fire())
         now += 3_000L
         assertTrue(d.fire())
@@ -74,7 +74,7 @@ class CarLogicTest {
         assertEquals(false, m.tryAcquire())
     }
 
-    /** Все условия выполнены; тесты по одному ломают по условию. */
+    /** All conditions are met; tests break them one at a time. */
     private fun request(
         carWifiSet: Boolean = true,
         waiting: Boolean = true,
@@ -100,24 +100,24 @@ class CarLogicTest {
 
     @Test
     fun carNetDelayZeroOnlyRightAfterCarWasOnline() {
-        assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(null))              // машины не было: ждём её в сети телефона
+        assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(null))              // the car was not there: wait for it on the phone's network
         assertEquals(0L, CarNetPolicy.delayMs(0))
-        assertEquals(0L, CarNetPolicy.delayMs(11_000))                         // выдернули кабель, AA grace 8 с
+        assertEquals(0L, CarNetPolicy.delayMs(11_000))                         // the cable was pulled, AA grace 8 s
         assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(CAR_RECENT_MS))
-        assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(-1))              // часы назад: как не было
+        assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(-1))              // the clock went back: as if nothing happened
     }
 
     @Test
     fun carNetDelayZeroWhenCarConnectedByBluetooth() {
-        assertEquals(0L, CarNetPolicy.delayMs(null, carBtNear = true))         // холодный старт, машина по BT рядом
+        assertEquals(0L, CarNetPolicy.delayMs(null, carBtNear = true))         // cold start, the car nearby over BT
         assertEquals(0L, CarNetPolicy.delayMs(CAR_RECENT_MS * 10, carBtNear = true))
         assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(null, carBtNear = false))
-        assertEquals(0L, CarNetPolicy.delayMs(null, carNetProven = true))      // ГУ уже приходила через свою сеть
+        assertEquals(0L, CarNetPolicy.delayMs(null, carNetProven = true))      // the HU already came through its own network
         assertEquals("wpa2", CarSecPolicy.first(null, hasPass = true))
         assertEquals("wpa3", CarSecPolicy.first("wpa3", hasPass = true))
         assertEquals("open", CarSecPolicy.first("wpa2", hasPass = false))
-        assertTrue(CarSecPolicy.retryWpa3(null, "wpa2", hasPass = true))         // защита ещё не известна: пробуем WPA3
-        assertFalse(CarSecPolicy.retryWpa3("wpa2", "wpa2", hasPass = true))     // WPA2 уже удавался: машины просто нет в эфире
+        assertTrue(CarSecPolicy.retryWpa3(null, "wpa2", hasPass = true))         // security not known yet: try WPA3
+        assertFalse(CarSecPolicy.retryWpa3("wpa2", "wpa2", hasPass = true))     // WPA2 already succeeded: the car is simply not on the air
         assertFalse(CarSecPolicy.retryWpa3(null, "wpa3", hasPass = true))
         assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(CAR_RECENT_MS, carNetProven = false))
     }
@@ -183,7 +183,7 @@ class CarLogicTest {
         assertEquals(null, CarNetPolicy.ipv4("10.173.189"))
     }
 
-    /** Все условия выполнены; тесты по одному ломают по условию. */
+    /** All conditions are met; tests break them one at a time. */
     private fun btHint(
         waiting: Boolean = true,
         session: Boolean = false,

@@ -13,7 +13,7 @@ class CarAppLogicTest {
     }
 
     @Test fun visibleNeverEqualsStableEvenWithoutButtons() {
-        // без кнопок и карточек 2ГИС прячет спидометр, камеры и мини-карту - stable обязан отличаться
+        // without buttons and cards 2GIS hides the speedometer, cameras and mini-map - stable must differ
         for ((l, r, t) in listOf(Triple(0, 0, 0), Triple(300, 0, 0), Triple(0, 0, -5), Triple(5000, 5000, 5000))) {
             val (visible, stable) = CarAreas.of(712, 501, l, r, t)
             assertNotEquals("l=$l r=$r t=$t", visible, stable)
@@ -39,15 +39,15 @@ class CarAppLogicTest {
     }
 
     @Test fun tileCardsShrinkOrSpanNarrowTile() {
-        // 1280x720, 4 плашки: большая 712 px, карточка прибытия 540 - слева, уменьшенная до 55 % ширины
+        // 1280x720, 4 tiles: the large one 712 px, the arrival card 540 - on the left, reduced to 55 % of the width
         val (big, bigNarrow) = CarTileFit.scale(712, 540, 21)
         assertFalse(bigNarrow)
         assertEquals(0.725f, big, 0.001f)
-        // малая плашка 2:1 (356 px): слева вышло бы мельче 0,6 - на всю ширину, ровно с отступами
+        // a small 2:1 tile (356 px): on the left it would come out smaller than 0.6 - full width, exactly with the margins
         val (small, smallNarrow) = CarTileFit.scale(356, 540, 21)
         assertTrue(smallNarrow)
         assertEquals(356f, small * (540 + 2 * 21), 0.5f)
-        // широкая плашка 1920x720 и «Масштаб карты» помельче - без увеличения
+        // a wide 1920x720 tile and a smaller "Map scale" - no enlargement
         assertEquals(1f to false, CarTileFit.scale(1318, 660, 21))
         assertEquals(1f to false, CarTileFit.scale(712, 360, 14))
         assertEquals(1f to false, CarTileFit.scale(0, 540, 21))
@@ -57,7 +57,7 @@ class CarAppLogicTest {
         val crop = CarAreas.crop(1136, 720, 712, 501)
         assertEquals(212f to 109f, CarAreas.touch(0f, 0f, 712, 501, 1136, 720, crop))
         assertEquals(212f + 356f to 109f + 250f, CarAreas.touch(356f, 250f, 712, 501, 1136, 720, crop))
-        // на весь экран окно растягивает поверхность
+        // full screen: the window stretches the surface
         assertEquals(568f to 360f, CarAreas.touch(500f, 300f, 1000, 600, 1136, 720, null))
     }
 
@@ -130,7 +130,7 @@ class CarAppLogicTest {
         assertEquals(CarTouch.Scroll(-10f, -5f), t.feed(2, 130f, 105f))
         assertNull(t.feed(1, 130f, 105f))
 
-        assertNull(t.feed(2, 10f, 10f))   // MOVE без DOWN
+        assertNull(t.feed(2, 10f, 10f))   // MOVE without DOWN
         assertNull(t.feed(0, 1f, 1f)); assertNull(t.feed(3, 1f, 1f)); assertNull(t.feed(1, 1f, 1f))
     }
 
@@ -144,7 +144,7 @@ class CarAppLogicTest {
         val s = t.feed(2, 0, f(100f, 160f), f(100f, 100f)) as CarTouch.Scale                  // 60/120
         assertEquals(0.5f, s.factor, 1e-4f)
         assertNull(t.feed(6, 1, f(100f, 160f), f(100f, 100f)))
-        assertNull(t.feed(1, 0, f(100f), f(100f)))                       // после щипка не клик
+        assertNull(t.feed(1, 0, f(100f), f(100f)))                       // after a pinch, not a click
     }
 
     @Test fun remainingFingerAfterPointerUpDoesNotJump() {
@@ -152,16 +152,16 @@ class CarAppLogicTest {
         t.feed(0, 0, f(100f), f(100f))
         t.feed(5, 1, f(100f, 300f), f(100f, 100f))
         t.feed(2, 0, f(100f, 320f), f(100f, 100f))
-        assertNull(t.feed(6, 0, f(100f, 320f), f(100f, 100f)))           // поднят первый, остался (320,100)
-        assertNull(t.feed(2, 0, f(325f), f(100f)))                       // в пределах SLOP от оставшегося
-        assertEquals(CarTouch.Scroll(-25f, 0f), t.feed(2, 0, f(345f), f(100f)))  // от (320,100), без рывка к 100
+        assertNull(t.feed(6, 0, f(100f, 320f), f(100f, 100f)))           // the first one lifted, (320,100) remained
+        assertNull(t.feed(2, 0, f(325f), f(100f)))                       // within SLOP of the remaining one
+        assertEquals(CarTouch.Scroll(-25f, 0f), t.feed(2, 0, f(345f), f(100f)))  // from (320,100), no jump to 100
     }
 
     @Test fun secondFingerOnTopOfFirstWaitsForRealSpan() {
         val t = CarTouch()
         t.feed(0, 0, f(100f), f(100f))
-        assertNull(t.feed(5, 1, f(100f, 100f), f(100f, 100f)))           // жестовый режим: палец в той же точке
-        assertNull(t.feed(2, 0, f(100f, 150f), f(100f, 100f)))           // первая настоящая дистанция - якорь
+        assertNull(t.feed(5, 1, f(100f, 100f), f(100f, 100f)))           // gesture mode: the finger at the same point
+        assertNull(t.feed(2, 0, f(100f, 150f), f(100f, 100f)))           // the first real distance is the anchor
         assertEquals(CarTouch.Scale(137.5f, 100f, 1.5f), t.feed(2, 0, f(100f, 175f), f(100f, 100f)))
     }
 
@@ -171,11 +171,11 @@ class CarAppLogicTest {
         t.feed(0, 50f, 50f); assertEquals(CarTouch.Click(50f, 50f), t.feed(1, 50f, 50f))
         clock += 200
         t.feed(0, 55f, 52f); assertEquals(CarTouch.Scale(55f, 52f, CarTouch.DOUBLE_TAP_ZOOM), t.feed(1, 55f, 52f))
-        clock += 200                                                       // третий тап - снова обычный клик
+        clock += 200                                                       // the third tap is a regular click again
         t.feed(0, 55f, 52f); assertEquals(CarTouch.Click(55f, 52f), t.feed(1, 55f, 52f))
-        clock += 500                                                       // поздно
+        clock += 500                                                       // too late
         t.feed(0, 55f, 52f); assertEquals(CarTouch.Click(55f, 52f), t.feed(1, 55f, 52f))
-        clock += 100                                                       // далеко
+        clock += 100                                                       // too far
         t.feed(0, 300f, 52f); assertEquals(CarTouch.Click(300f, 52f), t.feed(1, 300f, 52f))
     }
 
@@ -184,6 +184,6 @@ class CarAppLogicTest {
         t.feed(0, 0, f(100f), f(100f))
         t.feed(5, 1, f(100f, 200f), f(100f, 100f))
         assertNull(t.feed(3, 0, f(100f, 200f), f(100f, 100f)))
-        assertNull(t.feed(2, 0, f(100f, 300f), f(100f, 100f)))           // MOVE после CANCEL - мимо
+        assertNull(t.feed(2, 0, f(100f, 300f), f(100f, 100f)))           // MOVE after CANCEL - ignored
     }
 }

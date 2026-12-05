@@ -30,7 +30,7 @@ class NavPcmDownmixTest {
     private fun rms(s: IntArray, skip: Int = 0) = sqrt(s.drop(skip).sumOf { it.toDouble() * it } / (s.size - skip))
 
     @org.junit.Test fun lengthIsThirdOfFramesAndMono() {
-        val out = NavPcmDownmix().process(same(960) { 0 })              // 20 мс 48 кГц стерео -> 320 сэмплов 16 кГц
+        val out = NavPcmDownmix().process(same(960) { 0 })              // 20 ms of 48 kHz stereo -> 320 samples at 16 kHz
         assertEquals(640, out.size)
     }
 
@@ -45,23 +45,23 @@ class NavPcmDownmixTest {
         val out = samples(NavPcmDownmix().process(input))
         assertEquals(1600, out.size)
         val expected = amp / sqrt(2.0)
-        val level = rms(out, skip = 8)                                     // без разгона фильтра
+        val level = rms(out, skip = 8)                                     // without filter warm-up
         assertTrue("rms $level, ждали около $expected", abs(level - expected) < expected * 0.1)
-        // частота та же: период 16 сэмплов на выходе (16 кГц / 1 кГц)
+        // same frequency: a period of 16 samples at the output (16 kHz / 1 kHz)
         val crossings = (9 until out.size).count { out[it - 1] < 0 && out[it] >= 0 }
         assertEquals(100.0, crossings.toDouble(), 3.0)
     }
 
     @org.junit.Test fun stereoIsAveraged() {
         val out = samples(NavPcmDownmix().process(stereo(60, { 8000 }, { -2000 })))
-        assertEquals(3000, out.last())                                     // (8000 - 2000) / 2, окно уже заполнено
+        assertEquals(3000, out.last())                                     // (8000 - 2000) / 2, the window is already full
     }
 
     @org.junit.Test fun bufferSeamsDoNotChangeResult() {
         val whole = same(960) { (9000 * sin(2 * PI * 440 * it / 48000)).roundToInt() }
         val ref = NavPcmDownmix().process(whole)
         val split = NavPcmDownmix()
-        val cuts = listOf(0, 100, 501, 960)                                // границы не кратны 3 кадрам
+        val cuts = listOf(0, 100, 501, 960)                                // boundaries not a multiple of 3 frames
         val parts = (0 until cuts.size - 1).fold(ByteArray(0)) { acc, i -> acc + split.process(whole.copyOfRange(cuts[i] * 4, cuts[i + 1] * 4)) }
         assertEquals(ref.toList(), parts.toList())
     }

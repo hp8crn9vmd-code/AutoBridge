@@ -36,14 +36,14 @@ class DesktopSilenceGateTest {
         assertEquals(Step.START, gate.step(true, 8_000))
     }
 
-    @Test fun shortHoldClosesQuicklyAndKeepsPhraseGaps() {   // h1318: навигация держит 400 мс
+    @Test fun shortHoldClosesQuicklyAndKeepsPhraseGaps() {   // h1318: navigation holds 400 ms
         val gate = DesktopSilenceGate(400)
         assertEquals(Step.START, gate.step(true, 0))
         assertEquals(Step.SEND, gate.step(false, 380))
         assertEquals(Step.STOP, gate.step(false, 400))
         assertEquals(Step.DROP, gate.step(false, 420))
         assertEquals(Step.START, gate.step(true, 500))
-        assertEquals(DesktopSilenceGate.HOLD_MS, 5_000L)         // основной гейт по умолчанию не изменился
+        assertEquals(DesktopSilenceGate.HOLD_MS, 5_000L)         // the main gate default has not changed
         val main = DesktopSilenceGate()
         main.step(true, 0)
         assertEquals(Step.SEND, main.step(false, 4_999))

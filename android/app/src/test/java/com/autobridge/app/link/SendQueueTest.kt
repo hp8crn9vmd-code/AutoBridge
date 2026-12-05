@@ -22,7 +22,7 @@ class SendQueueTest {
     }
 
     @Test fun commandSentBeforeVideoStillGoesFirst() {
-        // INIT_DONE (CMD) до первого кадра: приоритет порядок только сохраняет
+        // INIT_DONE (CMD) before the first frame: priority only preserves the order
         val q = q()
         q.put(M(Ch.CMD, 1)); q.put(M(Ch.VIDEO, 2))
         assertEquals(listOf(1, 2), drain(q).map { it.id })
@@ -95,9 +95,9 @@ class SendQueueTest {
         assertEquals(0, w.stallMs(1900))
         w.begin(2000); w.end(2050)
         assertEquals(800, w.takeMaxMs(2100))
-        assertEquals(0, w.takeMaxMs(2200))        // окно сброшено
+        assertEquals(0, w.takeMaxMs(2200))        // window reset
         w.begin(3000)
-        assertEquals(1500, w.takeMaxMs(4500))     // висящая запись тоже видна
+        assertEquals(1500, w.takeMaxMs(4500))     // a hanging write is also visible
         w.end(5000)
         assertEquals(2000, w.takeMaxMs(5100))
     }

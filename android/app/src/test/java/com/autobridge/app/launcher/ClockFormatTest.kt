@@ -24,7 +24,7 @@ class ClockFormatTest {
     }
 
     @Test fun arrivalClockTwelveHour() {
-        // 13:13 UTC + 2 ч = 15:13
+        // 13:13 UTC + 2 h = 15:13
         val ms = (13 * 3600 + 13 * 60) * 1000L
         assertEquals("15:13", CarFormat.clock(ms, 7200))
         assertEquals("3:13", CarFormat.clock(ms, 7200, twelveHour = true))

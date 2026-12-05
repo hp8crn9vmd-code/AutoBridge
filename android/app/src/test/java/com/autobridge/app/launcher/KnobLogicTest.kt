@@ -26,7 +26,7 @@ class KnobLogicTest {
     }
 
     @Test fun backAndMediaKeysStayOnInjection() {
-        assertNull(KnobLogic.forKey(4)) // BACK: окно лаунчера -> hardwareBack
+        assertNull(KnobLogic.forKey(4)) // BACK: launcher window -> hardwareBack
         assertNull(KnobLogic.forKey(87))
         assertNull(KnobLogic.forKey(126))
     }
@@ -49,12 +49,12 @@ class KnobLogicTest {
     }
 
     @Test fun secondHomeWithinWindowIsDouble() {
-        assertFalse(KnobLogic.doubleHome(0, 5_000)) // первое нажатие
+        assertFalse(KnobLogic.doubleHome(0, 5_000)) // first press
         assertTrue(KnobLogic.doubleHome(5_000, 5_300))
         assertTrue(KnobLogic.doubleHome(5_000, 5_000 + KnobLogic.DOUBLE_HOME_MS))
         assertFalse(KnobLogic.doubleHome(5_000, 5_001 + KnobLogic.DOUBLE_HOME_MS))
-        // Захар, h829: два «Назад» с шагом 0,999 с - обычные отдельные нажатия, такое двойным не считаем
+        // a tester, h829: two "Back" presses 0.999 s apart are ordinary separate presses, not counted as a double
         assertFalse(KnobLogic.doubleHome(5_000, 5_999))
-        assertFalse(KnobLogic.doubleHome(5_000, 4_000)) // часы не идут назад, но и не падаем
+        assertFalse(KnobLogic.doubleHome(5_000, 4_000)) // the clock does not go backward, but we do not crash either
     }
 }
