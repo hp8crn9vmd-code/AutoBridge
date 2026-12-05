@@ -370,10 +370,7 @@ class AaBridgeCore(
     @Volatile var huMobisNx4c = false          // Hyundai Tucson NX4 (Mobis CCNC, channel 20022188, h242): всё как у Baidu (запись AOA, keepalive, MIC, энкодер 20 fps)
         private set
     @Volatile var musicRateProvider: () -> MusicRate = { MusicRate.DEFAULT }
-    private var resampler: MusicResampler? = null    // null при 48000: PCM идёт как есть
-    private var mediaRateLogged = MEDIA_RATE
     @Volatile var mediaChunkProvider: () -> MediaChunk = { MediaChunk.DEFAULT }
-    private var mediaChunkLogged = CarlifeAudio.MAX_CHUNK
     @Volatile var voiceChunkProvider: () -> VoiceChunk = { VoiceChunk.DEFAULT }
     private var voiceChunkLogged = CarlifeAudio.MAX_CHUNK
     @Volatile var ttsPrerollProvider: () -> TtsPreroll = { TtsPreroll.DEFAULT }
@@ -382,10 +379,10 @@ class AaBridgeCore(
     private val audioInited = HashMap<Int, Boolean>()
     private val audioLogged = HashMap<Int, Long>()
 
-    /** Эквалайзер музыки (только CarLife MEDIA); настройки читаются на каждом буфере, меняются из UI на лету. */
-    private val equalizer = Equalizer(48000, 2)
+    /** Настройки эквалайзера музыки (только CarLife MEDIA): читаются на каждом буфере, меняются из UI на лету. */
     var eqProvider: () -> EqSettings = { EqLive.settings }
-    private var eqLogged: EqSettings? = null
+    /** Эквалайзер, ресэмпл и лог настроек музыки ([MediaPcmChain]). */
+    private val mediaPcm = MediaPcmChain(log) { eqProvider() }
     var audioBytes = 0L
         private set
     var audioDropped = 0L
@@ -735,10 +732,8 @@ class AaBridgeCore(
         touchPacerLogged = false
         sessionKickDone = false
         latStats.resetSession()
-        mediaRateLogged = MEDIA_RATE
-        mediaChunkLogged = CarlifeAudio.MAX_CHUNK
+        mediaPcm.newSession()
         voiceChunkLogged = CarlifeAudio.MAX_CHUNK
-        resampler?.reset()
         if (aaVideoSeen) placeholderText = waitingText
         meta.onAttach()
         link.showPlaceholder(placeholderText)
@@ -1620,43 +1615,27 @@ class AaBridgeCore(
                 mediaPaused = false
                 mediaGateDrops = 0
                 // частота фиксируется на MEDIA INIT; каждый новый INIT - поток с чистого листа
-                resampler = if (rate == MEDIA_RATE) null else resampler?.takeIf { it.outRate == rate }?.also { it.reset() } ?: MusicResampler(rate)
-                if (rate != MEDIA_RATE && rate != mediaRateLogged) {
-                    val why = when {
+                mediaPcm.onInit(rate) {
+                    when {
                         huPioneerRm56 -> "авто: Pioneer RM56E8B"
                         setting.hz != null -> "настройка"
                         else -> "авто: Hyundai CN7"
                     }
-                    log("BRIDGE музыка $rate Гц, ресэмпл $MEDIA_RATE→$rate ($why)", true)
                 }
-                mediaRateLogged = rate
                 musicStatus(1)
             }
         }
         var out = pcm
         if (ch == CarlifeAudio.CH_MEDIA) {
-            val eq = eqProvider()
-            if (eq != eqLogged) {
-                eqLogged = eq
-                log("BRIDGE EQ: ${if (eq.isFlat) "без обработки" else "полосы ${eq.bandsCsv()} дБ, preamp ${eq.preamp} дБ"}", false)
-            }
-            equalizer.update(eq)
-            equalizer.process(pcm)
-            val rs = resampler
-            if (rs != null) {
-                out = rs.process(pcm)
-                if (out.isEmpty()) return
-            }
+            out = mediaPcm.process(pcm)
+            if (out !== pcm && out.isEmpty()) return       // ресэмплер копит вход
         }
         val chunkMax = when (ch) {
             CarlifeAudio.CH_MEDIA -> mediaChunkProvider().bytes ?: CarlifeAudio.MAX_CHUNK
             CarlifeAudio.CH_TTS -> voiceChunkMax()
             else -> CarlifeAudio.MAX_CHUNK
         }
-        if (ch == CarlifeAudio.CH_MEDIA && chunkMax != mediaChunkLogged) {
-            mediaChunkLogged = chunkMax
-            log("BRIDGE музыка: пакеты по $chunkMax Б (настройка)", true)
-        }
+        if (ch == CarlifeAudio.CH_MEDIA) mediaPcm.noteChunk(chunkMax)
         var off = 0
         while (off < out.size) {
             val n = minOf(chunkMax, out.size - off)
