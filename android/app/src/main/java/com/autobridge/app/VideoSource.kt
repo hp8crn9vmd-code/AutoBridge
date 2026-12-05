@@ -292,31 +292,20 @@ class VideoSource(
         val h = height.toFloat()
         // плоские цвета: на CBR 4 Мбит/с градиенты слабого энкодера идут полосами
         c.drawColor(BG)
-        drawLogo(c, w / 2, h * 0.34f, minOf(h * 0.36f, w * 0.3f), n / fps.toFloat(), fill)
+        // Connection screen = the AutoBridge icon only (no name, no routine «connecting…» captions). A line is drawn only
+        // when the driver has to act (unlock the phone, activate, check USB): see [ConnectScreen].
+        val note = msg.takeUnless { ConnectScreen.isRoutine(it) }
+        val logoY = if (note == null) h * 0.5f else h * 0.4f
+        drawLogo(c, w / 2, logoY, minOf(h * 0.44f, w * 0.34f), n / fps.toFloat(), fill)
+        if (note == null) return
 
-        // словесный знак: Auto белым, Bridge голубым
-        text.textAlign = Paint.Align.LEFT
-        text.typeface = WORDMARK
-        text.textSize = h * 0.085f
-        val head = "Auto"
-        val swap = "Bridge"
-        val wHead = text.measureText(head)
-        var x = w / 2 - (wHead + text.measureText(swap)) / 2
-        val yWord = h * 0.66f
-        text.color = Color.WHITE
-        c.drawText(head, x, yWord, text)
-        x += wHead
-        text.color = ACCENT
-        c.drawText(swap, x, yWord, text)
-
-        // статус моста: по нему видно, чего ждём (сервер ГУ, разблокировка, кадр)
         text.typeface = Typeface.DEFAULT_BOLD
         text.textAlign = Paint.Align.CENTER
         text.color = STATUS
-        text.textSize = h * 0.065f
+        text.textSize = h * 0.06f
         val lh = text.textSize * 1.25f
-        var y = h * 0.81f
-        for (l in wrapBalanced(msg, w * 0.88f, text)) {
+        var y = h * 0.74f
+        for (l in wrapBalanced(note, w * 0.88f, text)) {
             c.drawText(l, w / 2, y, text)
             y += lh
         }
@@ -421,7 +410,6 @@ class VideoSource(
         private val BG = Color.rgb(0x0F, 0x2A, 0x4A) // фон иконки
         private val ACCENT = Color.rgb(0x38, 0xBD, 0xF8)
         private val STATUS = Color.rgb(0xB8, 0xC4, 0xCC)
-        private val WORDMARK: Typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
 
         /** Цикл пульса и пробега точки по арке, секунды. */
         private const val PULSE_S = 2.2f

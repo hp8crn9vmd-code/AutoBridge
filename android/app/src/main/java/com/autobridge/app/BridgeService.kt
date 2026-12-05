@@ -1068,6 +1068,9 @@ class BridgeService : Service() {
             AaState.cert = getString(R.string.desk_cert_na)
             AaState.status = "рабочий стол: подключение"
             val log = { line: String, ui: Boolean -> AppLog.i(line, ui) }
+            ConnectScreen.routineTexts = listOf(R.string.desk_connecting, R.string.desk_waiting_frame, R.string.desk_ph_starting,
+                R.string.desk_ph_ready, R.string.desk_ph_wait_usb, R.string.desk_recovering).map { getString(it) } +
+                AaBridgeCore.TEXT_CONNECTING
             val core = recoveredCore ?: AaBridgeCore(
                 log,
                 clockUs = { SystemClock.elapsedRealtimeNanos() / 1_000 },

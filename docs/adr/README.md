@@ -121,3 +121,4 @@
 | 0112 | [Этап 07, шаг 3: журнал настроек сессии (`SettingsLedger`)](0112-stable-07-settings-ledger.md) | принято |
 | 0113 | [Эмулятор ГУ: CarLife по Wi-Fi и планшет вместо компьютера для `adb tcpip 5555`; разбор FT](0113-emulator-wifi-and-adb.md) | принято |
 | 0114 | [Эмулятор ГУ: совместимость с FT, ADB по USB и по Wi-Fi (tcpip, shell)](0114-emulator-ft-and-adb-wifi.md) | принято |
+| 0115 | [Экран подключения на ГУ: только значок AutoBridge](0115-connect-screen-icon-only.md) | принято |
