@@ -42,6 +42,30 @@ object Adb {
         data class Shell(val line: String) : Command()
     }
 
+    /** The command whose output [phoneAddresses] reads. */
+    const val ADDRESSES = "ip -4 -o addr show"
+
+    /**
+     * The phone's IPv4 addresses that a tablet on Wi-Fi can reach, best first: Wi-Fi (wlan), then its own hotspot
+     * (ap/swlan/softap), then others; never loopback or mobile data (rmnet/ccmni/dummy).
+     */
+    fun phoneAddresses(ipOutput: String): List<String> {
+        val found = ArrayList<Pair<Int, String>>()
+        for (line in ipOutput.lineSequence()) {
+            val m = Regex("""^\d+:\s+(\S+)\s+inet\s+(\d+\.\d+\.\d+\.\d+)/""").find(line.trim()) ?: continue
+            val (iface, ip) = m.destructured
+            val rank = when {
+                iface == "lo" || ip.startsWith("127.") -> continue
+                iface.startsWith("rmnet") || iface.startsWith("ccmni") || iface.startsWith("dummy") -> continue
+                iface.startsWith("wlan") -> 0
+                iface.startsWith("ap") || iface.startsWith("swlan") || iface.startsWith("softap") -> 1
+                else -> 2
+            }
+            found += rank to ip
+        }
+        return found.sortedBy { it.first }.map { it.second }.distinct()
+    }
+
     fun parse(input: String): Command? {
         var t = input.trim()
         if (t.startsWith("adb ")) t = t.removePrefix("adb ").trim()

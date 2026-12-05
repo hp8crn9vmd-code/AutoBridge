@@ -135,6 +135,18 @@ class AdbSessionTest {
     }
 
     @Test
+    fun phoneAddressesPreferWifiAndSkipMobileData() {
+        val out = """
+            1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+            12: rmnet_data0    inet 10.71.3.9/30 scope global rmnet_data0\       valid_lft forever
+            30: ap0    inet 192.168.43.1/24 brd 192.168.43.255 scope global ap0\       valid_lft forever
+            31: wlan0    inet 192.168.1.23/24 brd 192.168.1.255 scope global wlan0\       valid_lft forever
+        """.trimIndent()
+        assertEquals(listOf("192.168.1.23", "192.168.43.1"), Adb.phoneAddresses(out))
+        assertEquals(emptyList<String>(), Adb.phoneAddresses("1: lo    inet 127.0.0.1/8 scope host lo"))
+    }
+
+    @Test
     fun androidPublicKeyLayout() {
         val pub = key.pair.public as RSAPublicKey
         val raw = AdbKey.androidPublicKey(pub)

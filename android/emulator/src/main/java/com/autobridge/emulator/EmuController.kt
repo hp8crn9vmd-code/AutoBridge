@@ -163,10 +163,11 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
             try {
                 val link = if (wanted.isNotBlank()) Tcp6Link.connect(wanted) else {
                     // the phone is usually the hotspot: its address is this tablet's gateway; the beacon is the fallback
-                    val gw = gateway()
-                    val direct = gw?.let { runCatching { Tcp6Link.connect(it) }.getOrNull() }
+                    // the phone's address learnt over USB ADB, then the gateway (the phone's hotspot), then its beacon
+                    val tried = listOfNotNull(savedPhoneIp, gateway()).distinct()
+                    val direct = tried.firstNotNullOfOrNull { runCatching { Tcp6Link.connect(it) }.getOrNull() }
                     direct ?: Tcp6Link.connect(Tcp6Link.discover(WIFI_DISCOVER_MS) ?: throw java.io.IOException(
-                        "لا رد من الهاتف على ${gw ?: "الشبكة"} ولم تصل إشارته خلال ${WIFI_DISCOVER_MS / 1000} ث: فعّل الاتصال اللاسلكي في AutoBridge أو FT، أو اكتب عنوان الهاتف"))
+                        "لا رد على ${tried.ifEmpty { listOf("الشبكة") }.joinToString()} ولم تصل إشارة الهاتف خلال ${WIFI_DISCOVER_MS / 1000} ث: فعّل الاتصال اللاسلكي في AutoBridge أو FT، أو اكتب عنوان الهاتف"))
                 }
                 val host = link.host
                 log.add("Wi-Fi: متصل بالهاتف $host (6 قنوات)")
@@ -219,11 +220,21 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
                     val s = AdbSession(io, AdbUsb.key(ctx), "autobridge-emulator@tablet") { log.add(it) }
                     val ask = { main.post { done("اسمح بالتصحيح لهذا التابلت على الهاتف (اختر «السماح دائمًا»)") }; Unit }
                     when (val r = when (command) {
-                        is Adb.Command.Tcpip -> s.tcpip(command.port, askUser = ask)
+                        is Adb.Command.Tcpip -> {
+                            // learn where the phone is on Wi-Fi while USB still works: Wi-Fi ADB and CarLife dial it later
+                            (s.shell(Adb.ADDRESSES, askUser = ask, idleMs = 3_000) as? AdbSession.Result.Done)?.let { a ->
+                                val ips = Adb.phoneAddresses(a.reply)
+                                log.add("ADB: عناوين الهاتف ${ips.ifEmpty { listOf("لا شيء على Wi-Fi") }.joinToString()}")
+                                ips.firstOrNull()?.let { savedPhoneIp = it }
+                            }
+                            s.tcpip(command.port, askUser = ask)
+                        }
                         is Adb.Command.Shell -> s.shell(command.line, askUser = ask)
                     }) {
                         is AdbSession.Result.Done -> when (command) {
-                            is Adb.Command.Tcpip -> "تم: ADB عبر Wi-Fi على المنفذ ${command.port}. فعّل AutoBridge أو FT الآن من الهاتف (${r.reply})"
+                            is Adb.Command.Tcpip -> "تم: ADB عبر Wi-Fi على المنفذ ${command.port}" +
+                                (savedPhoneIp?.let { "\nعنوان الهاتف: $it — افصل الكابل واختر Wi-Fi في «أوامر ADB» واترك العنوان فارغًا" }
+                                    ?: "\nالهاتف ليس على Wi-Fi: صِله بشبكة التابلت أو شغّل نقطة الاتصال") + "\n(${r.reply})"
                             is Adb.Command.Shell -> "تم ($where)" + if (r.reply.isEmpty()) "" else ":\n" + r.reply.takeLast(SHELL_SHOWN)
                         }
                         is AdbSession.Result.Failed -> "لم ينجح: ${r.why}"
@@ -242,7 +253,12 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
     fun enableWifiAdb(done: (String) -> Unit) = adb(null, "tcpip $WIFI_ADB_PORT", done)
 
     /** The phone as this tablet sees it on Wi-Fi: the address typed for CarLife, else the gateway (the phone's hotspot). */
-    fun phoneOnWifi(): String? = wifiHost?.takeIf { it.isNotBlank() } ?: gateway()
+    fun phoneOnWifi(): String? = wifiHost?.takeIf { it.isNotBlank() } ?: savedPhoneIp ?: gateway()
+
+    /** The phone's Wi-Fi address as it told us over USB ADB (kept across launches). */
+    private var savedPhoneIp: String?
+        get() = ctx.getSharedPreferences("emu", Context.MODE_PRIVATE).getString("phoneIp", null)
+        set(v) { ctx.getSharedPreferences("emu", Context.MODE_PRIVATE).edit().putString("phoneIp", v).apply() }
 
     private fun gateway(): String? {
         @Suppress("DEPRECATION")
