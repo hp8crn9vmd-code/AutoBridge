@@ -22,8 +22,8 @@ import androidx.compose.runtime.setValue
 import android.os.SystemClock
 
 /**
- * Данные карточки «Телефон»: журнал вызовов и контакты (runtime-разрешения, выдаются с телефона), состояние звонка
- * из TelephonyManager, управление через TelecomManager. Без разрешений - пустое состояние, ничего не падает.
+ * "Phone" card data: call log and contacts (runtime permissions, granted from the phone), call state
+ * from TelephonyManager, control via TelecomManager. Without permissions - an empty state, nothing crashes.
  */
 @Suppress("DEPRECATION")
 internal object PhoneController {
@@ -47,7 +47,7 @@ internal object PhoneController {
         private set
     var ringed = false
         private set
-    /** Секунд с начала OFFHOOK; обновляется tick(). */
+    /** Seconds since OFFHOOK started; updated by tick(). */
     var offhookSec by mutableIntStateOf(0)
         private set
 
@@ -55,11 +55,11 @@ internal object PhoneController {
     private var listener: PhoneStateListener? = null
     private var lastLoad = 0L
 
-    /** Раз в пару секунд из корня лаунчера: подписка на звонки, таймер разговора, перечитывание журнала. */
+    /** Every couple of seconds from the launcher root: call subscription, call timer, re-reading the log. */
     fun tick(ctx: Context) {
         logPermitted = has(ctx, Manifest.permission.READ_CALL_LOG)
         val contactsNow = has(ctx, Manifest.permission.READ_CONTACTS)
-        // разрешение дали, пока экран открыт: без перечитывания вкладки остались бы пустыми до следующего входа
+        // permission granted while the screen is open: without re-reading the tabs would stay empty until the next visit
         if (contactsNow && !contactsPermitted) io.execute { reloadContacts(ctx) }
         contactsPermitted = contactsNow
         if (listener == null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || has(ctx, Manifest.permission.READ_PHONE_STATE))) {
@@ -78,7 +78,7 @@ internal object PhoneController {
     }
 
 
-    /** Разрешения карточки «Телефон»: запрос открывает кнопка «Открыть запрос на телефоне» (MainActivity, cmd phone_card_perm). */
+    /** "Phone" card permissions: the request is opened by the "Open the request on the phone" button (MainActivity, cmd phone_card_perm). */
     val PERMISSIONS = listOf(
         Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_CONTACTS,
         Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS,
@@ -94,7 +94,7 @@ internal object PhoneController {
                 onState(ctx, state, phoneNumber.orEmpty())
             }
         }
-        // PhoneStateListener() берёт Looper потока создания: tick() идёт с главного потока корня лаунчера
+        // PhoneStateListener() takes the Looper of the creating thread: tick() runs on the launcher root's main thread
         runCatching { tm.listen(l, PhoneStateListener.LISTEN_CALL_STATE); listener = l }
             .onFailure { Log.w(TAG, "call state listener: ${it.javaClass.simpleName}") }
     }
@@ -110,7 +110,7 @@ internal object PhoneController {
             else -> { ringed = false; callTitle = ""; offhookSec = 0 }
         }
         callState = state
-        if (state == CallState.IDLE) lastLoad = 0L // звонок кончился: журнал перечитаем на ближайшем tick()
+        if (state == CallState.IDLE) lastLoad = 0L // the call ended: the log is re-read on the next tick()
     }
 
     private fun titleFor(ctx: Context, number: String): String {
@@ -171,7 +171,7 @@ internal object PhoneController {
         reloadFavorites(ctx)
     }
 
-    /** Избранные (STARRED) из телефонной книги: по одному номеру на контакт, основной номер первым. */
+    /** Favorites (STARRED) from the phone book: one number per contact, the primary number first. */
     fun reloadFavorites(ctx: Context) {
         if (!has(ctx, Manifest.permission.READ_CONTACTS)) { favorites = emptyList(); return }
         val list = runCatching {
@@ -195,7 +195,7 @@ internal object PhoneController {
         if (list != favorites) favorites = list
     }
 
-    // --- управление звонком ---
+    // --- call control ---
 
     @SuppressLint("MissingPermission")
     fun accept(ctx: Context) {
@@ -203,14 +203,14 @@ internal object PhoneController {
         runCatching { ctx.getSystemService(TelecomManager::class.java)?.acceptRingingCall() }
     }
 
-    /** Отклонить входящий, завершить разговор или отменить исходящий - один и тот же endCall. */
+    /** Decline an incoming call, end a call or cancel an outgoing one - the same endCall. */
     @SuppressLint("MissingPermission")
     fun end(ctx: Context) {
         if (!has(ctx, Manifest.permission.ANSWER_PHONE_CALLS)) return
         runCatching { ctx.getSystemService(TelecomManager::class.java)?.endCall() }
     }
 
-    /** Звонок без запуска экранов из лаунчера: placeCall, окно звонка откроется на телефоне. */
+    /** A call without launching screens from the launcher: placeCall, the call window opens on the phone. */
     @SuppressLint("MissingPermission")
     fun dial(ctx: Context, number: String) {
         if (number.isBlank() || !has(ctx, Manifest.permission.CALL_PHONE)) return

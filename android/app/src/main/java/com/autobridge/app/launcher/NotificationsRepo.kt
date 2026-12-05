@@ -9,7 +9,7 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.notify.HeadswapNotificationListener
 import kotlin.math.max
 
-/** Запись списка с картинками: [avatar] - отправитель (круг), [appIcon] - значок приложения. */
+/** A list entry with images: [avatar] - the sender (circle), [appIcon] - the app icon. */
 class NotifItem(
     val entry: NotifEntry,
     val appLabel: String,
@@ -19,38 +19,38 @@ class NotifItem(
     val key: String get() = entry.key
 }
 
-/** Язычок, который сейчас на экране; [seq] отличает одно появление от другого (по нему запускается таймер). */
+/** The tab currently on screen; [seq] tells one appearance from another (the timer starts by it). */
 class HeadsUp(val item: NotifItem, val seq: Int)
 
 /**
- * Уведомления телефона для экрана ГУ. Пишет слушатель ([HeadswapNotificationListener]) и пользователь (UI), всё - с главного
- * потока. В лог идут только пакет и количество: ни текста, ни отправителей, ни ключей.
+ * Phone notifications for the HU screen. Written by the listener ([HeadswapNotificationListener]) and the user (UI), all from the main
+ * thread. Only the package and count go to the log: no text, senders or keys.
  */
 internal object NotificationsRepo {
-    /** Новые сверху. */
+    /** Newest on top. */
     var items by mutableStateOf<List<NotifItem>>(emptyList())
         private set
     var headsUp by mutableStateOf<HeadsUp?>(null)
         private set
     var shadeOpen by mutableStateOf(false)
         private set
-    /** Строка шторки, раскрытая целиком; одна. */
+    /** The shade row expanded in full; one. */
     var expandedKey by mutableStateOf<String?>(null)
         private set
 
-    /** «Уведомления» в настройках. Читает и слушатель, которому лаунчер мог ещё не успеть стартовать: [configure]. */
+    /** "Notifications" in settings. Also read by the listener, for which the launcher may not have started yet: [configure]. */
     @Volatile var enabled = true
         private set
     private var seq = 0
     /**
-     * Сколько оверлеев уведомлений сейчас в композиции (экземпляры активности при пересоздании пересекаются, поэтому счётчик).
-     * Слушатель привязан и без машины, а таймер язычка и шторка живут в оверлее: пока его нет, язычок не выпускаем,
-     * а на уходе последнего сбрасываем язычок и шторку, чтобы старое не выехало при следующем подключении.
+     * How many notification overlays are in the composition now (activity instances overlap on recreation, hence a counter).
+     * The listener is bound even without a car, while the tab timer and shade live in the overlay: while there is none, the tab is not released,
+     * and when the last one goes away the tab and shade are reset, so old items do not slide out on the next connection.
      */
     private var screens = 0
 
 
-    /** Включить или выключить приём; выключение стирает всё, что накопили. Главный поток. */
+    /** Turn reception on or off; turning off erases everything accumulated. Main thread. */
     fun setEnabled(on: Boolean) {
         if (enabled == on) return
         enabled = on
@@ -58,10 +58,10 @@ internal object NotificationsRepo {
         else { items = emptyList(); headsUp = null; shadeOpen = false; expandedKey = null }
     }
 
-    /** Из слушателя, до того как лаунчер прочитал настройки. */
+    /** From the listener, before the launcher has read the settings. */
     fun configure(ctx: Context) { setEnabled(LauncherPrefs(ctx).notifications) }
 
-    /** Первичное заполнение (подключение слушателя): без язычка. Записи, которых больше нет у системы, уходят. */
+    /** Initial fill (listener connection): no tab. Entries the system no longer has are removed. */
     fun sync(fresh: List<NotifItem>) {
         if (!enabled) return
         val byKey = fresh.associateBy { it.key }
@@ -72,7 +72,7 @@ internal object NotificationsRepo {
         AppLog.i("NOTIFY список: ${items.size}", false)
     }
 
-    /** Пришло или обновилось уведомление. */
+    /** A notification arrived or was updated. */
     fun post(item: NotifItem) {
         if (!enabled) return
         val prev = items.firstOrNull { it.key == item.key }
@@ -82,11 +82,11 @@ internal object NotificationsRepo {
             headsUp = HeadsUp(item, ++seq)
             AppLog.i("NOTIFY язычок: ${item.entry.pkg}", false)
         } else if (headsUp?.item?.key == item.key) {
-            headsUp = HeadsUp(item, headsUp!!.seq) // тот же показ, свежее содержимое
+            headsUp = HeadsUp(item, headsUp!!.seq) // the same show, fresh content
         }
     }
 
-    /** Система сняла уведомление (или мы сами через [dismiss]). */
+    /** The system removed the notification (or we did ourselves via [dismiss]). */
     fun removed(key: String) {
         if (items.none { it.key == key }) return
         items = items.filter { it.key != key }
@@ -95,7 +95,7 @@ internal object NotificationsRepo {
         if (items.isEmpty()) shadeOpen = false
     }
 
-    /** × или смахивание: снять и на телефоне. */
+    /** × or swipe: remove on the phone too. */
     fun dismiss(key: String) {
         HeadswapNotificationListener.cancel(listOf(key))
         removed(key)
@@ -103,7 +103,7 @@ internal object NotificationsRepo {
 
 
 
-    /** Открыть шторку; [expand] - строка, которую сразу раскрыть (тап по язычку). */
+    /** Open the shade; [expand] - the row to expand right away (tap on the tab). */
     fun openShade(expand: String? = null) {
         if (items.isEmpty()) return
         shadeOpen = true
@@ -114,7 +114,7 @@ internal object NotificationsRepo {
     fun closeShade() { shadeOpen = false; expandedKey = null }
 
 
-    /** «Открыть в <Приложение>»: launcher-вход пакета из каталога лаунчера; нет входа - null и кнопки нет. */
+    /** "Open in <App>": the package's launcher entry from the launcher catalog; no entry - null and no button. */
     fun launchRef(pkg: String): AppRef? =
         LauncherModel.catalog.firstOrNull { it.packageName == pkg }?.let { AppRef(it.packageName, it.className) }
 

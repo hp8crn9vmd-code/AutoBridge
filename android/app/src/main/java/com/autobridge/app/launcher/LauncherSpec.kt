@@ -8,37 +8,37 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Размеры лаунчера AutoBridge Desktop в пикселях экрана ГУ (не в dp: density виртуального дисплея своя).
- * База и формулы - из макета Teyes.dc.html: [W, H, T цель касания, G зазор, M поле, F1 текст, F2 вторичный, F3 цифры].
+ * AutoBridge Desktop launcher sizes in HU screen pixels (not dp: the virtual display has its own density).
+ * Base and formulas - from the Teyes.dc.html mockup: [W, H, T touch target, G gap, M margin, F1 text, F2 secondary, F3 digits].
  */
 class LauncherSpec(
     val w: Int, val h: Int, val t: Int, val g: Int, val m: Int, val f1: Int, val f2: Int, val f3: Int,
-    /** Выбранный размер боковой панели (настройка «Боковая панель»); эффективный - [rs]. */
+    /** The selected side panel size (the "Side panel" setting); the effective one is [rs]. */
     val railSize: RailSize = RailSize.NORMAL,
-    /** Часы 12 ч ([LauncherPrefs.clock12h]): в «Средней» рейке добавляют AM/PM и меняют высоту блока часов. */
+    /** 12 h clock ([LauncherPrefs.clock12h]): in the "Medium" rail adds AM/PM and changes the clock block height. */
     val twelveHour: Boolean = false,
 ) {
     val wide = w >= 1500
-    /** Узкая лента вроде 1280x480: нижнего ряда нет, приложения сеткой справа. */
+    /** A narrow ribbon like 1280x480: no bottom row, apps in a grid on the right. */
     val strip = w >= 1200 && h <= 500
-    /** Вертикальный экран (h921, Tucson NX4): рейка снизу, колонка плиток, настройки вкладками сверху. */
+    /** Vertical screen (h921, Tucson NX4): rail at the bottom, a tile column, settings as tabs at the top. */
     val portrait = h > w
-    /** Экран высотой 480 (Mazda и т.п.): только на нём доступна «Обрезанная» панель. */
+    /** A 480-high screen (Mazda etc.): only there is the "Cropped" panel available. */
     val h480 = h <= 500
     private val k = t / 120.0
 
-    /** Эффективный размер панели: «Обрезанная» на экране выше 500 считается «Маленькой». */
+    /** Effective panel size: "Cropped" on a screen taller than 500 counts as "Small". */
     val rs = if (railSize == RailSize.CUT && !h480) RailSize.SMALL else railSize
     val fs = f2
     val g4 = r(g * 0.3)
     val g8 = r(g * 0.6)
     val b4 = max(3, r(4 * k))
     val b6 = max(4, r(8 * k))
-    /** Поле у правого края экрана: в портрете рейки сбоку нет, поля с обеих сторон одинаковые (G). */
+    /** Margin at the right screen edge: in portrait there is no side rail, the margins on both sides are equal (G). */
     val padEnd = if (portrait) g else m
-    /** Поле под содержимым: в портрете под ним нижняя рейка. */
+    /** Margin under the content: in portrait the bottom rail is under it. */
     val padBottom = if (portrait) g else m
-    /** Потолок размера кнопки рейки. */
+    /** Ceiling of the rail button size. */
     private val rbCap = when (rs) {
         RailSize.NORMAL -> t
         RailSize.MEDIUM -> r(t * 0.8)
@@ -50,31 +50,31 @@ class LauncherSpec(
         RailSize.MEDIUM -> r(t * 1.05)
         RailSize.SMALL, RailSize.CUT -> rbCap + 2 * max(4, r(g4 * 0.8))
     }
-    /** Часы в рейке одной строкой («Обычная»). В портрете часы всегда слева в строке статуса. */
+    /** Clock in the rail on one line ("Normal"). In portrait the clock is always on the left of the status line. */
     val clockInRail = rs == RailSize.NORMAL && !portrait
-    /** Часы в рейке столбиком: часы, золотая чёрточка, минуты («Средняя»). */
+    /** Clock in the rail as a column: hours, gold dash, minutes ("Medium"). */
     val clockStacked = rs == RailSize.MEDIUM && !portrait
-    /** Часов в рейке нет, время - слева в строке статуса («Маленькая», «Обрезанная», любая в портрете). */
+    /** No clock in the rail, the time is on the left of the status line ("Small", "Cropped", any in portrait). */
     val clockInStatus = rs == RailSize.SMALL || rs == RailSize.CUT || portrait
     val clockHr = r(f1 * 1.1)
     val sepW = r(clockHr * 0.5)
     val sepH = max(3, b4)
     val clockGap = max(4, g4)
-    /** «Средняя» при 12 ч: на месте чёрточки «—PM—» (Егор 16.11). */
+    /** "Medium" at 12 h: "—PM—" in place of the dash (the owner 16.11). */
     val clockAmPm = clockStacked && twelveHour
     val amPmFs = r(clockHr * 0.45)
-    /** Чёрточки по бокам AM/PM короче обычной: строка «—PM—» должна влезть в ширину рейки. */
+    /** Dashes beside AM/PM shorter than usual: the "—PM—" line must fit the rail width. */
     val amPmSepW = max(4, r(sepW * 0.6))
-    /** «—PM—» одной строкой, если влезает (моноширинные 2 знака ~1,2 кегля); иначе столбиком: чёрточка, PM, чёрточка. */
+    /** "—PM—" on one line if it fits (2 monospace characters ~1.2 font size); otherwise a column: dash, PM, dash. */
     val amPmInline = 2 * amPmSepW + 2 * clockGap + r(amPmFs * 1.25) <= rail - 2 * g4
-    /** «Обычная» при 12 ч: под временем плашка AM/PM с золотой обводкой (вариант E, Егор 16.11). */
+    /** "Normal" at 12 h: an AM/PM badge with a gold outline under the time (variant E, the owner 16.11). */
     val clockRailAmPm = clockInRail && twelveHour
     val railAmPmFs = r(f1 * 0.4)
     val amPmPillPadV = max(2, r(railAmPmFs * 0.15))
     val amPmPillPadH = max(4, r(railAmPmFs * 0.6))
     val amPmPillBorder = max(1, r(f1 * 0.04))
     val amPmPillH = railAmPmFs + 2 * amPmPillPadV + 2 * amPmPillBorder
-    /** Высота блока часов в рейке. */
+    /** Height of the clock block in the rail. */
     val clockH = when {
         clockRailAmPm -> f1 + clockGap + amPmPillH
         clockInRail -> f1
@@ -86,30 +86,30 @@ class LauncherSpec(
     val icBig = min(r(t * 0.6), r(rail * 0.6))
     val radius = r(t * 0.2)
     val ic = r(t * 0.44)
-    /** Шрифт строки статуса: в ленте (1280x480) на 20% мельче - T там почти как на 720, и строка занимала много высоты (Егор 08.11). */
+    /** Status line font: on the ribbon (1280x480) 20% smaller - T there is almost as on 720, and the line took a lot of height (the owner 08.11). */
     val statusFs = if (strip) r(f2 * 0.8) else f2
-    /** Воздух между строкой статуса и плитками главного: в ленте вдвое меньше. */
+    /** Space between the status line and the home tiles: half as much on the ribbon. */
     val statusGap = if (strip) g4 else g8
     val statusH = r(statusFs * 1.3)
-    /** Сплошная полоса строки статуса от верха экрана: строка по центру, воздуха по 3/4 g8 сверху и снизу (макет: 56 при T 96). */
+    /** A solid status line bar from the top of the screen: the line centered, 3/4 g8 of space above and below (mockup: 56 at T 96). */
     val statusBandH = statusH + g8 + g8 / 2
-    /** Нижний ряд одной полосой: кнопка навигации, приложения и телефон высотой T плюс воздух по G сверху и снизу. */
+    /** Bottom row as one bar: navigation button, apps and phone of height T plus G of space above and below. */
     val bottomH = t + 2 * g
-    /** Нижняя рейка портрета: кнопки размера рейки и зазор G под ними (T + G = 116 при T 96). */
+    /** Portrait bottom rail: buttons of rail size and a G gap under them (T + G = 116 at T 96). */
     val bottomRailH = rbCap + g
-    /** Кнопка группы громкости «−»/«+» в капсуле нижней рейки: 0,92 от кнопки рейки. */
+    /** The "−"/"+" volume group button in the bottom rail capsule: 0.92 of the rail button. */
     val volBtn = r(rbCap * 0.92)
-    /** Блок навигации внизу рейки: в нижнем ряду той же высоты, что ряд; в ленте нижнего ряда нет. В портрете - высота нижней рейки. */
+    /** Navigation block at the bottom of the rail: in the bottom row of the same height as the row; the ribbon has no bottom row. In portrait - the bottom rail height. */
     val navH = if (portrait) bottomRailH else if (strip) r(t * 1.15) else bottomH
-    /** Сетка 1:2 зеркально: узкая колонка - музыка сверху и телефон снизу, широкая - карта и приложения. */
+    /** 1:2 grid mirrored: the narrow column - music on top and phone below, the wide one - map and apps. */
     val narrow = r((w - rail - g - m - g) / 3.0)
-    /** В ленте обложка кончается там же, где колонка разделов настроек (SettingsDims.catW = 290 при T 96), Егор 08.11. */
+    /** On the ribbon the artwork ends where the settings section column does (SettingsDims.catW = 290 at T 96), the owner 08.11. */
     val music = if (strip) r(t * 290 / 96.0) else narrow
-    /** Малая плашка раскладок 2:1 и 1:2: треть, но не шире 4,4T - на 1920x720 треть выходит слишком большой. */
+    /** Small tile of the 2:1 and 1:2 layouts: a third, but no wider than 4.4T - on 1920x720 a third is too large. */
     val tileSmall = min(narrow, r(t * 4.4))
-    /** В ленте карточки нет, ширина нужна только оверлею входящего: 6T на широких, 5T - G на остальных. */
+    /** The ribbon has no card, the width is needed only by the incoming-call overlay: 6T on wide screens, 5T - G on the rest. */
     val phone = if (portrait) r(t * 2.3) else if (!strip) narrow else if (wide) r(t * 6.0) else r(t * 5.0 - g)
-    /** Портрет: карточка музыки на всю ширину (2,6T), обложка квадратом с полем G; нижний ряд приложений и «Телефона» (T + G). */
+    /** Portrait: the music card at full width (2.6T), square artwork with a G margin; the bottom row of apps and "Phone" (T + G). */
     val musicH = r(t * 2.6)
     val musicCover = musicH - 2 * g
     val bottomRowH = t + g
@@ -119,37 +119,37 @@ class LauncherSpec(
     val appSvg = r(t * 0.5)
     val appLbl = r(f2 * 0.85)
 
-    // Рейка: кнопки по T, но не больше, чем влезает по высоте между часами и блоком навигации.
-    // Назад, Домой, Настройки, Вид карточки; в ленте «Вид карточки» на карте.
-    // В «Маленькой» и «Обрезанной» рейка узкая, «Вид карточки» остаётся в ней и в ленте.
+    // Rail: buttons of size T, but no larger than fits in height between the clock and the navigation block.
+    // Back, Home, Settings, Card view; on the ribbon "Card view" is on the map.
+    // In "Small" and "Cropped" the rail is narrow, "Card view" stays in it and on the ribbon.
     val cardViewInRail = !strip || clockInStatus
     val railButtons = if (clockInStatus) 4 else if (strip) 3 else 4
     private val railFree = h - navH - g - (g + g8) - clockH
     val rb = if (portrait) rbCap else max(1, min(rbCap, floor((railFree - railButtons * g4) / railButtons.toDouble()).toInt()))
     val ric = min(ic, r(rb * 0.5))
-    // Стеклянная рейка ([RailStyle.GLASS]): круглая линза навигации диаметром rb по центру нижнего ряда плиток
-    // (того же ряда высотой navH, что был у золотого блока) и черта над ней посередине зазора между рядами.
+    // Glass rail ([RailStyle.GLASS]): a round navigation lens of diameter rb centered in the bottom tile row
+    // (the same row of height navH the gold block had) and a line above it in the middle of the gap between rows.
     val lensCenterY = h - navH / 2
     val lensTop = lensCenterY - rb / 2
     val dividerY = h - navH - g / 2
-    /** Панель «Назад / Домой / Недавние» под окном чужого лаунчера: высота как у круглой кнопки рейки (60-110 px по таблице). */
+    /** The "Back / Home / Recents" panel under the third-party launcher window: height as the round rail button (60-110 px per table). */
     val barH = rb
     val barIc = r(barH * 0.42)
     val logoIn = r(rb * 0.64)
     val backIc = min(r(ric * 1.35), r(rb * 0.66))
-    // Стеклянный чип плееров на обложке (и кнопка «Вид карточки» на карте в ленте)
+    // Glass player chip on the artwork (and the "Card view" button on the map on the ribbon)
     val pcB = r(t * 0.72)
     val pcIc = r(pcB * 0.5)
     val pcVk = r(pcIc * 0.8)
-    /** Иконка приложения в слоте чипа плееров: оставляет кольцо подсветки выбранного слота. */
+    /** App icon in a player chip slot: keeps the highlight ring of the selected slot. */
     val pcApp = r(pcB * 0.72)
-    // Транспорт: пауза T, соседние меньше, чтобы между ними был зазор
+    // Transport: pause T, the neighbors smaller, so there is a gap between them
     val tp = r(t * 0.78)
     val tpIc = r(ic * 0.85)
     val titleB = t + g8 + g4
-    /** Сколько приложений в быстром ряду (без плюса): в ленте сетка 2x3, на широких экранах (от 1500) тоже 5. */
+    /** How many apps in the quick row (without the plus): a 2x3 grid on the ribbon, also 5 on wide screens (from 1500). */
     val quickApps = if (strip || wide) 5 else 4
-    /** Узкая карточка «Телефон»: имя цветом состояния, ниже время и счётчик, одна кнопка. */
+    /** Narrow "Phone" card: name in the state color, time and counter below, one button. */
     val phoneCompact = portrait || phone - 2 * g - (if (wide) 2 * t + 2 * g else t + g) < 15 * f2 * 0.55
 
     private fun r(v: Double) = v.roundToInt()
@@ -162,7 +162,7 @@ class LauncherSpec(
 }
 
 object LauncherSpecs {
-    /** [W, H, T, G, M, F1, F2, F3], как RES в макете. */
+    /** [W, H, T, G, M, F1, F2, F3], like RES in the mockup. */
     val TABLE: List<IntArray> = listOf(
         intArrayOf(1920, 720, 90, 21, 29, 34, 28, 42),
         intArrayOf(2240, 976, 110, 25, 35, 42, 35, 52),
@@ -177,15 +177,15 @@ object LauncherSpecs {
     )
 
     /**
-     * Вертикальные экраны (h > w), те же колонки. Отдельным списком: горизонтальный выбор по пропорции от них не зависит,
-     * а тесты по [TABLE] проверяют только горизонталь.
+     * Vertical screens (h > w), the same columns. A separate list: the horizontal choice by aspect ratio does not depend on them,
+     * and the [TABLE] tests check only horizontal.
      */
     val PORTRAIT_TABLE: List<IntArray> = listOf(
         intArrayOf(960, 1152, 96, 20, 28, 36, 30, 44),
         intArrayOf(720, 1280, 80, 18, 24, 30, 26, 38),
     )
 
-    /** Точная строка таблицы либо ближайшая по высоте и пропорции, масштабированная линейно. */
+    /** An exact table row or the nearest by height and aspect ratio, scaled linearly. */
     fun forSize(width: Int, height: Int, railSize: RailSize = RailSize.NORMAL, twelveHour: Boolean = false): LauncherSpec {
         val w = max(1, width)
         val h = max(1, height)
@@ -195,7 +195,7 @@ object LauncherSpecs {
         val near = table.minBy { row ->
             abs(ln(h.toDouble() / row[1])) + abs(ln(aspect / (row[0].toDouble() / row[1])))
         }
-        // линейно по меньшему из отношений, чтобы раскладка гарантированно влезала
+        // linearly by the smaller of the ratios, so the layout is guaranteed to fit
         val k = min(w.toDouble() / near[0], h.toDouble() / near[1])
         return of(near, k, w, h, railSize, twelveHour)
     }

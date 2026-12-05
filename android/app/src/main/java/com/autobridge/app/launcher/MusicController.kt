@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 data class LikeInfo(val action: MusicLogic.Action, val liked: Boolean)
 
 data class MusicState(
-    /** Есть ли у процесса право читать сессии (MEDIA_CONTENT_CONTROL после активации с ПК). */
+    /** Whether the process may read sessions (MEDIA_CONTENT_CONTROL after activation from the PC). */
     val access: Boolean = true,
     val hasSession: Boolean = false,
     val pkg: String? = null,
@@ -36,13 +36,13 @@ data class MusicState(
     val art: ImageBitmap? = null,
     val playing: Boolean = false,
     val like: LikeInfo? = null,
-    /** Доля прослушанного 0..1; null - плеер не отдал длительность, полосы нет. */
+    /** Fraction played 0..1; null - the player did not provide a duration, no bar. */
     val progress: Float? = null,
 )
 
 /**
- * Музыка телефона через MediaSession. Читает активные сессии раз в секунду (пока карточка на экране);
- * без MEDIA_CONTENT_CONTROL - пустое состояние, ничего не падает.
+ * Phone music via MediaSession. Reads active sessions once a second (while the card is on screen);
+ * without MEDIA_CONTENT_CONTROL - an empty state, nothing crashes.
  */
 internal object MusicController {
     private const val TAG = "HeadSwapLauncher"
@@ -56,10 +56,10 @@ internal object MusicController {
     private class Pending(val pkg: String, val launchAt: Long, val giveUpAt: Long) { var launched = false }
     @Volatile private var pending: Pending? = null
     private val main = Handler(Looper.getMainLooper())
-    /** Открыть приложение плеера на ГУ, когда [startPlayer] не разбудил его в фоне (ставит карточка музыки). */
+    /** Open the player app on the HU when [startPlayer] did not wake it in the background (set by the music card). */
     @Volatile var launchApp: ((String) -> Unit)? = null
 
-    /** [preferred] - выбранный на чипе плеер, [chip] - плееры слотов чипа: только их сессии попадают в карточку. */
+    /** [preferred] - the player chosen on the chip, [chip] - the chip slot players: only their sessions go into the card. */
     fun refresh(ctx: Context, preferred: String?, chip: Set<String> = emptySet()) {
         if (ctx.checkSelfPermission(Manifest.permission.MEDIA_CONTENT_CONTROL) != PackageManager.PERMISSION_GRANTED) {
             controller = null
@@ -77,7 +77,7 @@ internal object MusicController {
             return
         }.filter { it.packageName != ctx.packageName }
         checkPending(sessions)
-        // выбран плеер - карточка только его, чужие сессии не берём (Play и обложка вели в Telegram, поездки 16-17.11)
+        // a player is selected - the card shows only it, other sessions are not taken (Play and the artwork led to Telegram, trips 16-17.11)
         val c = MusicLogic.pickSession(sessions, { it.packageName }, { it.playbackState?.state == PlaybackState.STATE_PLAYING },
             preferred, chosenOnly = true, chip = chip)
         controller = c
@@ -109,7 +109,7 @@ internal object MusicController {
         return lastArtImage
     }
 
-    // --- управление: вызывать не с главного потока нельзя ограничивать, это короткие Binder-вызовы ---
+    // --- control: no need to restrict calls to off the main thread, these are short Binder calls ---
 
     fun previous() { runCatching { controller?.transportControls?.skipToPrevious() } }
     fun next() { runCatching { controller?.transportControls?.skipToNext() } }
@@ -127,7 +127,7 @@ internal object MusicController {
         runCatching { controller?.transportControls?.sendCustomAction(l.action.id, null) }
     }
 
-    /** Медиаприложения: сервисы MediaBrowserService и пакеты с активной сессией, без самого AutoBridge. */
+    /** Media apps: MediaBrowserService services and packages with an active session, excluding AutoBridge itself. */
     fun players(ctx: Context): List<String> {
         val pm = ctx.packageManager
         val fromServices = runCatching {
@@ -144,25 +144,25 @@ internal object MusicController {
         ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(null).filter { it.packageName == pkg }
     }.getOrDefault(emptyList())
 
-    /** Поставить на паузу все сессии [pkg] (YouTube Music, которую включил Gemini). */
+    /** Pause all sessions of [pkg] (YouTube Music that Gemini started). */
     fun pausePackage(ctx: Context, pkg: String) {
         sessionsOf(ctx, pkg).forEach { runCatching { it.transportControls.pause() } }
     }
 
-    /** Играть [pkg]: его сессия, если есть, иначе [startPlayer]. Главный поток. */
+    /** Play [pkg]: its session if there is one, otherwise [startPlayer]. Main thread. */
     fun playPackage(ctx: Context, pkg: String) {
         val s = sessionsOf(ctx, pkg).firstOrNull()
         if (s != null) runCatching { s.transportControls.play() } else startPlayer(ctx, pkg)
     }
 
     /**
-     * Сделать плеер текущим: если сессия уже есть - играть. Иначе будим его тремя путями: MediaBrowserService (чужих
-     * пускает не всякий: у Яндекс Музыки остался один Media3LibraryService, и он отказывает), MEDIA_BUTTON PLAY на его
-     * ресивер (возобновление воспроизведения Media3) и, если за [LAUNCH_AFTER_MS] сессии нет, - открыть приложение на
-     * ГУ ([launchApp]). Появилась сессия, а плеер стоит - [checkPending] нажимает play. Главный поток.
+     * Make the player current: if there is a session - play. Otherwise wake it three ways: MediaBrowserService (not every
+     * app lets others in: Yandex Music has only a Media3LibraryService left, and it refuses), MEDIA_BUTTON PLAY to its
+     * receiver (Media3 playback resumption) and, if there is no session after [LAUNCH_AFTER_MS], open the app on the
+     * HU ([launchApp]). A session appeared but the player is stopped - [checkPending] presses play. Main thread.
      */
     fun startPlayer(ctx: Context, pkg: String) {
-        // Только главный поток (у MediaBrowser Handler); любое исключение здесь убило бы весь процесс моста.
+        // Main thread only (MediaBrowser has a Handler); any exception here would kill the whole bridge process.
         try {
             controller?.takeIf { it.packageName == pkg }?.let { it.transportControls.play(); return }
             sessionsOf(ctx, pkg).firstOrNull()?.let {
@@ -199,7 +199,7 @@ internal object MusicController {
         browser.connect()
     }
 
-    /** PLAY на MEDIA_BUTTON-ресивер [pkg]: так система возобновляет плеер, которого нет среди сессий. */
+    /** PLAY to the MEDIA_BUTTON receiver of [pkg]: this is how the system resumes a player that is not among the sessions. */
     private fun mediaButtonPlay(ctx: Context, pkg: String) {
         val receiver = runCatching {
             ctx.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg), 0).firstOrNull()
@@ -215,7 +215,7 @@ internal object MusicController {
         AppLog.i("MUSIC $pkg: MEDIA_BUTTON PLAY -> $receiver", false)
     }
 
-    /** Ждём сессию запущенного плеера: появилась - play (если стоит); нет к сроку - открыть приложение, потом сдаться. */
+    /** Waiting for the launched player's session: appeared - play (if stopped); not by the deadline - open the app, then give up. */
     private fun checkPending(sessions: List<MediaController>) {
         val p = pending ?: return
         val now = SystemClock.uptimeMillis()

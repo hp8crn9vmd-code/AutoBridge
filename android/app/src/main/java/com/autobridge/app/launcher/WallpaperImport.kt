@@ -10,8 +10,8 @@ import com.autobridge.app.AppLog
 import java.io.File
 
 /**
- * Своё фото для обоев: выбирается на телефоне (на виртуальном дисплее ГУ системный выбор файла не открывается), здесь
- * читается, уменьшается до [WallpaperLogic.IMPORT_MAX_W] и пишется в filesDir. Вызывать не из UI-потока.
+ * Custom wallpaper photo: chosen on the phone (the system file picker does not open on the HU virtual display), here
+ * it is read, scaled down to [WallpaperLogic.IMPORT_MAX_W] and written to filesDir. Not to be called from the UI thread.
  */
 object WallpaperImport {
     fun file(ctx: Context): File = File(ctx.filesDir, WallpaperLogic.CUSTOM_FILE)

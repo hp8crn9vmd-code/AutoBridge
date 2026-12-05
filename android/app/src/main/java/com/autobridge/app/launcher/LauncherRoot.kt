@@ -58,38 +58,38 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * Корень лаунчера: фон по теме, рейка у начала строки (слева; при арабском языке экран зеркален и рейка справа; кроме
- * полноэкранного YouTube) и область содержимого.
+ * Launcher root: background by theme, the rail at the start of the line (left; with Arabic the screen is mirrored and the rail is on the right; except
+ * full-screen YouTube) and the content area.
  */
 @Composable
 fun LauncherRoot(connected: Boolean) {
     val density = LocalDensity.current
     val model = LauncherModel
-    // направление языка: до любого Ltr; по нему «Карта слева», окно Алисы и возврат из Ltr (LocaleDir)
+    // language direction: before any Ltr; "Map on the left", the Alice window and the return from Ltr (LocaleDir) follow it
     val localeDir = LocalLayoutDirection.current
     LaunchedEffect(Unit) {
         while (true) {
             model.status = withContext(Dispatchers.Default) { StatusReader.read(model.context, model.clock12h, model.dateMdy) }
-            // режим фар от ГУ для темы «Авто»
+            // HU headlight mode for the "Auto" theme
             model.huTheme = CarLifeState.huTheme
             delay(1000)
         }
     }
-    // состояние звонка и журнал: на главном потоке (PhoneStateListener берёт Looper потока создания)
+    // call state and log: on the main thread (PhoneStateListener takes the Looper of the creating thread)
     LaunchedEffect(Unit) {
         while (true) {
             PhoneController.tick(model.context)
             delay(1000)
         }
     }
-    // «Включать музыку автоматически»: один раз на рабочий стол (новый дисплей = новая сессия), не на каждую рекомпозицию
+    // "Start music automatically": once per desktop (new display = new session), not on every recomposition
     LaunchedEffect(connected) {
         if (connected) {
-            delay(2000) // первый опрос сессий MusicController
+            delay(2000) // first MusicController session poll
             LauncherActions.autoplay()
         }
     }
-    // шайба ГУ двигает фокус Compose этого окна
+    // the HU knob moves Compose focus in this window
     val focusManager = LocalFocusManager.current
     DisposableEffect(focusManager) {
         LauncherKnob.attach(focusManager)
@@ -102,7 +102,7 @@ fun LauncherRoot(connected: Boolean) {
         val twelveHour = model.clock12h
         val spec = remember(w, h, railSize, twelveHour) { LauncherSpecs.forSize(w, h, railSize, twelveHour) }
         val metrics = remember(spec, density) { LauncherMetrics(spec, density) }
-        // раскладка плашек в портрете своя ([LauncherModel.layout]): флаг ведёт модель, спека у каждого экрана своя
+        // tile layout in portrait is its own ([LauncherModel.layout]): the model drives the flag, each screen has its own spec
         SideEffect { model.portrait = spec.portrait }
         val pal = model.palette
         CompositionLocalProvider(LocalMetrics provides metrics, LocalAccent provides pal.accent, LocalPalette provides pal,
@@ -113,13 +113,13 @@ fun LauncherRoot(connected: Boolean) {
                         Txt(stringResource(R.string.l_connecting), spec.f1, color = Pal.SEC)
                     }
                 } else {
-                    // старых экранов лаунчера (все приложения, настройки, звонки...) больше нет: туда - значит к часам
+                    // the old launcher screens (all apps, settings, calls...) are gone: going there means going to the clock
                     val area = model.area
                     LaunchedEffect(area) {
                         if (area != Area.Home && area != Area.Navigator && area !is Area.App) model.home()
                     }
-                    // небо на весь экран; док у выбранного края (ADR 0118, по умолчанию снизу, ADR 0101), окна приложений
-                    // и «два окна» занимают только оставшуюся область (areaRect), док они не закрывают. Край физический: Ltr.
+                    // sky over the whole screen; the dock at the chosen edge (ADR 0118, bottom by default, ADR 0101), app windows
+                    // and "two windows" take only the remaining area (areaRect), they do not cover the dock. The edge is physical: Ltr.
                     val side = model.dockSide
                     val dock = AppDockLogic.geometry(spec.w, spec.h, spec.t, side)
                     val areaBox: @Composable (Modifier) -> Unit = { mod ->
@@ -150,13 +150,13 @@ fun LauncherRoot(connected: Boolean) {
                             }
                         }
                     }
-                    // слои с пиксельными rect-ами (boundsInRoot + absoluteOffset) - физические, внутри Ltr
+                    // layers with pixel rects (boundsInRoot + absoluteOffset) are physical, inside Ltr
                     Ltr {
                         Box(Modifier.fillMaxSize()) {
                             EmbedLayers()
-                            NavHostOverlay() // шаблоны навигатора на своём хосте Car App - над его картой
-                            VoiceTypePill() // голосовой ввод (ADR 0096)
-                            AliceVoicePill() // Gemini/помощник: слушаю / думаю / говорю - снизу по центру
+                            NavHostOverlay() // navigator templates on our own Car App host - above its map
+                            VoiceTypePill() // voice input (ADR 0096)
+                            AliceVoicePill() // Gemini/assistant: listening / thinking / speaking - at the bottom center
                             LocaleDir { CallCard() }
                         }
                     }

@@ -67,20 +67,20 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /*
- * Шаблоны навигатора на своём хосте Car App поверх его карты (NavHost.dc.html, утверждён 04.11): манёвр слева вверху,
- * прибытие с крестиком «Завершить» слева внизу, действия справа вверху, кнопки карты справа внизу; списки и карточки -
- * панелью слева; сетка и поиск - на всё окно. Стиль AutoBridge (золото); «как в приложении» - позже, в настройках.
+ * Navigator templates on our own Car App host over its map (NavHost.dc.html, approved 04.11): maneuver top left,
+ * arrival with the "End" cross bottom left, actions top right, map buttons bottom right; lists and cards -
+ * a panel on the left; grid and search - over the whole window. AutoBridge style (gold); "as in the app" - later, in settings.
  */
 
-/** Цвета навигатора из макета (LOOKS.headswap). */
+/** Navigator colors from the mockup (LOOKS.headswap). */
 private class NavLook(
     val fg: Color, val fg2: Color, val fg3: Color, val card: Color, val maneuverIc: Color, val eta: Color,
     val btn: Color, val btn2: Color, val endFg: Color, val divider: Color, val sel: Color, val tile: Color,
     val gridIcBg: Color, val fullBg: Color,
-    /** Акцент: выбранный номер, переключатель, главная кнопка, курсор. */
+    /** Accent: selected number, toggle, main button, cursor. */
     val acc: Color = Pal.GOLD, val onAcc: Color = Pal.ON_GOLD,
 ) {
-    /** Свой акцент из «Вид › Цвета»: золотые места макета перекрашиваются им. */
+    /** Custom accent from "View › Colors": the gold spots of the mockup are recolored with it. */
     fun withAccent(a: Color): NavLook = if (a == Pal.GOLD) this else NavLook(
         fg, fg2, fg3, card, maneuverIc = a, eta = a, btn = btn, btn2 = btn2, endFg = endFg, divider = divider,
         sel = a.copy(alpha = sel.alpha), tile = tile, gridIcBg = a.copy(alpha = gridIcBg.alpha), fullBg = fullBg,
@@ -102,7 +102,7 @@ private val LIGHT = NavLook(
     gridIcBg = Color(0x40D4AF37), fullBg = Color(0xFFF6F0E0),
 )
 
-/** Размеры макета: 1920×720 (wide) и 1280×720, дальше по высоте экрана. */
+/** Mockup sizes: 1920×720 (wide) and 1280×720, then by screen height. */
 private class NavDims(private val k: Float, wide: Boolean) {
     private fun px(v: Int) = (v * k).roundToInt()
     val gap = px(21)
@@ -134,14 +134,14 @@ private class NavDims(private val k: Float, wide: Boolean) {
 }
 
 /**
- * Что хост Car App отдаёт плашке плеера (h1503): экран ли маршрута, ширина карточки прибытия (с «Масштабом карты»)
- * и верх левой нижней карточки (прибытие или «Завершить») - плашка встаёт над ней той же ширины.
+ * What the Car App host gives the player pill (h1503): whether this is the route screen, the arrival card width (with "Map scale")
+ * and the top of the lower-left card (arrival or "End") - the pill sits above it at the same width.
  */
 object CarNavPlate {
     var route by mutableStateOf(false)
     var width by mutableStateOf(0)
     var gap by mutableStateOf(0)
-    /** px от верха области; null - карточки слева внизу нет. */
+    /** px from the top of the area; null - no lower-left card. */
     var bottomCardTop by mutableStateOf<Int?>(null)
 
     val measure: Modifier = Modifier.onGloballyPositioned {
@@ -153,7 +153,7 @@ object CarNavPlate {
 fun NavHostOverlay() {
     val model = LauncherModel
     val slot = EmbedHost.nav
-    // плашка навигатора на главном (режимы 2 и 4 окон): в ней только манёвр и прибытие (h1045)
+    // navigator tile on home (2- and 4-window modes): only maneuver and arrival in it (h1045)
     val tile = model.area == Area.Home && CardView.NAVIGATOR in listOf(model.tiles.big, model.tiles.small)
     if ((model.area != Area.Navigator && !tile && !EmbedSplit.active()) || !slot.carHost || slot.status != EmbedStatus.READY) return
     val r = (if (tile) model.navCardRect else EmbedSplit.navRect(LocalMetrics.current.spec.g / 2f) ?: model.areaRect) ?: return
@@ -168,9 +168,9 @@ fun NavHostOverlay() {
     val density = LocalDensity.current
     val m = LocalMetrics.current
     val look = (if (LocalPalette.current.light) LIGHT else DARK).withAccent(LocalAccent.current)
-    // «Масштаб карты» меняет и наши карточки с кнопками - в одну меру с картой навигатора
+    // "Map scale" also scales our cards and buttons - in step with the navigator map
     val scale = CarAppHost.pkg?.let { com.autobridge.app.carapp.CarConfigMath.step(LauncherModel.mapScale(it)) } ?: 1f
-    // портрет 960x1152: по высоте карточки вышли бы в 1,6 раза, масштаб по T (96 - единица)
+    // portrait 960x1152: by height the cards would come out 1.6 times larger, scale by T (96 is unity)
     val k = (if (m.spec.portrait) m.spec.t / 96f else m.spec.h / 720f) * scale
     val d = remember(m.spec, scale) { NavDims(k, m.spec.wide) }
     val w = r.width.roundToInt()
@@ -186,8 +186,8 @@ fun NavHostOverlay() {
         CarNavPlate.gap = d.gap
         if (current !is CarUi.Nav || (current.eta == null && current.end == null)) CarNavPlate.bottomCardTop = null
     }
-    // видимая и стабильная области для навигатора: карта без наших карточек и кнопок (CarAreas)
-    // в ряду действий всегда есть наш микрофон помощника (ActionColumn)
+    // visible and stable areas for the navigator: the map without our cards and buttons (CarAreas)
+    // the action row always has our assistant microphone (ActionColumn)
     val hasActions = current is CarUi.Nav || current is CarUi.Panel
     LaunchedEffect(current?.javaClass, current is CarUi.Nav && (current.maneuver != null || current.eta != null), hasActions, w) {
         val left = when (current) {
@@ -195,12 +195,12 @@ fun NavHostOverlay() {
             is CarUi.Panel -> d.gap + d.panel + d.gap
             else -> 0
         }
-        // ряд действий сверху справа: 2ГИС ставит лимит скорости в правый верхний угол видимой области
+        // action row at the top right: 2GIS puts the speed limit in the top-right corner of the visible area
         CarAppHost.setAreas(left, d.gap + d.btn + d.gap, if (hasActions) d.gap + d.btn else 0)
         AliceVoice.navLeftPx = left
     }
-    // окно навигатора и его карточки физические при любом языке (CarAppHost.setAreas выше считает левый отступ слева):
-    // Box со всем содержимым создан внутри Ltr, иначе TopStart/absoluteOffset в RTL считались бы от правого края
+    // the navigator window and its cards are physical in any language (CarAppHost.setAreas above counts the left inset from the left):
+    // the Box with all content is created inside Ltr, otherwise TopStart/absoluteOffset in RTL would count from the right edge
     Ltr {
         Box(
             Modifier.absoluteOffset { IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
@@ -226,10 +226,10 @@ fun NavHostOverlay() {
 }
 
 /**
- * Плашка навигатора на главном: вырезка его карты 1:1 (CarAppHost.setCrop) и поверх неё манёвр слева вверху,
- * прибытие слева внизу - уменьшенные карточки полного экрана (CarTileFit); справа кнопки карты навигатора
- * (+/-, «к себе»; Егор 11.11). Панелей и действий шаблона в плашке нет: на весь экран - кнопкой навигации на рейке.
- * Видимая область навигатора уходит из-под карточек и кнопок.
+ * Navigator tile on home: a 1:1 crop of its map (CarAppHost.setCrop) with the maneuver top left over it,
+ * arrival bottom left - scaled-down full-screen cards (CarTileFit); on the right the navigator's map buttons
+ * (+/-, "to me"; the owner 11.11). No template panels or actions in the tile: full screen - via the navigation button on the rail.
+ * The navigator's visible area moves out from under the cards and buttons.
  */
 @Composable
 private fun NavTileOverlay(ui: CarUi?, look: NavLook, k: Float, wide: Boolean, full: NavDims, r: androidx.compose.ui.geometry.Rect) {
@@ -258,10 +258,10 @@ private fun NavTileOverlay(ui: CarUi?, look: NavLook, k: Float, wide: Boolean, f
                 .size(with(density) { w.toDp() }, with(density) { h.toDp() }),
         ) {
             n?.maneuver?.let { ManeuverCard(it, look, d, Modifier.align(Alignment.TopStart).padding(start = m.dp(d.gap), top = m.dp(d.gap))) }
-            // без «Завершить»: плашку привыкли тапать, случайный тап в угол сбросил бы маршрут
+            // without "End": people are used to tapping the tile, an accidental tap in the corner would reset the route
             n?.eta?.let { ArrivalCard(it, null, look, d, Modifier.align(Alignment.BottomStart).padding(start = m.dp(d.gap), bottom = m.dp(d.gap))) }
             if (buttons) {
-                // в узкой плашке прибытие на всю ширину внизу: кнопки - по центру справа
+                // in a narrow tile the arrival is full width at the bottom: buttons centered on the right
                 Column(Modifier.align(if (narrow && n?.eta != null) Alignment.CenterEnd else Alignment.BottomEnd)
                     .padding(bottom = m.dp(d.gap), end = m.dp(d.gap)), verticalArrangement = Arrangement.spacedBy(m.dp(d.gap))) {
                     mapActions.forEach { CircleAction(it, look, d) }
@@ -279,7 +279,7 @@ private fun androidx.compose.foundation.layout.BoxScope.NavScreen(n: CarUi.Nav, 
     n.maneuver?.let { ManeuverCard(it, look, d, Modifier.align(Alignment.TopStart).padding(start = m.dp(d.gap), top = m.dp(d.gap))) }
     n.eta?.let { ArrivalCard(it, n.end, look, d, Modifier.align(Alignment.BottomStart).padding(start = m.dp(d.gap), bottom = m.dp(d.gap)).then(CarNavPlate.measure)) }
     if (n.eta == null && n.end != null) {
-        // «Завершить» без оценки прибытия: крестик всё равно доступен
+        // "End" without an arrival estimate: the cross is still available
         EndButton(n.end, look, d, Modifier.align(Alignment.BottomStart).padding(start = m.dp(d.gap), bottom = m.dp(d.gap)).then(CarNavPlate.measure))
     }
     ActionColumn(n.actions, n.mapActions, look, d)
@@ -330,8 +330,8 @@ private fun EndButton(end: CarAction, look: NavLook, d: NavDims, modifier: Modif
 }
 
 /**
- * Действия справа вверху (в ряд) и кнопки карты справа внизу (столбиком).
- * В конце ряда - наш микрофон: помощник как с кнопки голоса ГУ (Алиса, нет её - Gemini), рядом с поиском навигатора.
+ * Actions top right (in a row) and map buttons bottom right (in a column).
+ * At the end of the row - our microphone: the assistant as from the HU voice button (Alice, without her - Gemini), next to the navigator's search.
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.ActionColumn(actions: List<CarAction>, mapActions: List<CarAction>, look: NavLook, d: NavDims) {
@@ -363,8 +363,8 @@ private fun CircleAction(a: CarAction, look: NavLook, d: NavDims) {
 }
 
 /**
- * Кнопка шапки экрана на всё окно: со значком - круглая, только с подписью - «таблетка» (в круг «История» не влезает).
- * Фон как у плиток: look.btn на fullBg не видно (стенд 04.11).
+ * Header button of a full-window screen: with an icon - round, label only - a "pill" ("History" does not fit in a circle).
+ * Background as on the tiles: look.btn is invisible on fullBg (stand 04.11).
  */
 @Composable
 private fun HeaderAction(a: CarAction, look: NavLook, d: NavDims) {
@@ -384,7 +384,7 @@ private fun HeaderAction(a: CarAction, look: NavLook, d: NavDims) {
     }
 }
 
-// --- панель слева: PlaceList, RoutePreview, MapTemplate+Pane ---
+// --- left panel: PlaceList, RoutePreview, MapTemplate+Pane ---
 
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.PanelScreen(p: CarUi.Panel, look: NavLook, d: NavDims) {
@@ -393,14 +393,14 @@ private fun androidx.compose.foundation.layout.BoxScope.PanelScreen(p: CarUi.Pan
         Modifier.align(Alignment.TopStart).padding(m.dp(d.gap)).width(m.dp(d.panel)).fillMaxHeight()
             .clip(RoundedCornerShape(m.dp(d.radius))).background(look.card),
     ) {
-        // Pressable забирает протяжку, поэтому список листается кнопками в заголовке (макет: «Листать вниз»)
+        // Pressable takes the drag, so the list is paged with buttons in the header (mockup: "Scroll down")
         val scroll = rememberScrollState()
         Header(p.title, p.back, look, d, Modifier.height(m.dp(d.header))) { PageButtons(scroll, look, d) }
         Box(Modifier.fillMaxWidth().height(m.dp(2)).background(look.divider))
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             if (p.loading) Txt(stringResource(R.string.l_nh_loading), d.rowText, Modifier.padding(m.dp(d.gap)), color = look.fg2)
             else if (p.rows.isEmpty() && p.empty.isNotEmpty()) Txt(p.empty, d.rowText, Modifier.padding(m.dp(d.gap)), color = look.fg2, maxLines = 3)
-            // выбор держит хост, как AA: selectedIndex в шаблоне - только начальный, 2ГИС после выбора его не меняет
+            // the host keeps the selection, as AA does: selectedIndex in the template is only the initial one, 2GIS does not change it after a selection
             var selected by remember(p.title, p.rows.map { it.title }, p.selected) { mutableStateOf(p.selected) }
             p.rows.forEachIndexed { i, row ->
                 RowView(row, i == selected, look, d) { if (p.select != null) { selected = i; p.select.invoke(i) } }
@@ -415,7 +415,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PanelScreen(p: CarUi.Pan
     ActionColumn(p.actions, p.mapActions, look, d)
 }
 
-/** «Вверх»/«вниз» на высоту видимой части, только когда список не помещается. */
+/** "Up"/"down" by the height of the visible part, only when the list does not fit. */
 @Composable
 private fun PageButtons(scroll: androidx.compose.foundation.ScrollState, look: NavLook, d: NavDims) {
     if (scroll.maxValue <= 0) return
@@ -439,7 +439,7 @@ private fun Header(title: String, back: CarAction?, look: NavLook, d: NavDims, m
     val m = LocalMetrics.current
     Row(modifier.fillMaxWidth().padding(horizontal = m.dp(d.gap)), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(m.dp(16))) {
-        // APP_ICON в шапке - не «Назад», а значок приложения без нажатия (как AA): 2ГИС ставит его на стартовую страницу
+        // APP_ICON in the header is not "Back" but an app icon without a press (as in AA): 2GIS puts it on its start page
         if (back != null && back.type == CarActions.TYPE_APP_ICON && back.click == null) AppIcon(d.btn)
         else if (back != null) {
             RoundButton(d.btn, back.title.ifEmpty { stringResource(R.string.l_back) }, onTap = { back.click?.send() ?: CarAppHost.back() }) {
@@ -455,7 +455,7 @@ private fun Header(title: String, back: CarAction?, look: NavLook, d: NavDims, m
 @Composable
 private fun RowView(row: CarRow, selected: Boolean, look: NavLook, d: NavDims, onSelect: () -> Unit) {
     val m = LocalMetrics.current
-    // переключатель держит хост, как AA: 2ГИС после смены новое состояние не присылает
+    // the host keeps the toggle, as AA does: 2GIS does not send the new state after a change
     var checked by remember(row.title, row.toggle?.checked) { mutableStateOf(row.toggle?.checked == true) }
     val tap = {
         val t = row.toggle
@@ -474,7 +474,7 @@ private fun RowView(row: CarRow, selected: Boolean, look: NavLook, d: NavDims, o
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(m.dp(6))) {
-                // строку без нажатия (текст MessageTemplate: «Оформите подписку Яндекс Плюс, чтобы…») - целиком
+                // a row without a press (MessageTemplate text: "Subscribe to Yandex Plus to…") - in full
                 val passive = row.click == null && row.toggle == null && !row.browsable
                 Txt(row.title, d.rowTitle, color = look.fg, weight = FontWeight.Bold, maxLines = if (passive) 6 else 2)
                 row.texts.forEachIndexed { i, t -> Txt(t, d.rowText, color = if (i == 0) look.fg2 else look.fg3) }
@@ -509,7 +509,7 @@ private fun Pill(a: CarAction, look: NavLook, d: NavDims, modifier: Modifier) {
     }
 }
 
-// --- на всё окно: GridTemplate и SearchTemplate ---
+// --- full window: GridTemplate and SearchTemplate ---
 
 @Composable
 private fun GridScreen(g: CarUi.Grid, look: NavLook, d: NavDims) {
@@ -580,9 +580,9 @@ private fun SearchScreen(s: CarUi.Search, look: NavLook, d: NavDims) {
     LaunchedEffect(Unit) { if (s.showKeyboard) runCatching { focus.requestFocus() } }
 }
 
-// --- иконки приложения ---
+// --- app icons ---
 
-/** Картинки приложения по ключу содержимого: шаблон со теми же иконками приходит каждую секунду. */
+/** App images by content key: a template with the same icons arrives every second. */
 private object CarImages {
     private val cache = object : LinkedHashMap<String, ImageBitmap?>(64, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap?>?) = size > 96
@@ -596,7 +596,7 @@ private object CarImages {
     }
 }
 
-/** Значок навигатора хоста (Action.APP_ICON): иконка пакета из лаунчера телефона. */
+/** Host navigator icon (Action.APP_ICON): the package icon from the phone launcher. */
 @Composable
 private fun AppIcon(sizePx: Int) {
     val m = LocalMetrics.current
@@ -613,7 +613,7 @@ private fun AppIcon(sizePx: Int) {
     if (bmp != null) Image(bmp, null, Modifier.size(px).clip(CircleShape)) else Spacer(Modifier.size(px))
 }
 
-/** Иконка приложения; [tint] - перекрасить (глифы кнопок и манёвра в цвет стиля), null - как есть. */
+/** App icon; [tint] - recolor (button and maneuver glyphs in the style color), null - as is. */
 @Composable
 private fun CarIconView(img: CarImage?, sizePx: Int, tint: Color?, fallback: List<String>? = null) {
     val m = LocalMetrics.current

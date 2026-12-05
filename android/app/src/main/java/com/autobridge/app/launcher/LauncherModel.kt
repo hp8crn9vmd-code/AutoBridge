@@ -23,24 +23,24 @@ import com.autobridge.app.desktop.DesktopAppCatalog
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
-/** Что показано в области справа от рейки. Рейка остаётся всегда: это путь домой. */
+/** What is shown in the area to the right of the rail. The rail always stays: it is the way home. */
 sealed interface Area {
     data object Home : Area
     data object AllApps : Area
     data object Picker : Area
     data object Settings : Area
     data object Calls : Area
-    /** Список медиаприложений (переключатель плееров на карточке музыки). */
+    /** Media app list (player switcher on the music card). */
     data object Players : Area
-    /** Навигатор, развёрнутый на всю область. */
+    /** The navigator expanded over the whole area. */
     data object Navigator : Area
-    /** Чужое приложение в дочернем окне. */
+    /** A third-party app in a child window. */
     data class App(val ref: AppRef) : Area
 }
 
 /**
- * Состояние лаунчера живёт в процессе, а не в Activity: дочерние окна и список приложений переживают
- * пересоздание Activity (поворот, смена конфигурации ГУ).
+ * Launcher state lives in the process, not in the Activity: child windows and the app list survive
+ * Activity recreation (rotation, HU configuration change).
  */
 internal object LauncherModel {
     private lateinit var appCtx: Context
@@ -54,92 +54,92 @@ internal object LauncherModel {
     var area by mutableStateOf<Area>(Area.Home)
     var theme by mutableStateOf(ThemeChoice.DARK)
     var railSize by mutableStateOf(RailSize.NORMAL)
-    /** Общий «Стиль» ([LauncherPrefs.railStyle]): боковая рейка (в портрете нижняя), плитки главного и обои. */
+    /** Shared "Style" ([LauncherPrefs.railStyle]): side rail (bottom in portrait), home tiles and wallpaper. */
     var railStyle by mutableStateOf(RailStyle.SOLID)
-    /** Обои стола ([LauncherPrefs.wallpaper]): рисуются только в стиле «Стекло» ([WallpaperLayer]). */
+    /** Desktop wallpaper ([LauncherPrefs.wallpaper]): drawn only in the "Glass" style ([WallpaperLayer]). */
     var wallpaper by mutableStateOf(WallpaperId.NONE)
     var wallpaperBlur by mutableIntStateOf(WallpaperLogic.BLUR_DEFAULT)
     var wallpaperDim by mutableIntStateOf(WallpaperLogic.DIM_DEFAULT)
-    /** Номер версии своего фото: меняется, когда телефон записал новый файл. */
+    /** Version number of the custom photo: changes when the phone wrote a new file. */
     var wallpaperVer by mutableIntStateOf(0)
     var mapLeft by mutableStateOf(false)
     var animations by mutableStateOf(true)
-    /** Заряд телефона в строке статуса ([LauncherPrefs.showBattery]). */
+    /** Phone charge in the status line ([LauncherPrefs.showBattery]). */
     var showBattery by mutableStateOf(true)
-    /** «Скрывать номера»: в «Телефоне» и полосе звонка нет имени звонящего ([LauncherPrefs.hideCaller]). */
+    /** "Hide numbers": no caller name in "Phone" and the call bar ([LauncherPrefs.hideCaller]). */
     var hideCaller by mutableStateOf(false)
-    /** Часы в 12-часовом формате ([LauncherPrefs.clock12h]). */
+    /** 12-hour clock ([LauncherPrefs.clock12h]). */
     var clock12h by mutableStateOf(false)
-    /** Дата «ММ.ДД» ([LauncherPrefs.dateMdy]). */
+    /** Date "MM.DD" ([LauncherPrefs.dateMdy]). */
     var dateMdy by mutableStateOf(false)
     var autoplay by mutableStateOf(true)
-    /** «Уведомления» телефона на экране ГУ (слушатель - [NotificationsRepo]). */
+    /** Phone "Notifications" on the HU screen (listener - [NotificationsRepo]). */
     var notifications by mutableStateOf(true)
-    /** «Алиса только голосом» ([LauncherPrefs.aliceVoiceOnly]). */
+    /** "Alice voice only" ([LauncherPrefs.aliceVoiceOnly]). */
     var aliceVoiceOnly by mutableStateOf(true)
     var localPlayer by mutableStateOf<String?>(null)
     var onlinePlayer by mutableStateOf<String?>(null)
-    /** Режим темы ГУ (CHANGE_MD_THEME, 0 день, 1 ночь, 2 авто); null - ГУ ещё не присылала. Обновляет [LauncherRoot]. */
+    /** HU theme mode (CHANGE_MD_THEME, 0 day, 1 night, 2 auto); null - the HU has not sent it yet. Updated by [LauncherRoot]. */
     var huTheme by mutableStateOf<Int?>(null)
-    /** Дисплей, на котором музыку уже включили автоматически: автозапуск один раз на рабочий стол. */
+    /** The display where music was already started automatically: autostart once per desktop. */
     var autoplayedDisplay = -1
-    /** Светлая ли палитра сейчас: выбор «Тема» и, для «Авто», режим фар машины. */
+    /** Whether the palette is light now: the "Theme" choice and, for "Auto", the car's headlight mode. */
     val lightTheme: Boolean get() = ThemeChoice.light(theme, huTheme)
-    /** Свои цвета «Вид › Цвета» ([ColorSet]): ночные - для тёмной палитры, дневные - для светлой. */
+    /** Custom colors "View › Colors" ([ColorSet]): night ones for the dark palette, day ones for the light. */
     var nightColors by mutableStateOf(ColorSet.NIGHT)
     var dayColors by mutableStateOf(ColorSet.DAY)
-    /** Гирлянда по нижнему краю строки статуса ([LauncherPrefs.garland], [GarlandUi]). */
+    /** Garland along the bottom edge of the status line ([LauncherPrefs.garland], [GarlandUi]). */
     var garland by mutableStateOf(false)
-    /** Выбранный праздничный пресет ([LauncherPrefs.festivePreset]): подменяет плитку «Без обоев» в «Цвета › Обои». */
+    /** The selected festive preset ([LauncherPrefs.festivePreset]): replaces the "No wallpaper" tile in "Colors › Wallpaper". */
     var festivePreset by mutableStateOf(ColorPreset.NONE_ID)
-    /** Праздничные обои для первой плитки; null - обычная «Без обоев». */
+    /** Festive wallpaper for the first tile; null - the regular "No wallpaper". */
     val festiveWallpaper: WallpaperId? get() = ColorPreset.ALL.firstOrNull { it.id == festivePreset }?.wallpaper
-    /** На экране «Цвета» настраиваются дневные (иначе ночные); пока он открыт, весь стол показывает этот набор. */
+    /** On the "Colors" screen the day set is edited (otherwise the night one); while it is open the whole desktop shows that set. */
     var colorsEditDay by mutableStateOf(false)
-    /** Страница «Цвета» открыта (в альбоме и в портрете - отдельная страница «Вида», ADR 0054). */
+    /** The "Colors" page is open (in landscape and portrait - a separate page of "View", ADR 0054). */
     private val colorsOpen: Boolean
         get() = area == Area.Settings && settingsPage == SettingsPage.COLORS
-    /** Светлая ли палитра на экране: на «Цветах» - редактируемый набор, иначе [lightTheme]. */
+    /** Whether the on-screen palette is light: on "Colors" - the set being edited, otherwise [lightTheme]. */
     val shownLight: Boolean get() = if (colorsOpen) colorsEditDay else lightTheme
     val palette: LauncherPalette
         get() = shownLight.let { LauncherColors.palette(it, if (it) dayColors else nightColors) }
-    /** Большая плашка главного; малая - [smallView]; раскладка - [homeLayout]. Действуют через [tiles]. */
+    /** Large home tile; small - [smallView]; layout - [homeLayout]. Applied via [tiles]. */
     var cardView by mutableStateOf(CardView.NAVIGATOR)
     var smallView by mutableStateOf(CardView.MUSIC)
     var homeLayout by mutableStateOf(HomeLayout.QUAD)
-    /** Экран вертикальный (h921): ставит [LauncherRoot] по спеке. */
+    /** The screen is vertical (h921): set by [LauncherRoot] from the spec. */
     var portrait by mutableStateOf(false)
-    /** Левая рейка скрыта свайпом по экрану ГУ ([com.autobridge.app.aa.RailSwipe]); не сохраняется. Только ландшафт. */
+    /** The left rail is hidden by a swipe on the HU screen ([com.autobridge.app.aa.RailSwipe]); not saved. Landscape only. */
     var railHidden by mutableStateOf(false)
-    /** Раскладка, по которой живут плашки: в портрете 2:1 и 1:2 не бывает (вся колонка - как «Справа»), сохранённая [homeLayout] не меняется. */
+    /** The layout the tiles live by: in portrait there is no 2:1 and 1:2 (the whole column is like "Right"), the saved [homeLayout] does not change. */
     val layout: HomeLayout get() = if (portrait) HomeLayout.QUAD else homeLayout
-    /** Что листают «Слои» и в каком порядке ([LayerList]). */
+    /** What "Layers" cycle through and in what order ([LayerList]). */
     var layers by mutableStateOf(LayerList.DEFAULT)
-    /** Пакет приложения плашки-приложения ([CardView.APP]); по умолчанию YouTube. */
+    /** Package of the app tile's app ([CardView.APP]); YouTube by default. */
     var tileApp by mutableStateOf(FullscreenApp.YOUTUBE)
-    /** Ключ запуска приложения плашки из каталога; null - не установлено (или каталог ещё грузится). */
+    /** Launch key of the tile's app from the catalog; null - not installed (or the catalog is still loading). */
     val tileAppKey: String? get() = catalog.firstOrNull { it.packageName == tileApp }?.key
-    /** Установлено ли приложение; пока каталог не загружен - да, чтобы не сбросить выбор. Навигатор - нет: у него своё окно. */
+    /** Whether the app is installed; while the catalog is not loaded - yes, so as not to reset the choice. Navigator - no: it has its own window. */
     fun installed(pkg: String): Boolean = pkg != navigatorPkg && (!catalogLoaded || catalog.any { it.packageName == pkg })
-    /** Плашки с учётом правил. */
+    /** Tiles with the rules applied. */
     val tiles: HomeTiles
         get() = HomeTilesLogic.normalize(HomeTiles(cardView, smallView, tileApp), layout, installed(tileApp))
-    /** Где на экране большая и малая плашки (корень): по ним стоят ⇄ на стыке и «Слои» ленты поверх живых окон. */
+    /** Where on screen the large and small tiles are (root): ⇄ at the seam and the "Layers" ribbon over live windows are placed by them. */
     var bigTileRect by mutableStateOf<Rect?>(null)
     var smallTileRect by mutableStateOf<Rect?>(null)
-    /** Плашка-приложение на главном: туда слой app ставит окно приложения. */
+    /** The app tile on home: the app layer puts the app window there. */
     var appCardRect by mutableStateOf<Rect?>(null)
-    /** Выбор приложения (Picker) открыт из «Слоёв»: выбранное уходит в слои, а не в нижний ряд. */
+    /** The app choice (Picker) was opened from "Layers": the chosen one goes to the layers, not to the bottom row. */
     var pickerForLayers by mutableStateOf(false)
-    /** Прокрутка раздела «Экран»: после выбора слоя возвращаемся туда же, где «Слои». */
+    /** Scroll of the "Screen" section: after choosing a layer we return to where "Layers" is. */
     var settingsHomeScroll = 0
     var apps by mutableStateOf<List<AppRef>>(emptyList())
     /** Edge the dock sits on (ADR 0118); changed in the phone's settings, applied at once. */
     var dockSide by mutableStateOf(DockSide.BOTTOM)
-    /** «Два окна»: карта и приложение рядом (ADR 0101). */
+    /** "Two windows": map and app side by side (ADR 0101). */
     var split by mutableStateOf(false)
     fun toggleSplit() { split = !split; prefs.split = split }
-    /** Слушатель «apps» из настроек телефона; SharedPreferences держит слушателей слабо, поэтому здесь. */
+    /** Listener for "apps" from the phone settings; SharedPreferences holds listeners weakly, hence here. */
     private var appsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     var savedNavigator by mutableStateOf<String?>(null)
     var musicPlayer by mutableStateOf<String?>(null)
@@ -148,61 +148,61 @@ internal object LauncherModel {
     var catalog by mutableStateOf<List<DesktopAppCatalog.Entry>>(emptyList())
     var catalogLoaded by mutableStateOf(false)
     var status by mutableStateOf(StatusInfo())
-    /** Подтверждение удаления приложения из списка («Убрать?»). */
+    /** Confirmation of removing an app from the list ("Remove?"). */
     var confirmRemove by mutableStateOf<AppRef?>(null)
-    /** Область справа от рейки и карточка навигации - в координатах корня Compose. */
+    /** The area to the right of the rail and the navigation card - in Compose root coordinates. */
     var areaRect by mutableStateOf<Rect?>(null)
     var navCardRect by mutableStateOf<Rect?>(null)
-    /** Нижний край сплошной строки статуса в координатах корня; null - на этом экране строки нет (оверлей уведомлений вешается на верх области). */
+    /** Bottom edge of the solid status line in root coordinates; null - no line on this screen (the notification overlay hangs from the top of the area). */
     var statusBottom by mutableStateOf<Float?>(null)
-    /** Что занято текстом на строке статуса (дата и значки, часы в узкой рейке) - [left, right] в координатах корня; полоска уведомлений их объезжает. */
+    /** What is taken by text on the status line (date and icons, clock in a narrow rail) - [left, right] in root coordinates; the notification strip goes around them. */
     var statusBusyX by mutableStateOf<List<ClosedFloatingPointRange<Float>>>(emptyList())
-    /** «Скрыть строку статуса» (Для разработчиков): полосы нет, уведомления висят чёлкой от верхнего края ([NotificationsOverlay]). */
+    /** "Hide status line" (For developers): no bar, notifications hang as a notch from the top edge ([NotificationsOverlay]). */
     var hideStatusBar by mutableStateOf(false)
-    /** На экране стоит скрытая строка статуса: там, где была бы полоска, висит чёлка уведомлений. */
+    /** A hidden status line is on screen: where the strip would be, the notification notch hangs. */
     var statusSlot by mutableStateOf(false)
 
-    /** Чужой лаунчер из DexPrefs.desktopComponent в окне над панелью навигации; null - наш рабочий стол. Ведёт [ForeignActions]. */
+    /** Third-party launcher from DexPrefs.desktopComponent in a window above the navigation panel; null - our desktop. Driven by [ForeignActions]. */
     var foreign by mutableStateOf<AppRef?>(null)
-    /** Панель Алисы (кнопка голоса) поверх рабочего стола: слева за рейкой, под ней затемнение. */
+    /** The Alice panel (voice button) over the desktop: on the left behind the rail, a dim under it. */
     var assistantOpen by mutableStateOf(false)
-    /** Панель Алисы скрыта (только голос): дочерний дисплей живёт, слой за экраном, затемнения нет. */
+    /** The Alice panel is hidden (voice only): the child display lives, the layer is off screen, no dim. */
     var assistantHidden by mutableStateOf(false)
-    /** Оверлей «Недавние» на экране. */
+    /** The "Recents" overlay on screen. */
     var recentsOpen by mutableStateOf(false)
-    /** Приложения оверлея; null - список ещё запрашивается. */
+    /** Overlay apps; null - the list is still being requested. */
     var recents by mutableStateOf<List<AppRef>?>(null)
-    /** Пакеты, виденные на экране ГУ в этом сеансе, свежие первыми ([ForeignDesktop.mergeHistory]). */
+    /** Packages seen on the HU screen in this session, newest first ([ForeignDesktop.mergeHistory]). */
     var recentsHistory: List<String> = emptyList()
-    /** Последний выбор из DexPrefs, который уже разобрали (пустая строка - ещё не разбирали, null - наш стол). */
+    /** The last choice from DexPrefs already parsed (empty string - not parsed yet, null - our desktop). */
     var foreignSeen: String? = ""
-    /** Метка отката [ForeignDesktop.brokenKey]: этот лаунчер на этом экране ГУ не стартовал. В prefs не пишется. */
+    /** Rollback mark [ForeignDesktop.brokenKey]: this launcher did not start on this HU screen. Not written to prefs. */
     var foreignBroken: String? = null
-    /** Экран ГУ, для которого собрана история. */
+    /** The HU screen the history was collected for. */
     var foreignDisplay = -1
 
-    /** Ключ «пакет/класс» приложения в окне приложения; null - ещё ни разу не открывали. */
+    /** "package/class" key of the app in the app window; null - never opened yet. */
     var appKey by mutableStateOf<String?>(null)
-    /** Страница настроек, с которой открыть экран (выбор навигатора по тапу на пустую карточку). */
+    /** The settings page to open the screen on (navigator choice on a tap on an empty card). */
     var settingsPage by mutableStateOf(SettingsPage.LOOK)
-    /** Лицензия (индекс в About.licenses), чей полный текст открыт в «О приложении»; null - список. */
+    /** The license (index in About.licenses) whose full text is open in "About"; null - the list. */
     var aboutLicense by mutableStateOf<Int?>(null)
 
-    /** «Назад» внутри настроек (см. [BackNav.settingsStep]); false - шагов нет, выходить с экрана. */
+    /** "Back" inside settings (see [BackNav.settingsStep]); false - no steps, leave the screen. */
     fun settingsBack(): Boolean {
         val (page, licenseOpen) = BackNav.settingsStep(settingsPage, aboutLicense != null) ?: return false
         settingsPage = page
         if (!licenseOpen) aboutLicense = null
         return true
     }
-    /** Плотность дисплея ГУ: дочерние окна живут с ней же. */
+    /** HU display density: child windows live with the same. */
     var densityDpi = 160
-    /** Страница «Все приложения» запоминается между заходами. */
+    /** The "All apps" page is remembered between visits. */
     var allAppsPage = 0
 
     val launchDebounce = Debounce()
     val launchLock = LaunchLock()
-    /** Приложение, которое сейчас стартует: под «Запускаем <название>…». */
+    /** The app starting now: under "Launching <name>…". */
     var starting by mutableStateOf<String?>(null)
 
     fun init(ctx: Context) {
@@ -261,8 +261,8 @@ internal object LauncherModel {
             val pm = appCtx.packageManager
             val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val found = runCatching {
-                // выключенные компоненты запрос и так не вернёт; ActivityInfo.enabled - значение из манифеста, у
-                // activity-alias, включённого на ходу (сменённая иконка Телеграма), там false
+                // disabled components are not returned by the query anyway; ActivityInfo.enabled is the manifest value,
+                // false for an activity-alias enabled at runtime (changed Telegram icon)
                 pm.queryIntentActivities(query, 0).mapNotNull { info ->
                     val a = info.activityInfo ?: return@mapNotNull null
                     DesktopAppCatalog.Entry(a.packageName, a.name,
@@ -271,7 +271,7 @@ internal object LauncherModel {
                 }
             }.getOrElse { AppLog.i("Launcher catalog: ${it.javaClass.simpleName}", false); emptyList() }
             val selected = DesktopAppCatalog.select(found, appCtx.packageName)
-            main.post { catalog = selected; catalogLoaded = true; applyShadowNav() } // выбранный навигатор известен только с каталогом
+            main.post { catalog = selected; catalogLoaded = true; applyShadowNav() } // the selected navigator is known only with the catalog
         }
     }
 
@@ -290,7 +290,7 @@ internal object LauncherModel {
 
     fun label(ref: AppRef): String? = catalog.firstOrNull { it.packageName == ref.pkg && it.className == ref.cls }?.label
 
-    /** Список пользователя без удалённых из системы приложений. */
+    /** The user list without apps removed from the system. */
     val visibleApps: List<AppRef>
         get() = if (!catalogLoaded) apps else apps.filter { label(it) != null }
 
@@ -298,21 +298,21 @@ internal object LauncherModel {
     fun removeApp(ref: AppRef) { apps = AppList.remove(apps, ref).also { prefs.apps = it } }
 
     fun chooseTheme(value: ThemeChoice) { theme = value; prefs.theme = value }
-    /** Слайдер «Цвета» двигается: только состояние, без записи; запись - [saveColors] по отпусканию. */
+    /** A "Colors" slider is moving: state only, no write; the write is [saveColors] on release. */
     fun editColors(set: ColorSet) { if (colorsEditDay) dayColors = set else nightColors = set }
     fun saveColors() { prefs.nightColors = nightColors; prefs.dayColors = dayColors }
-    /** Тап по «Готовому» набору: значения в правимый набор (ночной или дневной), запись, гирлянда по набору. */
+    /** Tap on a "Preset": values into the editable set (night or day), write, garland per preset. */
     fun applyPreset(p: ColorPreset) {
         editColors(p.set(colorsEditDay)); saveColors()
         garland = p.garland; prefs.garland = p.garland
         val festive = if (p.garland) p.id else ColorPreset.NONE_ID
         festivePreset = festive; prefs.festivePreset = festive
-        // праздничный набор ставит свои обои; «Как было» снимает праздничные, AutoBridge, «Горы» и своё фото не трогает
+        // a festive preset sets its wallpaper; "As before" removes festive ones, leaves AutoBridge, "Mountains" and the custom photo alone
         if (p.wallpaper != null) chooseWallpaper(p.wallpaper)
         else if (wallpaper == WallpaperId.TREE || wallpaper == WallpaperId.WINTER_ROAD) chooseWallpaper(WallpaperId.NONE)
     }
     fun chooseWallpaper(id: WallpaperId) { wallpaper = id; prefs.wallpaper = id }
-    /** С телефона ([com.autobridge.app.MainActivity]) после записи файла: лаунчер мог ещё не стартовать, префы - своим экземпляром. */
+    /** From the phone ([com.autobridge.app.MainActivity]) after writing the file: the launcher may not have started yet, prefs via its own instance. */
     fun setCustomWallpaper(ctx: Context) {
         val p = LauncherPrefs(ctx.applicationContext)
         val ver = p.wallpaperVer + 1
@@ -320,7 +320,7 @@ internal object LauncherModel {
         wallpaperVer = ver; wallpaper = WallpaperId.CUSTOM
     }
     fun chooseMapLeft(left: Boolean) { mapLeft = left; prefs.mapLeft = left }
-    /** Из «Для разработчиков» на телефоне: лаунчер мог ещё не стартовать, поэтому префы — своим экземпляром. */
+    /** From "For developers" on the phone: the launcher may not have started yet, so prefs via its own instance. */
     fun chooseHideStatusBar(ctx: Context, on: Boolean) { hideStatusBar = on; LauncherPrefs(ctx.applicationContext).hideStatusBar = on }
     fun chooseLocalPlayer(pkg: String?) { localPlayer = pkg; prefs.localPlayer = pkg }
     private val currentTiles: HomeTiles get() = HomeTiles(cardView, smallView, tileApp)
@@ -329,35 +329,35 @@ internal object LauncherModel {
         smallView = t.small; prefs.smallView = t.small
         if (t.app != tileApp) { tileApp = t.app; prefs.tileApp = t.app }
     }
-    /** Блок «Слои» в настройках «Экран»: что листает кнопка, по порядку. */
+    /** The "Layers" block in "Screen" settings: what the button cycles, in order. */
     fun addLayer(l: Layer) { layers = LayerList.add(layers, l).also { prefs.layers = it } }
-    /** ⇄: поменять плашки местами (только в двух плашках). */
+    /** ⇄: swap the tiles (only in two tiles). */
     fun swapTiles() = setTiles(HomeTilesLogic.swap(currentTiles, layout, installed(tileApp)))
-    /** «Раскладка» в настройках: четыре плашки с картой справа/слева или две плашки. */
+    /** "Layout" in settings: four tiles with the map on the right/left or two tiles. */
     fun chooseHomeLayout(layout: HomeLayout, left: Boolean = mapLeft) {
         homeLayout = layout; prefs.homeLayout = layout
         if (layout == HomeLayout.QUAD) chooseMapLeft(left)
         setTiles(HomeTilesLogic.normalize(currentTiles, layout, installed(tileApp)))
     }
 
-    /** «Подсказки на приборке» по навигатору (h800): вкл - машинная часть / теневая AA, выкл - окно как на телефоне. */
+    /** "Hints on the cluster" per navigator (h800): on - car part / shadow AA, off - a window like on the phone. */
     private var navHintsRev by mutableIntStateOf(0)
     fun navHints(pkg: String): Boolean { navHintsRev; return prefs.navHints(pkg) }
 
-    /** Теневая AA-сессия (подсказки Google Карт) удалена вместе с Android Auto: ничего не делаем. */
+    /** The shadow AA session (Google Maps hints) was removed together with Android Auto: do nothing. */
     private fun applyShadowNav() {}
 
-    /** Смена «Масштаба карты» - перерисовать карточку (сами ступени в prefs, по пакету). */
+    /** "Map scale" change - redraw the card (the steps themselves are in prefs, per package). */
 
     private var mapScaleRev by mutableIntStateOf(0)
     fun mapScale(pkg: String): Int { mapScaleRev; return prefs.mapScale(pkg) }
-    /** Плеер, подсвеченный на чипе: выбранный, а при «Плеере телефона» - свой из первого слота. null - любая сессия. */
+    /** The player highlighted on the chip: the selected one, and with "Phone player" - our own from the first slot. null - any session. */
     val selectedPlayer: String? get() = musicPlayer ?: localPlayer ?: lastLocalPlayer
 
     fun chooseMusicPlayer(pkg: String?) { musicPlayer = pkg; prefs.musicPlayer = pkg; noteOnlinePlayer(pkg) }
     /**
-     * Выбрали или услышали [pkg]: онлайн-плеер становится вторым слотом чипа, свой - иконкой первого.
-     * Иконка каждого слота держится, пока играет плеер другого.
+     * [pkg] was chosen or heard: an online player becomes the chip's second slot, our own - the first slot's icon.
+     * Each slot's icon holds while the other slot's player is playing.
      */
     fun noteOnlinePlayer(pkg: String?) {
         val next = PlayerChip.lastOnline(lastOnlinePlayer, pkg)
@@ -365,21 +365,21 @@ internal object LauncherModel {
         val local = PlayerChip.lastLocal(lastLocalPlayer, pkg?.takeIf { it != context.packageName })
         if (local != lastLocalPlayer) { lastLocalPlayer = local; prefs.lastLocalPlayer = local }
     }
-    /** Пропущенные не новее этого момента просмотрены: счётчик сбрасывается после тапа по карточке. */
+    /** Missed calls not newer than this moment have been viewed: the counter resets after a tap on the card. */
     var missedSeenMs by mutableLongStateOf(0L)
         private set
 
-    /** Установленные известные навигаторы (по каталогу приложений с лаунчерным входом). */
+    /** Installed known navigators (from the catalog of apps with a launcher entry). */
     val installedPackages: Set<String> get() = catalog.mapTo(HashSet()) { it.packageName }
-    /** Интерфейс на арабском или французском (h1003): навигаторы - Google Карты и Waze, без Я.Музыки. */
+    /** UI in Arabic or French (h1003): navigators - Google Maps and Waze, no Yandex Music. */
     val arabic: Boolean get() = com.autobridge.app.AppLocale.usesGlobalApps(appCtx)
-    /** Китайский интерфейс: навигаторы только Amap (он же [arabic] - глобальный по остальным сервисам). */
+    /** Chinese UI: navigators only Amap (it is also [arabic] - global for other services). */
     val chinese: Boolean get() = com.autobridge.app.AppLocale.usesChineseApps(appCtx)
     val onlinePlayers: List<String> get() = PlayerChip.online(arabic)
     val navigatorPkg: String? get() = NavigatorPick.effective(savedNavigator, installedPackages, arabic, chinese)
     val installedNavigators: List<String> get() = NavigatorPick.known(arabic, chinese).filter { it in installedPackages }
 
-    /** Предыдущий экран лаунчера для «Назад»; после самого «Назад» пуст, чтобы не ходить по кругу. */
+    /** The previous launcher screen for "Back"; empty after "Back" itself, so as not to go in circles. */
     var previous: Area? = null
         private set
 
@@ -392,7 +392,7 @@ internal object LauncherModel {
     }
     fun home() { go(Area.Home); previous = null }
 
-    /** «Назад» с экрана лаунчера: на предыдущий экран, если он был не главным, иначе на главный. */
+    /** "Back" from a launcher screen: to the previous screen if it was not home, otherwise home. */
     fun back() {
         val target = BackNav.target(area, previous)
         go(target)
@@ -401,13 +401,13 @@ internal object LauncherModel {
 
     fun now(): Long = SystemClock.uptimeMillis()
 
-    // --- иконки приложений ---
+    // --- app icons ---
 
     private val icons = ConcurrentHashMap<String, ImageBitmap>()
 
     fun cachedIcon(ref: AppRef): ImageBitmap? = icons[ref.key]
 
-    /** Вызывать не из UI-потока: иконка пакета может грузиться через другой процесс. */
+    /** Not to be called from the UI thread: a package icon may load through another process. */
     fun loadIcon(ref: AppRef): ImageBitmap? {
         icons[ref.key]?.let { return it }
         val drawable = runCatching { appCtx.packageManager.getActivityIcon(ComponentName(ref.pkg, ref.cls)) }.getOrNull()

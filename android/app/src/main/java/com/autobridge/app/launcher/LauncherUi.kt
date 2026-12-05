@@ -63,7 +63,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** px экрана ГУ -> dp/sp в одном месте: остальной код живёт в px из [LauncherSpec]. */
+/** HU screen px -> dp/sp in one place: the rest of the code lives in px from [LauncherSpec]. */
 class LauncherMetrics(val spec: LauncherSpec, private val density: Density) {
     fun dp(px: Int): Dp = with(density) { px.toDp() }
     fun sp(px: Int): TextUnit = with(density) { px.toSp() }
@@ -72,13 +72,13 @@ class LauncherMetrics(val spec: LauncherSpec, private val density: Density) {
 val LocalMetrics = staticCompositionLocalOf<LauncherMetrics> { error("LauncherMetrics not provided") }
 val LocalAccent = staticCompositionLocalOf { Pal.GOLD }
 
-/** Шрифты макета: Golos Text и JetBrains Mono (OFL, вариативные, уже лежат в res/font для интерфейса телефона). */
+/** Mockup fonts: Golos Text and JetBrains Mono (OFL, variable, already in res/font for the phone UI). */
 object LauncherFonts {
     private val cache = java.util.concurrent.ConcurrentHashMap<Int, FontFamily>()
 
     /**
-     * Семейство под один вес: Compose у вариативного шрифта из ресурсов не выставляет wght (всё рисовалось 400),
-     * поэтому берём font-family XML (golos.xml / jetbrains_mono.xml с fontVariationSettings) и выбираем вес системой.
+     * A family per weight: Compose does not set wght for a variable font from resources (everything rendered at 400),
+     * so we take the font-family XML (golos.xml / jetbrains_mono.xml with fontVariationSettings) and let the system pick the weight.
      */
     fun family(ctx: android.content.Context, mono: Boolean, weight: FontWeight): FontFamily {
         val key = (if (mono) 10_000 else 0) + weight.weight
@@ -91,34 +91,34 @@ object LauncherFonts {
     }
 }
 
-/** Палитра темы лаунчера: THEMES из Teyes.dc.html и Settings.dc.html. Обложка музыки и чип плееров тёмные в обеих. */
+/** Launcher theme palette: THEMES from Teyes.dc.html and Settings.dc.html. The music artwork and player chip are dark in both. */
 class LauncherPalette(
     val light: Boolean,
-    /** Фон 118deg: стопы градиента и альфа левого и правого золотого свечения. */
+    /** 118deg background: gradient stops and alpha of the left and right gold glow. */
     val bgStops: List<Pair<Float, Color>>, val glowLeft: Float, val glowRight: Float,
     val fg: Color, val fg2: Color, val fg3: Color,
     val surf: Color, val btn2: Color, val pressed: Color,
-    /** Кнопки вариантов и трек выключенного переключателя в настройках (в тёмной на .02 тише кнопок главного). */
+    /** Option buttons and the off-toggle track in settings (in dark .02 quieter than the home buttons). */
     val btnSet: Color,
-    /** Часы, лого и активный «Назад» на рейке: в светлой приглушены, чёрный выбивается. */
+    /** Clock, logo and the active "Back" on the rail: muted in light, black stands out. */
     val railFg: Color,
     val missed: Color, val backOff: Color, val tagBg: Color, val mapBg: Color,
-    /** Сплошной фон под двойным кольцом выбранной иконки и под окнами поверх экрана. */
+    /** Solid background under the double ring of the selected icon and under windows over the screen. */
     val bgSolid: Color,
-    /** Подложка миниатюр «Карта на главном». */
+    /** Backing of the "Map on home" thumbnails. */
     val mini: Color,
-    /** Сплошная полоса строки статуса и язычок/шторка уведомлений под ней (в обеих должен быть непрозрачный цвет). */
+    /** The solid status line bar and the notification tab/shade under it (both must have an opaque color). */
     val bar: Color,
-    /** Разделитель строк шторки уведомлений. */
+    /** Divider of notification shade rows. */
     val sep: Color,
-    /** Акцент ([LocalAccent]): кнопка навигации, выбранное, свечение фона. Свой - из «Вид › Цвета» ([LauncherColors]). */
+    /** Accent ([LocalAccent]): navigation button, selection, background glow. Custom - from "View › Colors" ([LauncherColors]). */
     val accent: Color = Color(0xFFD4AF37),
 )
 
 object Palettes {
     /**
-     * Ночь по умолчанию - стекло AutoBridge: глубокий тёмно-синий фон, полупрозрачные карточки с тонкой обводкой
-     * ([CardBox]) и один сдержанный голубой акцент. Без цветных градиентов, только два тихих свечения акцентом.
+     * Night by default - AutoBridge glass: a deep dark-blue background, semi-transparent cards with a thin outline
+     * ([CardBox]) and one restrained light-blue accent. No colored gradients, only two quiet accent glows.
      */
     val DARK = LauncherPalette(
         light = false,
@@ -137,7 +137,7 @@ object Palettes {
         light = true,
         bgStops = listOf(0f to Color(0xFFFBF7EC), 0.5f to Color(0xFFF4EDDB), 1f to Color(0xFFEDE3CB)),
         glowLeft = 0.30f, glowRight = 0.18f,
-        // основной текст #463D2E и на главном, и в настройках (решение Егора 03.11)
+        // main text #463D2E both on home and in settings (the owner's decision 03.11)
         fg = Color(0xFF463D2E), fg2 = Color(0xFF5C5340), fg3 = Color(0xFF6E6450),
         surf = BROWN.copy(alpha = 0.08f), btn2 = BROWN.copy(alpha = 0.12f), pressed = BROWN.copy(alpha = 0.20f),
         btnSet = BROWN.copy(alpha = 0.12f), railFg = Color(0xFF5C5340),
@@ -155,10 +155,10 @@ object Pal {
     val GREEN = Color(0xFF22C55E)
     val ON_GREEN = Color(0xFF06230F)
     val RED = Color(0xFFE03A3A)
-    /** Белый на обложке, на зелёной и красной кнопках - в обеих темах. */
+    /** White on the artwork, on the green and red buttons - in both themes. */
     val WHITE = Color(0xFFFFFFFF)
 
-    // цвета темы: из текущей палитры
+    // theme colors: from the current palette
     val TEXT: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.fg
     val SEC: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.fg3
     val SEC2: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.fg2
@@ -168,14 +168,14 @@ object Pal {
     val MISSED: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.missed
     val RAIL: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.railFg
 
-    /** Тёмный или светлый текст на акценте: порог яркости как в макете. */
+    /** Dark or light text on the accent: brightness threshold as in the mockup. */
     fun onAccent(c: Color): Color {
         val lum = 0.299 * c.red * 255 + 0.587 * c.green * 255 + 0.114 * c.blue * 255
         return if (lum > 140) ON_GOLD else WHITE
     }
 }
 
-/** Фон под углом 118deg и золотое свечение слева и справа по палитре темы. Статичный. */
+/** Background at 118deg and gold glow on the left and right per the theme palette. Static. */
 fun Modifier.launcherBackground(pal: LauncherPalette): Modifier = drawBehind {
     val w = size.width
     val h = size.height
@@ -195,12 +195,12 @@ fun Modifier.launcherBackground(pal: LauncherPalette): Modifier = drawBehind {
                 radius = rx, center = Offset.Zero)
         }
     }
-    // два приглушённых свечения акцентом по бокам: ellipse 26% 70% at 0% 55% и 22% 70% at 100% 55%
+    // two muted accent glows on the sides: ellipse 26% 70% at 0% 55% and 22% 70% at 100% 55%
     glowAt(0f, h * 0.55f, w * 0.26f, h * 0.70f, pal.accent.copy(alpha = pal.glowLeft))
     glowAt(w, h * 0.55f, w * 0.22f, h * 0.70f, pal.accent.copy(alpha = pal.glowRight))
 }
 
-/** Иконки из макета (viewBox 24x24); пути в SVG-синтаксисе, рисуем без библиотеки иконок. */
+/** Icons from the mockup (viewBox 24x24); paths in SVG syntax, drawn without an icon library. */
 object Ico {
     private fun circle(cx: Int, cy: Int, r: Int) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0 $r $r 0 1 0 ${-2 * r} 0"
     val GEAR = listOf(circle(12, 12, 3), "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z")
@@ -213,61 +213,61 @@ object Ico {
     val BT = listOf("m7 7 10 10-5 5V2l5 5L7 17")
     val WIFI = listOf("M2 8.5a16 16 0 0 1 20 0", "M5 12.5a11 11 0 0 1 14 0", "M8.5 16.5a6 6 0 0 1 7 0", circle(12, 20, 1))
     val VOLUME = listOf("M11 5 6 9H2v6h4l5 4z", "M15.5 8.5a5 5 0 0 1 0 7")
-    /** Громкость «−» и «+» нижней рейки портрета: динамик с чёрточкой и с плюсом. */
+    /** Volume "−" and "+" of the portrait bottom rail: a speaker with a dash and with a plus. */
     val VOLUME_DOWN = listOf("M3 9h3l4-4v14l-4-4H3z", "M14 12h7")
     val VOLUME_UP = listOf("M3 9h3l4-4v14l-4-4H3z", "M14 12h7", "M17.5 8.5v7")
     val PHONE = listOf("M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2")
-    /** Material Icons call / call_end, Apache 2.0. Залитые (SvgIcon fill = true): кнопки карточки «Телефон». */
+    /** Material Icons call / call_end, Apache 2.0. Filled (SvgIcon fill = true): "Phone" card buttons. */
     val CALL = listOf("M20.01 15.38c-1.23 0-2.42-.2-3.53-.56-.35-.12-.74-.03-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z")
     val CALL_END = listOf("M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z")
     val CONTACT = listOf(circle(12, 8, 4), "M4 21a8 8 0 0 1 16 0")
-    /** Входящий в компактной карточке «Телефон»: трубка с волнами. */
+    /** Incoming in the compact "Phone" card: a handset with waves. */
     val PHONE_RING = PHONE + listOf("M15 3a6 6 0 0 1 6 6", "M15 7a2 2 0 0 1 2 2")
-    /** «Открыть запрос на телефоне»: силуэт телефона. */
+    /** "Open the request on the phone": a phone silhouette. */
     val DEVICE = listOf(roundRectPath(6.5f, 2.5f, 11f, 19f, 2.5f), "M11 18.5h2")
     val MIC_OFF = listOf("M9 9v2a3 3 0 0 0 5 2.2", "M15 9.3V5a3 3 0 0 0-5.7-1.3", "M19 11a7 7 0 0 1-1.2 3.9",
         "M5 11a7 7 0 0 0 11.6 5.3", "M12 18v3", "m3 3 18 18")
     val MIC = listOf("M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M19 11a7 7 0 0 1-14 0", "M12 18v3")
     val PLUS = listOf("M12 5v14", "M5 12h14")
-    /** Gemini: четырёхлучевая звезда, контуром. */
+    /** Gemini: a four-pointed star, outlined. */
     val SPARK = listOf("M12 3c.6 4.6 3.4 7.4 8 8-4.6.6-7.4 3.4-8 9-.6-5.6-3.4-8.4-8-9 4.6-.6 7.4-3.4 8-8z")
     val CHEV_L = listOf("M15 5 8 12l7 7")
-    /** Шеврон «Назад» на рейке (v2): шире и ниже обычной стрелки страниц. */
+    /** The "Back" chevron on the rail (v2): wider and lower than the usual page arrow. */
     val CHEV_BACK = listOf("M15 6 7 12l8 6")
     val CHEV_R = listOf("m9 5 7 7-7 7")
     val CLOSE = listOf("M6 6l12 12", "M18 6 6 18")
     val MUSIC = listOf("M9 18V5l12-2v13", circle(6, 18, 3), circle(18, 16, 3))
     val HOME = listOf("m3 11 9-8 9 8", "M5 10v10h14V10")
-    /** ⇄ на стыке двух плашек главного. */
+    /** ⇄ at the seam of two home tiles. */
     val SWAP = listOf("M7 4 3 8l4 4", "M3 8h14", "m17 20 4-4-4-4", "M21 16H7")
-    /** «Развернуть» плашку YouTube на весь экран. */
+    /** "Expand" the YouTube tile to full screen. */
     val EXPAND = listOf("M14 4h6v6", "M20 4l-7 7", "M10 20H4v-6", "M4 20l7-7")
-    /** Миниатюры «Раскладки»: YouTube (рамка с треугольником) и часы. */
+    /** "Layout" thumbnails: YouTube (a frame with a triangle) and a clock. */
     val VIDEO = listOf(roundRectPath(2f, 5.5f, 20f, 13f, 4f), "M10 9v6l5.2-3z")
     val CLOCK = listOf(circle(12, 12, 9), "M12 7v5l3 2")
-    /** Разделы настроек: «Главный экран» (раскладка) и «Система» (экран ГУ). */
+    /** Settings sections: "Home screen" (layout) and "System" (HU screen). */
     val LAYOUT = listOf(roundRectPath(3f, 4f, 18f, 16f, 2f), "M8 4v16", "M8 14h13")
     val SCREEN = listOf(roundRectPath(2f, 5f, 20f, 13f, 2f), "M8 21h8")
-    /** Панель навигации чужого лаунчера, как три кнопки Android: контурные треугольник, круг и квадрат со скруглением. */
+    /** The third-party launcher's navigation panel, like Android's three buttons: outlined triangle, circle and rounded square. */
     val NAV_BACK = listOf("M17 4 6 12l11 8z")
     val NAV_HOME = listOf(circle(12, 12, 8))
     val NAV_RECENTS = listOf(roundRectPath(5f, 5f, 14f, 14f, 3f))
-    /** «Галерея» в выборе обоев: рамка с солнцем и горкой. */
+    /** "Gallery" in the wallpaper choice: a frame with a sun and a hill. */
     val IMAGE = listOf(roundRectPath(3f, 3f, 18f, 18f, 2f), "M7 8.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0", "m21 15-5-5L5 21")
-    /** «Последний» во втором слоте плеера. */
+    /** "Last" in the second player slot. */
     val REPEAT = listOf("M20 11a8 8 0 0 0-14.5-4.5L4 8", "M4 3v5h5", "M4 13a8 8 0 0 0 14.5 4.5L20 16", "M20 21v-5h-5")
 }
 
-/** Прямоугольник со скруглением в SVG-синтаксисе (rect rx из макета рисуется как path). */
+/** A rounded rectangle in SVG syntax (the mockup's rect rx is drawn as a path). */
 fun roundRectPath(x: Float, y: Float, w: Float, h: Float, r: Float): String =
     "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r $r v${h - 2 * r}a$r $r 0 0 1 ${-r} $r h${-(w - 2 * r)}a$r $r 0 0 1 ${-r} ${-r} v${-(h - 2 * r)}a$r $r 0 0 1 $r ${-r}z"
 
-/** Путь иконки со своим стилем: заливка, обводка (толщина в единицах viewBox) и прозрачность. */
+/** An icon path with its own style: fill, stroke (width in viewBox units) and opacity. */
 class VPath(val d: String, val fill: Boolean = false, val strokeW: Float? = null, val alpha: Float = 1f)
 
-/** Иконки с разными стилями путей и своим viewBox: логотип AutoBridge, столбики сигнала, значок YouTube Music. */
+/** Icons with different path styles and their own viewBox: the AutoBridge logo, signal bars, the YouTube Music glyph. */
 object VIco {
-    /** Логотип AutoBridge из Calls.dc.html / Teyes.dc.html: две дуговые стрелки и прямоугольник, viewBox 48. */
+    /** AutoBridge logo from Calls.dc.html / Teyes.dc.html: two arc arrows and a rectangle, viewBox 48. */
     val LOGO_VIEWPORT = 48f
     val LOGO = listOf(
         VPath("M9.51 20.12A15 15 0 0 1 35.49 14.36", strokeW = 4.4f),
@@ -277,22 +277,22 @@ object VIco {
         VPath("M18.4 20h11.2A2.4 2.4 0 0 1 32 22.4v4.7a2.4 2.4 0 0 1-2.4 2.4H18.4A2.4 2.4 0 0 1 16 27.1v-4.7A2.4 2.4 0 0 1 18.4 20z", fill = true),
     )
 
-    /** Четыре столбика сигнала (viewBox 24): первые [level] залиты, остальные бледные (.35). */
+    /** Four signal bars (viewBox 24): the first [level] are filled, the rest pale (.35). */
     fun signal(level: Int): List<VPath> = listOf(
         roundRectPath(2f, 16f, 4f, 5f, 1f), roundRectPath(7.5f, 12f, 4f, 9f, 1f),
         roundRectPath(13f, 8f, 4f, 13f, 1f), roundRectPath(18.5f, 3f, 4f, 18f, 1f),
     ).mapIndexed { i, d -> VPath(d, fill = true, alpha = if (i < level) 1f else 0.35f) }
 
-    /** Молния справа от батарейки: телефон на зарядке. */
+    /** Lightning to the right of the battery: the phone is charging. */
     val BOLT = listOf(VPath("M13 2 5 14h6l-1 8 8-12h-6z", fill = true, strokeW = 1.5f))
 
-    /** Раздел «Вид»: круг, закрашенный наполовину. */
+    /** The "View" section: a half-filled circle. */
     val HALF_CIRCLE = listOf(
         VPath("M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0", strokeW = 2f),
         VPath("M12 3a9 9 0 0 0 0 18z", fill = true, strokeW = 2f),
     )
 
-    /** YouTube Music на чипе плееров: круг с треугольником. */
+    /** YouTube Music on the player chip: a circle with a triangle. */
     val YT_MUSIC = listOf(
         VPath("M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0", strokeW = 2.2f),
         VPath("M10 8.5v7l6-3.5z", fill = true, strokeW = 2.2f),
@@ -333,14 +333,14 @@ fun SvgIcon(paths: List<String>, sizePx: Int, color: Color, modifier: Modifier =
 }
 
 /**
- * Кнопка под тач ГУ: нажатое состояние сразу на DOWN, действие на UP, долгий тап считается по времени
- * между DOWN и UP ([PressLogic]), сдвиг пальца отмену не вызывает (clickable с touch slop тут не подходит).
- * Кнопка же - остановка фокуса шайбы ([LauncherKnob]): рамка [focusShape] (по умолчанию скругление карточек)
- * цветом [ringColor] (по умолчанию акцент), OK - то же, что тап.
+ * A button for HU touch: pressed state right on DOWN, action on UP, a long tap is measured by the time
+ * between DOWN and UP ([PressLogic]), finger movement does not cancel (clickable with touch slop does not fit here).
+ * The button is also a knob focus stop ([LauncherKnob]): the [focusShape] frame (card rounding by default)
+ * in [ringColor] (accent by default), OK - the same as a tap.
  *
- * [onSwipe] получает на UP смещение пальца за весь жест (dx, dy в px); true - жест съеден как смахивание, тапа нет
- * (уведомления: потянуть полоску, смахнуть строку). [cooperative] - не забирать сдвиги пальца, чтобы родитель мог
- * прокручивать список; сдвиг дальше touch slop отменяет тап (строки шторки уведомлений).
+ * [onSwipe] gets the finger offset over the whole gesture on UP (dx, dy in px); true - the gesture is consumed as a swipe, no tap
+ * (notifications: pull the strip, swipe a row). [cooperative] - do not take finger moves, so the parent can
+ * scroll the list; a move beyond touch slop cancels the tap (notification shade rows).
  */
 @Composable
 fun Pressable(
@@ -370,8 +370,8 @@ fun Pressable(
     DisposableEffect(knob) { onDispose { LauncherKnob.focused(knob, false) } }
     val m = LocalMetrics.current
     Box(
-        // рамка после modifier вызывающего: offset/absoluteOffset в нём двигает и кнопку, и рамку; до него рамка
-        // оставалась на несдвинутом месте - у ⇄, «развернуть» и линзы навигации она висела вверху рейки (h1413)
+        // the frame after the caller's modifier: offset/absoluteOffset in it moves both the button and the frame; before it the frame
+        // stayed in the unshifted place - for ⇄, "expand" and the navigation lens it hung at the top of the rail (h1413)
         modifier
             .knobRing(focused && enabled && LauncherKnob.visible, focusShape ?: RoundedCornerShape(m.dp(m.spec.radius)),
                 ringColor ?: LocalAccent.current, LauncherKnob.gapColor(LocalPalette.current), m.spec.b4.toFloat())
@@ -384,12 +384,12 @@ fun Pressable(
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    // потреблённый DOWN - чужой (вложенная кнопка уже забрала касание)
+                    // a consumed DOWN belongs to someone else (a nested button already took the touch)
                     val down = awaitFirstDown()
                     if (!on.value) return@awaitEachGesture
                     down.consume()
                     pressed = true
-                    // анимация нажатия стартует по DOWN: UP с ГУ приходит на 200-500 мс позже
+                    // the press animation starts on DOWN: UP from the HU arrives 200-500 ms later
                     press.value?.invoke()
                     var up: PointerInputChange? = null
                     var scrolled = false
@@ -415,7 +415,7 @@ fun Pressable(
     )
 }
 
-/** Круглая кнопка цели касания T. */
+/** Round button of touch target T. */
 @Composable
 fun RoundButton(
     sizePx: Int, description: String, onTap: () -> Unit, modifier: Modifier = Modifier,
@@ -439,12 +439,12 @@ fun Txt(
     text: String, sizePx: Int, modifier: Modifier = Modifier, color: Color = Pal.TEXT,
     weight: FontWeight = FontWeight.Normal, mono: Boolean = false, maxLines: Int = 1, align: TextAlign = TextAlign.Start,
     ellipsis: Boolean = true,
-    /** Если задан: не влезает - шрифт уменьшается до этого размера (px макета), и только потом многоточие. */
+    /** If set: when it does not fit, the font shrinks down to this size (mockup px), and only then the ellipsis. */
     minSizePx: Int? = null,
 ) {
     val m = LocalMetrics.current
-    // Арабский (RTL): Start/End - по раскладке, а не по абзацу (латиница в RTL-интерфейсе тоже прижата вправо);
-    // текст без RTL-символов ("1 / 3", "2 : 1") читается слева направо, иначе пробелы вокруг "/" переворачивают его.
+    // Arabic (RTL): Start/End follow the layout, not the paragraph (Latin text in an RTL UI is also right-aligned);
+    // text without RTL characters ("1 / 3", "2 : 1") reads left to right, otherwise the spaces around "/" flip it.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val hasRtl = remember(text, rtl) { rtl && text.any { Character.getDirectionality(it).let { d ->
         d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } } }
@@ -469,32 +469,32 @@ fun Txt(
 }
 
 /**
- * Направление языка приложения (русский и английский - Ltr, арабский - Rtl): задаёт [LauncherRoot] до любого [Ltr].
- * Нужно там, где внутри физического блока ([Ltr]) надо вернуться к раскладке языка ([LocaleDir]).
+ * App language direction (English - Ltr, Arabic - Rtl): set by [LauncherRoot] before any [Ltr].
+ * Needed where, inside a physical block ([Ltr]), one must return to the language layout ([LocaleDir]).
  */
 val LocalLocaleDirection = staticCompositionLocalOf { LayoutDirection.Ltr }
 
 /**
- * Физическая раскладка слева направо при любом языке: окна встроенных приложений, карта и стрелки навигатора, медиа-ряд,
- * оверлеи с пиксельными rect-ами. Только composable внутри не переупорядочивается: ряд или Box должен создаваться
- * внутри блока, иначе его детей расставляет направление родителя.
+ * Physical left-to-right layout in any language: embedded app windows, the navigator map and arrows, the media row,
+ * overlays with pixel rects. Only the composable inside is not reordered: a row or Box must be created
+ * inside the block, otherwise its children are arranged by the parent's direction.
  */
 @Composable
 fun Ltr(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)
 }
 
-/** Вернуться из [Ltr] к направлению языка приложения (содержимое карточек, тексты уведомлений). */
+/** Return from [Ltr] to the app language direction (card contents, notification texts). */
 @Composable
 fun LocaleDir(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LocalLocaleDirection.current, content = content)
 }
 
-/** Язык приложения пишется справа налево (арабский). */
+/** The app language is written right to left (Arabic). */
 @Composable
 fun localeRtl(): Boolean = LocalLocaleDirection.current == LayoutDirection.Rtl
 
-/** Зеркалит значок с направлением (шеврон «назад», стрелки страниц) в RTL; в [Ltr] ничего не делает. */
+/** Mirrors a directional icon (the "back" chevron, page arrows) in RTL; does nothing in [Ltr]. */
 @Composable
 fun Modifier.mirrorRtl(): Modifier =
     if (LocalLayoutDirection.current == LayoutDirection.Rtl) this.graphicsLayer { scaleX = -1f } else this

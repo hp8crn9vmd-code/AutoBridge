@@ -15,16 +15,16 @@ import com.autobridge.app.AppLog
 import java.util.Locale
 
 /**
- * Голосовой ввод вместо клавиатуры в окнах приложений (ADR 0096). Клавиатура на дочерних дисплеях выключена
- * (IME policy HIDE); водитель ставит курсор в поле на экране машины и жмёт микрофон на панели: телефон распознаёт речь,
- * текст кладётся в буфер обмена и вставляется в поле клавишей PASTE. Главный поток.
+ * Voice input instead of the keyboard in app windows (ADR 0096). The keyboard on child displays is off
+ * (IME policy HIDE); the driver puts the cursor in a field on the car screen and presses the microphone on the panel: the phone recognizes speech,
+ * the text goes to the clipboard and is pasted into the field with the PASTE key. Main thread.
  */
 object VoiceType {
     enum class Phase { IDLE, LISTENING, DONE, ERROR }
 
     var phase by mutableStateOf(Phase.IDLE)
         private set
-    /** Что услышано (частично, пока говорят) или последняя вставка. */
+    /** What was heard (partially, while speaking) or the last insert. */
     var text by mutableStateOf("")
         private set
 
@@ -87,14 +87,14 @@ object VoiceType {
         if (phase == Phase.LISTENING && text.isEmpty()) { release(); phase = Phase.IDLE }
     }
 
-    /** Текст в буфер и PASTE в окно на экране (приложение или навигатор). */
+    /** Text to the clipboard and PASTE into the window on screen (an app or the navigator). */
     private fun insert(said: String) {
         val ctx = LauncherModel.context
         val slot = if (LauncherModel.area == Area.Navigator) EmbedHost.nav else EmbedHost.app
         runCatching {
             ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("AutoBridge", said))
         }.onFailure { fail("буфер: ${it.message}", -1); return }
-        // буфер применяется асинхронно: вставка чуть позже
+        // the clipboard is applied asynchronously: paste slightly later
         main.postDelayed({
             val sent = EmbedHost.key(slot, KeyEvent.KEYCODE_PASTE)
             AppLog.i("VOICE вставка ${said.length} симв. в окно ${slot.name}: ${if (sent) "отправлена" else "окна нет"}", false)

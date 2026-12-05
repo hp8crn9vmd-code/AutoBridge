@@ -6,9 +6,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Цвета карточки музыки без обложки. Нарисованы под золото [Pal.GOLD] (#D4AF37); у другого акцента из «Вид › Цвета» оттенок
- * сдвигается на разницу оттенков акцента и золота, насыщенность - во столько же раз, во сколько акцент насыщеннее золота
- * (нейтральный акцент даёт серую карточку), светлота остаётся. У золота цвета ровно прежние.
+ * Music card colors without artwork. Drawn for gold [Pal.GOLD] (#D4AF37); for another accent from "View › Colors" the hue
+ * shifts by the difference between the accent and gold hues, the saturation scales by the ratio of the accent's to gold's saturation
+ * (a neutral accent gives a gray card), the lightness stays. For gold the colors are exactly as before.
  */
 class MusicColors private constructor(
     val base: Color, val gradFrom: Color, val gradTo: Color, val spotA: Color, val spotB: Color, val noteInk: Color,
@@ -22,7 +22,7 @@ class MusicColors private constructor(
             spotB = tint(Color(0xFFC45434), accent), noteInk = tint(Color(0xFF201A05), accent),
         )
 
-        /** [base] (нарисован под золото) в оттенке и насыщенности акцента. */
+        /** [base] (drawn for gold) in the accent's hue and saturation. */
         fun tint(base: Color, accent: Color): Color {
             val a = hsl(accent)
             val g = hsl(GOLD)
@@ -32,7 +32,7 @@ class MusicColors private constructor(
             return Color.hsl(hue, (b[1] * ratio).coerceIn(0f, 1f), b[2], base.alpha)
         }
 
-        /** [оттенок 0..360, насыщенность 0..1, светлота 0..1] */
+        /** [hue 0..360, saturation 0..1, lightness 0..1] */
         private fun hsl(c: Color): FloatArray {
             val mx = max(c.red, max(c.green, c.blue))
             val mn = min(c.red, min(c.green, c.blue))

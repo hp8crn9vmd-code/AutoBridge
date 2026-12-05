@@ -2,17 +2,17 @@ package com.autobridge.app.launcher
 
 import android.content.Context
 
-/** Тема лаунчера: тёмная или светлая палитра (цвета - «Вид › Цвета»); «Авто» - по режиму фар машины (CHANGE_MD_THEME от ГУ). */
+/** Launcher theme: dark or light palette (colors - "View › Colors"); "Auto" - by the car's headlight mode (CHANGE_MD_THEME from the HU). */
 enum class ThemeChoice {
     DARK, LIGHT, AUTO;
 
     companion object {
-        /** Старые темы-акценты (GOLD, GOLD_DEEP, GOLD_LIGHT - золото на тёмном) становятся тёмным золотом. */
+        /** Old accent themes (GOLD, GOLD_DEEP, GOLD_LIGHT - gold on dark) become dark gold. */
         fun restore(name: String?): ThemeChoice = entries.firstOrNull { it.name == name } ?: DARK
 
         /**
-         * Светлая ли палитра. «Авто» светлое только по дневному режиму ГУ (themeModes 0); ночь, «авто» ГУ и
-         * «ГУ ещё ничего не прислала» - тёмное.
+         * Whether the palette is light. "Auto" is light only in the HU day mode (themeModes 0); night, HU "auto" and
+         * "the HU has not sent anything yet" - dark.
          */
         fun light(choice: ThemeChoice, huTheme: Int?): Boolean = when (choice) {
             DARK -> false
@@ -22,7 +22,7 @@ enum class ThemeChoice {
     }
 }
 
-/** Размер боковой панели: «Маленькая», «Средняя», «Обычная»; «Обрезанная» - только на экранах высотой 480 ([LauncherSpec.h480]). */
+/** Side panel size: "Small", "Medium", "Normal"; "Cropped" - only on 480-high screens ([LauncherSpec.h480]). */
 enum class RailSize {
     SMALL, MEDIUM, NORMAL, CUT;
 
@@ -31,7 +31,7 @@ enum class RailSize {
     }
 }
 
-/** Общий «Стиль»: боковая рейка (сплошная с золотым блоком навигации или стеклянная колонка на всю высоту; в портрете - нижняя стеклянная полоса), плитки главного и обои. */
+/** Shared "Style": side rail (solid with a gold navigation block or a full-height glass column; in portrait - a bottom glass bar), home tiles and wallpaper. */
 enum class RailStyle {
     SOLID, GLASS;
 
@@ -40,7 +40,7 @@ enum class RailStyle {
     }
 }
 
-/** Настройки лаунчера - SharedPreferences, как остальной проект (DexPrefs/AaSettings). */
+/** Launcher settings - SharedPreferences, like the rest of the project (DexPrefs/AaSettings). */
 class LauncherPrefs(private val context: Context) {
     companion object { const val DOCK_SIDE = "dock_side" }
     private val prefs = context.getSharedPreferences("headswap_launcher", Context.MODE_PRIVATE)
@@ -49,7 +49,7 @@ class LauncherPrefs(private val context: Context) {
         get() = AppList.decode(prefs.getString("apps", null))
         set(value) { prefs.edit().putString("apps", AppList.encode(value)).apply() }
 
-    /** Список приложений поменяли в настройках телефона: зовётся на главном потоке. Держать возвращённый слушатель. */
+    /** The app list was changed in the phone settings: called on the main thread. Keep the returned listener. */
     fun listenApps(onChange: (List<AppRef>) -> Unit, onSide: (DockSide) -> Unit = {}): android.content.SharedPreferences.OnSharedPreferenceChangeListener {
         val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "apps") onChange(apps)
@@ -67,7 +67,7 @@ class LauncherPrefs(private val context: Context) {
         get() = DockSide.restore(prefs.getString(DOCK_SIDE, null))
         set(value) { prefs.edit().putString(DOCK_SIDE, value.name).remove("sidebar_right").apply() }
 
-    /** «Два окна» в доке: карта и приложение рядом (ADR 0101). */
+    /** "Two windows" in the dock: map and app side by side (ADR 0101). */
     var split: Boolean
         get() = prefs.getBoolean("split", false)
         set(value) { prefs.edit().putBoolean("split", value).apply() }
@@ -76,7 +76,7 @@ class LauncherPrefs(private val context: Context) {
         get() = ThemeChoice.restore(prefs.getString("theme", null))
         set(value) { prefs.edit().putString("theme", value.name).apply() }
 
-    /** Свои цвета «Вид › Цвета»: «акцент,оттенок фона,насыщенность фона». */
+    /** Custom colors "View › Colors": "accent,background hue,background saturation". */
     var nightColors: ColorSet
         get() = ColorSet.decode(prefs.getString("colors_night", null), ColorSet.NIGHT)
         set(value) { prefs.edit().putString("colors_night", value.encode()).apply() }
@@ -85,12 +85,12 @@ class LauncherPrefs(private val context: Context) {
         get() = ColorSet.decode(prefs.getString("colors_day", null), ColorSet.DAY)
         set(value) { prefs.edit().putString("colors_day", value.encode()).apply() }
 
-    /** Гирлянда на строке статуса: включается праздничным набором «Вид › Цвета › Пресеты», «Как было» и «Сбросить» её гасят. */
+    /** Garland on the status line: turned on by a festive preset "View › Colors › Presets", "As before" and "Reset" turn it off. */
     var garland: Boolean
         get() = prefs.getBoolean("garland", false)
         set(value) { prefs.edit().putBoolean("garland", value).apply() }
 
-    /** Какой праздничный пресет выбран тапом: tree / new_year / none ([ColorPreset.id]); от слайдеров не зависит, по нему первая плитка обоев подменяется. */
+    /** Which festive preset was chosen by tap: tree / new_year / none ([ColorPreset.id]); independent of the sliders, the first wallpaper tile is replaced by it. */
     var festivePreset: String
         get() = prefs.getString("festive_preset", null) ?: ColorPreset.NONE_ID
         set(value) { prefs.edit().putString("festive_preset", value).apply() }
@@ -99,12 +99,12 @@ class LauncherPrefs(private val context: Context) {
         get() = RailSize.restore(prefs.getString("rail_size", null))
         set(value) { prefs.edit().putString("rail_size", value.name).apply() }
 
-    /** «Стиль» ([RailStyle]): рейка (в портрете игнорируется) и нижний ряд главного. */
+    /** "Style" ([RailStyle]): the rail (ignored in portrait) and the home bottom row. */
     var railStyle: RailStyle
         get() = RailStyle.restore(prefs.getString("rail_style", null))
         set(value) { prefs.edit().putString("rail_style", value.name).apply() }
 
-    /** Обои стола в стиле «Стекло» ([WallpaperId.key]), размытие и затемнение 0..100; ver растёт при смене своего фото (сброс кэша). */
+    /** Desktop wallpaper in the "Glass" style ([WallpaperId.key]), blur and dim 0..100; ver grows when the custom photo changes (cache reset). */
     var wallpaper: WallpaperId
         get() = WallpaperId.restore(prefs.getString("wallpaper", null))
         set(value) { prefs.edit().putString("wallpaper", value.key).apply() }
@@ -122,122 +122,122 @@ class LauncherPrefs(private val context: Context) {
         set(value) { prefs.edit().putInt("wallpaper_ver", value).apply() }
 
     /**
-     * «Карта на главном» слева, физически. Новый ключ: старый right_hand двигал рейку.
-     * По умолчанию на арабском (RTL) карта слева: весь главный - зеркало LTR, рейка справа, как в макете.
+     * "Map on home" on the left, physically. A new key: the old right_hand moved the rail.
+     * By default in Arabic (RTL) the map is on the left: the whole home is a mirror of LTR, the rail on the right, as in the mockup.
      */
     var mapLeft: Boolean
         get() = prefs.getBoolean("map_left", com.autobridge.app.AppLocale.wrap(context).resources
             .configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
         set(value) { prefs.edit().putBoolean("map_left", value).apply() }
 
-    /** «Анимации кнопок» рейки. */
+    /** Rail "Button animations". */
     var animations: Boolean
         get() = prefs.getBoolean("animations", true)
         set(value) { prefs.edit().putBoolean("animations", value).apply() }
 
-    /** «Заряд телефона» в строке статуса. */
+    /** "Phone charge" in the status line. */
     var showBattery: Boolean
         get() = prefs.getBoolean("show_battery", true)
         set(value) { prefs.edit().putBoolean("show_battery", value).apply() }
 
-    /** «Скрывать номера»: карточка «Телефон» и полоса звонка без имени и номера звонящего (h1431); «Вызовы» не трогает. */
+    /** "Hide numbers": the "Phone" card and the call bar without the caller's name and number (h1431); "Calls" is not affected. */
     var hideCaller: Boolean
         get() = prefs.getBoolean("hide_caller", false)
         set(value) { prefs.edit().putBoolean("hide_caller", value).apply() }
 
-    /** Часы 12 ч «2:05» вместо 24 ч ([ClockFormat]); пока не выбирали - как в настройках телефона. */
+    /** 12 h clock "2:05" instead of 24 h ([ClockFormat]); until chosen - as in the phone settings. */
     var clock12h: Boolean
         get() = prefs.getBoolean("clock_12h", !android.text.format.DateFormat.is24HourFormat(context))
         set(value) { prefs.edit().putBoolean("clock_12h", value).apply() }
 
-    /** Дата в строке статуса «ММ.ДД» вместо «ДД.ММ» ([DateFormatChoice]). */
+    /** Date in the status line "MM.DD" instead of "DD.MM" ([DateFormatChoice]). */
     var dateMdy: Boolean
         get() = prefs.getBoolean("date_mdy", false)
         set(value) { prefs.edit().putBoolean("date_mdy", value).apply() }
 
-    /** «Включать музыку автоматически»: при старте сессии сразу играет, как в Android Auto. */
+    /** "Start music automatically": plays right at session start, as in Android Auto. */
     var autoplay: Boolean
         get() = prefs.getBoolean("autoplay", true)
         set(value) { prefs.edit().putBoolean("autoplay", value).apply() }
 
-    /** «Алиса только голосом»: Алиса на скрытом дисплее и плашка снизу; выкл - панель Алисы слева (ADR 0026). */
+    /** "Alice voice only": Alice on a hidden display and a pill at the bottom; off - the Alice panel on the left (ADR 0026). */
     var aliceVoiceOnly: Boolean
         get() = prefs.getBoolean("alice_voice_only", true)
         set(value) { prefs.edit().putBoolean("alice_voice_only", value).apply() }
 
-    /** «Уведомления» телефона на экране ГУ. */
+    /** Phone "Notifications" on the HU screen. */
     var notifications: Boolean
         get() = prefs.getBoolean("notifications", true)
         set(value) { prefs.edit().putBoolean("notifications", value).apply() }
 
-    /** «Скрыть строку статуса» (Для разработчиков): на части VW ГУ она дублирует свою строку машины. */
+    /** "Hide status line" (For developers): on some VW HUs it duplicates the car's own line. */
     var hideStatusBar: Boolean
         get() = prefs.getBoolean("hide_status_bar", false)
         set(value) { prefs.edit().putBoolean("hide_status_bar", value).apply() }
 
-    /** Первый слот чипа плееров: свой плеер на телефоне; null - первый найденный. */
+    /** First slot of the player chip: our own player on the phone; null - the first found. */
     var localPlayer: String?
         get() = prefs.getString("local_player", null)
         set(value) { prefs.edit().putString("local_player", value).apply() }
 
-    /** Второй слот: закреплённый онлайн-плеер; null - «Последний» (что слушали последним). */
+    /** Second slot: a pinned online player; null - "Last" (whatever was listened to last). */
     var onlinePlayer: String?
         get() = prefs.getString("online_player", null)
         set(value) { prefs.edit().putString("online_player", value).apply() }
 
-    /** Большая плашка главного (в четырёх плашках - место навигации). Ключ с прошлых версий. */
+    /** Large home tile (in four tiles - the navigation slot). Key from previous versions. */
     var cardView: CardView
         get() = CardView.restore(prefs.getString("card_view", null))
         set(value) { prefs.edit().putString("card_view", value.name).apply() }
 
-    /** Малая плашка в раскладках 2:1 и 1:2. */
+    /** Small tile in the 2:1 and 1:2 layouts. */
     var smallView: CardView
         get() = CardView.restore(prefs.getString("small_view", null), CardView.MUSIC)
         set(value) { prefs.edit().putString("small_view", value.name).apply() }
 
-    /** Что листают «Слои», по порядку ([LayerList]). */
+    /** What "Layers" cycle through, in order ([LayerList]). */
     var layers: List<Layer>
         get() = LayerList.decode(prefs.getString("layer_list", null))
         set(value) { prefs.edit().putString("layer_list", LayerList.encode(value)).apply() }
 
-    /** Пакет приложения в плашке-приложении ([CardView.APP]); до «Слоёв» это всегда был YouTube. */
+    /** Package of the app in the app tile ([CardView.APP]); before "Layers" it was always YouTube. */
     var tileApp: String
         get() = prefs.getString("tile_app", null) ?: FullscreenApp.YOUTUBE
         set(value) { prefs.edit().putString("tile_app", value).apply() }
 
-    /** «Раскладка» главного: четыре плашки (по умолчанию) или две. */
+    /** Home "Layout": four tiles (default) or two. */
     var homeLayout: HomeLayout
         get() = HomeLayout.restore(prefs.getString("home_layout", null))
         set(value) { prefs.edit().putString("home_layout", value.name).apply() }
 
-    /** Пакет выбранного навигатора; null - по умолчанию ([NavigatorPick]). */
+    /** Package of the selected navigator; null - default ([NavigatorPick]). */
     var navigator: String?
         get() = prefs.getString("navigator", null)
         set(value) { prefs.edit().putString("navigator", value).apply() }
 
-    /** «Масштаб карты» навигатора [pkg]: ступень [com.autobridge.app.carapp.CarConfigMath.STEPS]. */
+    /** "Map scale" of navigator [pkg]: a step of [com.autobridge.app.carapp.CarConfigMath.STEPS]. */
     fun mapScale(pkg: String): Int = prefs.getInt("map_scale:$pkg", com.autobridge.app.carapp.CarConfigMath.AUTO_STEP)
 
 
-    /** «Подсказки на приборке» навигатора [pkg]: машинная часть / теневая AA или окно как на телефоне ([NavigatorPick.hintsDefault]). */
+    /** "Hints on the cluster" of navigator [pkg]: car part / shadow AA or a window like on the phone ([NavigatorPick.hintsDefault]). */
     fun navHints(pkg: String): Boolean = prefs.getBoolean("nav_hints:$pkg", NavigatorPick.hintsDefault(pkg))
 
-    /** Пакет текущего музыкального плеера. */
+    /** Package of the current music player. */
     var musicPlayer: String?
         get() = prefs.getString("music_player", null)
         set(value) { prefs.edit().putString("music_player", value).apply() }
 
-    /** Последний онлайн-плеер (второй слот чипа плееров): что слушали или выбирали последним. */
+    /** The last online player (second slot of the player chip): whatever was listened to or chosen last. */
     var lastOnlinePlayer: String?
         get() = prefs.getString("last_online_player", null)
         set(value) { prefs.edit().putString("last_online_player", value).apply() }
 
-    /** Последний свой плеер (иконка первого слота чипа, пока он не закреплён): что слушали или выбирали последним. */
+    /** The last own player (the first slot icon until it is pinned): whatever was listened to or chosen last. */
     var lastLocalPlayer: String?
         get() = prefs.getString("last_local_player", null)
         set(value) { prefs.edit().putString("last_local_player", value).apply() }
 
-    /** Пропущенные не новее этого момента уже просмотрены (тап по карточке «Телефон»). */
+    /** Missed calls not newer than this moment have been viewed (tap on the "Phone" card). */
     var missedSeenMs: Long
         get() = prefs.getLong("missed_seen", 0L)
         set(value) { prefs.edit().putLong("missed_seen", value).apply() }
