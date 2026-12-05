@@ -27,8 +27,8 @@ android {
         // tablets and old car-style Android head units
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "2.3.0"
+        versionCode = 14
+        versionName = "2.3.1"
     }
 
     buildFeatures {
