@@ -3377,38 +3377,8 @@
             column="13"/>
     </issue>
 
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.lang_ru` appears to be unused"
-        errorLine1="    &lt;string name=&quot;lang_ru&quot; translatable=&quot;false&quot;>Русский&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="13"
-            column="13"/>
-    </issue>
 
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.lang_fr` appears to be unused"
-        errorLine1="    &lt;string name=&quot;lang_fr&quot; translatable=&quot;false&quot;>Français&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="15"
-            column="13"/>
-    </issue>
 
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.lang_zh` appears to be unused"
-        errorLine1="    &lt;string name=&quot;lang_zh&quot; translatable=&quot;false&quot;>简体中文&lt;/string>"
-        errorLine2="            ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="16"
-            column="13"/>
-    </issue>
 
     <issue
         id="UnusedResources"
