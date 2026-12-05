@@ -334,7 +334,7 @@ HU предъявляет клиентский сертификат: публи�
 
 ## 11. Микрофон машины для AA (2026-10-07)
 
-AA-сторона (`AapSession`, `AaMicUplink`; формат сверен с headunit-revived `MicSessionController`, `MicFlowControl`, `MicUplinkFrame`, `MicCaptureFormat`) **[П]**:
+AA-сторона (`AapSession`, `AaMicUplink` (удалён в 1.0.0); формат сверен с headunit-revived `MicSessionController`, `MicFlowControl`, `MicUplinkFrame`, `MicCaptureFormat`) **[П]**:
 - `MicrophoneRequest{open=1, anc=2, ec=3, max_unacked=4}` (0x8005) на канале MIC=7. Open: ответ `MicrophoneResponse{status=0, session_id}` (0x8006), session_id с 1; отказ: status -7, session_id 0 (как раньше). Close: ответ успехом с прежним session_id.
 - DATA: канал 7, type `0x0000`, тело `[timestamp u64 BE мкс][PCM16 LE mono 16 кГц]`, кадр шифрованный bulk (flags 0x0b). Кадры по 2048 сэмплов = 4096 Б = 128 мс; хвост при закрытии отбрасывается, нулями не дополняется. timestamp = момент первого байта кадра.
 - Окно: не больше `max_unacked` неподтверждённых кадров; `Ack{session_id=1, ack=2, receive_timestamp_ns=3}` на канале 7 (счёт = число `receive_timestamp_ns`, если есть, иначе `ack`). Сверх окна в очереди до 4 кадров, дальше сессия прерывается (`MicrophoneResponse` с ошибкой). До ответа на Open данные копятся.

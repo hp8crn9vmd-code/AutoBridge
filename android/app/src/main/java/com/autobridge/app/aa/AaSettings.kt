@@ -58,13 +58,6 @@ class AaPrefs(ctx: Context) {
             else BridgeMode.parse(sp.getString("bridgeMode", BridgeMode.DEFAULT.key))
         set(v) = sp.edit().putString("bridgeMode", v.key).apply()
 
-    /**
-     * Свой IDR раз в 2 с в прямом проброске (IdrSplice, ADR 0005), раздел для разработчиков. По умолчанию включён;
-     * выключают на ГУ, которые сами возвращают картинку после камеры (VW). Ключ новый: старый idrSplice был выключен по умолчанию.
-     */
-    var ownIdr: Boolean
-        get() = sp.getBoolean("ownIdr", true)
-        set(v) = sp.edit().putBoolean("ownIdr", v).apply()
 
     /** Видео моста: passthrough H.264 AA как есть (по умолчанию с 3.0) или перекодирование. */
     var transcode: Boolean
@@ -216,10 +209,6 @@ class AaPrefs(ctx: Context) {
         get() = sp.getBoolean("videoTimeMs", false)
         set(v) = sp.edit().putBoolean("videoTimeMs", v).apply()
 
-    /** Хоть раз установилась настоящая AA-сессия: сервер ГУ у пользователя работал (для «Сервер ГУ не отвечает», а не «Запустите сервер ГУ»). */
-    var serverWorked: Boolean
-        get() = sp.getBoolean("serverWorked", false)
-        set(v) = sp.edit().putBoolean("serverWorked", v).apply()
 
     /** Предупреждение про видео в движении на экране «Режим» уже показано (один раз). */
     var appsWarningShown: Boolean

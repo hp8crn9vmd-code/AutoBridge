@@ -7,8 +7,6 @@ import com.autobridge.app.Wire
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
@@ -31,111 +29,6 @@ class AaMicTest {
         assertEquals(4096, AaMicFormat.CHUNK_BYTES)
         assertEquals(128_000L, AaMicFormat.usForBytes(AaMicFormat.CHUNK_BYTES))
         assertEquals(32_000, AaMicFormat.BYTES_PER_SEC)
-    }
-
-    // ---------------------------------------------------------------- uplink
-    private class Emitted(val sid: Int, val ts: Long, val pcm: ByteArray)
-
-    private fun uplink(out: MutableList<Emitted>, maxPending: Int = 4) = AaMicUplink({ sid, ts, pcm -> out.add(Emitted(sid, ts, pcm)) }, maxPending)
-
-    private fun pcm(n: Int, seed: Int = 0) = ByteArray(n) { (seed + it).toByte() }
-
-    @Test
-    fun accumulatesPartialInputIntoWholeChunksWithFirstByteTimestamp() {
-        val out = ArrayList<Emitted>()
-        val u = uplink(out)
-        u.open(1, 8)
-        u.activate()
-        // 3 куска по 1500 Б: кадр набирается на 3-м (4096 = 1500+1500+1096), остаток 404 Б ждёт
-        assertEquals(AaMicUplink.Feed.OK, u.feed(pcm(1500, 0), 1_000_000))
-        assertEquals(AaMicUplink.Feed.OK, u.feed(pcm(1500, 1), 1_046_875))
-        assertTrue(out.isEmpty())
-        assertEquals(AaMicUplink.Feed.OK, u.feed(pcm(1500, 2), 1_093_750))
-        assertEquals(1, out.size)
-        assertEquals(4096, out[0].pcm.size)
-        assertEquals("timestamp = момент первого байта кадра", 1_000_000L, out[0].ts)
-        // хвост закрытием отбрасывается, не дополняется нулями
-        val s = u.close()
-        assertNotNull(s)
-        assertEquals(1, s!!.chunksSent)
-        assertEquals(404L, s.discardedBytes)
-    }
-
-    @Test
-    fun timestampOfChunkStartingInsideAReadIsShiftedByItsOffset() {
-        val out = ArrayList<Emitted>()
-        val u = uplink(out)
-        u.open(3, 8)
-        u.activate()
-        u.feed(pcm(3000), 0)                                  // кадр 1 не набран
-        u.feed(pcm(6000), 100_000)                             // 1096 Б дополняют кадр 1; кадр 2 начинается с байта 1096 этой порции
-        assertEquals(2, out.size)
-        assertEquals(0L, out[0].ts)
-        assertEquals(100_000L + AaMicFormat.usForBytes(1096), out[1].ts)
-        assertTrue(out.all { it.sid == 3 })
-    }
-
-    @Test
-    fun windowLimitsInFlightAndAckReleasesNext() {
-        val out = ArrayList<Emitted>()
-        val u = uplink(out)
-        u.open(1, 2)
-        u.activate()
-        u.feed(pcm(4096 * 4), 0)
-        assertEquals("окно 2: уходят два кадра", 2, out.size)
-        assertFalse("ack чужой сессии", u.ack(9, 1))
-        assertFalse("ack больше отправленного", u.ack(1, 3))
-        assertFalse("ack 0", u.ack(1, 0))
-        assertTrue(u.ack(1, 1))
-        assertEquals(3, out.size)
-        assertTrue(u.ack(1, 2))
-        assertEquals(4, out.size)
-        assertEquals(listOf(0L, 128_000L, 256_000L, 384_000L), out.map { it.ts })
-    }
-
-    @Test
-    fun dataWaitsForActivation() {
-        val out = ArrayList<Emitted>()
-        val u = uplink(out)
-        u.open(1, 4)
-        u.feed(pcm(4096 * 2), 0)                              // MicrophoneResponse ещё не в очереди
-        assertTrue(out.isEmpty())
-        u.activate()
-        assertEquals(2, out.size)
-    }
-
-    @Test
-    fun overflowWhenPhoneStopsAcknowledging() {
-        val out = ArrayList<Emitted>()
-        val u = uplink(out)
-        u.open(1, 1)
-        u.activate()
-        // окно 1 + очередь 4 = 5 кадров, шестой переполняет
-        assertEquals(AaMicUplink.Feed.OK, u.feed(pcm(4096 * 5), 0))
-        assertEquals(1, out.size)
-        assertEquals(AaMicUplink.Feed.OVERFLOW, u.feed(pcm(4096), 0))
-        val s = u.close()
-        assertNotNull(s)
-        assertEquals(1, s!!.chunksSent)
-    }
-
-    @Test
-    fun feedAfterCloseIsRejectedAndReopenStartsClean() {
-        val out = ArrayList<Emitted>()
-        val u = uplink(out)
-        u.open(1, 4)
-        u.activate()
-        u.feed(pcm(4096), 0)
-        assertNotNull(u.close())
-        assertNull("повторный close", u.close())
-        assertEquals(AaMicUplink.Feed.CLOSED, u.feed(pcm(4096), 0))
-        assertFalse(u.ack(1, 1))
-        u.open(2, 4)
-        u.activate()
-        u.feed(pcm(4096), 500_000)
-        assertEquals(2, out.size)
-        assertEquals(2, out[1].sid)
-        assertEquals(500_000L, out[1].ts)
     }
 
     // ---------------------------------------------------------------- роутер

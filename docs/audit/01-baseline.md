@@ -123,8 +123,9 @@
 |---|---|---|
 | `callsToHu` «إبلاغ السيارة بالمكالمات» | `SoundSection` (إعدادات الصوت) | منذ `cf9000b` تمرّر `BridgeService.kt:1295` القيمة `CallStateSource.NONE` بدل `PhoneCalls(this, aaPrefs.callsToHu)`. `PhoneCalls.kt` موجود لكن لا يُنشأ |
 | `ownIdr` | شاشة المطوّر | لا يقرؤه أحد. `AaBridge.ownIdrBlocked` يعتمد على الإحصاءات لا على الإعداد |
-| `naviIcon`, `naviTime` | شاشة المطوّر | لا يقرؤها أحد خارج الشاشة |
 | `serverWorked` | لا مكان | لا قارئ ولا كاتب، بقية من Android Auto |
+
+> **تصحيح (المرحلة 02):** `naviIcon` و`naviTime` ليسا شبحيين، فهما يعملان عبر `AaSettings.naviField6` الذي يقرؤه `BridgeService`.
 
 ## 5. حالة الميزات
 
@@ -158,7 +159,7 @@
 |---|---|---|---|
 | P1 | `callsToHu` شبحي، و`PhoneCalls` لا يُنشأ، و`READ_PHONE_STATE` تُطلب بلا فائدة | المستخدم يظن أن السيارة تعرف بالمكالمة | 07: يُعاد ربطه ويُختبر، أو يُحذف مع الصلاحية |
 | P2 | فشل USB خمس مرات بالرسالة «phone not reading» قبل نجاح الجلسة (سجل التابلت) | تأخير الاتصال | 03، ويحتاج سجل الهاتف |
-| P3 | `ownIdr` و`naviIcon` و`naviTime` و`serverWorked` شبحية | فوضى في شاشة المطوّر | 02 |
+| P3 | `ownIdr` و`serverWorked` شبحية | فوضى في شاشة المطوّر | 02 ✅ (ADR 0106) |
 | P4 | `aaDensity` بقية من Android Auto ظاهرة للمستخدم | إعداد قد لا يفعل شيئًا في CarLife | 07 |
 | P5 | ملفات ضخمة: `AaBridge` 3620 سطرًا، و`CarLifeSession` و`BridgeService` أكثر من 1700 سطر لكل منهما | صعوبة الصيانة | 02، بعد تثبيت الاختبارات |
 | P6 | ملء نافذة e:NS1 لم يُؤكَّد في السيارة | المشكلة الأصلية «نصف الشاشة» | 04 |
