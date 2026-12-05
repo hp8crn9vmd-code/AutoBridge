@@ -129,3 +129,4 @@
 | 0120 | [Эмулятор ГУ: первая запись в AOA ждёт телефон до 30 с](0120-aoa-first-write-patience.md) | принято |
 | 0121 | [Обрыв USB-сессии при вставленном кабеле: повторное открытие аксессуара](0121-usb-reopen.md) | принято |
 | 0122 | [Тяжёлый рефакторинг `aa/` — после проверки в машине](0122-aabridge-split-deferred.md) | принято |
+| 0123 | [Emulator 2.4.0: recovers like a real head unit](0123-emulator-resilience.md) | accepted |

@@ -25,6 +25,9 @@ class VideoOut(private val onRendered: () -> Unit, private val onError: (String)
     private var waitIdr = true
     val drops = AtomicLong()
     val rendered = AtomicLong()
+    private val recovery = com.autobridge.emulator.proto.DecoderRecovery { android.os.SystemClock.elapsedRealtime() }
+    /** Decoder restarts after a damaged frame (the session went on). */
+    val decoderResets: Int get() = recovery.resets
 
     fun start(s: Surface) {
         surface = s
@@ -67,55 +70,66 @@ class VideoOut(private val onRendered: () -> Unit, private val onError: (String)
         val info = MediaCodec.BufferInfo()
         try {
             while (running) {
-                val f = queue.poll(50, TimeUnit.MILLISECONDS)
-                if (reconfigure) {
-                    reconfigure = false
+                try {
+                    step(info)
+                } catch (e: IllegalStateException) {
+                    // MediaCodec.CodecException is an IllegalStateException: one bad frame, not a dead stream
                     release()
                     waitIdr = true
-                }
-                if (f != null) {
-                    val nals = nalTypes(f)
-                    if (waitIdr) {
-                        if (!nals.contains(7) && !nals.contains(5)) {
-                            drops.incrementAndGet()
-                            continue
-                        }
-                        if (codec == null && !nals.contains(7)) {
-                            drops.incrementAndGet()
-                            continue
-                        }
-                        waitIdr = false
-                    }
-                    val c = codec ?: open() ?: continue
-                    val i = c.dequeueInputBuffer(20_000)
-                    if (i >= 0) {
-                        val buf = c.getInputBuffer(i)!!
-                        buf.clear()
-                        if (f.size > buf.remaining()) {
-                            drops.incrementAndGet()
-                            c.queueInputBuffer(i, 0, 0, 0, 0)
-                            waitIdr = true
-                        } else {
-                            buf.put(f)
-                            c.queueInputBuffer(i, 0, f.size, System.nanoTime() / 1000, 0)
-                        }
-                    } else {
-                        drops.incrementAndGet()
-                        waitIdr = true
-                    }
-                }
-                val c = codec ?: continue
-                while (true) {
-                    val o = c.dequeueOutputBuffer(info, 0)
-                    if (o < 0) break
-                    c.releaseOutputBuffer(o, true)
-                    rendered.incrementAndGet()
-                    onRendered()
+                    if (!recovery.onFailure()) throw e
                 }
             }
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
             onError("مفكك الفيديو: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private fun step(info: MediaCodec.BufferInfo) {
+        val f = queue.poll(50, TimeUnit.MILLISECONDS)
+        if (reconfigure) {
+            reconfigure = false
+            release()
+            waitIdr = true
+        }
+        if (f != null) {
+            val nals = nalTypes(f)
+            if (waitIdr) {
+                if (!nals.contains(7) && !nals.contains(5)) {
+                    drops.incrementAndGet()
+                    return
+                }
+                if (codec == null && !nals.contains(7)) {
+                    drops.incrementAndGet()
+                    return
+                }
+                waitIdr = false
+            }
+            val c = codec ?: open() ?: return
+            val i = c.dequeueInputBuffer(20_000)
+            if (i >= 0) {
+                val buf = c.getInputBuffer(i)!!
+                buf.clear()
+                if (f.size > buf.remaining()) {
+                    drops.incrementAndGet()
+                    c.queueInputBuffer(i, 0, 0, 0, 0)
+                    waitIdr = true
+                } else {
+                    buf.put(f)
+                    c.queueInputBuffer(i, 0, f.size, System.nanoTime() / 1000, 0)
+                }
+            } else {
+                drops.incrementAndGet()
+                waitIdr = true
+            }
+        }
+        val c = codec ?: return
+        while (true) {
+            val o = c.dequeueOutputBuffer(info, 0)
+            if (o < 0) break
+            c.releaseOutputBuffer(o, true)
+            rendered.incrementAndGet()
+            onRendered()
         }
     }
 

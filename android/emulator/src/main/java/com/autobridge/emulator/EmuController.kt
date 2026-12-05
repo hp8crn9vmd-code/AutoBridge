@@ -79,6 +79,7 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
     private var switchedAt = 0L
     private var permissionFor: String? = null
     private var firstPicture = false
+    private val backoff = com.autobridge.emulator.proto.ReconnectBackoff()
     private var surface: Surface? = null
     /** Wi-Fi session: phone address ("" = by beacon); null = USB. */
     private var wifiHost: String? = null
@@ -86,7 +87,7 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
     private val video = VideoOut(onRendered = {
         if (!firstPicture) {
             firstPicture = true
-            main.post { ui.firstPicture() }
+            main.post { backoff.reset(); ui.firstPicture() }
         }
     }, onError = { e -> log.add("! $e"); engine?.stop(e) })
     private val audio = AudioOut()
@@ -423,9 +424,10 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         ui.ended(reason, last)
         if (armed && autoReconnect) {
             switchedAt = 0
-            setPhase(Phase.WAITING_DEVICE, "انتهت الجلسة: $reason · إعادة الاتصال…")
-            if (wifiHost != null) main.postDelayed({ if (armed && engine == null) dialWifi() }, RECONNECT_DELAY_MS)
-            else main.postDelayed(rescan, RECONNECT_DELAY_MS)
+            val delay = backoff.nextDelayMs()
+            setPhase(Phase.WAITING_DEVICE, "انتهت الجلسة: $reason · إعادة الاتصال بعد ${delay / 1000.0} ث…")
+            if (wifiHost != null) main.postDelayed({ if (armed && engine == null) dialWifi() }, delay)
+            else main.postDelayed(rescan, delay)
         } else {
             armed = false
             setPhase(Phase.IDLE, reason)
@@ -456,7 +458,6 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
     companion object {
         const val ACTION_PERMISSION = "com.autobridge.emulator.USB_PERMISSION"
         const val ACCESSORY_WAIT_MS = 20_000L
-        const val RECONNECT_DELAY_MS = 1500L
         const val WIFI_DISCOVER_MS = 15_000
         const val WIFI_ADB_PORT = 5555
         const val SHELL_SHOWN = 2000

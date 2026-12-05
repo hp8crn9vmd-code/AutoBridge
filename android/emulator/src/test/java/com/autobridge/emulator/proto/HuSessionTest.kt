@@ -17,6 +17,7 @@ class HuSessionTest {
     private var playing: Pair<String?, String?>? = null
     private var size: Pair<Int, Int>? = null
     private var frames = 0
+    private val logs = ArrayList<String>()
 
     private val events = object : HuSession.Events {
         override fun state(s: HuSession.State, note: String) { states += s }
@@ -26,6 +27,7 @@ class HuSessionTest {
         override fun nowPlaying(title: String?, artist: String?) { playing = title to artist }
         override fun videoSize(w: Int, h: Int) { size = w to h }
         override fun video(frame: ByteArray, idr: Boolean) { frames++ }
+        override fun log(line: String) { logs += line }
     }
 
     private lateinit var s: HuSession
@@ -292,5 +294,16 @@ class HuSessionTest {
         s.onInner(Ch.VIDEO, idr())
         assertEquals(first, s.stats.firstFrameMs)
         assertEquals(80L, s.stats.resumeMs)
+    }
+
+    @Test fun aSilentPhoneIsLoggedOnceAndTheSessionWaits() {
+        streaming()
+        now += HuSession.PHONE_SILENCE_LOG_MS
+        s.tick(); s.tick()
+        assertEquals(1, logs.count { "no data from the phone" in it })
+        assertEquals(HuSession.State.STREAMING, s.state)
+        assertTrue(failures.isEmpty())
+        s.onInner(Ch.VIDEO, idr())
+        assertTrue(logs.any { "phone talks again" in it })
     }
 }

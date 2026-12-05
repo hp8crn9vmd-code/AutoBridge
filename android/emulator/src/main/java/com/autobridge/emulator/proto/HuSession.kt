@@ -74,6 +74,9 @@ class HuSession(
     private var lastHeartbeat = 0L
     private var pausedAt = 0L
     private var lastPhoneVideoAt = 0L
+    /** Last inbound message on any channel; [silenceLogged] - «phone silent» already written for this gap. */
+    private var lastPhoneAt = 0L
+    private var silenceLogged = false
     private var micOn = false
     private val voiceOpen = HashSet<Int>()
     private var voiceEndedAt = 0L
@@ -101,6 +104,11 @@ class HuSession(
             authSentAt = 0
             log("AUTH NO RESPONSE in ${AUTH_TIMEOUT_MS / 1000} s")
         }
+        if (live() && lastPhoneAt > 0 && !silenceLogged && now - lastPhoneAt >= PHONE_SILENCE_LOG_MS) {
+            // a real head unit keeps waiting; the log line marks a phone-side stall (app frozen, encoder stuck)
+            silenceLogged = true
+            log("no data from the phone for ${(now - lastPhoneAt) / 1000} s (${state.name})")
+        }
         if (state == State.PAUSED && profile.pauseSilenceLimitMs > 0) {
             val quiet = now - maxOf(pausedAt, lastPhoneVideoAt)
             if (quiet >= profile.pauseSilenceLimitMs) fail("${profile.title}: ${quiet} ms paused without VIDEO_HEARTBEAT from the phone, the car drops USB")
@@ -124,6 +132,8 @@ class HuSession(
         }
         stats.rx(chan, m.type)
         val now = clock()
+        lastPhoneAt = now
+        if (silenceLogged) { silenceLogged = false; log("phone talks again") }
         if (chan == Ch.VIDEO) {
             lastPhoneVideoAt = now
             when (m.type) {
@@ -379,6 +389,7 @@ class HuSession(
 
     companion object {
         const val HEARTBEAT_MS = 1000L
+        const val PHONE_SILENCE_LOG_MS = 10_000L
         const val AUTH_TIMEOUT_MS = 10_000L
         const val GAP_LOG_MS = 250L
         const val DUCK_GAIN = 0.25f
