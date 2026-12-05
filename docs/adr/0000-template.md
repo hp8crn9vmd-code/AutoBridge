@@ -1,21 +1,21 @@
-# NNNN. Решение одной фразой в утвердительной форме
+# NNNN. The decision in one affirmative sentence
 
-- Статус: принято | заменено NNNN | отменено
-- Дата: ГГГГ-ММ-ДД
-- Источники: PR #N, коммит, кейс hNN, `path/File.kt`
+- Status: accepted | superseded by NNNN | revoked
+- Date: YYYY-MM-DD
+- Sources: PR #N, commit, case hNN, `path/File.kt`
 
-## Контекст
+## Context
 
-Какая проблема, на каких машинах проявилась, какие были ограничения. 2–5 предложений.
+What problem, on which cars it showed up, what the constraints were. 2–5 sentences.
 
-## Решение
+## Decision
 
-Что сделали. Где это в коде.
+What was done. Where it is in the code.
 
-## Альтернативы
+## Alternatives
 
-- Вариант — почему нет (проверено на машине / не проверено / дороже).
+- Option — why not (tested in a car / not tested / more expensive).
 
-## Последствия
+## Consequences
 
-Что теперь нельзя ломать, что стало сложнее, когда пересмотреть.
+What must not be broken now, what became harder, when to revisit.

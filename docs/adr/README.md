@@ -1,132 +1,134 @@
-# Записи решений (ADR)
+# Architecture decision records (ADR)
 
-Здесь записаны решения, которые не видны из кода: почему сделано так, что ещё пробовали и почему отказались.
-Код показывает «как», ADR хранит «почему». Одна запись на одно решение, 20–40 строк.
+Decisions that cannot be seen in the code: why it is done this way, what else was tried and why it was rejected.
+The code shows "how", an ADR keeps "why". One record per decision, 20–40 lines.
 
-## Когда писать
+## When to write one
 
-Запись нужна, если через полгода кто-то спросит «а почему так?» и из кода ответа не будет:
+A record is needed if in half a year someone asks "why is it like this?" and the code has no answer:
 
-- выбрали один подход из нескольких (перекодирование vs проброс, P2P vs хотспот);
-- от варианта отказались после проверки на машине (и его захочется попробовать снова);
-- ввели инвариант, который легко сломать случайно («не закрывать сервер 5277», «START только по RSP»);
-- ввели обход под класс ГУ, который меняет общее поведение.
+- one approach was chosen out of several (transcoding vs passthrough, P2P vs hotspot);
+- an option was rejected after testing in a car (and someone will want to try it again);
+- an invariant was introduced that is easy to break by accident ("START only on RSP");
+- a workaround for a class of head units changes common behaviour.
 
-Не нужна для единичного фикса, переименования, правки текста. Кейсы конкретных ГУ живут в памяти (база hNN), а не здесь.
+Not needed for a one-off fix, a rename or a text edit. Cases of specific head units live in memory (the hNN base), not here.
 
-## Как пишется
+## How it is written
 
-Записи пишет Claude, в том же PR, где принято решение. Егор только поправляет. Источник «почему» — разговор
-в сессии, описание PR, лог с машины. Если причина неизвестна, в записи остаётся `Почему: ? (спросить Егора)`:
-пустое место лучше выдуманной причины.
+Claude writes records in the same PR where the decision is made; the owner only corrects them. The source of the "why" is
+the session conversation, the PR description, a car log. If the reason is unknown, the record keeps
+`Why: ? (ask the owner)`: an empty spot is better than an invented reason.
 
-Если решение пересмотрено, старую запись не переписывают. Ей ставят статус «Заменено NNNN», а новая
-запись ссылается на старую.
+A revised decision does not rewrite the old record. The old one gets the status "Superseded by NNNN", and the new
+record links to the old one.
 
-## Формат
+Records up to 0122 are in Russian (history); new records are in English.
 
-Файл `NNNN-коротко-латиницей.md`, номер по порядку. Шаблон — [0000-template.md](0000-template.md).
+## Format
 
-## Список
+File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.md](0000-template.md).
 
-| № | Решение | Статус |
+## List
+
+| # | Decision | Status |
 |---|---------|--------|
-| 0001 | [Мост — клиент сервера ГУ Android Auto на 127.0.0.1:5277, без интента в Gearhead](0001-aa-client-of-hu-server-5277.md) | принято |
-| 0002 | [Отказ от службы спецвозможностей: сервер ГУ пользователь включает вручную](0002-no-accessibility-service.md) | принято |
-| 0003 | [Сервер 5277 одноразовый: не гасить, живость проверять только полным рукопожатием](0003-server-5277-one-shot.md) | принято |
-| 0004 | [Видео по умолчанию: перекодирование 1280x720 / 15 fps, проброс как исключение](0004-video-transcode-default.md) | заменено 0018 |
-| 0005 | [В прямом пробросе телефон собирает и шлёт ГУ свой IDR](0005-own-idr-in-passthrough.md) | принято |
-| 0006 | [Обходы под ГУ включаются флагом по каналу/модели, а не глобально](0006-per-hu-workarounds.md) | принято |
-| 0007 | [VIDEO_HEARTBEAT на PAUSE: пустое сообщение раз в 100 мс](0007-video-heartbeat-on-pause.md) | принято |
-| 0008 | [Потолок битрейта по размеру IDR включается по каналу ГУ](0008-idr-size-bitrate-ceiling.md) | принято |
-| 0009 | [Запись в USB: заголовок отдельно, тело кусками до 16 КиБ, с исключениями](0009-usb-write-chunking-16k.md) | принято |
-| 0010 | [Эталон поведения — Baidu CarLife 8.6.7; отличие от него считается ошибкой](0010-baidu-carlife-reference.md) | принято |
-| 0011 | [Кадры в декодер перекодировщика подаёт отдельная нить (FeedQueue)](0011-decoder-feed-thread.md) | принято |
-| 0012 | [Приложение обновляется само из GitHub Releases](0012-updates-via-github-releases.md) | принято |
-| 0013 | [Legacy ADB-режим — отдельный APK с пакетом com.baidu.carlife](0013-legacy-adb-separate-apk.md) | принято |
-| 0014 | [Беспроводной CarLife: CarTransport, Wi-Fi Direct и маяк сети машины](0014-wireless-transport.md) | принято |
-| 0015 | [AA видит ГУ как «Google / Desktop Head Unit»; марка машины не входит в идентичность ГУ](0015-aa-sees-desktop-head-unit.md) | принято |
-| 0016 | [Диагностика только по логу приложения; формат лога — контракт](0016-diagnostics-from-app-log.md) | принято |
-| 0017 | [Ограничения ГУ закрываются как «не чинить»; реестр](0017-hu-limits-wont-fix.md) | принято |
-| 0018 | [С 3.0 видео по умолчанию идёт прямым пробросом, частота кадров «Авто»](0018-passthrough-default-3-0.md) | принято |
-| 0019 | [Полноэкранный YouTube в лаунчере прячет рейку; признак — requestedVisibleTypes задачи](0019-launcher-youtube-fullscreen.md) | принято |
-| 0020 | [В режиме рабочего стола звук идёт по Bluetooth, музыку по USB не передаём](0020-desktop-audio-bluetooth.md) | заменено 0025 |
-| 0021 | [Навигатор на рабочем столе — через свой хост Car App Library](0021-own-car-app-host.md) | принято |
-| 0022 | [Хост Car App объявляет и берёт себе TEMPLATE_RENDERER (Яндекс Навигатор)](0022-car-host-template-renderer.md) | принято |
-| 0023 | [Плотность рабочего стола по высоте экрана, чтобы Gboard не делилась пополам](0023-desktop-density-by-height.md) | принято |
-| 0024 | [Шайба и кнопки ГУ в своём лаунчере идут в процесс приложения, а не инжектом в дисплей](0024-knob-in-own-launcher.md) | принято |
-| 0025 | [Звук рабочего стола снова по USB или Bluetooth на выбор, один переключатель на оба режима](0025-desktop-audio-usb-toggle.md) | принято |
-| 0026 | [Кнопка голоса на рабочем столе открывает Алису в панели слева](0026-desktop-voice-key-phone-assistant.md) | принято |
-| 0027 | [Главный экран: две плашки 2:1 и 1:2, «Слои» листают большую, ⇄ меняет местами](0027-home-two-tiles.md) | принято |
-| 0030 | [Что листают «Слои», выбирают в настройках «Экран»: встроенные виды и любые приложения](0030-home-layers-list.md) | принято |
-| 0032 | [Без строки статуса уведомления висят чёлкой, язычок и шторка растут из неё](0032-hidden-status-bar-notch.md) | принято |
-| 0033 | [На Android 17 экран рабочего стола держит shell-хост VirtualDevice; требуется отладка по USB](0033-android17-vdm-shell-host.md) | принято |
-| 0037 | [Шайба ГУ во встроенное окно на всю область идёт стрелками DPAD](0037-knob-into-windowed-apps.md) | принято |
-| 0039 | [Потолок desktop-битрейта берётся из режима видео, own IDR не отправляется при забитой очереди](0039-desktop-bitrate-and-own-idr.md) | принято |
-| 0041 | [В китайском интерфейсе навигаторы только Amap и Amap Auto](0041-amap-chinese-navigators.md) | принято |
-| 0042 | [Автотесты UI на стенде ГУ — свои, через OCR Windows и эталоны, без LLM](0042-own-ui-autotests-ocr.md) | принято |
-| 0043 | [Стеклянная рейка, свёртка навигатора повторным нажатием, часы и дата в «Виде»](0043-glass-rail-nav-toggle-look-list.md) | принято |
-| 0044 | [Hyundai CN7: после звонка звук возвращает сама ГУ](0044-cn7-wait-hu-music-after-call.md) | принято |
-| 0045 | [VW CNS3 20082122: звонок по флажку сообщаем ГУ, как на Delphi](0045-vw-cns3-20082122-calls-to-hu.md) | принято |
-| 0046 | [Карточка музыки — только выбранный на чипе плеер](0046-music-card-chosen-player.md) | принято |
-| 0047 | [Bon-Auto 20362105: видео мелкими пакетами и потолок 1 Мбит/с, как у Mazda 20622111](0047-bonauto-20362105-small-video-packets.md) | принято |
-| 0048 | [Двойное «Домой» на шайбе выводит в меню ГУ](0048-knob-double-home-hu-menu.md) | принято |
-| 0049 | [Стиль «Стекло/Сплошная» на весь главный, новая карточка «Телефон»](0049-home-style-glass-phone-card.md) | принято |
-| 0050 | [Окно Я.Навигатора и Я.Карт — буфер крупнее окна](0050-yandex-maps-supersampled-window.md) | принято |
-| 0051 | [Окну приложения — плотность, при которой оно не уже 600 dp](0051-app-window-density-600dp.md) | принято |
-| 0052 | [Обои стола только в стиле «Стекло»: размытие на слое картинки, своё фото выбирается на телефоне](0052-glass-wallpaper.md) | принято |
-| 0053 | [Уже поднятый Wi-Fi машины не переподключать через specifier: иначе новая MAC и новый девайс](0053-keep-saved-car-wifi-mac.md) | принято |
-| 0054 | [Стекло и обои в портрете: нижняя стеклянная полоса, «Цвета и обои» отдельной страницей](0054-portrait-glass-wallpaper.md) | принято |
-| 0055 | [Окну навигатора — плотность стола и «Масштаб карты»](0055-nav-window-map-scale.md) | принято |
-| 0057 | [Toyota Desay G6SA: после звонка play по MUSIC=1 от ГУ](0057-toyota-desay-resume-on-music1.md) | принято |
-| 0059 | [Hyundai CN7: SPS/PPS по FRAME_RATE_CHANGE, заглушка рабочего стола с SPS энкодера](0059-hyundai-cn7-sps-on-frame-rate-change.md) | принято |
-| 0060 | [Подсказки навигатора в CarLife-канал VR: отдельная громкость на ГУ](0060-nav-prompts-in-vr-channel.md) | принято, дефолт заменён в 0066 |
-| 0062 | [Левая рейка прячется свайпом по экрану ГУ: ловим в мосту, не задерживая касание](0062-rail-swipe-hide.md) | принято |
-| 0063 | [Новогоднее оформление: пресеты, гирлянда, отсчёт в плитке часов](0063-new-year-ui.md) | принято |
-| 0064 | [Отладочные команды MainActivity только в debug, в release — allowlist](0064-debug-cmds-debug-only.md) | принято |
-| 0065 | [«Скрывать номера» на главном экране](0065-hide-caller.md) | принято |
-| 0066 | [Подсказки навигатора по умолчанию снова в TTS](0066-nav-prompts-tts-by-default.md) | принято |
-| 0069 | [Honda XR-V 20772122: крупный IDR в ГУ не шлём, минимум QP I-кадра, выученный потолок](0069-honda-20772122-idr-qp-cut.md) | принято |
-| 0070 | [«По воздуху»: один раз выбирается способ из четырёх, бокс — как Bluetooth-устройство](0070-wireless-mode-choice.md) | принято |
-| 0071 | [Подсказки навигатора: три режима в «Звук и микрофон»](0071-nav-prompts-three-modes.md) | принято |
-| 0072 | [Активация и смахивание из Недавних: настройка «Скрыть Headswap из Недавних»](0072-hide-from-recents.md) | принято |
-| 0073 | [Тихая переактивация при открытии и порт 5555 на всех брендах](0073-auto-reactivate.md) | принято |
-| 0074 | [Хост VirtualDevice на Android 16: тумблер без привязки к вендору](0074-vdm-host-a16-any-vendor.md) | принято |
-| 0075 | [Прошивальщик бокса smartBox в приложении: файлы с GitHub, md5 в коде, ребут с повтором](0075-box-flasher.md) | принято |
-| 0076 | [Экран «Режим»: всё на одной странице, ручной ввод портов основной](0076-mode-screen-one-page.md) | принято |
-| 0077 | [Звук не через Headswap: мост сам ставит музыку на паузу на голосе](0077-bt-assistant-music-pause.md) | принято |
-| 0078 | [Подсказки в канале VR: 400 мс тишины после VR_INIT на всех ГУ](0078-nav-vr-preroll.md) | принято |
-| 0079 | [«Wi-Fi машины»: повтор запроса после мгновенного отказа](0079-car-wifi-retry.md) | принято |
-| 0083 | [Стол пересоздаётся на перезапущенном VDM-хосте после смерти хоста при гашении экрана](0083-vdm-host-death-recovery.md) | принято |
-| 0084 | [Задачи приложения со стола возвращаются в окно слота app: ловец 8 с, как у Алисы](0084-app-slot-pullback.md) | принято |
-| 0093 | [Эмулятор ГУ CarLife: модуль `:emulator`, сначала USB AOA](0093-carlife-hu-emulator.md) | принято |
-| 0094 | [Главный экран машины «стекло»: Телефон, Карты, четыре приложения, Gemini Live](0094-glass-home.md) | принято |
-| 0095 | [Gemini открывается окном; панель в приложении - узкая стеклянная капсула](0095-gemini-window-glass-sidebar.md) | принято |
-| 0096 | [Голосовой ввод вместо клавиатуры в окнах приложений](0096-voice-type-instead-of-keyboard.md) | принято |
-| 0097 | [Движение стекла - ~8 шагов в секунду, панель в приложении неподвижна](0097-glass-motion-budget.md) | принято |
-| 0098 | [Приложение на весь экран, док как в iPhone вместо боковой панели](0098-iphone-dock.md) | принято |
-| 0099 | [Главный экран: небо по времени суток, часы и док из шести приложений; Gemini убран](0099-dock-home-sky.md) | принято |
-| 0100 | [Помощник на Gemini Live API внутри AutoBridge](0100-gemini-live-assistant.md) | принято |
-| 0101 | [Док как у Apple всегда снизу, «два окна», без движения; Gemini Live убран](0101-apple-dock-split.md) | принято |
-| 0102 | [Этап 1 плана: «два окна» по ориентации, большой запрос ГУ с той же пропорцией, устойчивость и приватность отчёта](0102-phase1-adaptive-split-and-resilience.md) | принято |
-| 0103 | [Этап 2 плана: сквозной тест протокола против эмулятора ГУ, замеры сессии, проверка зависимостей](0103-phase2-e2e-and-session-metrics.md) | принято |
-| 0104 | [Этап 3 плана: большие файлы делятся по ответственности, без изменения поведения](0104-phase3-core-split.md) | принято |
-| 0105 | [Honda e:NS1: квадратный кадр 1080×1080 на всё окно CarLife, пресет машины](0105-ens1-square-full-area.md) | принято, ждёт проверки в машине |
-| 0106 | [План «Стабильная версия», этап 02: удаление мёртвого кода и галок без действия](0106-stable-02-dead-code.md) | принято |
-| 0107 | [Удалить свой IDR в проброске (IdrSplice, IdrIntra, RefDecoder)](0107-remove-own-idr-splice.md) | принято |
-| 0108 | [Этап 02, шаг 3: остатки Android Auto и мёртвый блок «Приложения для видео»](0108-stable-02-aa-leftovers.md) | принято |
-| 0109 | [Этап 02, шаг 4: деление больших файлов, порциями](0109-stable-02-split-big-files.md) | принято |
-| 0110 | [Этап 07, шаг 1: убрать «масштаб интерфейса AA» (`aaDensity`)](0110-stable-07-remove-aa-density.md) | принято |
-| 0111 | [Этап 07, шаг 2: вернуть «Сообщать ГУ о звонках» (`callsToHu`)](0111-stable-07-rewire-calls.md) | принято, ждёт проверки в машине |
-| 0112 | [Этап 07, шаг 3: журнал настроек сессии (`SettingsLedger`)](0112-stable-07-settings-ledger.md) | принято |
-| 0113 | [Эмулятор ГУ: CarLife по Wi-Fi и планшет вместо компьютера для `adb tcpip 5555`; разбор FT](0113-emulator-wifi-and-adb.md) | принято |
-| 0114 | [Эмулятор ГУ: совместимость с FT, ADB по USB и по Wi-Fi (tcpip, shell)](0114-emulator-ft-and-adb-wifi.md) | принято |
-| 0115 | [Экран подключения на ГУ: только значок AutoBridge](0115-connect-screen-icon-only.md) | принято |
-| 0116 | [Активация только с «Отладкой по USB» через 5555 (без беспроводной отладки)](0116-usb-only-activation.md) | принято |
-| 0117 | [Подключение по USB запускает мост в фоне, без окна приложения](0117-background-usb-start.md) | принято |
-| 0118 | [Док на ГУ у любого из четырёх краёв (вместо фиктивной «слева/справа»)](0118-dock-four-sides.md) | принято |
-| 0119 | [Android lint в CI с базовой линией](0119-lint-in-ci.md) | принято |
-| 0120 | [Эмулятор ГУ: первая запись в AOA ждёт телефон до 30 с](0120-aoa-first-write-patience.md) | принято |
-| 0121 | [Обрыв USB-сессии при вставленном кабеле: повторное открытие аксессуара](0121-usb-reopen.md) | принято |
-| 0122 | [Тяжёлый рефакторинг `aa/` — после проверки в машине](0122-aabridge-split-deferred.md) | принято |
+| 0001 | [The bridge is a client of the head unit's Android Auto server on 127.0.0.1:5277, without an intent into Gearhead](0001-aa-client-of-hu-server-5277.md) | accepted |
+| 0002 | [No accessibility service: the user enables the head-unit server by hand](0002-no-accessibility-service.md) | accepted |
+| 0003 | [Server 5277 is one-shot: never shut it down, check liveness only by a full handshake](0003-server-5277-one-shot.md) | accepted |
+| 0004 | [Default video: transcoding 1280x720 / 15 fps, passthrough as an exception](0004-video-transcode-default.md) | superseded by 0018 |
+| 0005 | [In passthrough the phone builds and sends the head unit its own IDR](0005-own-idr-in-passthrough.md) | accepted |
+| 0006 | [Head-unit workarounds are enabled by a flag per channel/model, not globally](0006-per-hu-workarounds.md) | accepted |
+| 0007 | [VIDEO_HEARTBEAT on PAUSE: an empty message every 100 ms](0007-video-heartbeat-on-pause.md) | accepted |
+| 0008 | [The bitrate cap by IDR size is enabled per head-unit channel](0008-idr-size-bitrate-ceiling.md) | accepted |
+| 0009 | [USB writes: header separately, body in chunks up to 16 KiB, with exceptions](0009-usb-write-chunking-16k.md) | accepted |
+| 0010 | [Baidu CarLife 8.6.7 is the reference behaviour; a difference from it is a bug](0010-baidu-carlife-reference.md) | accepted |
+| 0011 | [A separate thread (FeedQueue) feeds frames to the transcoder's decoder](0011-decoder-feed-thread.md) | accepted |
+| 0012 | [The app updates itself from GitHub Releases](0012-updates-via-github-releases.md) | accepted |
+| 0013 | [Legacy ADB mode is a separate APK with the package com.baidu.carlife](0013-legacy-adb-separate-apk.md) | accepted |
+| 0014 | [Wireless CarLife: CarTransport, Wi-Fi Direct and the car network beacon](0014-wireless-transport.md) | accepted |
+| 0015 | [AA sees the head unit as "Google / Desktop Head Unit"; the car brand is not part of the head-unit identity](0015-aa-sees-desktop-head-unit.md) | accepted |
+| 0016 | [Diagnostics only from the app log; the log format is a contract](0016-diagnostics-from-app-log.md) | accepted |
+| 0017 | [Head-unit limitations are closed as "won't fix"; the registry](0017-hu-limits-wont-fix.md) | accepted |
+| 0018 | [From 3.0 video defaults to passthrough, frame rate "Auto"](0018-passthrough-default-3-0.md) | accepted |
+| 0019 | [Full-screen YouTube in the launcher hides the rail; the signal is the task's requestedVisibleTypes](0019-launcher-youtube-fullscreen.md) | accepted |
+| 0020 | [In desktop mode audio goes over Bluetooth, music is not sent over USB](0020-desktop-audio-bluetooth.md) | superseded by 0025 |
+| 0021 | [The desktop navigator runs through our own Car App Library host](0021-own-car-app-host.md) | accepted |
+| 0022 | [The Car App host declares and takes TEMPLATE_RENDERER (Yandex Navigator)](0022-car-host-template-renderer.md) | accepted |
+| 0023 | [Desktop density by screen height so Gboard is not split in half](0023-desktop-density-by-height.md) | accepted |
+| 0024 | [Head-unit knob and buttons in our launcher go to the app process, not injected into the display](0024-knob-in-own-launcher.md) | accepted |
+| 0025 | [Desktop audio over USB or Bluetooth again, one switch for both modes](0025-desktop-audio-usb-toggle.md) | accepted |
+| 0026 | [The desktop voice button opens Alice in the left panel](0026-desktop-voice-key-phone-assistant.md) | accepted |
+| 0027 | [Home screen: two tiles 2:1 and 1:2, "Layers" pages the large one, ⇄ swaps them](0027-home-two-tiles.md) | accepted |
+| 0030 | [What "Layers" pages is chosen in the "Screen" settings: built-in views and any apps](0030-home-layers-list.md) | accepted |
+| 0032 | [Without a status bar notifications hang as a notch; the tab and the shade grow from it](0032-hidden-status-bar-notch.md) | accepted |
+| 0033 | [On Android 17 the desktop display is held by the shell VirtualDevice host; USB debugging is required](0033-android17-vdm-shell-host.md) | accepted |
+| 0037 | [The head-unit knob goes into a full-area embedded window as DPAD arrows](0037-knob-into-windowed-apps.md) | accepted |
+| 0039 | [The desktop bitrate cap comes from the video mode; the own IDR is not sent when the queue is full](0039-desktop-bitrate-and-own-idr.md) | accepted |
+| 0041 | [In the Chinese UI the only navigators are Amap and Amap Auto](0041-amap-chinese-navigators.md) | accepted |
+| 0042 | [UI autotests on the head-unit stand are our own, via Windows OCR and references, no LLM](0042-own-ui-autotests-ocr.md) | accepted |
+| 0043 | [Glass rail, the navigator collapses on a second tap, clock and date in "Look"](0043-glass-rail-nav-toggle-look-list.md) | accepted |
+| 0044 | [Hyundai CN7: after a call the head unit itself restores audio](0044-cn7-wait-hu-music-after-call.md) | accepted |
+| 0045 | [VW CNS3 20082122: calls are reported to the head unit by a flag, as on Delphi](0045-vw-cns3-20082122-calls-to-hu.md) | accepted |
+| 0046 | [The music card shows only the player chosen on the chip](0046-music-card-chosen-player.md) | accepted |
+| 0047 | [Bon-Auto 20362105: video in small packets and a 1 Mbit/s cap, like Mazda 20622111](0047-bonauto-20362105-small-video-packets.md) | accepted |
+| 0048 | [A double "Home" on the knob opens the head-unit menu](0048-knob-double-home-hu-menu.md) | accepted |
+| 0049 | ["Glass/Solid" style across the whole home screen, a new "Phone" card](0049-home-style-glass-phone-card.md) | accepted |
+| 0050 | [The Yandex Navigator and Yandex Maps window: a buffer larger than the window](0050-yandex-maps-supersampled-window.md) | accepted |
+| 0051 | [An app window gets the density at which it is at least 600 dp wide](0051-app-window-density-600dp.md) | accepted |
+| 0052 | [Desktop wallpaper only in the "Glass" style: blur on the picture layer, a custom photo chosen on the phone](0052-glass-wallpaper.md) | accepted |
+| 0053 | [Do not reconnect an already-up car Wi-Fi through a specifier: otherwise a new MAC and a new device](0053-keep-saved-car-wifi-mac.md) | accepted |
+| 0054 | [Glass and wallpaper in portrait: a bottom glass strip, "Colors and wallpaper" as a separate page](0054-portrait-glass-wallpaper.md) | accepted |
+| 0055 | [The navigator window gets the desktop density and "Map scale"](0055-nav-window-map-scale.md) | accepted |
+| 0057 | [Toyota Desay G6SA: after a call, play on MUSIC=1 from the head unit](0057-toyota-desay-resume-on-music1.md) | accepted |
+| 0059 | [Hyundai CN7: SPS/PPS on FRAME_RATE_CHANGE, the desktop placeholder with the encoder's SPS](0059-hyundai-cn7-sps-on-frame-rate-change.md) | accepted |
+| 0060 | [Navigator prompts in the CarLife VR channel: a separate volume on the head unit](0060-nav-prompts-in-vr-channel.md) | accepted, default superseded in 0066 |
+| 0062 | [The left rail hides on a swipe on the head-unit screen: caught in the bridge without delaying the touch](0062-rail-swipe-hide.md) | accepted |
+| 0063 | [New Year look: presets, garland, countdown in the clock tile](0063-new-year-ui.md) | accepted |
+| 0064 | [MainActivity debug commands only in debug; in release an allowlist](0064-debug-cmds-debug-only.md) | accepted |
+| 0065 | ["Hide numbers" on the home screen](0065-hide-caller.md) | accepted |
+| 0066 | [Navigator prompts go to TTS by default again](0066-nav-prompts-tts-by-default.md) | accepted |
+| 0069 | [Honda XR-V 20772122: a large IDR is not sent to the head unit, minimum I-frame QP, a learned cap](0069-honda-20772122-idr-qp-cut.md) | accepted |
+| 0070 | ["Over the air": one of four methods is chosen once, the box is picked like a Bluetooth device](0070-wireless-mode-choice.md) | accepted |
+| 0071 | [Navigator prompts: three modes in "Sound and microphone"](0071-nav-prompts-three-modes.md) | accepted |
+| 0072 | [Activation and swiping away from Recents: the "Hide Headswap from Recents" setting](0072-hide-from-recents.md) | accepted |
+| 0073 | [Silent re-activation on open and port 5555 on all brands](0073-auto-reactivate.md) | accepted |
+| 0074 | [VirtualDevice host on Android 16: a switch not tied to the vendor](0074-vdm-host-a16-any-vendor.md) | accepted |
+| 0075 | [smartBox flasher in the app: files from GitHub, md5 in the code, reboot with a retry](0075-box-flasher.md) | accepted |
+| 0076 | ["Mode" screen: everything on one page, manual port entry is primary](0076-mode-screen-one-page.md) | accepted |
+| 0077 | [Audio not through Headswap: the bridge itself pauses music during speech](0077-bt-assistant-music-pause.md) | accepted |
+| 0078 | [Prompts in the VR channel: 400 ms of silence after VR_INIT on all head units](0078-nav-vr-preroll.md) | accepted |
+| 0079 | ["Car Wi-Fi": retry the request after an instant refusal](0079-car-wifi-retry.md) | accepted |
+| 0083 | [The desktop is recreated on the restarted VDM host after the host dies when the screen turns off](0083-vdm-host-death-recovery.md) | accepted |
+| 0084 | [App tasks return from the desktop into the app slot window: an 8 s catcher, as for Alice](0084-app-slot-pullback.md) | accepted |
+| 0093 | [CarLife head-unit emulator: the `:emulator` module, USB AOA first](0093-carlife-hu-emulator.md) | accepted |
+| 0094 | ["Glass" car home screen: Phone, Maps, four apps, Gemini Live](0094-glass-home.md) | accepted |
+| 0095 | [Gemini opens as a window; the in-app panel is a narrow glass capsule](0095-gemini-window-glass-sidebar.md) | accepted |
+| 0096 | [Voice input instead of the keyboard in app windows](0096-voice-type-instead-of-keyboard.md) | accepted |
+| 0097 | [Glass motion at ~8 steps per second, the in-app panel is static](0097-glass-motion-budget.md) | accepted |
+| 0098 | [App full screen, an iPhone-like dock instead of the side panel](0098-iphone-dock.md) | accepted |
+| 0099 | [Home screen: sky by time of day, clock and a dock of six apps; Gemini removed](0099-dock-home-sky.md) | accepted |
+| 0100 | [An assistant on the Gemini Live API inside AutoBridge](0100-gemini-live-assistant.md) | accepted |
+| 0101 | [An Apple-like dock always at the bottom, "two windows", no motion; Gemini Live removed](0101-apple-dock-split.md) | accepted |
+| 0102 | [Plan phase 1: "two windows" by orientation, a large head-unit request with the same ratio, resilience and report privacy](0102-phase1-adaptive-split-and-resilience.md) | accepted |
+| 0103 | [Plan phase 2: end-to-end protocol test against the head-unit emulator, session metrics, dependency verification](0103-phase2-e2e-and-session-metrics.md) | accepted |
+| 0104 | [Plan phase 3: big files are split by responsibility, without behaviour change](0104-phase3-core-split.md) | accepted |
+| 0105 | [Honda e:NS1: a square 1080×1080 frame over the whole CarLife window, a car preset](0105-ens1-square-full-area.md) | accepted, waits for the car test |
+| 0106 | ["Stable release" plan, phase 02: removing dead code and settings without effect](0106-stable-02-dead-code.md) | accepted |
+| 0107 | [Remove the own IDR in passthrough (IdrSplice, IdrIntra, RefDecoder)](0107-remove-own-idr-splice.md) | accepted |
+| 0108 | [Phase 02, step 3: Android Auto leftovers and the dead "Apps for video" block](0108-stable-02-aa-leftovers.md) | accepted |
+| 0109 | [Phase 02, step 4: splitting big files, in portions](0109-stable-02-split-big-files.md) | accepted |
+| 0110 | [Phase 07, step 1: remove "AA interface scale" (`aaDensity`)](0110-stable-07-remove-aa-density.md) | accepted |
+| 0111 | [Phase 07, step 2: bring back "Tell the head unit about calls" (`callsToHu`)](0111-stable-07-rewire-calls.md) | accepted, waits for the car test |
+| 0112 | [Phase 07, step 3: the session settings ledger (`SettingsLedger`)](0112-stable-07-settings-ledger.md) | accepted |
+| 0113 | [Head-unit emulator: CarLife over Wi-Fi and a tablet instead of a PC for `adb tcpip 5555`; FT study](0113-emulator-wifi-and-adb.md) | accepted |
+| 0114 | [Head-unit emulator: FT compatibility, ADB over USB and Wi-Fi (tcpip, shell)](0114-emulator-ft-and-adb-wifi.md) | accepted |
+| 0115 | [The head-unit connect screen: the AutoBridge icon only](0115-connect-screen-icon-only.md) | accepted |
+| 0116 | [Activation with "USB debugging" only, via 5555 (no wireless debugging)](0116-usb-only-activation.md) | accepted |
+| 0117 | [A USB connection starts the bridge in the background, without the app window](0117-background-usb-start.md) | accepted |
+| 0118 | [The head-unit dock at any of the four edges (instead of the fake "left/right")](0118-dock-four-sides.md) | accepted |
+| 0119 | [Android lint in CI with a baseline](0119-lint-in-ci.md) | accepted |
+| 0120 | [Head-unit emulator: the first AOA write waits up to 30 s for the phone](0120-aoa-first-write-patience.md) | accepted |
+| 0121 | [USB session drop with the cable in: reopening the accessory](0121-usb-reopen.md) | accepted |
+| 0122 | [Heavy `aa/` refactor — after the car test](0122-aabridge-split-deferred.md) | accepted |
 | 0123 | [Emulator 2.4.0: recovers like a real head unit](0123-emulator-resilience.md) | accepted |
