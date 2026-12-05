@@ -271,7 +271,7 @@ class BridgeService : Service() {
             val s = session
             val accepted = !stopRequested && s != null
             AppLog.i("DESKTOP «Домой» долгое: меню ГУ, accepted=$accepted", true)
-            if (accepted) s!!.goToDesktop()
+            if (accepted) s.goToDesktop()
             if (session == null && host == null && !linkWaiting && !dongle.on && !box.on) stopSelfResult(startId)
             return stickiness()
         }

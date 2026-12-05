@@ -119,7 +119,7 @@ object LauncherKnob : DesktopKeys.Sink, DesktopKeys.Rail {
             else -> null
         }
         val sent = slot != null && EmbedHost.key(slot, code)
-        val where = if (sent) "окно ${slot?.name} (${slot?.pkg})" else null
+        val where = if (sent) "окно ${slot.name} (${slot.pkg})" else null
         if (where != lastWindow) {
             lastWindow = where
             AppLog.i("LAUNCHER шайба: ${where?.let { "клавиши идут в $it" } ?: "фокус лаунчера"}", false)

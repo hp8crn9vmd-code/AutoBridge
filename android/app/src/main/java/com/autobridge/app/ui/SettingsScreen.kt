@@ -676,7 +676,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             val found = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                 .map { it.activityInfo }
                 .filter { it.packageName != c.packageName }
-                .map { com.autobridge.app.launcher.AppRef(it.packageName, it.name) to (it.loadLabel(pm)?.toString() ?: it.packageName) }
+                .map { com.autobridge.app.launcher.AppRef(it.packageName, it.name) to it.loadLabel(pm).toString() }
                 .distinctBy { it.first.key }
                 .sortedBy { it.second.lowercase() }
             Handler(Looper.getMainLooper()).post {

@@ -85,7 +85,7 @@ class CarlifeBtProbe(
         }
         for ((tag, uuid) in UUIDS) {
             val ss = try {
-                adapter!!.listenUsingRfcommWithServiceRecord(SERVICE_NAME, uuid)
+                adapter.listenUsingRfcommWithServiceRecord(SERVICE_NAME, uuid)
             } catch (e: Exception) {
                 WLog.ev(WLog.BT, "listen-fail", "uuid" to tag, "err" to e.message)
                 continue

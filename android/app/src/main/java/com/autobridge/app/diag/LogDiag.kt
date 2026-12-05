@@ -227,7 +227,7 @@ object LogDiag {
                 if (PAUSE_RE.containsMatchIn(body)) {
                     lastPause = t
                 } else if (lastPause != null && EIO_RE.containsMatchIn(body)) {
-                    val dt = (t - lastPause!!) / 1000.0
+                    val dt = (t - lastPause) / 1000.0
                     if (dt in 3.0..10.0) pauseEio++
                     lastPause = null
                 }
