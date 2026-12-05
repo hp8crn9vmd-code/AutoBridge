@@ -15,7 +15,7 @@ class EncoderLadderTest {
         assertEquals(EncoderTry(1080, 1728, 30, hw), p[1])
         assertEquals(EncoderTry(1080, 1728, 20, hw), p[2])
         assertEquals(EncoderTry(1080, 1728, 60, sw), p[3])
-        // потом уменьшение с той же пропорцией (90 %: 972x1555 -> 972x1554, чётные)
+        // then shrinking with the same aspect (90 %: 972x1555 -> 972x1554, even)
         assertEquals(EncoderTry(972, 1554, 60, hw), p[6])
         assertTrue(p.size <= EncoderLadder.MAX_TRIES)
     }

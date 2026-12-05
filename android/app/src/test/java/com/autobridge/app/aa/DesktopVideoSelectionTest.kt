@@ -46,7 +46,7 @@ class DesktopVideoSelectionTest {
     @Test fun displaySizeFollowsTheAaVideoSetting() {
         for ((video, size) in listOf(VideoMode.R1080 to (1920 to 1080), VideoMode.R720 to (1280 to 720), VideoMode.R800 to (800 to 480),
             VideoMode.R1024 to (1024 to 600), VideoMode.WIDE_HD to (1920 to 720), VideoMode.WIDE_836 to (1920 to 836))) {
-            val mode = DesktopVideoSelection.forAaVideo(video, 0).resolve(1024, 768) // запрос магнитолы игнорируется
+            val mode = DesktopVideoSelection.forAaVideo(video, 0).resolve(1024, 768) // the head unit's request is ignored
             assertEquals(video.name, size, mode.outW to mode.outH)
             assertEquals(video.bitrate, mode.bitrate)
         }
@@ -57,22 +57,22 @@ class DesktopVideoSelectionTest {
     @Test fun oversizedLandscapeShrinksKeepingTheAspect() {
         assertEquals(1920 to 836, DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(2240, 976).let { it.outW to it.outH })
         assertEquals(1920 to 1080, DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(2560, 1440).let { it.outW to it.outH })
-        // энкодер не берёт 1920: уменьшаем дальше с той же пропорцией
+        // the encoder does not take 1920: shrink further with the same aspect
         val small = DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(2240, 976) { w, _ -> w <= 1600 }
         assertTrue(small.outW <= 1600)
         assertEquals(2240.0 / 976, small.outW.toDouble() / small.outH, 0.02)
-        // фиксированный пресет запрос ГУ не трогает
+        // a fixed preset does not touch the HU request
         assertEquals(1280 to 720, DesktopVideoSelection(DesktopResolution.R1280_720, 0).resolve(2240, 976).let { it.outW to it.outH })
         assertNull(DesktopGeometryPolicy.fitLandscape(1280, 720))
         assertNull(DesktopGeometryPolicy.fitLandscape(976, 2240))
     }
     @Test fun aaVideoOutsideTheDisplayLimitsFallsBackToAuto() {
-        // 2240×976 (WIDE_976 с перекодированием) шире 1920: как просит магнитола, без запроса - 1280×720
+        // 2240×976 (WIDE_976 with transcoding) is wider than 1920: as the head unit asks, without a request - 1280×720
         val wide = DesktopVideoSelection.forAaVideo(VideoMode.WIDE_976, 0)
         assertEquals(1024 to 768, wide.resolve(1024, 768).let { it.outW to it.outH })
         val noInit = DesktopVideoSelection.forAaVideo(VideoMode.WIDE_976, 0).resolve()
         assertEquals(1280 to 720, noInit.outW to noInit.outH)
-        // без перекодирования WIDE_976 превращается в WIDE_836, и он помещается
+        // without transcoding WIDE_976 becomes WIDE_836, and it fits
         val passthrough = DesktopVideoSelection.forAaVideo(VideoMode.WIDE_976.effective(false), 200).resolve()
         assertEquals(1920 to 836, passthrough.outW to passthrough.outH)
     }
@@ -86,7 +86,7 @@ class DesktopVideoSelectionTest {
         }
     }
     @Test fun proportionalDpiAndBoundedParentPolicyDoNotAdoptLargeChildBuffers() {
-        // короткая сторона < 600 dp, иначе Gboard делит клавиатуру пополам
+        // short side < 600 dp, otherwise Gboard splits the keyboard in half
         assertEquals(160, DesktopGeometryPolicy.density(480))
         assertEquals(200, DesktopGeometryPolicy.density(720))
         assertEquals(213, DesktopGeometryPolicy.density(768))
@@ -106,10 +106,10 @@ class DesktopVideoSelectionTest {
 
     @Test fun portraitGeometryIsAcceptedOnlyForTheOwnDesktop() {
         assertTrue(DesktopGeometryPolicy.acceptsNative(960, 1152))
-        assertFalse(DesktopGeometryPolicy.accepts(960, 1152)) // DeX и отдельные экраны остаются горизонтальными
+        assertFalse(DesktopGeometryPolicy.accepts(960, 1152)) // DeX and separate displays stay landscape
         assertTrue(DesktopGeometryPolicy.acceptsNative(720, 1280))
         assertTrue(DesktopGeometryPolicy.acceptsNative(960, 1138))
-        assertTrue(DesktopGeometryPolicy.acceptsNative(1280, 720)) // горизонталь как была
+        assertTrue(DesktopGeometryPolicy.acceptsNative(1280, 720)) // landscape as before
         assertFalse(DesktopGeometryPolicy.acceptsNative(960, 1139))
         assertFalse(DesktopGeometryPolicy.acceptsNative(1082, 1920))
         assertFalse(DesktopGeometryPolicy.acceptsNative(720, 1922))
@@ -158,11 +158,11 @@ class DesktopVideoSelectionTest {
     }
 
     @Test fun squareModeFillsTheENs1Window() {
-        // Honda e:NS1 (ADR 0105): ГУ просит горизонтальный кадр, окно почти квадратное - стол 1080×1080
+        // Honda e:NS1 (ADR 0105): the HU asks for a landscape frame, the window is almost square - a 1080×1080 desktop
         val mode = DesktopVideoSelection.forAaVideo(VideoMode.SQUARE_1080, 0).resolve(1280, 720)
         assertEquals(1080 to 1080, mode.outW to mode.outH)
         assertTrue(DesktopVideoGeometry.matchesNative(mode))
-        // если ГУ сама попросит портрет, берём её размер
+        // if the HU itself asks for portrait, take its size
         val asked = DesktopVideoSelection.forAaVideo(VideoMode.SQUARE_1080, 0).resolve(1080, 1440)
         assertEquals(1080 to 1440, asked.outW to asked.outH)
     }
@@ -176,13 +176,13 @@ class DesktopVideoSelectionTest {
     }
 
     @Test fun portraitShrinksUntilThePhoneEncoderTakesIt() {
-        // энкодер с высотой до 1088 (частый случай): 1080x1728 не берёт - уменьшаем с той же пропорцией
+        // an encoder with height up to 1088 (a common case): does not take 1080x1728 - shrink with the same aspect
         val tall = { _: Int, h: Int -> h <= 1088 }
         val fit = DesktopGeometryPolicy.fitPortrait(1200, 1920, tall)!!
         assertTrue(fit.second <= 1088 && fit.first >= DesktopGeometryPolicy.PORTRAIT_MIN_WIDTH)
         val mode = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920, tall)
         assertEquals(fit, mode.outW to mode.outH)
-        // энкодер не берёт никакой портрет - стол горизонтальный, как в настройке
+        // the encoder takes no portrait at all - the desktop is landscape, as in the setting
         val none = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920) { _, _ -> false }
         assertEquals(1280 to 720, none.outW to none.outH)
     }

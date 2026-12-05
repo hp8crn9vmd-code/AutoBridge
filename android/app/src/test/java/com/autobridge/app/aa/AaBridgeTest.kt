@@ -50,7 +50,7 @@ class FakeLink : CarlifeLink {
     }
 
     val modules = CopyOnWriteArrayList<Pair<Int, Int>>()
-    /** Всё аудио-управление в порядке отправки: "A<канал>:0x<тип>" и "M<модуль>=<статус>". */
+    /** All audio control in send order: "A<channel>:0x<type>" and "M<module>=<status>". */
     val events = CopyOnWriteArrayList<String>()
     override fun sendModuleStatus(module: Int, status: Int): Boolean {
         if (!accept) return false
@@ -72,10 +72,10 @@ class FakeLink : CarlifeLink {
 }
 
 class FakePeer : AaPeer {
-    /** Проекция одного пальца (action, x, y) первого указателя - для старых проверок. */
+    /** Single-finger projection (action, x, y) of the first pointer - for the old checks. */
     val touches = CopyOnWriteArrayList<Triple<Int, Int, Int>>()
 
-    /** Полная форма: (action, action_index, пальцы). */
+    /** Full form: (action, action_index, fingers). */
     val events = CopyOnWriteArrayList<Triple<Int, Int, List<TouchPoint>>>()
     @Volatile var keyframes = 0
     override fun sendTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) {
@@ -123,7 +123,7 @@ class AaBridgeCoreTest {
 
     @Test
     fun hyundaiCn7ForcesTranscode() {
-        // h638: на CN7 прямой проброс моргает и гаснет
+        // h638: on CN7 direct passthrough flickers and goes dark
         core.transcodeEnabled = false
         core.onHuInfo("QTI", "sm6150_au for arm64", "other")
         assertFalse(core.huHyundaiCn7)
@@ -136,26 +136,26 @@ class AaBridgeCoreTest {
 
     @Test
     fun mobisFlagFromHuInfoOrChannelForcesTranscode() {
-        // h242: Tucson (Mobis CCNC) опознаётся по HU_INFO, запасной признак - канал 20022188
+        // h242: Tucson (Mobis CCNC) is recognized by HU_INFO, the fallback sign is channel 20022188
         assertFalse(core.huMobisNx4c)
         core.onHuInfo("Samsung", "SM-A", "a", "exynos")
         core.onHuStatistic("20082122")
         assertFalse(core.huMobisNx4c)
-        core.onHuInfo("Mobis", "AVN5", "other", "OTHER")      // другое ГУ Mobis по производителю не включает флаг
+        core.onHuInfo("Mobis", "AVN5", "other", "OTHER")      // another Mobis HU does not turn the flag on by manufacturer
         assertFalse(core.huMobisNx4c)
         core.transcodeEnabled = false
         core.onHuInfo("Mobis", "CCNC", "NX4C", "CCNC")
         assertTrue(core.huMobisNx4c)
         assertTrue(core.transcodeEnabled)
         assertEquals(1, logs.count { it == "MOBIS CCNC: режим Baidu включён" })
-        core.onHuStatistic("20022188")                        // повторно не пишет строку
+        core.onHuStatistic("20022188")                        // does not write the line again
         assertEquals(1, logs.count { it == "MOBIS CCNC: режим Baidu включён" })
         core.attach(link)
         assertFalse(core.huMobisNx4c)
         core.onHuStatistic("20022188")
         assertTrue(core.huMobisNx4c)
         core.attach(link)
-        core.onHuInfo(null, null, null, "CCNC")               // только board
+        core.onHuInfo(null, null, null, "CCNC")               // board only
         assertTrue(core.huMobisNx4c)
     }
 
@@ -163,15 +163,15 @@ class AaBridgeCoreTest {
     fun huThemeDrivesAaNightModeAndSurvivesPeerReconnect() {
         val p = FakePeer()
         core.peer = p
-        assertEquals(listOf(false), p.nights.toList())        // до CHANGE_MD_THEME - день
+        assertEquals(listOf(false), p.nights.toList())        // before CHANGE_MD_THEME - day
         core.onCarlifeTheme(AaBridgeCore.THEME_DARK)
         core.onCarlifeTheme(AaBridgeCore.THEME_AUTO)
-        core.onCarlifeTheme(null)                              // без поля - тему не трогаем
+        core.onCarlifeTheme(null)                              // without the field the theme is left alone
         core.onCarlifeTheme(AaBridgeCore.THEME_DARK)
         assertEquals(listOf(false, true, false, true), p.nights.toList())
         assertEquals(AaBridgeCore.THEME_DARK, core.huTheme)
         val p2 = FakePeer()
-        core.peer = p2                                         // новая AA-сессия получает текущую тему сразу
+        core.peer = p2                                         // a new AA session gets the current theme right away
         assertEquals(listOf(true), p2.nights.toList())
     }
 
@@ -183,10 +183,10 @@ class AaBridgeCoreTest {
         core.onCodecConfig(cfg)
         core.onFrame(idr, 1)
         assertEquals(1, link.sent.size)
-        assertArrayEquals(cfg + idr, link.sent[0])            // SPS+PPS+IDR в одном сообщении
+        assertArrayEquals(cfg + idr, link.sent[0])            // SPS+PPS+IDR in one message
         assertEquals(listOf(7, 8, 5), types(link.sent[0]))
         assertEquals(1, link.hides)
-        assertEquals(1, link.takeovers)                       // первый AA-IDR атомарно отключает кадры заглушки
+        assertEquals(1, link.takeovers)                       // the first AA IDR atomically turns off the placeholder frames
         assertEquals(AaBridgeCore.Source.AA, core.activeSource)
     }
 
@@ -198,7 +198,7 @@ class AaBridgeCoreTest {
         core.onFrame(p1, 2)
         assertEquals(0, link.sent.size)
         assertEquals(2L, core.dropped)
-        assertEquals(0, link.hides)                           // пока IDR не было, заглушка остаётся
+        assertEquals(0, link.hides)                           // while there has been no IDR, the placeholder stays
         core.onFrame(idr, 3)
         core.onFrame(p1, 4)
         assertEquals(2, link.sent.size)
@@ -250,12 +250,12 @@ class AaBridgeCoreTest {
         core.peer = peer
         core.onCarlifeStart()
         core.onCodecConfig(cfg)
-        core.onFrame(idr, 1)                                  // gate открыт
+        core.onFrame(idr, 1)                                  // gate open
         core.onFrame(p1, 2)
         assertEquals(2, link.sent.size)
         now = 10_000
-        core.onCarlifeStart()                                 // ГУ перезапустил видео: нужен новый IDR
-        core.onFrame(p1, 3)                                   // P до IDR отброшен
+        core.onCarlifeStart()                                 // the HU restarted video: a new IDR is needed
+        core.onFrame(p1, 3)                                   // P before the IDR dropped
         assertEquals(2, link.sent.size)
         core.tick()
         assertEquals("ключевой кадр сразу: AA уже играет", 1, peer.keyframes)
@@ -264,7 +264,7 @@ class AaBridgeCoreTest {
         now += 4000
         core.tick()
         assertEquals(2, peer.keyframes)
-        core.onFrame(idr, 4)                                  // после IDR запросы прекращаются
+        core.onFrame(idr, 4)                                  // after the IDR the requests stop
         assertArrayEquals(cfg + idr, link.sent[2])
         now += AaBridgeCore.SPS_CROP_KICK_MS + 10_000
         core.tick()
@@ -278,15 +278,15 @@ class AaBridgeCoreTest {
         core.peer = peer
         core.onCarlifeStart()
         core.onCodecConfig(cfg)
-        core.onFrame(idr, 1)                                  // первый IDR сессии в now=0
+        core.onFrame(idr, 1)                                  // the session's first IDR at now=0
         now = AaBridgeCore.SPS_CROP_KICK_MS
         core.tick()
         assertEquals("повторный кадр на первом старте", 1, peer.keyframes)
         now = 10_000
         core.onCarlifePause()
-        core.onCarlifeStart()                                 // цикл NATIVE -> PROJECTED от самого START
+        core.onCarlifeStart()                                 // the NATIVE -> PROJECTED cycle from START itself
         assertEquals("START после PAUSE: цикл от START", 2, peer.keyframes)
-        core.onFrame(idr, 2)                                  // новый первый IDR после START
+        core.onFrame(idr, 2)                                  // a new first IDR after START
         now += AaBridgeCore.SPS_CROP_KICK_MS + 10_000
         core.tick()
         assertEquals("повторного кадра после PAUSE/START нет", 2, peer.keyframes)
@@ -304,7 +304,7 @@ class AaBridgeCoreTest {
         core.tick()
         assertEquals(1, peer.keyframes)
         now = 20_000
-        core.attach(FakeLink())                               // USB вернулся при живой AA: новая CarLife-сессия
+        core.attach(FakeLink())                               // USB came back with AA alive: a new CarLife session
         core.onCarlifeStart()
         assertEquals("START новой сессии: цикл", 2, peer.keyframes)
         core.onFrame(idr, 2)
@@ -326,7 +326,7 @@ class AaBridgeCoreTest {
         core.peer = peer
         core.onCarlifeStart()
         core.onCodecConfig(cfg)
-        core.onFrame(idr, 1)                                  // passthrough без SPS-кропа (R1080), IDR в now=0
+        core.onFrame(idr, 1)                                  // passthrough without SPS crop (R1080), IDR at now=0
         now = AaBridgeCore.SPS_CROP_KICK_MS - 1
         core.tick()
         assertEquals("раньше 2000 мс повторного кадра нет", 0, peer.keyframes)
@@ -347,11 +347,11 @@ class AaBridgeCoreTest {
         core.peer = peer
         core.onCarlifeStart()
         now = 1000
-        core.onCodecConfig(cfg)                               // AA видео началось, но IDR нет
-        core.tick()                                           // отсчёт ожидания
+        core.onCodecConfig(cfg)                               // AA video started, but no IDR
+        core.tick()                                           // wait countdown
         now = 2000
         core.tick()
-        assertEquals(0, peer.keyframes)                       // 1 с < 1.5 с
+        assertEquals(0, peer.keyframes)                       // 1 s < 1.5 s
         now = 2600
         core.tick()
         assertEquals(1, peer.keyframes)
@@ -364,10 +364,10 @@ class AaBridgeCoreTest {
         core.onCarlifeTouch(0, 40, 675)
         core.onCarlifeTouch(2, 41, 676)
         core.onCarlifeTouch(1, 41, 676)
-        core.onCarlifeTouch(3, 1, 1)                          // нет аналога
+        core.onCarlifeTouch(3, 1, 1)                          // no counterpart
         assertEquals(listOf(Triple(0, 40, 675), Triple(2, 41, 676), Triple(1, 41, 676)), peer.touches.toList())
         core.peer = null
-        core.onCarlifeTouch(0, 5, 5)                          // AA не подключён: игнор без исключений
+        core.onCarlifeTouch(0, 5, 5)                          // AA not connected: ignored without exceptions
         assertEquals(3, peer.touches.size)
         assertTrue(logs.any { it.contains("DOWN 40,675") })
     }
@@ -430,17 +430,17 @@ class AaBridgeCoreTest {
         val c = AaBridgeCore({ l, _ -> logs.add(l) }, { timers.now }, audioSchedule = timers::schedule).also { it.attach(link) }
         val peer = FakePeer()
         c.peer = peer
-        c.onHuStatistic("20082114")                           // h425: ГУ копит MOVE ~190 мс и шлёт пачкой
+        c.onHuStatistic("20082114")                           // h425: the HU buffers MOVE for ~190 ms and sends them in a burst
         c.onCarlifeTouch(0, 10, 10)
-        c.onCarlifeTouch(2, 11, 11)                           // первый MOVE пачки уходит сразу
+        c.onCarlifeTouch(2, 11, 11)                           // the first MOVE of the burst goes out right away
         c.onCarlifeTouch(2, 12, 12)
         c.onCarlifeTouch(2, 13, 13)
         c.onCarlifeTouch(2, 14, 14)
         assertEquals(listOf(Triple(0, 10, 10), Triple(2, 11, 11)), peer.touches.toList())
-        timers.advance(TouchBurstPacer.DEFAULT_INTERVAL_MS / 4)  // пачка из 4: шаг = интервал / 4
+        timers.advance(TouchBurstPacer.DEFAULT_INTERVAL_MS / 4)  // a burst of 4: step = interval / 4
         assertEquals(Triple(2, 12, 12), peer.touches.last())
-        assertEquals(3, peer.touches.size)                    // остальные ещё в очереди
-        c.onCarlifeTouch(1, 14, 14)                           // UP: сначала очередь, потом UP
+        assertEquals(3, peer.touches.size)                    // the rest are still queued
+        c.onCarlifeTouch(1, 14, 14)                           // UP: first the queue, then UP
         assertEquals(
             listOf(Triple(0, 10, 10), Triple(2, 11, 11), Triple(2, 12, 12), Triple(2, 13, 13), Triple(2, 14, 14), Triple(1, 14, 14)),
             peer.touches.toList(),
@@ -481,7 +481,7 @@ class AaBridgeCoreTest {
         core.onCarlifeTouch(0, 100, 100)
         core.onCarlifeTouch(5 or (1 shl 8), 100, 100, 300, 300)        // 261
         core.onCarlifeTouch(2, 90, 90, 310, 310)
-        core.onCarlifeTouch(2, 85, 85)                                 // px/py = 0: второй палец на прежнем месте
+        core.onCarlifeTouch(2, 85, 85)                                 // px/py = 0: the second finger in its previous place
         core.onCarlifeTouch(2, 80, 80, 320, 320)
         core.onCarlifeTouch(6 or (1 shl 8), 80, 80, 320, 320)          // 262
         core.onCarlifeTouch(2, 81, 81)
@@ -508,10 +508,10 @@ class AaBridgeCoreTest {
         core.peer = peer
         core.onCarlifeTouch(0, 10, 10)
         core.onCarlifeTouch(261, 10, 10, 50, 50)
-        core.onCarlifeTouch(6, 12, 12, 52, 52)                         // поднят палец индекса 0
-        core.onCarlifeTouch(2, 55, 55)                                 // оставшийся палец теперь в x,y, id 1
+        core.onCarlifeTouch(6, 12, 12, 52, 52)                         // the finger of index 0 lifted
+        core.onCarlifeTouch(2, 55, 55)                                 // the remaining finger is now in x,y, id 1
         core.onCarlifeTouch(1, 56, 56)
-        core.onCarlifeTouch(0, 7, 7)                                   // новый жест: снова id 0
+        core.onCarlifeTouch(0, 7, 7)                                   // a new gesture: id 0 again
         core.onCarlifeTouch(1, 7, 7)
         assertEquals(
             listOf(
@@ -532,9 +532,9 @@ class AaBridgeCoreTest {
         val peer = FakePeer()
         core.peer = peer
         core.onCarlifeTouch(0, 10, 10)
-        core.onCarlifeTouch(261, 10, 10)                               // без pointer-полей: второй палец в x,y (как Baidu)
-        core.onCarlifeTouch(5 or (2 shl 8), 10, 10, 20, 20)            // третий палец: не передаём
-        core.onCarlifeTouch(1, 11, 11)                                 // POINTER_UP потерян: сначала снимаем второй
+        core.onCarlifeTouch(261, 10, 10)                               // without pointer fields: the second finger in x,y (as in Baidu)
+        core.onCarlifeTouch(5 or (2 shl 8), 10, 10, 20, 20)            // a third finger: not forwarded
+        core.onCarlifeTouch(1, 11, 11)                                 // POINTER_UP lost: first lift the second one
         assertEquals(
             listOf(
                 Triple(0, 0, pts(0, 10, 10)),
@@ -553,11 +553,11 @@ class AaBridgeCoreTest {
         core.onCarlifeHardKey(16)                             // SEEK_ADD
         core.onCarlifeHardKey(15)                             // SEEK_SUB
         core.onCarlifeHardKey(0x1F)                           // MEDIA_START
-        core.onCarlifeHardKey(0x2F)                           // DEL: нет аналога
+        core.onCarlifeHardKey(0x2F)                           // DEL: no counterpart
         assertEquals(listOf(87, 88, 126), peer.keys.toList())
         assertTrue(logs.any { it.contains("руль keycode=16 -> AA KEYCODE 87") })
         core.peer = null
-        core.onCarlifeHardKey(16)                             // AA не подключён: игнор без исключений
+        core.onCarlifeHardKey(16)                             // AA not connected: ignored without exceptions
         assertEquals(3, peer.keys.size)
     }
 
@@ -588,14 +588,14 @@ class AaBridgeCoreTest {
     fun launchPhoneOnlyOnKia20032131() {
         val peer = FakePeer()
         core.peer = peer
-        core.onCarlifeLaunchPhone()                           // чужое ГУ: только лог
+        core.onCarlifeLaunchPhone()                           // a foreign HU: log only
         assertTrue(peer.keys.isEmpty())
         core.onHuStatistic("20032131")                        // h672 Kia Seltos
         core.onCarlifeLaunchPhone()
         now += 200
-        core.onCarlifeLaunchPhone()                           // вторая из пары: глотаем
+        core.onCarlifeLaunchPhone()                           // the second of the pair: swallowed
         now += 5000
-        core.onCarlifeLaunchPhone()                           // следующее нажатие
+        core.onCarlifeLaunchPhone()                           // the next press
         assertEquals(listOf(5, 5), peer.keys.toList())
         core.attach(link)
         assertTrue("новая сессия - флаг заново", !core.huKia20032131)
@@ -620,19 +620,19 @@ class AaBridgeCoreTest {
         core.peer = peer
         var call = PhoneCall.RINGING
         core.phoneCallProvider = { call }
-        core.onCarlifeHardKey(16)                             // чужое ГУ: перемотка как была
-        core.onCarlifeHardKey(0)                              // чужое ГУ: keycode 0 игнор
+        core.onCarlifeHardKey(16)                             // a foreign HU: seek as before
+        core.onCarlifeHardKey(0)                              // a foreign HU: keycode 0 ignored
         assertEquals(listOf(87), peer.keys.toList())
         peer.keys.clear()
-        core.onHuStatistic("20082114")                        // VW CNS2 Delphi (Дмитрий)
-        core.onCarlifeHardKey(15)                             // звонит: назад (зелёная слева) = принять
-        core.onCarlifeHardKey(16)                             // звонит: вперёд (красная справа) = отклонить
+        core.onHuStatistic("20082114")                        // VW CNS2 Delphi (a tester)
+        core.onCarlifeHardKey(15)                             // ringing: back (green on the left) = answer
+        core.onCarlifeHardKey(16)                             // ringing: forward (red on the right) = reject
         call = PhoneCall.ACTIVE
-        core.onCarlifeHardKey(15)                             // разговор: назад глотаем
-        core.onCarlifeHardKey(16)                             // разговор: вперёд = положить трубку
+        core.onCarlifeHardKey(15)                             // in a call: back is swallowed
+        core.onCarlifeHardKey(16)                             // in a call: forward = hang up
         call = PhoneCall.IDLE
-        core.onCarlifeHardKey(16)                             // без звонка снова перемотка
-        core.onCarlifeHardKey(0)                              // удержание перемотки = пауза/плей
+        core.onCarlifeHardKey(16)                             // without a call seek again
+        core.onCarlifeHardKey(0)                              // holding seek = pause/play
         assertEquals(listOf(5, 6, 6, 87, 85), peer.keys.toList())
         assertTrue(logs.any { it.contains("руль keycode=15 -> AA KEYCODE 5 (звонок RINGING)") })
     }
@@ -643,12 +643,12 @@ class AaBridgeCoreTest {
         core.peer = peer
         core.onCarlifeHardKey(6)                              // SELECTOR_NEXT
         core.onCarlifeHardKey(7)                              // SELECTOR_PREVIOUS
-        core.onCarlifeHardKey(0x14)                           // OK: нажатие шайбы
+        core.onCarlifeHardKey(0x14)                           // OK: knob press
         assertEquals(listOf(1, -1), peer.rotary.toList())
         assertEquals(listOf(23), peer.keys.toList())
         assertTrue(logs.any { it.contains("шайба keycode=6 -> rotary 1") })
         core.peer = null
-        core.onCarlifeHardKey(6)                              // AA не подключён: игнор без исключений
+        core.onCarlifeHardKey(6)                              // AA not connected: ignored without exceptions
         assertEquals(2, peer.rotary.size)
     }
 
@@ -658,15 +658,15 @@ class AaBridgeCoreTest {
         core.onCodecConfig(cfg)
         core.onFrame(idr, 1)
         assertEquals(AaBridgeCore.Source.AA, core.activeSource)
-        // AA завершилась после установки: заглушка с нужным текстом, CarLife не трогаем
+        // AA ended after setup: the placeholder with the right text, CarLife is left alone
         core.onAaEnded(established = true)
         assertEquals(AaBridgeCore.Source.PLACEHOLDER, core.activeSource)
         assertEquals(AaBridgeCore.TEXT_AA_LOST, link.texts.last())
-        // сервер перезапущен: новая сессия с другим config -> новый SPS+PPS+IDR
+        // server restarted: a new session with a different config -> new SPS+PPS+IDR
         core.onAaConnecting()
         val sps2 = Golden.hex("00000001 67 4d401f ac2c a5")
         val cfg2 = sps2 + pps
-        core.onFrame(idr, 5)                                  // IDR без config от новой сессии: нечем клеить
+        core.onFrame(idr, 5)                                  // an IDR without a config from the new session: nothing to glue
         assertEquals(1, link.sent.size)
         core.onCodecConfig(cfg2)
         core.onFrame(p1, 6)
@@ -692,15 +692,15 @@ class AaBridgeCoreTest {
         core.onCodecConfig(cfg)
         core.onFrame(idr, 1)
         link.accept = false
-        core.onFrame(p1, 2)                                   // очередь CarLife переполнена: кадр потерян
+        core.onFrame(p1, 2)                                   // the CarLife queue is full: frame lost
         link.accept = true
-        core.onFrame(p1, 3)                                   // дальше P нельзя: ждём IDR
+        core.onFrame(p1, 3)                                   // no P from now on: waiting for an IDR
         assertEquals(1, link.sent.size)
         core.onFrame(idr, 4)
         assertEquals(2, link.sent.size)
     }
 
-    // --- «Выйти» в AA (VIDEO_FOCUS NATIVE) -> CarLife GO_TO_DESKTOP ---
+    // --- "Exit" in AA (VIDEO_FOCUS NATIVE) -> CarLife GO_TO_DESKTOP ---
     @Test
     fun exitRequestSendsGoToDesktopThenNativeOnHuPause() {
         val peer = FakePeer()
@@ -714,7 +714,7 @@ class AaBridgeCoreTest {
         core.onCarlifePause()
         assertEquals(1, peer.natives)
         assertTrue(logs.any { it.contains("«Выйти»") })
-        core.onCarlifePause()                                 // повторный PAUSE: флаг уже снят
+        core.onCarlifePause()                                 // a repeated PAUSE: the flag is already cleared
         assertEquals(1, peer.natives)
     }
 
@@ -732,11 +732,11 @@ class AaBridgeCoreTest {
     fun exitRequestWithoutCarlifeStartOrLinkIsIgnored() {
         val peer = FakePeer()
         core.peer = peer
-        core.onAaNativeFocusRequest()                         // CarLife ещё не START
+        core.onAaNativeFocusRequest()                         // CarLife not START yet
         core.onCarlifePause()
         assertEquals(0, link.desktops)
         assertEquals(0, peer.natives)
-        val bare = AaBridgeCore({ _, _ -> }, { now })         // ссылки на CarLife нет вовсе
+        val bare = AaBridgeCore({ _, _ -> }, { now })         // no CarLife link at all
         bare.peer = peer
         bare.onAaNativeFocusRequest()
         bare.onCarlifePause()
@@ -767,12 +767,12 @@ class AaBridgeCoreTest {
         core.onCarlifePause()
         assertEquals(1, peer.natives)
         val before = peer.keyframes
-        core.onCarlifeStart()                                 // ГУ вернулся: цикл NATIVE -> PROJECTED
+        core.onCarlifeStart()                                 // the HU came back: the NATIVE -> PROJECTED cycle
         assertEquals(before + 1, peer.keyframes)
     }
 }
 
-/** Виртуальное время для таймеров аудио ядра: advance(ms) выполняет задачи по порядку, отменённые пропускает. */
+/** Virtual time for the core's audio timers: advance(ms) runs tasks in order, skips cancelled ones. */
 class FakeTimers {
     private class T(val at: Long, val task: Runnable) : MicTimerHandle {
         var cancelled = false
@@ -811,7 +811,7 @@ class AaBridgeAudioTest {
 
     @Test
     fun btAudioAssistantHoldsMusicUntilAnswerEnds() {
-        // ADR 0077, лог 30.11 (Vezel, звук по BT): плеер AA вернулся посреди ответа помощника
+        // ADR 0077, log 30.11 (Vezel, audio over BT): the AA player came back in the middle of an assistant reply
         val timers = FakeTimers()
         val c = AaBridgeCore({ l, _ -> logs.add(l) }, { timers.now }, audioSchedule = timers::schedule).also { it.attach(link) }
         c.usbAudioEnabled = false
@@ -822,7 +822,7 @@ class AaBridgeAudioTest {
         assertEquals(listOf(AaBridgeCore.KEYCODE_MEDIA_PAUSE), peer.keys.toList())
         c.onMediaStatus(AaMediaStatus(3, "YandexMusic", 10, null, null, null))
         c.onMicClose("тест")
-        c.onPhoneSpeech(active = true, nav = true)                // ответ помощника AA - подсказка
+        c.onPhoneSpeech(active = true, nav = true)                // the AA assistant reply is a prompt
         timers.advance(5_000)
         c.onPhoneSpeech(active = false, nav = false)
         timers.advance(AssistantMusicHold.TAIL_MS - 1)
@@ -841,12 +841,12 @@ class AaBridgeAudioTest {
         c.onCarlifeStart()
         c.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))
         c.assistantActive(true, "тест")
-        c.onMediaStatus(AaMediaStatus(2, "YandexMusic", 11, null, null, null))   // «включи музыку»: удержание отпущено
+        c.onMediaStatus(AaMediaStatus(2, "YandexMusic", 11, null, null, null))   // "play music": the hold is released
         c.assistantActive(false, "тест")
         timers.advance(AssistantMusicHold.MAX_MS)
         assertEquals(listOf(AaBridgeCore.KEYCODE_MEDIA_PAUSE), peer.keys.toList())
 
-        c.assistantActive(true, "тест")                                        // второй раз: ГУ ушла на радио
+        c.assistantActive(true, "тест")                                        // the second time: the HU went to the radio
         c.onMediaStatus(AaMediaStatus(3, "YandexMusic", 11, null, null, null))
         c.onCarlifeMusicControl(0)
         c.assistantActive(false, "тест")
@@ -861,12 +861,12 @@ class AaBridgeAudioTest {
         val peer = FakePeer()
         c.peer = peer
         c.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))
-        c.assistantActive(true, "тест")                                        // звук по USB: паузит ГУ, не мост
+        c.assistantActive(true, "тест")                                        // audio over USB: the HU pauses, not the bridge
         c.assistantActive(false, "тест")
         assertTrue(peer.keys.isEmpty())
 
         c.usbAudioEnabled = false
-        c.onPhoneSpeech(active = true, nav = true)                            // режим TTS: Android приглушает сам
+        c.onPhoneSpeech(active = true, nav = true)                            // TTS mode: Android ducks by itself
         c.onPhoneSpeech(active = false, nav = false)
         assertTrue(peer.keys.isEmpty())
         c.navChannelProvider = { NavChannel.VR }
@@ -885,12 +885,12 @@ class AaBridgeAudioTest {
         val calls = ArrayList<String>()
         var playing = true
         c.desktopMedia = object : DesktopMedia {
-            override fun isPlaying() = true                               // речь Алисы по USAGE_MEDIA - не довод
+            override fun isPlaying() = true                               // Alice speech via USAGE_MEDIA is not a reason
             override fun sessionPlaying() = playing
             override fun pause() { calls.add("pause"); playing = false }
             override fun resume() { calls.add("resume"); playing = true }
         }
-        c.audioViaHuProvider = { false }                                  // захват звука рабочего стола не идёт
+        c.audioViaHuProvider = { false }                                  // desktop audio capture is not running
         c.assistantActive(true, "помощник рабочего стола")
         c.onPhoneSpeech(active = true, nav = false)
         c.onPhoneSpeech(active = false, nav = false)
@@ -901,7 +901,7 @@ class AaBridgeAudioTest {
 
     @Test
     fun delphiCallPausesMediaAndDropsTail() {
-        // h425: хвост музыки AA при входящем забивал USB на ~20 с - пауза сразу, хвост не шлём до play
+        // h425: the AA music tail on an incoming call clogged USB for ~20 s - pause right away, the tail is not sent until play
         core.peer = FakePeer()
         var call = PhoneCall.IDLE
         core.phoneCallProvider = { call }
@@ -910,27 +910,27 @@ class AaBridgeAudioTest {
         core.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
         call = PhoneCall.RINGING
-        core.onMediaStatus(AaMediaStatus(3, "YandexMusic", 10, null, null, null))   // плеер встал под рингтон
-        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // хвост буфера AA
-        core.onCarlifeHardKey(0x20)                                                 // ГУ ушло в звонок: второй раз не паузим
+        core.onMediaStatus(AaMediaStatus(3, "YandexMusic", 10, null, null, null))   // the player stopped for the ringtone
+        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // the AA buffer tail
+        core.onCarlifeHardKey(0x20)                                                 // the HU went into the call: no second pause
         core.onAudioStop(AapMessages.CH_AUDIO_MEDIA)
         assertEquals(listOf(0x30001, 0x30006, 0x30003), link.audio.map { it.type })
         call = PhoneCall.IDLE
-        core.onAudioStart(AapMessages.CH_AUDIO_MEDIA)                               // после звонка AA заиграл снова
+        core.onAudioStart(AapMessages.CH_AUDIO_MEDIA)                               // after the call AA started playing again
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 3)
         assertEquals(listOf(0x30001, 0x30006, 0x30003, 0x30001, 0x30006), link.audio.map { it.type })
     }
 
     @Test
     fun delphiTelephonyRingingPausesMediaAtOnce() {
-        // h425: телефония сообщает RINGING раньше, чем плеер AA сменит статус и AudioManager.mode станет RINGTONE
+        // h425: telephony reports RINGING before the AA player changes status and AudioManager.mode becomes RINGTONE
         core.peer = FakePeer()
         core.onHuStatistic("20082114")
         core.onCarlifeStart()
         core.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
-        core.onPhoneCallState(1)                                                    // RINGING, статус плеера не менялся, mode ещё NORMAL
-        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // хвост буфера AA
+        core.onPhoneCallState(1)                                                    // RINGING, the player status did not change, mode is still NORMAL
+        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // the AA buffer tail
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 3)
         assertEquals(listOf(0x30001, 0x30006, 0x30003), link.audio.map { it.type })
         assertEquals(1, link.mediaDrops)
@@ -939,7 +939,7 @@ class AaBridgeAudioTest {
 
     @Test
     fun delphiTelephonyIdleReleasesPauseWhenPlayerPlaying() {
-        // звонок сбросили быстро, плеер AA не успел встать и события play не будет: паузу снимает конец звонка
+        // the call was dropped quickly, the AA player did not stop and there will be no play event: the end of the call clears the pause
         core.peer = FakePeer()
         core.onHuStatistic("20082114")
         core.onCarlifeStart()
@@ -947,7 +947,7 @@ class AaBridgeAudioTest {
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
         core.onPhoneCallState(1)
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)
-        core.onPhoneCallState(0)                                                    // IDLE, плеер всё это время playing
+        core.onPhoneCallState(0)                                                    // IDLE, the player was playing all along
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 3)
         assertEquals(listOf(0x30001, 0x30006, 0x30003, 0x30001, 0x30006), link.audio.map { it.type })
         assertTrue(logs.any { it.contains("BRIDGE звонок закончен, плеер AA играет") })
@@ -961,18 +961,18 @@ class AaBridgeAudioTest {
         core.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
         core.onPhoneCallState(1)
-        core.onMediaStatus(AaMediaStatus(3, "YandexMusic", 10, null, null, null))   // плеер встал под рингтон
+        core.onMediaStatus(AaMediaStatus(3, "YandexMusic", 10, null, null, null))   // the player stopped for the ringtone
         core.onPhoneCallState(0)
-        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // хвост: плеер стоит, пауза держится
+        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // the tail: the player is stopped, the pause holds
         assertEquals(listOf(0x30001, 0x30006, 0x30003), link.audio.map { it.type })
-        core.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))   // пользователь снова запустил
+        core.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))   // the user started it again
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 3)
         assertEquals(listOf(0x30001, 0x30006, 0x30003, 0x30001, 0x30006), link.audio.map { it.type })
     }
 
     @Test
     fun telephonyRingingPausesMediaOnVwCns3_20082122() {
-        // h1239: VW CNS3 20082122 (Tharu XR) - звонок по флажку глушит MEDIA, как на Delphi
+        // h1239: VW CNS3 20082122 (Tharu XR) - a call per the checkbox mutes MEDIA, as on Delphi
         core.peer = FakePeer()
         core.onHuStatistic("20082122")
         assertTrue(core.huReportsCalls)
@@ -980,8 +980,8 @@ class AaBridgeAudioTest {
         core.onMediaStatus(AaMediaStatus(2, "YandexMusic", 10, null, null, null))
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
         core.onPhoneCallState(1)
-        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // хвост буфера AA
-        core.onPhoneCallState(0)                                                    // плеер играет - пауза снята
+        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)                   // the AA buffer tail
+        core.onPhoneCallState(0)                                                    // the player plays - pause cleared
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 3)
         assertEquals(listOf(0x30001, 0x30006, 0x30003, 0x30001, 0x30006), link.audio.map { it.type })
         assertEquals(1, link.mediaDrops)
@@ -1026,7 +1026,7 @@ class AaBridgeAudioTest {
         assertEquals(3, link.audio[1].chan)
         assertEquals(0x00030006, link.audio[1].type)
         assertArrayEquals(d, link.audio[1].payload)
-        assertEquals(0x00030006, link.audio[2].type)                   // второй пакет без повторного INIT
+        assertEquals(0x00030006, link.audio[2].type)                   // the second packet without a repeated INIT
     }
 
     @Test
@@ -1075,12 +1075,12 @@ class AaBridgeAudioTest {
     fun mediaAndGuidanceSwitchEachInitOnceAndStopIndependently() {
         core.onCarlifeStart()
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
-        core.onAudioData(AapMessages.CH_AUDIO_SPEECH, pcm(100), 2)       // подсказка поверх музыки
+        core.onAudioData(AapMessages.CH_AUDIO_SPEECH, pcm(100), 2)       // a prompt over music
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 3)
         core.onAudioData(AapMessages.CH_AUDIO_SPEECH, pcm(100), 4)
-        core.onAudioStop(AapMessages.CH_AUDIO_SPEECH)                    // подсказка кончилась
-        timers.advance(1500)                                             // TTS_STOP уходит с задержкой 1500 мс
-        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 5)        // музыка продолжается без нового INIT
+        core.onAudioStop(AapMessages.CH_AUDIO_SPEECH)                    // the prompt ended
+        timers.advance(1500)                                             // TTS_STOP goes out with a 1500 ms delay
+        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 5)        // music continues without a new INIT
         assertEquals(
             listOf(
                 3 to 0x30001, 3 to 0x30006, 4 to 0x40001, 4 to 0x40003, 3 to 0x30006, 4 to 0x40003,
@@ -1088,8 +1088,8 @@ class AaBridgeAudioTest {
             ),
             link.audio.map { it.chan to it.type }
         )
-        assertEquals(0, link.audio[6].payload.size)                      // STOP без тела
-        // следующая подсказка: новый INIT
+        assertEquals(0, link.audio[6].payload.size)                      // STOP without a body
+        // the next prompt: a new INIT
         core.onAudioData(AapMessages.CH_AUDIO_SPEECH, pcm(100), 6)
         assertEquals(listOf(4 to 0x40001, 4 to 0x40003), link.audio.takeLast(2).map { it.chan to it.type })
     }
@@ -1097,14 +1097,14 @@ class AaBridgeAudioTest {
     @Test
     fun mediaStopSendsPauseOnlyIfStreamWasInitedAndNextDataReinits() {
         core.onCarlifeStart()
-        core.onAudioStop(AapMessages.CH_AUDIO_MEDIA)                     // ничего не играло: ничего не шлём
+        core.onAudioStop(AapMessages.CH_AUDIO_MEDIA)                     // nothing was playing: nothing is sent
         assertEquals(0, link.audio.size)
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
-        core.onAudioStop(AapMessages.CH_AUDIO_MEDIA)                     // PAUSE 0x30003, не STOP
-        core.onAudioStop(AapMessages.CH_AUDIO_MEDIA)                     // повторный PAUSE не дублируется
+        core.onAudioStop(AapMessages.CH_AUDIO_MEDIA)                     // PAUSE 0x30003, not STOP
+        core.onAudioStop(AapMessages.CH_AUDIO_MEDIA)                     // a repeated PAUSE is not duplicated
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 2)
         assertEquals(listOf(0x30001, 0x30006, 0x30003, 0x30001, 0x30006), link.audio.map { it.type })
-        assertEquals(listOf(3 to 1, 3 to 0, 3 to 1), link.modules.toList())   // MUSIC=1 на INIT, 0 на PAUSE
+        assertEquals(listOf(3 to 1, 3 to 0, 3 to 1), link.modules.toList())   // MUSIC=1 on INIT, 0 on PAUSE
     }
 
     @Test
@@ -1128,7 +1128,7 @@ class AaBridgeAudioTest {
 
     @Test
     fun carlifeStartAfterPauseFlushesPendingTtsStop() {
-        // h482: подсказка кончилась на экране ГУ, START пришёл раньше 1500 мс - TTS_STOP терялся, музыка глушилась
+        // h482: the prompt ended on the HU screen, START came before 1500 ms - TTS_STOP was lost, music was muted
         core.onCarlifeStart()
         core.onCarlifePause()
         core.onAudioData(AapMessages.CH_AUDIO_SPEECH, pcm(100), 1)
@@ -1142,7 +1142,7 @@ class AaBridgeAudioTest {
 
     @Test
     fun carlifeStartWithoutPauseKeepsAudio() {
-        // Desay G6S: START на каждое нажатие NAVI/MEDIA без PAUSE - повторный INIT рвал звук
+        // Desay G6S: START on every NAVI/MEDIA press without PAUSE - a repeated INIT broke the audio
         core.onCarlifeStart()
         core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)
         core.onCarlifeStart()
@@ -1164,7 +1164,7 @@ class AaBridgeAudioTest {
 
     @Test
     fun systemChannelAndNotStartedAreDropped() {
-        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)          // CarLife ещё не START
+        core.onAudioData(AapMessages.CH_AUDIO_MEDIA, pcm(100), 1)          // CarLife not START yet
         core.onCarlifeStart()
         core.onAudioData(AapMessages.CH_AUDIO_SYSTEM, pcm(100), 2)
         assertEquals(0, link.audio.size)
@@ -1197,7 +1197,7 @@ class AaBridgeAudioTest {
         assertEquals(listOf(0x30001, 0x30006), link.audio.map { it.type })
     }
 
-    // ---------------------------------------------------------------- NAVI, debounce TTS, очередь MEDIA, голос
+    // ---------------------------------------------------------------- NAVI, TTS debounce, MEDIA queue, voice
     @Test
     fun naviStatusGoesBeforeFirstTtsInitOnlyOncePerSession() {
         core.onCarlifeStart()
@@ -1206,7 +1206,7 @@ class AaBridgeAudioTest {
         assertEquals(listOf("M2=1", "A4:0x40001", "A4:0x40003", "A4:0x40003"), link.events.toList())
         core.onAudioStop(SPEECH)
         timers.advance(1500)
-        core.onAudioData(SPEECH, pcm(640), 3)                            // новый INIT, но NAVI уже держится
+        core.onAudioData(SPEECH, pcm(640), 3)                            // a new INIT, but NAVI is already held
         assertEquals(1, link.modules.count { it == 2 to 1 })
     }
 
@@ -1218,15 +1218,15 @@ class AaBridgeAudioTest {
         assertEquals(listOf("M2=1", "A4:0x40001", "A4:0x40003", "A4:0x40002", "M2=0"), link.events.toList())
         core.onCarlifeStart()
         core.onAudioData(SPEECH, pcm(640), 2)
-        assertEquals(2, link.modules.count { it == 2 to 1 })             // флаг сброшен: в новой сессии снова NAVI=1
+        assertEquals(2, link.modules.count { it == 2 to 1 })             // flag reset: NAVI=1 again in the new session
         core.onCarlifeClosed(link)
-        assertEquals(1, link.modules.count { it == 2 to 0 })             // закрытие сессии NAVI=0 не шлёт (USB мёртв)
+        assertEquals(1, link.modules.count { it == 2 to 0 })             // closing the session does not send NAVI=0 (USB is dead)
     }
 
     @Test
     fun vwCns3TtsGetsSilencePrerollAfterInitOnlyOnRealInit() {
         core.onHuInfo("Volkswagen", "CNS3")
-        core.onHuStatistic("20082122")                                   // h222: шипение в начале подсказки
+        core.onHuStatistic("20082122")                                   // h222: hiss at the start of a prompt
         core.onCarlifeStart()
         val speech = pcm(2048, 7)
         core.onAudioStart(SPEECH)
@@ -1234,16 +1234,16 @@ class AaBridgeAudioTest {
         val tts = link.audio.filter { it.chan == 4 }
         assertEquals(0x40001, tts[0].type)
         val pre = tts.drop(1).dropLast(1)
-        assertEquals(listOf(4096, 4096, 4096, 512), pre.map { it.payload.size })  // 400 мс 16 кГц моно = 12800 Б кусками Baidu
+        assertEquals(listOf(4096, 4096, 4096, 512), pre.map { it.payload.size })  // 400 ms of 16 kHz mono = 12800 B in Baidu chunks
         assertTrue(pre.all { p -> p.type == 0x40003 && p.payload.all { it == 0.toByte() } })
-        assertArrayEquals(speech, tts.last().payload)                    // речь после тишины, без изменений
-        // STOP отменён новым START: INIT не повторяется, пре-ролла тоже нет
+        assertArrayEquals(speech, tts.last().payload)                    // speech after the silence, unchanged
+        // STOP cancelled by a new START: INIT is not repeated, nor is the pre-roll
         core.onAudioStop(SPEECH)
         timers.advance(1000)
         core.onAudioStart(SPEECH)
         core.onAudioData(SPEECH, speech, 2)
         assertEquals(tts.size + 1, link.audio.count { it.chan == 4 })
-        // после настоящего TTS_STOP следующий INIT снова с пре-роллом
+        // after a real TTS_STOP the next INIT comes with a pre-roll again
         core.onAudioStop(SPEECH)
         timers.advance(1500)
         val before = link.audio.size
@@ -1254,7 +1254,7 @@ class AaBridgeAudioTest {
     @Test
     fun ttsWithoutVwFlagHasNoPreroll() {
         core.onHuInfo("", "")
-        core.onHuStatistic("20622116")                                   // Desay: другая ГУ
+        core.onHuStatistic("20622116")                                   // Desay: a different HU
         core.onCarlifeStart()
         core.onAudioData(SPEECH, pcm(640), 1)
         assertEquals(listOf(0x40001, 0x40003), link.audio.map { it.type })
@@ -1263,15 +1263,15 @@ class AaBridgeAudioTest {
     @Test
     fun ttsPrerollSettingSendsZerosOnAnyHuAndAutoSkipsNonVw() {
         core.ttsPrerollProvider = { TtsPreroll.MS100 }
-        core.onHuStatistic("20622116")                                   // не VW
+        core.onHuStatistic("20622116")                                   // not VW
         core.onCarlifeStart()
         core.onAudioData(SPEECH, pcm(640), 1)
         val tts = link.audio.filter { it.chan == 4 }
         assertEquals(listOf(0x40001, 0x40003, 0x40003), tts.map { it.type })
-        assertEquals(3200, tts[1].payload.size)                          // 100 мс 16 кГц моно, одним куском (< 4096)
+        assertEquals(3200, tts[1].payload.size)                          // 100 ms of 16 kHz mono, in one chunk (< 4096)
         assertTrue(tts[1].payload.all { it == 0.toByte() })
         assertEquals(1, logs.count { it.contains("пре-ролл 100 мс тишины (3200 Б)") })
-        // Авто на не-VW: пре-ролла нет
+        // Auto on non-VW: no pre-roll
         val link2 = FakeLink()
         val c2 = AaBridgeCore({ _, _ -> }, audioSchedule = timers::schedule).also { it.attach(link2) }
         c2.ttsPrerollProvider = { TtsPreroll.AUTO }
@@ -1329,7 +1329,7 @@ class AaBridgeAudioTest {
     @Test
     fun voiceChunkSizesPrerollZerosWhenSet() {
         core.voiceChunkProvider = { VoiceChunk.B1024 }
-        core.onHuStatistic("20082122")                                   // VW CNS3, Авто пре-ролл 400 мс = 12800 Б
+        core.onHuStatistic("20082122")                                   // VW CNS3, Auto pre-roll 400 ms = 12800 B
         core.onCarlifeStart()
         core.onAudioData(SPEECH, pcm(640), 1)
         val pre = link.audio.filter { it.chan == 4 }.drop(1).dropLast(1)
@@ -1343,17 +1343,17 @@ class AaBridgeAudioTest {
         core.onAudioData(SPEECH, pcm(640), 1)
         core.onAudioStop(SPEECH)
         timers.advance(1000)
-        core.onAudioStart(SPEECH)                                        // SPEECH START отменяет отложенный STOP
+        core.onAudioStart(SPEECH)                                        // SPEECH START cancels the delayed STOP
         core.onAudioData(SPEECH, pcm(640), 2)
         timers.advance(5000)
         assertEquals(listOf(0x40001, 0x40003, 0x40003), link.audio.map { it.type })
-        // данные ch4 тоже отменяют таймер
+        // ch4 data also cancels the timer
         core.onAudioStop(SPEECH)
         timers.advance(1400)
         core.onAudioData(SPEECH, pcm(640), 3)
         timers.advance(5000)
         assertEquals(0, link.audio.count { it.type == 0x40002 })
-        // и настоящий STOP наступает ровно через 1500 мс
+        // and the real STOP comes exactly 1500 ms later
         core.onAudioStop(SPEECH)
         timers.advance(1499)
         assertEquals(0, link.audio.count { it.type == 0x40002 })
@@ -1369,7 +1369,7 @@ class AaBridgeAudioTest {
         core.onAaEnded(established = true)
         assertEquals(1, link.audio.count { it.type == 0x40002 })
         timers.advance(5000)
-        assertEquals(1, link.audio.count { it.type == 0x40002 })         // таймер отменён: второго STOP нет
+        assertEquals(1, link.audio.count { it.type == 0x40002 })         // timer cancelled: no second STOP
     }
 
     @Test
@@ -1377,10 +1377,10 @@ class AaBridgeAudioTest {
         core.onCarlifeStart()
         core.onAudioData(MEDIA, pcm(100), 1)
         core.onAudioData(SPEECH, pcm(100), 2)
-        core.onAudioStop(MEDIA)                                          // PAUSE откладывается
+        core.onAudioStop(MEDIA)                                          // PAUSE is deferred
         assertEquals(0, link.audio.count { it.type == 0x30003 })
         core.onAudioStop(SPEECH)
-        timers.advance(1500)                                             // фактический TTS_STOP
+        timers.advance(1500)                                             // the actual TTS_STOP
         assertEquals(1, link.audio.count { it.type == 0x40002 })
         timers.advance(299)
         assertEquals(0, link.audio.count { it.type == 0x30003 })
@@ -1395,15 +1395,15 @@ class AaBridgeAudioTest {
     fun mediaDataIsDroppedWhileTtsBusyAndMediaNotInitedThenReinitsAfterRelease() {
         core.onCarlifeStart()
         core.onAudioData(MEDIA, pcm(100), 1)
-        core.onAudioStop(MEDIA)                                          // PAUSE сразу: TTS не идёт
+        core.onAudioStop(MEDIA)                                          // PAUSE right away: TTS is not running
         core.onAudioData(SPEECH, pcm(100), 2)
-        for (i in 0 until 1001) core.onAudioData(MEDIA, pcm(100), 10L + i)   // MEDIA не инициализирован, TTS занят
+        for (i in 0 until 1001) core.onAudioData(MEDIA, pcm(100), 10L + i)   // MEDIA not initialized, TTS busy
         assertEquals(listOf(0x30001, 0x30006, 0x30003, 0x40001, 0x40003), link.audio.map { it.type })
         assertEquals(3, logs.count { it.contains("MEDIA данные отброшены") })   // #1, #500, #1000
         core.onAudioStop(SPEECH)
         timers.advance(1500 + 299)
-        core.onAudioData(MEDIA, pcm(100), 3)                             // ещё в окне +300
-        assertEquals(1, link.audio.count { it.type == 0x30001 })         // повторного INIT пока нет
+        core.onAudioData(MEDIA, pcm(100), 3)                             // still within the +300 window
+        assertEquals(1, link.audio.count { it.type == 0x30001 })         // no repeated INIT yet
         timers.advance(1)
         core.onAudioData(MEDIA, pcm(100), 4)
         assertEquals(listOf(0x40002, 0x30001, 0x30006), link.audio.takeLast(3).map { it.type })
@@ -1414,13 +1414,13 @@ class AaBridgeAudioTest {
         core.onCarlifeStart()
         core.onAudioData(MEDIA, pcm(100), 1)
         core.onAudioData(SPEECH, pcm(100), 2)
-        core.onAudioData(MEDIA, pcm(100), 3)                             // ГУ сам дакает
+        core.onAudioData(MEDIA, pcm(100), 3)                             // the HU ducks by itself
         assertEquals(listOf(0x30001, 0x30006, 0x40001, 0x40003, 0x30006), link.audio.map { it.type })
     }
 
     @Test
     fun vwCns2DelphiRoutesAssistantSpeechToVrDuringVoiceSession() {
-        core.onHuStatistic("20082114")                                   // h425: ответ ассистента в TTS не слышно
+        core.onHuStatistic("20082114")                                   // h425: the assistant reply on TTS is not heard
         core.micModeProvider = { MicMode.CAR }
         core.onCarlifeStart()
         core.onVoiceSession(1)
@@ -1432,7 +1432,7 @@ class AaBridgeAudioTest {
         val vr = link.audio.filter { it.chan == 5 }
         assertEquals(listOf(0x50002, 0x50003, 0x50003, 0x50003, 0x50003, 0x50004), vr.map { it.type })
         assertEquals("08807d10011810", hexs(vr[0].payload))             // {16000, 1, 16}
-        assertArrayEquals(s.copyOfRange(0, 1024), vr[1].payload)        // Авто на Delphi: пакеты по 1024 Б
+        assertArrayEquals(s.copyOfRange(0, 1024), vr[1].payload)        // Auto on Delphi: 1024 B packets
         assertArrayEquals(s.copyOfRange(1024, 2048), vr[2].payload)
         assertTrue(link.audio.none { it.chan == 4 })
         assertTrue("VR=0 не раньше выхода из голоса", "M4=0" !in link.events)
@@ -1444,21 +1444,21 @@ class AaBridgeAudioTest {
     @Test
     fun navChannelVrSendsSpeechToVrWithoutNaviAndTtsInit() {
         core.navChannelProvider = { NavChannel.VR }
-        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // пре-ролл VR - в navVrPrerollSilenceBeforeSpeech
+        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // the VR pre-roll is in navVrPrerollSilenceBeforeSpeech
         core.onCarlifeStart()
         val s = pcm(2048, 3)
         core.onAudioStart(SPEECH)
         core.onAudioData(SPEECH, s, 1)
         core.onAudioData(SPEECH, s, 2)
-        assertEquals(listOf("A5:0x50002", "A5:0x50003", "A5:0x50003"), link.events.toList())   // ни NAVI=1, ни VR=1, ни TTS INIT
+        assertEquals(listOf("A5:0x50002", "A5:0x50003", "A5:0x50003"), link.events.toList())   // neither NAVI=1, nor VR=1, nor TTS INIT
         assertEquals("08807d10011810", hexs(link.audio[0].payload))      // {16000, 1, 16}
-        assertArrayEquals(s, link.audio[1].payload)                      // не-Delphi: пакет AA целиком
+        assertArrayEquals(s, link.audio[1].payload)                      // non-Delphi: the whole AA packet
         assertEquals(1, logs.count { it.contains("BRIDGE h1318: подсказка ch${SPEECH} -> CarLife VR INIT 16000Гц 1к 16бит") })
     }
 
     @Test
     fun navVrPrerollSilenceBeforeSpeech() {
-        // ADR 0078, Vezel 30.11: без тишины после VR_INIT ГУ съедала начало подсказки. Авто = 400 мс нулей перед речью.
+        // ADR 0078, Vezel 30.11: without silence after VR_INIT the HU ate the start of the prompt. Auto = 400 ms of zeros before speech.
         core.navChannelProvider = { NavChannel.VR }
         core.onCarlifeStart()
         val s = pcm(2048, 3)
@@ -1466,10 +1466,10 @@ class AaBridgeAudioTest {
         val data = link.audio.drop(1)
         assertEquals(0x50002, link.audio[0].type)
         val zeros = data.dropLast(1)
-        assertEquals(400 * 32, zeros.sumOf { it.payload.size })        // 16 кГц моно 16 бит = 32 Б/мс
+        assertEquals(400 * 32, zeros.sumOf { it.payload.size })        // 16 kHz mono 16 bit = 32 B/ms
         assertTrue(zeros.all { p -> p.type == 0x50003 && p.payload.all { it == 0.toByte() } })
         assertArrayEquals(s, data.last().payload)
-        core.onAudioData(SPEECH, s, 2)                                  // внутри фразы тишину не повторяем
+        core.onAudioData(SPEECH, s, 2)                                  // the silence is not repeated within a phrase
         assertArrayEquals(s, link.audio.last().payload)
         assertEquals(data.size + 2, link.audio.size)
     }
@@ -1477,7 +1477,7 @@ class AaBridgeAudioTest {
     @Test
     fun navChannelVrStopIsDebouncedThenVrStopAndVrOff() {
         core.navChannelProvider = { NavChannel.VR }
-        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // пре-ролл VR - в navVrPrerollSilenceBeforeSpeech
+        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // the VR pre-roll is in navVrPrerollSilenceBeforeSpeech
         core.onCarlifeStart()
         core.onAudioStart(SPEECH)
         core.onAudioData(SPEECH, pcm(640), 1)
@@ -1489,7 +1489,7 @@ class AaBridgeAudioTest {
         assertEquals(1, logs.count { it == "BRIDGE h1318: подсказка VR STOP" })
         timers.advance(5000)
         assertEquals(1, link.audio.count { it.type == 0x50004 })
-        // следующая подсказка открывает поток заново
+        // the next prompt opens the stream anew
         core.onAudioData(SPEECH, pcm(640), 2)
         assertEquals(2, link.audio.count { it.type == 0x50002 })
     }
@@ -1497,17 +1497,17 @@ class AaBridgeAudioTest {
     @Test
     fun navChannelVrStartAndDataInsideDelayCancelStopWithoutSecondInit() {
         core.navChannelProvider = { NavChannel.VR }
-        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // пре-ролл VR - в navVrPrerollSilenceBeforeSpeech
+        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // the VR pre-roll is in navVrPrerollSilenceBeforeSpeech
         core.onCarlifeStart()
         core.onAudioStart(SPEECH)
         core.onAudioData(SPEECH, pcm(640), 1)
         core.onAudioStop(SPEECH)
         timers.advance(1000)
-        core.onAudioStart(SPEECH)                                        // SPEECH START отменяет отложенный STOP
+        core.onAudioStart(SPEECH)                                        // SPEECH START cancels the delayed STOP
         core.onAudioData(SPEECH, pcm(640), 2)
         timers.advance(5000)
         assertEquals(listOf(0x50002, 0x50003, 0x50003), link.audio.map { it.type })
-        // данные тоже отменяют таймер
+        // data also cancels the timer
         core.onAudioStop(SPEECH)
         timers.advance(1400)
         core.onAudioData(SPEECH, pcm(640), 3)
@@ -1515,7 +1515,7 @@ class AaBridgeAudioTest {
         assertEquals(0, link.audio.count { it.type == 0x50004 })
         assertEquals(1, link.audio.count { it.type == 0x50002 })
         assertTrue("M4=0" !in link.events)
-        // а настоящий STOP наступает ровно через 1500 мс
+        // and the real STOP comes exactly 1500 ms later
         core.onAudioStop(SPEECH)
         timers.advance(1500)
         assertEquals(1, link.audio.count { it.type == 0x50004 })
@@ -1525,14 +1525,14 @@ class AaBridgeAudioTest {
     @Test
     fun navChannelVrSendsVrOffOnAnyHuAndNeverTouchesNaviOrTtsChannel() {
         core.navChannelProvider = { NavChannel.VR }
-        core.onHuStatistic("20622116")                                   // не Delphi
+        core.onHuStatistic("20622116")                                   // not Delphi
         core.onCarlifeStart()
         core.onAudioData(SPEECH, pcm(640), 1)
         core.onAudioStop(SPEECH)
         timers.advance(1500)
         assertTrue(link.audio.none { it.chan == 4 })
-        assertTrue(link.modules.none { it.first == 2 })                  // ни NAVI=1, ни NAVI=0
-        assertEquals(listOf(4 to 0), link.modules.toList())              // только VR=0 после подсказки
+        assertTrue(link.modules.none { it.first == 2 })                  // neither NAVI=1 nor NAVI=0
+        assertEquals(listOf(4 to 0), link.modules.toList())              // only VR=0 after the prompt
     }
 
     @Test
@@ -1560,31 +1560,31 @@ class AaBridgeAudioTest {
     @Test
     fun navChannelVrYieldsToDelphiVoiceSessionAndClosesOpenNavStream() {
         core.navChannelProvider = { NavChannel.VR }
-        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // пре-ролл VR - в navVrPrerollSilenceBeforeSpeech
+        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // the VR pre-roll is in navVrPrerollSilenceBeforeSpeech
         core.onHuStatistic("20082114")
         core.micModeProvider = { MicMode.CAR }
         core.onCarlifeStart()
-        core.onAudioData(SPEECH, pcm(640), 1)                            // подсказка уже открыла VR
+        core.onAudioData(SPEECH, pcm(640), 1)                            // the prompt already opened VR
         core.onVoiceSession(1)
-        assertEquals(listOf("A5:0x50002", "A5:0x50003", "A5:0x50004"), link.events.toList())   // VR_STOP без VR=0
+        assertEquals(listOf("A5:0x50002", "A5:0x50003", "A5:0x50004"), link.events.toList())   // VR_STOP without VR=0
         core.onAudioStart(SPEECH)
-        core.onAudioData(SPEECH, pcm(2048), 2)                           // ответ ассистента: прежняя ветка vrReply, свой INIT
+        core.onAudioData(SPEECH, pcm(2048), 2)                           // the assistant reply: the old vrReply branch, its own INIT
         assertEquals(2, link.audio.count { it.type == 0x50002 })
         assertEquals(1, logs.count { it.contains("речь AA ch$SPEECH в голосовой сессии") })
-        core.onAudioStop(SPEECH)                                         // vrReply: STOP сразу, без дебаунса
+        core.onAudioStop(SPEECH)                                         // vrReply: STOP right away, no debounce
         assertEquals(2, link.audio.count { it.type == 0x50004 })
         timers.advance(5000)
-        assertEquals(2, link.audio.count { it.type == 0x50004 })         // таймер подсказки не сработал
+        assertEquals(2, link.audio.count { it.type == 0x50004 })         // the prompt timer did not fire
     }
 
     @Test
     fun navChannelVrReinitsMediaAfterPromptSoHuMusicComesBack() {
-        // VW CNS3 23.11: на VR-подсказку ГУ гасит музыку и сама не поднимает - после подсказки MEDIA заново через INIT
+        // VW CNS3 23.11: on a VR prompt the HU mutes music and does not bring it back itself - after the prompt MEDIA again via INIT
         core.navChannelProvider = { NavChannel.VR }
         core.onCarlifeStart()
         core.onAudioData(MEDIA, pcm(4096), 1)
         core.onAudioData(SPEECH, pcm(640), 2)
-        core.onAudioData(MEDIA, pcm(4096), 3)                            // музыка во время подсказки - тем же потоком
+        core.onAudioData(MEDIA, pcm(4096), 3)                            // music during the prompt - in the same stream
         assertEquals(1, link.audio.count { it.type == 0x30001 })
         core.onAudioStop(SPEECH)
         timers.advance(1500)
@@ -1597,7 +1597,7 @@ class AaBridgeAudioTest {
 
     @Test
     fun navChannelVrSkipsAaVoiceSessionOnNonDelphiHu() {
-        // лог CNS3 20082141, 21.11: сигнал «слушаю» в голосовой сессии ушёл в VR-путь, VR=0 погасил открытый микрофон
+        // CNS3 20082141 log, 21.11: the "listening" tone in a voice session went into the VR path, VR=0 closed the open microphone
         core.navChannelProvider = { NavChannel.VR }
         core.onHuStatistic("20082141")
         core.onCarlifeStart()
@@ -1614,18 +1614,18 @@ class AaBridgeAudioTest {
     @Test
     fun navChannelVrDoesNotSendVrOffWhileLauncherVoicePanelIsOpen() {
         core.navChannelProvider = { NavChannel.VR }
-        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // пре-ролл VR - в navVrPrerollSilenceBeforeSpeech
+        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // the VR pre-roll is in navVrPrerollSilenceBeforeSpeech
         core.onCarlifeStart()
-        core.desktopVoiceStatus(true)                                    // панель Алисы открыта: VR=1
+        core.desktopVoiceStatus(true)                                    // the Alice panel is open: VR=1
         core.onAudioStart(SPEECH)
-        core.onAudioData(SPEECH, pcm(640), 1)                            // подсказка при открытой панели: данные идут в VR как обычно
+        core.onAudioData(SPEECH, pcm(640), 1)                            // a prompt with the panel open: data goes to VR as usual
         core.onAudioStop(SPEECH)
         timers.advance(1500)
-        assertEquals(listOf("M4=1", "A5:0x50002", "A5:0x50003", "A5:0x50004"), link.events.toList())   // VR_STOP есть, VR=0 нет
+        assertEquals(listOf("M4=1", "A5:0x50002", "A5:0x50003", "A5:0x50004"), link.events.toList())   // VR_STOP is there, VR=0 is not
         assertTrue(logs.any { it.contains("VR=0 после подсказки не шлю: панель Алисы открыта") })
-        core.desktopVoiceStatus(false)                                   // VR=0 отправит закрытие панели
+        core.desktopVoiceStatus(false)                                   // the panel closing will send VR=0
         assertEquals(listOf(4 to 1, 4 to 0), link.modules.toList())
-        // панель закрыта - следующая подсказка снова снимает VR=0 сама
+        // the panel is closed - the next prompt clears VR=0 by itself again
         core.onAudioStart(SPEECH)
         core.onAudioData(SPEECH, pcm(640), 2)
         core.onAudioStop(SPEECH)
@@ -1635,22 +1635,22 @@ class AaBridgeAudioTest {
 
     @Test
     fun desktopCoreSpeechViaNavChannelVrGoesToVrNotTts() {
-        core.micModeProvider = { MicMode.CAR }                           // как у desktop-core в BridgeService.createDesktopHost
+        core.micModeProvider = { MicMode.CAR }                           // as in desktop-core in BridgeService.createDesktopHost
         core.phoneMic = null
         core.desktopInputEnabled = true
         core.navChannelProvider = { NavChannel.VR }
-        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // пре-ролл VR - в navVrPrerollSilenceBeforeSpeech
+        core.ttsPrerollProvider = { TtsPreroll.MS0 }                     // the VR pre-roll is in navVrPrerollSilenceBeforeSpeech
         core.voiceChunkProvider = { VoiceChunk.DEFAULT }
         core.onCarlifeStart()
-        val s = pcm(640, 5)                                              // 20 мс моно 16 кГц, как отдаёт NavPcmDownmix
+        val s = pcm(640, 5)                                              // 20 ms of 16 kHz mono, as NavPcmDownmix delivers it
         core.onAudioStart(SPEECH)
         core.onAudioData(SPEECH, s, 1)
         core.onAudioData(SPEECH, s, 2)
         core.onAudioStop(SPEECH)
         timers.advance(1500)
         assertEquals(listOf("A5:0x50002", "A5:0x50003", "A5:0x50003", "A5:0x50004", "M4=0"), link.events.toList())
-        assertTrue(link.audio.none { it.chan == 4 })                     // TTS не трогали
-        assertTrue(link.modules.none { it.first == 2 })                  // и NAVI тоже
+        assertTrue(link.audio.none { it.chan == 4 })                     // TTS was not touched
+        assertTrue(link.modules.none { it.first == 2 })                  // nor NAVI
         assertArrayEquals(s, link.audio[1].payload)
     }
 
@@ -1659,7 +1659,7 @@ class AaBridgeAudioTest {
         val l = FakeLink()
         val c = AaBridgeCore({ m, _ -> logs.add(m) }, clockMs = { timers.now }, audioSchedule = timers::schedule).also { it.attach(l) }
         c.ttsPrerollProvider = { TtsPreroll.MS0 }
-        c.onHuStatistic("20082114")                                      // h425: первая подсказка сессии молчит
+        c.onHuStatistic("20082114")                                      // h425: the first prompt of the session is silent
         c.onCarlifeStart()
         val a = pcm(2048, 1)
         val b = pcm(2048, 2)
@@ -1667,13 +1667,13 @@ class AaBridgeAudioTest {
         c.onAudioData(SPEECH, a, 1)
         timers.advance(100)
         c.onAudioData(SPEECH, b, 2)
-        assertTrue(l.audio.none { it.chan == 4 })                          // NAVI=1 ушёл, INIT ещё нет: речь копится
+        assertTrue(l.audio.none { it.chan == 4 })                          // NAVI=1 went out, no INIT yet: speech is buffered
         assertTrue("M2=1" in l.events)
         timers.advance(200)
         val tts = l.audio.filter { it.chan == 4 }
         assertEquals(0x40001, tts[0].type)
         assertArrayEquals(a + b, tts.drop(1).flatMap { it.payload.toList() }.toByteArray())
-        // следующая фраза: NAVI=1 давно держится - без задержки
+        // the next phrase: NAVI=1 has been held for a long time - no delay
         c.onAudioStop(SPEECH)
         timers.advance(1500)
         val before = l.audio.size
@@ -1692,9 +1692,9 @@ class AaBridgeAudioTest {
         c.onAudioData(SPEECH, pcm(2048), 1)
         c.onAudioStop(SPEECH)
         timers.advance(300)
-        assertEquals(listOf(0x40001, 0x40003, 0x40003), l.audio.filter { it.chan == 4 }.map { it.type })  // Авто на Delphi: по 1024 Б
+        assertEquals(listOf(0x40001, 0x40003, 0x40003), l.audio.filter { it.chan == 4 }.map { it.type })  // Auto on Delphi: 1024 B each
         timers.advance(1500)
-        assertEquals(0x40002, l.audio.last { it.chan == 4 }.type)        // STOP после выдачи, с обычной отсрочкой
+        assertEquals(0x40002, l.audio.last { it.chan == 4 }.type)        // STOP after the flush, with the usual delay
     }
 
     @Test
@@ -1721,7 +1721,7 @@ class AaBridgeAudioTest {
         val c = AaBridgeCore({ l, _ -> logs.add(l) }, clockMs = { now })
         val peer = FakePeer()
         c.peer = peer
-        c.onCarlifeHardKey(0x21)                                         // h425: Delphi шлёт VR_START дважды за 1-2 мс
+        c.onCarlifeHardKey(0x21)                                         // h425: Delphi sends VR_START twice within 1-2 ms
         now += 2
         c.onCarlifeHardKey(0x21)
         assertEquals(listOf(AaBridgeCore.KEYCODE_SEARCH), peer.keys.toList())
@@ -1735,22 +1735,22 @@ class AaBridgeAudioTest {
         var now = 1_000L
         val c = AaBridgeCore({ l, _ -> logs.add(l) }, clockMs = { now })
         val peer = FakePeer()
-        c.peer = peer                                                    // теневая AA рабочего стола
+        c.peer = peer                                                    // the desktop's shadow AA
         var launched = 0
         c.phoneAssistant = { launched++ }
         c.onCarlifeVoiceKey()                                            // MODULE_CONTROL VR=1 (Vezel)
         now += 2
-        c.onCarlifeVoiceKey()                                            // дребезг глотаем
+        c.onCarlifeVoiceKey()                                            // the bounce is swallowed
         assertEquals(1, launched)
         now += 600
-        c.onCarlifeHardKey(0x21)                                         // VR_START с руля
+        c.onCarlifeHardKey(0x21)                                         // VR_START from the wheel
         assertEquals(2, launched)
         assertTrue(peer.keys.isEmpty())
         c.peer = null
         now += 600
-        c.onCarlifeVoiceKey()                                            // без AA тоже работает
+        c.onCarlifeVoiceKey()                                            // works without AA too
         assertEquals(3, launched)
-        c.phoneAssistant = null                                          // режим AA: снова KEYCODE_SEARCH
+        c.phoneAssistant = null                                          // AA mode: KEYCODE_SEARCH again
         c.peer = peer
         now += 600
         c.onCarlifeVoiceKey()
@@ -1763,17 +1763,17 @@ class AaBridgeAudioTest {
         core.onAudioData(MEDIA, pcm(100), 1)
         core.onVoiceSession(1)
         assertEquals(listOf("A3:0x30001", "M3=1", "A3:0x30006", "A3:0x30003", "M3=0"), link.events.toList())
-        core.onAudioData(MEDIA, pcm(100), 2)                             // идёт голос: MEDIA_DATA не пересылаем
+        core.onAudioData(MEDIA, pcm(100), 2)                             // voice is on: MEDIA_DATA is not forwarded
         assertEquals(3, link.audio.size)
-        // пачка 2/2/1/2/2: выход один, через 500 мс после последней двойки
+        // a burst 2/2/1/2/2: one exit, 500 ms after the last 2
         core.onVoiceSession(2)
         timers.advance(200)
         core.onVoiceSession(2)
         timers.advance(200)
-        core.onVoiceSession(1)                                           // выход отменён
+        core.onVoiceSession(1)                                           // exit cancelled
         timers.advance(1000)
         core.onAudioData(MEDIA, pcm(100), 3)
-        assertEquals(3, link.audio.size)                                 // голос всё ещё идёт
+        assertEquals(3, link.audio.size)                                 // voice is still on
         core.onVoiceSession(2)
         timers.advance(100)
         core.onVoiceSession(2)
@@ -1782,7 +1782,7 @@ class AaBridgeAudioTest {
         assertEquals(3, link.audio.size)
         timers.advance(1)
         assertEquals(1, logs.count { it.contains("голосовая сессия: выход, ") })
-        core.onAudioData(MEDIA, pcm(100), 5)                             // после выхода: INIT на первых данных
+        core.onAudioData(MEDIA, pcm(100), 5)                             // after the exit: INIT on the first data
         assertEquals(listOf(0x30001, 0x30006, 0x30003, 0x30001, 0x30006), link.audio.map { it.type })
         timers.advance(5000)
         assertEquals(1, logs.count { it.contains("голосовая сессия: выход, ") })
@@ -1805,7 +1805,7 @@ class AaBridgeAudioTest {
     @Test
     fun ttsFirstPacketsLogPeakAndRms() {
         core.onCarlifeStart()
-        val pcm = ByteArray(8)                                           // сэмплы 0, 1000, -2000, 0
+        val pcm = ByteArray(8)                                           // samples 0, 1000, -2000, 0
         pcm[2] = (1000 and 0xFF).toByte(); pcm[3] = (1000 shr 8).toByte()
         pcm[4] = ((-2000) and 0xFF).toByte(); pcm[5] = ((-2000) shr 8).toByte()
         for (i in 1..5) core.onAudioData(SPEECH, pcm, i.toLong())
@@ -1814,7 +1814,7 @@ class AaBridgeAudioTest {
         assertTrue(diag[0].contains("peak=2000") && diag[0].contains("rms=1118"))
         core.onAudioData(SPEECH, ByteArray(8), 6L)
         assertEquals(3, logs.count { it.contains("BRIDGE TTS пакет") })
-        // новая TTS-сессия: снова три пакета, нули помечены
+        // a new TTS session: three packets again, zeros marked
         core.onAudioStop(SPEECH)
         timers.advance(1500)
         for (i in 1..4) core.onAudioData(SPEECH, ByteArray(8), i.toLong())
@@ -1834,7 +1834,7 @@ class AaBridgeAudioTest {
     }
 }
 
-/** AA-сессия моста против скриптового телефона по loopback: видео -> CarLife-ссылка, тачи CarLife -> телефон. */
+/** The bridge's AA session against a scripted phone over loopback: video -> CarLife link, CarLife touches -> phone. */
 class AaBridgeIntegrationTest {
 
 

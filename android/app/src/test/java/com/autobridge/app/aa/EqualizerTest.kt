@@ -13,7 +13,7 @@ import kotlin.math.sqrt
 class EqualizerTest {
     private val rate = 48000
 
-    /** Стерео-синус PCM16 LE: L и R одинаковые. */
+    /** A stereo sine in PCM16 LE: L and R identical. */
     private fun sine(freq: Double, amp: Double, frames: Int): ByteArray {
         val out = ByteArray(frames * 4)
         for (i in 0 until frames) {
@@ -32,7 +32,7 @@ class EqualizerTest {
         return ((pcm[p].toInt() and 0xFF) or (pcm[p + 1].toInt() shl 8)).toShort().toInt()
     }
 
-    /** RMS левого канала, пропуская переходный процесс в начале. */
+    /** RMS of the left channel, skipping the transient at the start. */
     private fun rms(pcm: ByteArray, skipFrames: Int): Double {
         val frames = pcm.size / 4
         var sum = 0.0
@@ -44,7 +44,7 @@ class EqualizerTest {
     }
 
     private fun gainDb(freq: Double, settings: EqSettings, amp: Double = 0.1): Double {
-        val input = sine(freq, amp, rate)      // 1 с
+        val input = sine(freq, amp, rate)      // 1 s
         val out = input.copyOf()
         Equalizer(rate, 2).apply { update(settings) }.process(out)
         val skip = rate / 4
@@ -93,7 +93,7 @@ class EqualizerTest {
         }
         assertTrue("peak=$peak", peak <= 32767)
         assertTrue("лимитер включился, peak=$peak", peak > 29000)
-        // переполнение short дало бы перескок через знак (~65000); буст ~+30 дБ у нуля законно круто (~3000)
+        // a short overflow would jump across the sign (~65000); a ~+30 dB boost near zero is legitimately steep (~3000)
         assertTrue("скачок $maxJump", maxJump < 16000)
         assertEquals(1.0, Equalizer.softLimit(100.0), 1e-6)
         assertEquals(0.5, Equalizer.softLimit(0.5), 0.0)
@@ -116,7 +116,7 @@ class EqualizerTest {
 
     @Test
     fun liveUpdateKeepsState() {
-        // смена усиления на лету не сбрасывает фильтры: на стыке нет скачка
+        // changing the gain on the fly does not reset the filters: no jump at the joint
         val input = sine(63.0, 0.3, 9600)
         val out = input.copyOf()
         val eq = Equalizer(rate, 2).apply { update(band(0, 6)) }
@@ -129,7 +129,7 @@ class EqualizerTest {
 
     @Test
     fun preampChangeIsRamped() {
-        // −12 дБ preamp на лету: без плавного перехода на стыке был бы скачок ~3/4 амплитуды
+        // −12 dB preamp on the fly: without a smooth transition there would be a jump of ~3/4 amplitude at the joint
         val input = sine(63.0, 0.8, 9600)
         val out = input.copyOf()
         val eq = Equalizer(rate, 2).apply { update(band(6, 1)) }
@@ -143,7 +143,7 @@ class EqualizerTest {
 
     @Test
     fun channelsIndependent() {
-        // L — синус, R — тишина: R остаётся нулём
+        // L is a sine, R is silence: R stays zero
         val frames = 4800
         val pcm = ByteArray(frames * 4)
         for (i in 0 until frames) {

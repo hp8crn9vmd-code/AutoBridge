@@ -69,12 +69,12 @@ class RailSwipeTest {
 
     @Test fun verticalDriftCancelsTracking() {
         assertFalse(t(down, 400, 360))
-        assertFalse(t(move, 380, 420))                // dy = 60 > 0.05*720 и > 0.5*20
-        assertFalse(t(move, 200, 420))                // горизонталь уже не засчитывается
+        assertFalse(t(move, 380, 420))                // dy = 60 > 0.05*720 and > 0.5*20
+        assertFalse(t(move, 200, 420))                // the horizontal is no longer counted
         assertFalse(t(up, 200, 420))
         assertEquals(0, cancels)
         assertTrue(toggles.isEmpty())
-        assertFalse(t(down, 400, 360))                // следующий жест снова ловится
+        assertFalse(t(down, 400, 360))                // the next gesture is caught again
         assertTrue(t(move, 240, 360))
         assertEquals(listOf(true), toggles)
     }
@@ -91,8 +91,8 @@ class RailSwipeTest {
 
     @Test fun oppositeDirectionDoesNotFire() {
         assertFalse(t(down, 300, 360))
-        assertFalse(t(move, 500, 360))                // рейка видна, а тянут вправо
-        assertFalse(t(move, 100, 360))                // откат назад не воскрешает жест
+        assertFalse(t(move, 500, 360))                // the rail is visible, but they drag right
+        assertFalse(t(move, 100, 360))                // backtracking does not revive the gesture
         assertFalse(t(up, 100, 360))
         assertEquals(0, cancels)
         assertTrue(toggles.isEmpty())
@@ -100,7 +100,7 @@ class RailSwipeTest {
 
     @Test fun smallBackwardMoveIsTolerated() {
         assertFalse(t(down, 400, 360))
-        assertFalse(t(move, 430, 360))                // +30 назад (< 0.05*1280 = 64)
+        assertFalse(t(move, 430, 360))                // +30 back (< 0.05*1280 = 64)
         assertTrue(t(move, 240, 360))
         assertEquals(listOf(true), toggles)
     }
@@ -113,7 +113,7 @@ class RailSwipeTest {
         assertTrue(t(up, 90, 380))
         assertEquals(1, cancels)
         assertEquals(1, toggles.size)
-        assertFalse(t(move, 90, 380))                 // IDLE: событие без DOWN идёт дальше
+        assertFalse(t(move, 90, 380))                 // IDLE: an event without DOWN passes through
         assertFalse(t(down, 100, 100))
         assertFalse(t(up, 100, 100))
     }
@@ -129,7 +129,7 @@ class RailSwipeTest {
     @Test fun lostUpReleasesOnNextDown() {
         assertFalse(t(down, 400, 360))
         assertTrue(t(move, 240, 360))
-        assertFalse(t(down, 400, 360))                // UP потерян: новый DOWN не съеден
+        assertFalse(t(down, 400, 360))                // UP lost: the new DOWN is not eaten
         assertTrue(t(move, 240, 360))
         assertEquals(2, cancels)
         assertEquals(listOf(true, true), toggles)

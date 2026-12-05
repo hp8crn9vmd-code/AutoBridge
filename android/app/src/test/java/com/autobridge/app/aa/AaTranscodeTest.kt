@@ -20,7 +20,7 @@ class FakeTranscoder : VideoTranscoder {
     val syncs = AtomicInteger()
     val stops = AtomicInteger()
 
-    /** Вызовы моста в порядке прихода: config, frame:idr, frame:p, reset, sync, intro, stop. */
+    /** Bridge calls in arrival order: config, frame:idr, frame:p, reset, sync, intro, stop. */
     val journal = CopyOnWriteArrayList<String>()
     override fun feedConfig(annexB: ByteArray) {
         journal.add("config")
@@ -121,13 +121,13 @@ class AaTranscodeCoreTest {
 
     @Test
     fun startCreatesTranscoderRequestsSyncFeedsKnownConfig() {
-        core.onCodecConfig(aaCfg)                              // config пришёл до START
+        core.onCodecConfig(aaCfg)                              // config arrived before START
         core.onCarlifeStart()
         assertEquals(1, link.created)
         assertTrue(core.isTranscoding)
         assertEquals(1, tr.syncs.get())
         assertArrayEquals(aaCfg, tr.configs.last())
-        // повторный START: тот же транскодер
+        // a repeated START: the same transcoder
         core.onCarlifeStart()
         assertEquals(1, link.created)
     }
@@ -139,9 +139,9 @@ class AaTranscodeCoreTest {
         core.onCodecConfig(aaCfg)
         core.onEncoderConfig(encCfg)
         core.onFrame(aaIdr, 1)
-        core.onEncoderFrame(encIdr, true)                      // первый IDR уходит с приклеенным SPS/PPS
+        core.onEncoderFrame(encIdr, true)                      // the first IDR goes out with SPS/PPS glued on
         assertEquals(listOf(encCfg.size + encIdr.size), link.keySizes.toList())
-        core.onEncoderFrame(encP, false)                       // P в потолок не идёт
+        core.onEncoderFrame(encP, false)                       // P does not go to the cap
         core.onEncoderFrame(encIdr, true)
         assertEquals(listOf(encCfg.size + encIdr.size, encIdr.size), link.keySizes.toList())
     }
@@ -157,7 +157,7 @@ class AaTranscodeCoreTest {
         assertTrue(link.keySizes.isEmpty())
     }
 
-    /** Довести до AA-видео в CarLife, затем PAUSE: выход энкодера отбрасывается (как sendVideo=false на паузе). */
+    /** Bring it up to AA video in CarLife, then PAUSE: the encoder output is dropped (like sendVideo=false on pause). */
     private fun playThenPause() {
         core.onCarlifeStart()
         core.onCodecConfig(aaCfg)
@@ -181,10 +181,10 @@ class AaTranscodeCoreTest {
         val syncs = tr.syncs.get()
         val sent = link.sent.size
         core.onCarlifeStart()
-        assertTrue(syncs < tr.syncs.get())                     // IDR у энкодера запрошен сразу
-        core.onFrame(aaP, 3)                                   // P-кадры AA идут в декодер, IDR от AA не ждём
+        assertTrue(syncs < tr.syncs.get())                     // an IDR is requested from the encoder right away
+        core.onFrame(aaP, 3)                                   // AA P-frames go to the decoder, no waiting for an IDR from AA
         assertEquals(fed + 1, tr.frames.size)
-        core.onEncoderFrame(encP, false)                       // P энкодера до его IDR не шлём
+        core.onEncoderFrame(encP, false)                       // encoder P before its IDR are not sent
         assertEquals(sent, link.sent.size)
         core.onEncoderFrame(encIdr, true)
         assertArrayEquals(encCfg + encIdr, link.sent.last())
@@ -193,7 +193,7 @@ class AaTranscodeCoreTest {
 
     @Test
     fun airStartAfterPauseOnOtherHuStillWaitsForAaIdr() {
-        link.air = true                                        // Mazda G6S по воздуху и др.: как в main
+        link.air = true                                        // Mazda G6S wireless and others: as in main
         core.onHuInfo("Desay SV", "G6S")
         playThenPause()
         val fed = tr.frames.size
@@ -205,11 +205,11 @@ class AaTranscodeCoreTest {
 
     @Test
     fun usbStartAfterPauseStillWaitsForAaIdr() {
-        core.onHuInfo("VW BT 1420", "VW BT 1420")              // даже у Павла по USB - как было
+        core.onHuInfo("VW BT 1420", "VW BT 1420")              // even for the tester over USB - as before
         playThenPause()
         val fed = tr.frames.size
         core.onCarlifeStart()
-        core.onFrame(aaP, 3)                                   // USB: как было, декодер ждёт IDR от AA
+        core.onFrame(aaP, 3)                                   // USB: as before, the decoder waits for an IDR from AA
         assertEquals(fed, tr.frames.size)
         assertFalse(logs.any { it.contains("AA не жду") })
     }
@@ -221,7 +221,7 @@ class AaTranscodeCoreTest {
         assertEquals(0, link.created)
         assertFalse(core.isTranscoding)
         core.onCodecConfig(aaCfg)
-        core.onFrame(aaIdr, 1)                                 // passthrough как раньше: склейка и отправка
+        core.onFrame(aaIdr, 1)                                 // passthrough as before: gluing and sending
         assertArrayEquals(aaCfg + aaIdr, link.sent[0])
     }
 
@@ -233,12 +233,12 @@ class AaTranscodeCoreTest {
         val idr = sc + byteArrayOf(0x65, 0x88.toByte(), 0x84.toByte(), 0x00, 0x21)
         val p = sc + byteArrayOf(0x41, 0x9a.toByte(), 0x01, 0x02)
         core.transcodeEnabled = false
-        core.videoMode = VideoMode.WIDE_2_1                    // AA 1280x720, поля по 40 px сверху и снизу
+        core.videoMode = VideoMode.WIDE_2_1                    // AA 1280x720, margins of 40 px at top and bottom
         core.onCarlifeStart()
         core.onCodecConfig(sps + pps)
         core.onFrame(idr, 1)
         core.onFrame(p, 2)
-        core.onFrame(sps + pps + idr, 3)                       // IDR со своим SPS тоже переписывается
+        core.onFrame(sps + pps + idr, 3)                       // an IDR with its own SPS is rewritten too
         val first = link.sent[0]
         val info = SpsCrop.parse(first.copyOfRange(4, first.size - pps.size - idr.size))
         assertEquals(1280 to 640, info.visibleW to info.visibleH)
@@ -254,7 +254,7 @@ class AaTranscodeCoreTest {
         val pps = sc + byteArrayOf(0x68, 0xce.toByte(), 0x3c, 0x80.toByte())
         val idr = sc + byteArrayOf(0x65, 0x88.toByte(), 0x84.toByte(), 0x00, 0x21)
         core.transcodeEnabled = false
-        core.videoMode = VideoMode.WIDE                        // AA 1280x720, поле 240 целиком снизу
+        core.videoMode = VideoMode.WIDE                        // AA 1280x720, the whole 240 margin at the bottom
         core.marginsAtBottom = true
         core.onCarlifeStart()
         core.onCodecConfig(sps + pps)
@@ -266,7 +266,7 @@ class AaTranscodeCoreTest {
         val before = core.keyframeRequests
         now += 1000; core.tick()
         assertEquals(before, core.keyframeRequests)
-        now += 1500; core.tick()                               // через 2 с после первого IDR - один повторный запрос
+        now += 1500; core.tick()                               // 2 s after the first IDR - one repeat request
         assertEquals(before + 1, core.keyframeRequests)
         now += 5000; core.tick()
         assertEquals(before + 1, core.keyframeRequests)
@@ -288,14 +288,14 @@ class AaTranscodeCoreTest {
     fun aaFramesGoToDecoderOnlyFromIdrAndConfigIsGlued() {
         core.onCarlifeStart()
         core.onCodecConfig(aaCfg)
-        core.onFrame(aaP, 1)                                   // до IDR декодеру не отдаём
+        core.onFrame(aaP, 1)                                   // not given to the decoder before an IDR
         assertEquals(0, tr.frames.size)
         core.onFrame(aaIdr, 2)
         assertEquals(1, tr.frames.size)
-        assertArrayEquals(aaCfg + aaIdr, tr.frames[0])         // IDR с SPS/PPS
+        assertArrayEquals(aaCfg + aaIdr, tr.frames[0])         // IDR with SPS/PPS
         core.onFrame(aaP, 3)
         assertArrayEquals(aaP, tr.frames[1])
-        assertEquals(0, link.sent.size)                        // в CarLife идёт только выход энкодера
+        assertEquals(0, link.sent.size)                        // only the encoder output goes to CarLife
     }
 
     @Test
@@ -303,19 +303,19 @@ class AaTranscodeCoreTest {
         core.onCarlifeStart()
         core.onCodecConfig(aaCfg)
         core.onEncoderConfig(encCfg)
-        core.onEncoderFrame(encIdr, true)                      // AA IDR в декодер ещё не уходил: выход игнорируется
+        core.onEncoderFrame(encIdr, true)                      // the AA IDR has not gone to the decoder yet: output is ignored
         assertEquals(0, link.sent.size)
         assertEquals(AaBridgeCore.Source.PLACEHOLDER, core.activeSource)
-        core.onFrame(aaIdr, 1)                                 // теперь выход энкодера разрешён
-        core.onEncoderFrame(encP, false)                       // P до первого IDR выхода отбрасывается
+        core.onFrame(aaIdr, 1)                                 // now encoder output is allowed
+        core.onEncoderFrame(encP, false)                       // P before the first output IDR is dropped
         assertEquals(0, link.sent.size)
         core.onEncoderFrame(encIdr, true)
         assertEquals(1, link.sent.size)
-        assertArrayEquals(encCfg + encIdr, link.sent[0])       // SPS+PPS+IDR в одном сообщении
+        assertArrayEquals(encCfg + encIdr, link.sent[0])       // SPS+PPS+IDR in one message
         assertEquals(listOf(7, 8, 5), AnnexB.nalTypes(link.sent[0]))
         assertEquals(AaBridgeCore.Source.AA, core.activeSource)
         assertEquals(1, link.hides)
-        assertEquals(1, link.takeovers)                       // первый AA-IDR атомарно отключает кадры заглушки
+        assertEquals(1, link.takeovers)                       // the first AA IDR atomically turns off the placeholder frames
         core.onEncoderFrame(encP, false)
         assertArrayEquals(encP, link.sent[1])
     }
@@ -333,16 +333,16 @@ class AaTranscodeCoreTest {
         assertEquals(AaBridgeCore.TEXT_AA_LOST, link.texts.last())
         assertEquals(AaBridgeCore.Source.PLACEHOLDER, core.activeSource)
         val before = link.sent.size
-        core.onEncoderFrame(encP, false)                       // энкодер повторяет старый кадр: в CarLife не идёт
+        core.onEncoderFrame(encP, false)                       // the encoder repeats the old frame: it does not go to CarLife
         core.onEncoderFrame(encIdr, true)
         assertEquals(before, link.sent.size)
-        // сервер перезапущен: новая сессия, новый config
+        // server restarted: a new session, a new config
         core.onAaConnecting()
         assertEquals(2, tr.resets.get())
         val cfg2 = Golden.hex("00000001 67 4d401f ac2c a5") + aaPps
         core.onCodecConfig(cfg2)
         core.onFrame(aaP, 5)
-        assertEquals(1, tr.frames.size)                        // P до IDR не отдан
+        assertEquals(1, tr.frames.size)                        // P before the IDR not given
         core.onFrame(aaIdr, 6)
         assertArrayEquals(cfg2 + aaIdr, tr.frames.last())
         core.onEncoderFrame(encIdr, true)
@@ -378,7 +378,7 @@ class AaTranscodeCoreTest {
         core.onEncoderFrame(encP, false)
         link.accept = true
         assertEquals(syncs + 1, tr.syncs.get())
-        core.onEncoderFrame(encP, false)                       // после потери P нельзя
+        core.onEncoderFrame(encP, false)                       // no P after a loss
         assertEquals(1, link.sent.size)
         core.onEncoderFrame(encIdr, true)
         assertEquals(2, link.sent.size)
@@ -395,12 +395,12 @@ class AaTranscodeCoreTest {
         now = 10_000
         core.onNeedAaKeyFrame()
         core.onFrame(aaP, 2)
-        assertEquals(1, tr.frames.size)                        // ждём IDR
+        assertEquals(1, tr.frames.size)                        // waiting for an IDR
         now += 2000
         core.tick()
         assertEquals(1, peer.keyframes)
         core.onCarlifeKeyFrameRequest()
-        assertEquals(3, tr.syncs.get())                        // START, первый AA-IDR в декодер, запрос ГУ
+        assertEquals(3, tr.syncs.get())                        // START, the first AA IDR to the decoder, the HU request
     }
 
     @Test
@@ -410,7 +410,7 @@ class AaTranscodeCoreTest {
         core.onFrame(aaIdr, 1)
         core.onTranscodeError("тест")
         assertFalse(core.isTranscoding)
-        core.onFrame(aaP, 2)                                   // ждём IDR уже для passthrough
+        core.onFrame(aaP, 2)                                   // waiting for an IDR, now for passthrough
         assertEquals(0, link.sent.size)
         core.onFrame(aaIdr, 3)
         assertArrayEquals(aaCfg + aaIdr, link.sent[0])
@@ -497,18 +497,18 @@ class AaTranscodeCoreTest {
         core.onFrame(aaIdr, 1)
         now = 1500
         core.tick()
-        now = 9000                                             // экран статичен, кадров нет
+        now = 9000                                             // the screen is static, no frames
         core.tick()
         assertTrue(logs.any { it.contains("видео[passthrough]") && it.contains("простой AA") })
         assertEquals("в простое ничего не шлём", 1, link.sent.size)
     }
 
-    // --- контракт моста к транскодеру: порядок вызовов и реакция на колбэки (транскодер кормится асинхронно) ---
+    // --- the bridge-to-transcoder contract: call order and reaction to callbacks (the transcoder is fed asynchronously) ---
 
-    /** Только вызовы подачи (config/frame:*) из журнала - порядок, в котором транскодер увидит данные AA. */
+    /** Only the feed calls (config/frame:*) from the journal - the order in which the transcoder will see AA data. */
     private fun feedLog(t: FakeTranscoder) = t.journal.filter { it == "config" || it.startsWith("frame:") }
 
-    /** Две нити одновременно, обе должны завершиться за 2 с (иначе зависание/взаимоблокировка). */
+    /** Two threads at once, both must finish within 2 s (otherwise a hang/deadlock). */
     private fun runConcurrently(a: () -> Unit, b: () -> Unit) {
         val errors = CopyOnWriteArrayList<Throwable>()
         val go = CountDownLatch(1)
@@ -529,7 +529,7 @@ class AaTranscodeCoreTest {
     fun startOrderConfigBeforeIdrAndNoPBeforeIdr() {
         core.onCarlifeStart()
         core.onCodecConfig(aaCfg)
-        core.onFrame(aaP, 1)                                   // P до первого IDR отбрасывается
+        core.onFrame(aaP, 1)                                   // P before the first IDR is dropped
         assertEquals(listOf("config"), feedLog(tr))
         core.onFrame(aaIdr, 2)
         core.onFrame(aaP, 3)
@@ -540,8 +540,8 @@ class AaTranscodeCoreTest {
     @Test
     fun bareIdrIsFedGluedWithKnownConfig() {
         core.onCarlifeStart()
-        core.onCodecConfig(aaCfg)                              // config пришёл раньше
-        core.onFrame(aaIdr, 1)                                 // IDR голый: только NAL 5
+        core.onCodecConfig(aaCfg)                              // config arrived earlier
+        core.onFrame(aaIdr, 1)                                 // a bare IDR: NAL 5 only
         assertEquals(listOf(5), AnnexB.nalTypes(aaIdr))
         assertEquals(1, tr.frames.size)
         assertEquals(listOf(7, 8, 5), AnnexB.nalTypes(tr.frames[0]))
@@ -554,7 +554,7 @@ class AaTranscodeCoreTest {
         core.onCodecConfig(aaCfg)
         core.onFrame(aaIdr, 1)
         core.onFrame(aaP, 2)
-        core.onNeedAaKeyFrame()                                // декодер потерял кадр
+        core.onNeedAaKeyFrame()                                // the decoder lost a frame
         core.onFrame(aaP, 3)
         core.onFrame(aaP, 4)
         core.onFrame(aaIdr, 5)
@@ -565,7 +565,7 @@ class AaTranscodeCoreTest {
         assertArrayEquals(aaP, tr.frames[3])
     }
 
-    /** START после PAUSE: gotIdr сбрасывается, декодер ждёт IDR от AA (reset декодера на START мост не зовёт). */
+    /** START after PAUSE: gotIdr is reset, the decoder waits for an IDR from AA (the bridge does not call a decoder reset on START). */
     @Test
     fun startAfterPauseDropsPUntilIdr() {
         core.onCarlifeStart()
@@ -583,7 +583,7 @@ class AaTranscodeCoreTest {
         assertArrayEquals(aaCfg + aaIdr, tr.frames[2])
     }
 
-    /** Реальный вызов resetDecoder из ядра - новая AA-сессия (onAaConnecting/onAaEnded): reset раньше IDR, P до IDR отброшен. */
+    /** A real resetDecoder call from the core - a new AA session (onAaConnecting/onAaEnded): reset before the IDR, P before the IDR dropped. */
     @Test
     fun aaReconnectResetsDecoderBeforeNextIdr() {
         core.onCarlifeStart()
@@ -592,7 +592,7 @@ class AaTranscodeCoreTest {
         core.onFrame(aaP, 2)
         core.onAaConnecting()
         assertEquals(1, tr.resets.get())
-        core.onFrame(aaP, 3)                                   // P после сброса - до IDR не идёт
+        core.onFrame(aaP, 3)                                   // P after the reset - does not go before an IDR
         core.onCodecConfig(aaCfg)
         core.onFrame(aaIdr, 4)
         core.onFrame(aaP, 5)
@@ -621,7 +621,7 @@ class AaTranscodeCoreTest {
         core.onFrame(aaP, 1000)
         core.onFrame(aaIdr, 1001)
         assertEquals("старый транскодер больше не кормится", fed, feedLog(old).size)
-        assertArrayEquals(aaCfg + aaIdr, link.sent.last())     // откат на passthrough
+        assertArrayEquals(aaCfg + aaIdr, link.sent.last())     // fallback to passthrough
     }
 
     @Test
@@ -634,7 +634,7 @@ class AaTranscodeCoreTest {
             { for (i in 0 until 20) { core.onNeedAaKeyFrame(); Thread.sleep(1) } },
         )
         val fed = tr.frames.size
-        core.onFrame(aaP, 1000)                                // после последнего колбэка декодер ждёт IDR
+        core.onFrame(aaP, 1000)                                // after the last callback the decoder waits for an IDR
         assertEquals(fed, tr.frames.size)
         core.onFrame(aaIdr, 1001)
         assertEquals(fed + 1, tr.frames.size)
@@ -652,7 +652,7 @@ class H264StreamTest {
         val sps = hex("00000001 67 42c01f da0140")
         val pps = hex("00000001 68 ce3c80")
         val idrA = hex("00000001 65 88 aa bb")                 // first_mb_in_slice = 0
-        val idrB = hex("00000001 65 04 cc dd")                 // второй слайс той же картинки (MSB = 0)
+        val idrB = hex("00000001 65 04 cc dd")                 // the second slice of the same picture (MSB = 0)
         val p1 = hex("00000001 41 9a 11")
         val p2 = hex("00000001 41 9a 22")
         val stream = sps + pps + idrA + idrB + p1 + p2

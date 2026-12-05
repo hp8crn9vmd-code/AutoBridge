@@ -32,7 +32,7 @@ class BridgeModeTest {
         assertEquals(BridgeMode.DESKTOP, BridgeMode.DEFAULT)
         assertEquals(BridgeMode.DESKTOP, BridgeMode.parse(null))
         assertEquals(BridgeMode.DESKTOP, BridgeMode.parse(""))
-        assertEquals(BridgeMode.DESKTOP, BridgeMode.parse("DESKTOP"))      // ключ, а не имя константы
+        assertEquals(BridgeMode.DESKTOP, BridgeMode.parse("DESKTOP"))      // the key, not the constant name
         assertEquals(BridgeMode.ANDROID_AUTO, BridgeMode.parse("aa"))
         assertEquals(BridgeMode.DESKTOP, BridgeMode.parse("desktop"))
     }
@@ -72,7 +72,7 @@ class BridgeModeTest {
         assertFalse(BridgeMode.AA_ENABLED)
         val context = MemoryPrefs()
         assertEquals(BridgeMode.DESKTOP, AaPrefs(context).bridgeMode)
-        // старое сохранённое значение "aa" (например, после переноса настроек) режим не меняет
+        // an old saved value "aa" (e.g. after a settings transfer) does not change the mode
         AaPrefs(context).bridgeMode = BridgeMode.ANDROID_AUTO
         assertEquals(BridgeMode.DESKTOP, AaPrefs(context).bridgeMode)
     }
@@ -81,7 +81,7 @@ class BridgeModeTest {
         val context = MemoryPrefs()
         AaPrefs(context).bridgeMode = BridgeMode.DESKTOP
         val stored = AaPrefs(context).bridgeMode
-        assertEquals(BridgeMode.DESKTOP, stored)      // после обновления до Android 13 выбор не потерян
+        assertEquals(BridgeMode.DESKTOP, stored)      // after updating to Android 13 the choice is not lost
         assertEquals(BridgeMode.ANDROID_AUTO, BridgeMode.effective(stored, 31))
         assertEquals(BridgeMode.DESKTOP, BridgeMode.effective(stored, 34))
     }

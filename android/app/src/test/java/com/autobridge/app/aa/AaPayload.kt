@@ -5,11 +5,11 @@ import com.autobridge.app.PbReader
 import java.io.ByteArrayOutputStream
 
 /**
- * Тестовые данные: сообщения Android Auto ch9/ch10 (protobuf) и их разбор в модели [AaMediaStatus], [AaNavTurn] и т.д.
- * Стек AA удалён (ADR 0108), но [MetaRelay] по-прежнему получает эти модели (рабочий стол, навигатор), а его тесты
- * удобнее кормить теми же сообщениями, что приходили от AA.
+ * Test data: Android Auto ch9/ch10 messages (protobuf) and their parsing into the [AaMediaStatus], [AaNavTurn] etc. models.
+ * The AA stack is removed (ADR 0108), but [MetaRelay] still receives these models (desktop, navigator), and its tests
+ * are easier to feed with the same messages that used to come from AA.
  */
-/** Protobuf (proto2) руками для AAP: varint, строки и вложенные сообщения; поля пишутся в порядке вызова. */
+/** Hand-written protobuf (proto2) for AAP: varints, strings and nested messages; fields are written in call order. */
 class AapPb {
     private val out = ByteArrayOutputStream()
 
@@ -27,7 +27,7 @@ class AapPb {
 
     private fun tag(field: Int, wire: Int) = raw(((field shl 3) or wire).toLong())
 
-    /** Любой varint-тип (int32/enum/bool/uint). Отрицательный Int расширяется знаком: 10 байт, как в protoc. */
+    /** Any varint type (int32/enum/bool/uint). A negative Int is sign-extended: 10 bytes, as in protoc. */
     fun v(field: Int, value: Long): AapPb {
         tag(field, 0)
         raw(value)
@@ -52,7 +52,7 @@ class AapPb {
     fun toByteArray(): ByteArray = out.toByteArray()
 }
 
-/** Канал, тип и protobuf-байты исходящего сообщения. */
+/** Channel, type and protobuf bytes of an outgoing message. */
 
 object AaPayload {
     private fun fields(p: ByteArray): List<PbField>? = PbReader.parse(p)
@@ -93,7 +93,7 @@ object AaPayload {
     }
 
     /**
-     * 0x8006 NavigationState{steps 1, destinations 2}: следующий манёвр = первый шаг.
+     * 0x8006 NavigationState{steps 1, destinations 2}: the next maneuver = the first step.
      * NavigationStep{maneuver 1 {type 1, roundabout_exit_number 2}, road 2 {name 1}, lanes 3, cue 4 {alternate_text 1}}.
      */
     fun parseNavState(p: ByteArray): AaNavTurn? {
@@ -108,7 +108,7 @@ object AaPayload {
 
     /**
      * 0x8007 NavigationCurrentPosition{step_distance 1 {distance 1 {meters 1}, time_to_step_seconds 2},
-     * destination_distances 2 {distance 1 {meters 1}}, current_road 3 {name 1}}. null, если нет дистанции до шага.
+     * destination_distances 2 {distance 1 {meters 1}}, current_road 3 {name 1}}. null if there is no distance to the step.
      */
     fun parseNavPosition(p: ByteArray): AaNavDistance? {
         val f = fields(p) ?: return null
@@ -120,7 +120,7 @@ object AaPayload {
         return AaNavDistance(meters, time, dest, cur)
     }
 
-    /** NavigationManeuver.NavigationType (0x8006) -> nextTurn. Неизвестное -> 1 (прямо), как Baidu. */
+    /** NavigationManeuver.NavigationType (0x8006) -> nextTurn. Unknown -> 1 (straight), as in Baidu. */
     fun turnFromManeuver(type: Int): Int = when (type) {
         1 -> AaMeta.T_START                                    // DEPART
         2 -> AaMeta.T_FRONT                                    // NAME_CHANGE

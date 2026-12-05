@@ -7,9 +7,9 @@ import org.junit.Test
 class CarPresetTest {
     @Test
     fun presetsApplyAsWritten() {
-        // режим с кропом без перекодирования молча стал бы 1280×720: такой пресет «изменён вручную» сразу после выбора
+        // a cropped mode without transcoding would silently become 1280×720: such a preset is "changed manually" right after being chosen
         for (p in CarPreset.values()) {
-            // VW Tiguan L Pro: WIDE_976 масштабирует область, SPS-кропом не режется; в прямом пробросе это WIDE_836, до 2240×976 растягивает ГУ (h529)
+            // VW Tiguan L Pro: WIDE_976 scales the area and cannot be cut by the SPS crop; in direct passthrough it is WIDE_836, the HU stretches it to 2240×976 (h529)
             val expected = if (p == CarPreset.VW_TIGUAN_L_PRO) VideoMode.WIDE_836 else p.settings.videoMode
             assertEquals(p.name, expected, p.settings.videoMode.effective(p.settings.transcode))
         }
@@ -38,7 +38,7 @@ class CarPresetTest {
         for (p in CarPreset.values()) {
             if (p == CarPreset.HYUNDAI_ELANTRA_7 ||
                 p == CarPreset.HONDA_CRV_2026 || p == CarPreset.HONDA_CRV_2026_HYBRID) continue
-            // Tucson NX4c: вертикальный кадр проверен только с перекодированием (h670)
+            // Tucson NX4c: the portrait frame was tested only with transcoding (h670)
             assertEquals(p.name, p == CarPreset.HYUNDAI_TUCSON_NX4C, p.settings.transcode)
             assertEquals(p.name, FpsSetting.AUTO, p.settings.fps)
         }

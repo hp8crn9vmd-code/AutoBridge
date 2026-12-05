@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Микрофон AA: форматы кадров, нарезка и окно, маршрутизация ГУ / телефон / fallback. */
+/** AA microphone: frame formats, slicing and window, routing HU / phone / fallback. */
 class AaMicTest {
 
     @Test
@@ -21,7 +21,7 @@ class AaMicTest {
         assertEquals(32_000, AaMicFormat.BYTES_PER_SEC)
     }
 
-    // ---------------------------------------------------------------- роутер
+    // ---------------------------------------------------------------- router
     private class Timer(val at: Long, val task: Runnable) : MicTimerHandle {
         var cancelled = false
         override fun cancel() {
@@ -131,7 +131,7 @@ class AaMicTest {
         assertEquals("запись на ГУ остановлена", listOf(true, false), r.record)
         assertEquals(1, r.phoneMic!!.starts)
         assertTrue(r.logs.any { it.contains("fallback на микрофон телефона") })
-        // дальше звук телефона идёт в AA, данные ГУ игнорируются
+        // from now on phone audio goes to AA, HU data is ignored
         r.nowUs = 70_000_000L
         r.phoneMic.sink!!.invoke(ByteArray(4096))
         assertEquals(listOf(4096 to 70_000_000L - 128_000L), r.toAa)
@@ -187,7 +187,7 @@ class AaMicTest {
     fun phoneModeRefusedWhenAudioRecordDoesNotStart() {
         assertFalse(Rig(MicMode.PHONE, phone = FakePhoneMic(startOk = false)).router.open())
         assertFalse(Rig(MicMode.PHONE, phone = null).router.open())
-        // авто: ГУ молчит, телефон не запустился - остаёмся без звука, но без падения
+        // auto: the HU is silent, the phone did not start - we stay without audio, but without crashing
         val r = Rig(MicMode.AUTO, phone = FakePhoneMic(startOk = false))
         assertTrue(r.router.open())
         r.nowMs += 2000
@@ -204,7 +204,7 @@ class AaMicTest {
         r.router.onCarlifeLost()
         assertEquals(AaMicRouter.State.PHONE, r.router.current)
         assertEquals("CarLife мёртв: MIC_RECORD_END слать некуда", listOf(true), r.record)
-        // режим «машина»: остаёмся ждать ГУ
+        // "car" mode: keep waiting for the HU
         val c = Rig(MicMode.CAR)
         c.router.open()
         c.router.onCarlifeLost()
@@ -220,7 +220,7 @@ class AaMicTest {
         r.router.open()
         assertEquals(listOf(true, false, true), r.record)
         assertTrue(old.cancelled)
-        old.task.run()                                         // поздний таймер прошлого open не должен переключать
+        old.task.run()                                         // a late timer of the previous open must not switch
         assertEquals(AaMicRouter.State.HU_WAIT, r.router.current)
         assertEquals(0, r.phoneMic!!.starts)
     }
@@ -243,15 +243,15 @@ class AaMicTest {
         assertEquals(MicMode.AUTO, MicMode.parse("мусор"))
     }
 
-    // ---------------------------------------------------------------- CarLife-сторона
+    // ---------------------------------------------------------------- CarLife side
     @Test
     fun carlifeVrMicMessageParsesAsBaiduSendsIt() {
-        // HU -> MD: канал VR, внутренний заголовок 12 байт [len][time=0][type 0x58001] + PCM
+        // HU -> MD: VR channel, 12-byte inner header [len][time=0][type 0x58001] + PCM
         val pcm = ByteArray(640) { it.toByte() }
         val inner = Wire.dataInner(Msg.VR_MIC_DATA, 0, pcm)
         val m = Wire.parseData(inner)!!
         assertEquals(0x00058001, m.type)
-        assertEquals(360449, Msg.VR_MIC_DATA)                   // CommonParams.MSG_VR_DATA в Baidu 8.6.7
+        assertEquals(360449, Msg.VR_MIC_DATA)                   // CommonParams.MSG_VR_DATA in Baidu 8.6.7
         assertEquals(640, m.declaredLen)
         assertFalse(m.truncated)
         assertArrayEquals(pcm, m.data)
@@ -263,15 +263,15 @@ class AaMicTest {
         assertEquals(65570, Msg.MIC_RECORD_WAKEUP_START)        // CommonParams.MSG_CMD_MIC_RECORD_WAKEUP_START
         assertEquals(65571, Msg.MIC_RECORD_END)
         assertEquals(65572, Msg.MIC_RECORD_RECOG_START)
-        // CMD без тела: [len=0][resv=0][type]
+        // CMD without a body: [len=0][resv=0][type]
         assertArrayEquals(Golden.hex("0000 0000 00010024"), Wire.cmdInner(Msg.MIC_RECORD_RECOG_START, null))
         assertArrayEquals(Golden.hex("0000 0000 00010023"), Wire.cmdInner(Msg.MIC_RECORD_END, null))
-        // MODULE_STATUS VR=1 / VR=0: cnt=1 и {moduleID=4, statusID}
+        // MODULE_STATUS VR=1 / VR=0: cnt=1 and {moduleID=4, statusID}
         assertArrayEquals(Golden.hex("0801 1204 0804 1001"), Msgs.moduleStatusSingle(4, 1))
         assertArrayEquals(Golden.hex("0801 1204 0804 1000"), Msgs.moduleStatusSingle(4, 0))
     }
 
-    // ---------------------------------------------------------------- ядро моста: сквозной путь
+    // ---------------------------------------------------------------- bridge core: end-to-end path
     private class MicLink : CarlifeLink {
         val record = ArrayList<Boolean>()
         override fun sendVideo(payload: ByteArray) = true
@@ -332,7 +332,7 @@ class AaMicTest {
         assertTrue(core.onMicOpen())
         core.onCarlifeClosed(link)
         assertFalse(core.hasCarlifeLink)
-        // роутер остаётся в ожидании ГУ (режим «машина»), открытый AA-микрофон не падает при закрытии
+        // the router keeps waiting for the HU ("car" mode), an open AA microphone does not crash on close
         core.onMicClose("AA закрыла")
         assertEquals("после обрыва MIC_RECORD_END слать некуда", listOf(true), link.record)
     }

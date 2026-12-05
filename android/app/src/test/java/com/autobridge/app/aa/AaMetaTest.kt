@@ -15,7 +15,7 @@ import org.junit.Test
 import kotlin.math.abs
 import com.autobridge.app.aa.AapMessages as M
 
-/** Ссылка, записывающая метаданные и MODULE_STATUS. */
+/** A link that records metadata and MODULE_STATUS. */
 class MetaLink : CarlifeLink {
     val infos = ArrayList<CarlifeMediaInfo>()
     val progress = ArrayList<Int>()
@@ -30,7 +30,7 @@ class MetaLink : CarlifeLink {
         return true
     }
 
-    /** Как настоящая ГУ Honda: на каждый MODULE_STATUS NAVI=1 отвечает SUBSCRIBE_START (доставляет тест через pumpSubscribe). */
+    /** Like a real Honda HU: replies SUBSCRIBE_START to every MODULE_STATUS NAVI=1 (the test delivers it via pumpSubscribe). */
     var huResubscribes = false
     var pendingSubscribe = 0
 
@@ -98,8 +98,8 @@ class AaMetaTest {
         override fun onNavDistance(d: AaNavDistance) { events.add("dist ${d.meters} ${d.timeSeconds} ${d.destinationMeters}") }
     }
 
-    // --- подписи в логе по каналу ---
-    // --- реле в ядре моста ---
+    // --- log labels per channel ---
+    // --- the relay in the bridge core ---
     private class Rig {
         var now = 1_000_000L
         val link = MetaLink()
@@ -113,7 +113,7 @@ class AaMetaTest {
 
         fun start() = core.onCarlifeStart()
 
-        /** Доставить ответные SUBSCRIBE_START; число раундов ограничено, чтобы цикл перевзвода был виден, а не вис. */
+        /** Deliver the SUBSCRIBE_START replies; the number of rounds is limited so a re-arm loop shows up instead of hanging. */
         fun pumpSubscribe(maxRounds: Int = 10): Int {
             var rounds = 0
             while (link.pendingSubscribe > 0 && rounds < maxRounds) {
@@ -153,7 +153,7 @@ class AaMetaTest {
         r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         assertEquals("без изменений не шлём", 3, r.link.progress.size)
 
-        // повтор тех же метаданных - тишина; новая обложка того же трека - тот же source; новый трек - новый source
+        // a repeat of the same metadata - silence; a new cover for the same track - the same source; a new track - a new source
         r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A"))!!)
         assertEquals(1, r.link.infos.size)
         r.core.onMediaMetadata(AaPayload.parseMediaMetadata(metadata("A", art = png + byteArrayOf(9)))!!)
@@ -186,9 +186,9 @@ class AaMetaTest {
         r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 30))!!)
         assertTrue(r.link.turns.isEmpty())
-        // NAVI=1 уходит до подписки: VW BT 1538 (h244) подписывается только после него
+        // NAVI=1 goes out before the subscription: VW BT 1538 (h244) subscribes only after it
         assertEquals(listOf(1), r.link.navi())
-        // подписка START moduleID=0 -> текущий манёвр сразу, NAVI=1 не дублируется
+        // subscription START moduleID=0 -> the current maneuver right away, NAVI=1 is not duplicated
         r.core.onCarlifeSubscribe(listOf(0), true)
         assertEquals(listOf(1), r.link.navi())
         assertEquals(1, r.link.turns.size)
@@ -200,7 +200,7 @@ class AaMetaTest {
         val r = Rig()
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
-        r.core.onNavStatus(2)            // INACTIVE на старте: ни «прибыли», ни NAVI
+        r.core.onNavStatus(2)            // INACTIVE at start: neither "arrived" nor NAVI
         assertTrue(r.link.turns.isEmpty())
         assertTrue(r.link.navi().isEmpty())
 
@@ -229,7 +229,7 @@ class AaMetaTest {
             assertEquals(300, totalDistance)
             assertEquals(250, remainDistance)
         }
-        // новый манёвр: дистанция сбрасывается, первая дистанция уходит без троттлинга, total с неё
+        // a new maneuver: the distance resets, the first distance goes out without throttling, total from it
         r.now += 10
         r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Second Ave"))!!)
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(900, 60))!!)
@@ -239,7 +239,7 @@ class AaMetaTest {
             assertEquals(7, nextTurn)
             assertEquals(900, totalDistance)
         }
-        // конец маршрута: action 3, nextTurn 24, NAVI=0
+        // end of route: action 3, nextTurn 24, NAVI=0
         r.core.onNavStatus(2)
         with(r.link.turns.last()) {
             assertEquals(3, action)
@@ -258,7 +258,7 @@ class AaMetaTest {
         r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 6))!!)
         assertEquals(1, r.link.turns.size)
-        // стоим: AA повторяет те же данные раз в секунду; SHOW -> UPDATE уходит сразу, дальше тишина до 5 с
+        // standing still: AA repeats the same data once a second; SHOW -> UPDATE goes out right away, then silence up to 5 s
         val same = { r.now += 1000; r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 6))!!) }
         same()
         assertEquals(2, r.link.turns.size)
@@ -268,7 +268,7 @@ class AaMetaTest {
         same()
         assertEquals("keepalive через 5 с", 3, r.link.turns.size)
         assertEquals(2, r.link.turns[2].action)
-        // AA замолчал на 15 с: следующий пакет снова SHOW
+        // AA went silent for 15 s: the next packet is a SHOW again
         r.now += 15_000
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(20, 4))!!)
         assertEquals(4, r.link.turns.size)
@@ -287,7 +287,7 @@ class AaMetaTest {
         r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
         var m = 2000
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(m, 200))!!)
-        // едем: дистанция меняется каждую секунду, SHOW не реже раза в 10 с, остальное UPDATE
+        // driving: the distance changes every second, SHOW at least every 10 s, the rest UPDATE
         repeat(25) {
             r.now += 1000
             m -= 10
@@ -309,7 +309,7 @@ class AaMetaTest {
         r.now += 1000
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(10, 1))!!)
         assertEquals(100, r.link.turns.last().totalDistance)
-        // следующий поворот тот же (ключ не сменился), дистанция 10 -> 50: новый манёвр, без троттлинга
+        // the next turn is the same (the key did not change), distance 10 -> 50: a new maneuver, without throttling
         r.now += 100
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(50, 12))!!)
         with(r.link.turns.last()) {
@@ -317,7 +317,7 @@ class AaMetaTest {
             assertEquals(50, remainDistance)
             assertEquals("total с нового поворота", 50, totalDistance)
         }
-        // дрожание на 10-20 м новым поворотом не считается
+        // 10-20 m jitter is not counted as a new turn
         r.now += 1000
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(40, 10))!!)
         r.now += 1000
@@ -394,7 +394,7 @@ class AaMetaTest {
         r.core.onNavTurn(AaPayload.parseNavState(navState(39, "Home"))!!)
         assertEquals("хвост не поднимает NAVI", listOf(1, 0), r.link.navi())
         assertEquals("и не шлёт NEXT_TURN", turns, r.link.turns.size)
-        // позже - новый маршрут без статуса стартует неявно
+        // later - a new route without a status starts implicitly
         r.now += MetaRelay.TAIL_MS
         r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Next"))!!)
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(100, 10))!!)
@@ -416,14 +416,14 @@ class AaMetaTest {
         r.core.onAaEnded(true)
         assertEquals(listOf(1, 0), r.link.navi())
 
-        // TTS раньше маршрута, тёплый START посреди: NAVI=1 один раз, конец маршрута его не гасит
+        // TTS before the route, a warm START in the middle: NAVI=1 once, the end of the route does not clear it
         val q = Rig()
         q.core.onCarlifeSubscribe(listOf(0), true)
         q.start()
         q.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)
         q.core.onNavStatus(1)
         assertEquals(listOf(1), q.link.navi())
-        q.core.onCarlifeStart()          // тёплый START: звук не трогаем
+        q.core.onCarlifeStart()          // warm START: audio is left alone
         q.core.onNavStatus(2)
         assertEquals(listOf(1), q.link.navi())
     }
@@ -435,13 +435,13 @@ class AaMetaTest {
         r.start()
         r.core.onNavStatus(1)
         r.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)
-        r.core.onNavStatus(2)                                   // «Вы прибыли» ещё играет
+        r.core.onNavStatus(2)                                   // "You have arrived" is still playing
         assertEquals(listOf(1), r.link.navi())
         r.core.onAudioStop(M.CH_AUDIO_SPEECH)
         r.timers.advance(AaBridgeCore.TTS_STOP_DELAY_MS)
         assertEquals("TTS кончился после маршрута: NAVI=0, приборка гаснет", listOf(1, 0), r.link.navi())
 
-        // маршрут идёт: конец TTS NAVI не трогает
+        // the route is on: the end of TTS does not touch NAVI
         val q = Rig()
         q.core.onCarlifeSubscribe(listOf(0), true)
         q.start()
@@ -450,7 +450,7 @@ class AaMetaTest {
         q.core.onAudioStop(M.CH_AUDIO_SPEECH)
         q.timers.advance(AaBridgeCore.TTS_STOP_DELAY_MS)
         assertEquals(listOf(1), q.link.navi())
-        q.core.onNavStatus(2)                                   // крестик посреди маршрута, TTS уже молчит
+        q.core.onNavStatus(2)                                   // the cross pressed mid-route, TTS already silent
         assertEquals("отмена маршрута: NAVI=0", listOf(1, 0), q.link.navi())
     }
 
@@ -475,7 +475,7 @@ class AaMetaTest {
         assertEquals(300, link2.turns.single().remainDistance)
     }
 
-    /** Маршрут без NAVI=1: манёвры идут, NAVI=1 остаётся только вокруг TTS. */
+    /** A route without NAVI=1: maneuvers go out, NAVI=1 stays only around TTS. */
     private fun assertRouteWithoutNavi(r: Rig) {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
@@ -491,7 +491,7 @@ class AaMetaTest {
     @Test
     fun routeNaviOnForUsualHu() {
         val r = Rig()
-        r.core.onHuInfo("", "")                  // Honda Vezel: пустые manufacturer / model
+        r.core.onHuInfo("", "")                  // Honda Vezel: empty manufacturer / model
         r.core.onHuStatistic("20832125")
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
@@ -531,7 +531,7 @@ class AaMetaTest {
         r.core.onCarlifeClosed()
         r.core.attach(MetaLink())
         assertTrue("новая сессия - флаг заново", !r.core.huVw20082138)
-        r.core.onHuStatistic("20082138")                       // порядок любой: канал раньше имени
+        r.core.onHuStatistic("20082138")                       // any order: the channel before the name
         assertTrue("одного канала мало", !r.core.huVw20082138)
         r.core.onHuInfo("VW BT 1538", "VW BT 1538")
         assertTrue(r.core.huVw20082138)
@@ -541,14 +541,14 @@ class AaMetaTest {
     fun vwId6CrozzFlagByManufacturerAndChannelAsPair() {
         val r = Rig()
         r.core.onHuInfo("VW BT 9491", "VW BT 9491")
-        r.core.onHuStatistic("20082134")                       // чужой канал к имени 9491 - не пара
+        r.core.onHuStatistic("20082134")                       // a foreign channel with name 9491 - not a pair
         assertTrue("имя и канал только парой", !r.core.huVw20082138)
         r.core.onHuStatistic("20082128")
         assertTrue(r.core.huVw20082138)
         r.core.onCarlifeClosed()
         r.core.attach(MetaLink())
         assertTrue("новая сессия - флаг заново", !r.core.huVw20082138)
-        r.core.onHuInfo("VW BT 4370", "VW BT 4370")             // 20082128 - только пара с 9491
+        r.core.onHuInfo("VW BT 4370", "VW BT 4370")             // 20082128 - only as a pair with 9491
         r.core.onHuStatistic("20082128")
         assertTrue(!r.core.huVw20082138)
     }
@@ -566,7 +566,7 @@ class AaMetaTest {
     fun vwIdFlagByCarPresetWithoutHuMatch() {
         val r = Rig()
         r.core.carVwId = true
-        r.core.onHuInfo("VW BT 1420", "VW BT 1420")             // пресет выбран руками - сильнее опознания
+        r.core.onHuInfo("VW BT 1420", "VW BT 1420")             // a preset chosen by hand is stronger than recognition
         r.core.onHuStatistic("20082138")
         assertTrue(r.core.huVw20082138)
         r.core.onCarlifeClosed()
@@ -581,7 +581,7 @@ class AaMetaTest {
     fun pioneerRm56FlagByManufacturerAndModelAndReset() {
         val r = Rig()
         assertTrue(!r.core.huPioneerRm56)
-        r.core.onHuInfo("Pioneer", "AVH-Z9200")                 // другая модель Pioneer под обход не попадает
+        r.core.onHuInfo("Pioneer", "AVH-Z9200")                 // another Pioneer model does not get the workaround
         assertTrue(!r.core.huPioneerRm56)
         r.core.onHuInfo("Other", "RM56E8B")
         assertTrue(!r.core.huPioneerRm56)
@@ -597,7 +597,7 @@ class AaMetaTest {
     @Test
     fun vwIdFlagNotSetForVwBt1420OnSameChannel() {
         val r = Rig()
-        r.core.onHuInfo("VW BT 1420", "VW BT 1420")             // Павел: тот же канал прошивки, другое BT-имя
+        r.core.onHuInfo("VW BT 1420", "VW BT 1420")             // a tester: the same firmware channel, a different BT name
         r.core.onHuStatistic("20082138")
         assertTrue(!r.core.huVw20082138)
         assertTrue(r.core.huVwBt1420)
@@ -633,7 +633,7 @@ class AaMetaTest {
     fun pauseHeartbeatForVwCns2DelphiChannel20082114() {
         val r = Rig()
         r.core.onHuInfo("VW", "")
-        r.core.onHuStatistic("20082114")                  // h425: Tharu 2020 CNS2, EIO через 6-8 с PAUSE
+        r.core.onHuStatistic("20082114")                  // h425: Tharu 2020 CNS2, EIO after 6-8 s of PAUSE
         assertTrue(r.core.huVw20082120)
     }
 
@@ -680,7 +680,7 @@ class AaMetaTest {
         assertFalse("новая сессия - флаг заново по HU_INFO", r.core.huHyundaiCn7)
     }
 
-    /** Ссылка, запоминающая INIT и данные MEDIA. */
+    /** A link that remembers MEDIA INIT and data. */
     private class CapLink(private val d: MetaLink = MetaLink()) : CarlifeLink by d {
         val inits = ArrayList<ByteArray>()
         val data = java.io.ByteArrayOutputStream()
@@ -777,7 +777,7 @@ class AaMetaTest {
         assertEquals("заиграл: отложенный трек уходит", "A", r.link.infos.single().song)
         assertEquals("прогресс ушёл", 1, r.link.progress.size)
 
-        // AA умерла: трек протух, после рестарта без нового metadata ничего не показываем
+        // AA died: the track went stale, after a restart nothing is shown without new metadata
         r.core.onAaEnded(true)
         r.now += 5000
         r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
@@ -787,7 +787,7 @@ class AaMetaTest {
     @Test
     fun huMusicOffPausesAaWithAndWithoutPause() {
         assertEquals(127, AaBridgeCore.KEYCODE_MEDIA_PAUSE)
-        // Desay G6S: PAUSE, затем MUSIC=0
+        // Desay G6S: PAUSE, then MUSIC=0
         val r = Rig()
         val peer = FakePeer()
         r.core.peer = peer
@@ -799,7 +799,7 @@ class AaMetaTest {
         r.core.onCarlifeMusicControl(0)
         assertEquals(listOf(AaBridgeCore.KEYCODE_MEDIA_PAUSE), peer.keys.toList())
 
-        // другие ГУ: MUSIC=0 без PAUSE
+        // other HUs: MUSIC=0 without PAUSE
         val q = Rig()
         val qPeer = FakePeer()
         q.core.peer = qPeer
@@ -828,7 +828,7 @@ class AaMetaTest {
         assertEquals(listOf(127), peer.keys.toList())
     }
 
-    /** Desay G6S, AA играет, ГУ ушло на радио (MUSIC=0 после PAUSE). */
+    /** Desay G6S, AA plays, the HU went to the radio (MUSIC=0 after PAUSE). */
     private fun g6sPausedByUs(): Pair<Rig, FakePeer> {
         val r = Rig()
         val peer = FakePeer()
@@ -844,7 +844,7 @@ class AaMetaTest {
 
     @Test
     fun g6sMusicOnAfterOurPauseResumesAaOnceForWholeBurst() {
-        // h214: START, затем пачка MUSIC=1 - play один раз, MUSIC=1 на всю пачку
+        // h214: START, then a burst of MUSIC=1 - play once, MUSIC=1 for the whole burst
         val (r, peer) = g6sPausedByUs()
         r.now += 950
         r.start()
@@ -858,16 +858,16 @@ class AaMetaTest {
         }
         assertEquals("126 один раз", listOf(127, 126), peer.keys.toList())
         assertTrue(r.logs.any { it.contains("вернулось на CarLife-музыку") })
-        // MEDIA снова пересылается
+        // MEDIA is forwarded again
         val pcm = ByteArray(640)
         r.core.onAudioData(M.CH_AUDIO_MEDIA, pcm, 0)
         assertEquals(1, r.link.audio.count { it == CarlifeAudio.MEDIA_DATA })
-        // после окна ответ снова по факту
+        // after the window the reply follows the facts again
         r.now += AaBridgeCore.HU_RESUME_ANSWER_MS
         r.core.onCarlifeMusicControl(1)
         assertEquals(listOf(127, 126), peer.keys.toList())
 
-        // MUSIC=1 раньше START (лог 2026-10-13): тоже play
+        // MUSIC=1 before START (log 2026-10-13): play as well
         val (q, qPeer) = g6sPausedByUs()
         q.now += 5000
         assertTrue(q.core.onCarlifeMusicControl(1))
@@ -877,7 +877,7 @@ class AaMetaTest {
 
     @Test
     fun vezelSoundKeyOffOnResumesAa() {
-        // Vezel (20832125): кнопка звука на ГУ - MUSIC=0, повторное нажатие - пачка MUSIC=1 (лог 30.10 11:10/11:26)
+        // Vezel (20832125): the HU's sound button - MUSIC=0, pressing again - a burst of MUSIC=1 (log 30.10 11:10/11:26)
         val r = Rig()
         val peer = FakePeer()
         r.core.peer = peer
@@ -892,7 +892,7 @@ class AaMetaTest {
         assertTrue(r.core.onCarlifeMusicControl(1))
         assertEquals("126 один раз", listOf(127, 126), peer.keys.toList())
 
-        // другая Honda без флага: как раньше, play не шлём
+        // another Honda without the flag: as before, no play
         val q = Rig()
         val qPeer = FakePeer()
         q.core.peer = qPeer
@@ -907,8 +907,8 @@ class AaMetaTest {
 
     @Test
     fun toyotaDesayResumesAfterCall() {
-        // h1334, bZ4X 21050016 (лог 21.11 14:07): звонок - MUSIC=0, после звонка AA играет, ГУ ещё раз MUSIC=0,
-        // через 1,4 с MUSIC=1 - play
+        // h1334, bZ4X 21050016 (log 21.11 14:07): a call - MUSIC=0, after the call AA plays, the HU sends MUSIC=0 once more,
+        // 1.4 s later MUSIC=1 - play
         val r = Rig()
         val peer = FakePeer()
         r.core.peer = peer
@@ -924,7 +924,7 @@ class AaMetaTest {
         assertTrue(r.core.onCarlifeMusicControl(1))
         assertEquals("126 один раз", listOf(127, 126), peer.keys.toList())
 
-        // Desay другой марки без флага: как раньше
+        // a Desay of another brand without the flag: as before
         val q = Rig()
         val qPeer = FakePeer()
         q.core.peer = qPeer
@@ -939,7 +939,7 @@ class AaMetaTest {
 
     @Test
     fun honda20772104ResumesAfterExternalPause() {
-        // Civic 2021 (h629, лог 31.10 12:29): после задней AA встаёт на паузу извне, через 100 мс ГУ шлёт MUSIC=1
+        // Civic 2021 (h629, log 31.10 12:29): after reverse AA is paused externally, 100 ms later the HU sends MUSIC=1
         val r = Rig()
         val peer = FakePeer()
         r.core.peer = peer
@@ -955,7 +955,7 @@ class AaMetaTest {
         assertTrue(r.core.onCarlifeMusicControl(1))
         assertEquals("126 один раз", listOf(126), peer.keys.toList())
 
-        // пауза пользователем (кнопка с ГУ перед ней): MUSIC=1 play не шлёт
+        // pause by the user (a button on the HU before it): MUSIC=1 does not send play
         r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 3))!!)
         r.now += 10_000
         r.core.onCarlifeVoiceKey()
@@ -965,7 +965,7 @@ class AaMetaTest {
         assertFalse(r.core.onCarlifeMusicControl(1))
         assertEquals(1, peer.keys.count { it == 126 })
 
-        // другая Honda без флага: как раньше
+        // another Honda without the flag: as before
         val q = Rig()
         val qPeer = FakePeer()
         q.core.peer = qPeer
@@ -981,7 +981,7 @@ class AaMetaTest {
 
     @Test
     fun honda20772104BtAudioMusicOffDoesNotPauseAa() {
-        // Civic 2021 (h629, лог 31.10 18:14-18:25): звук по BT, MUSIC=0 - ГУ ушло на BT-аудио этого же телефона, 127 его глушил
+        // Civic 2021 (h629, log 31.10 18:14-18:25): audio over BT, MUSIC=0 - the HU went to BT audio of this same phone, 127 muted it
         val r = Rig()
         val peer = FakePeer()
         r.core.peer = peer
@@ -992,7 +992,7 @@ class AaMetaTest {
         assertFalse(r.core.onCarlifeMusicControl(0))
         assertTrue("127 не шлём", peer.keys.isEmpty())
 
-        // лог 31.10 20:58-21:07: MUSIC=1 от нас уводил ГУ на CarLife-источник, BT вставал на паузу
+        // log 31.10 20:58-21:07: MUSIC=1 from us moved the HU to the CarLife source, BT got paused
         assertTrue("MUSIC по плееру не заявляем", r.link.modules.none { it.first == CarlifeAudio.MODULE_MUSIC })
         r.now += 60_000
         r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
@@ -1003,7 +1003,7 @@ class AaMetaTest {
         assertTrue("126 не шлём", peer.keys.isEmpty())
         assertTrue(r.link.modules.none { it.first == CarlifeAudio.MODULE_MUSIC })
 
-        // звук по USB: как раньше, пауза
+        // audio over USB: as before, pause
         val q = Rig()
         val qPeer = FakePeer()
         q.core.peer = qPeer
@@ -1016,7 +1016,7 @@ class AaMetaTest {
 
     @Test
     fun g6sMusicOnWithoutOurPauseDoesNotPlay() {
-        // свежая сессия: пачка MUSIC=1 через ~2 с после HU_INFO, паузы нашей нет (h33: радио не глушить)
+        // a fresh session: a burst of MUSIC=1 ~2 s after HU_INFO, there is no pause of ours (h33: do not mute the radio)
         val r = Rig()
         val peer = FakePeer()
         r.core.peer = peer
@@ -1025,7 +1025,7 @@ class AaMetaTest {
         repeat(10) { assertFalse(r.core.onCarlifeMusicControl(1)) }
         assertTrue(peer.keys.isEmpty())
 
-        // юзер сам поставил AA на паузу до ухода ГУ: MUSIC=1 не запускает трек
+        // the user paused AA before the HU left: MUSIC=1 does not start the track
         val q = Rig()
         val qPeer = FakePeer()
         q.core.peer = qPeer
@@ -1037,7 +1037,7 @@ class AaMetaTest {
         assertFalse(q.core.onCarlifeMusicControl(1))
         assertTrue(qPeer.keys.isEmpty())
 
-        // возврат без MUSIC=1 (NAVI): только START - play нет
+        // a return without MUSIC=1 (NAVI): only START - no play
         val (n, nPeer) = g6sPausedByUs()
         n.now += 7000
         n.start()
@@ -1045,7 +1045,7 @@ class AaMetaTest {
         n.start()
         assertEquals(listOf(127), nPeer.keys.toList())
 
-        // не Desay G6S: MUSIC=1 после нашей паузы play не шлёт
+        // not Desay G6S: MUSIC=1 after our pause does not send play
         val o = Rig()
         val oPeer = FakePeer()
         o.core.peer = oPeer
@@ -1062,7 +1062,7 @@ class AaMetaTest {
         fun media(r: Rig) = r.core.onAudioData(M.CH_AUDIO_MEDIA, pcm, 0)
         fun Rig.mediaPackets(type: Int) = link.audio.count { it == type }
 
-        // выход из паузы по началу медиаканала AA
+        // leaving the pause when the AA media channel starts
         val r = Rig()
         r.core.peer = FakePeer()
         r.start()
@@ -1081,7 +1081,7 @@ class AaMetaTest {
         assertEquals("после MEDIA START данные снова идут", 2, r.mediaPackets(CarlifeAudio.MEDIA_INIT))
         assertEquals(2, r.mediaPackets(CarlifeAudio.MEDIA_DATA))
 
-        // выход из паузы по статусу playing после paused
+        // leaving the pause on the playing status after paused
         val q = Rig()
         q.core.peer = FakePeer()
         q.start()
@@ -1098,7 +1098,7 @@ class AaMetaTest {
         assertEquals(2, q.mediaPackets(CarlifeAudio.MEDIA_DATA))
     }
 
-    /** AA играет, ГУ ушло на радио (MUSIC=0): 127 ушёл, huPausedAa. Возвращает риг, пир и счётчик пакетов MEDIA. */
+    /** AA plays, the HU went to the radio (MUSIC=0): 127 went out, huPausedAa. Returns the rig, the peer and the MEDIA packet counter. */
     private inner class PausedRig {
         val r = Rig()
         val peer = FakePeer()
@@ -1124,7 +1124,7 @@ class AaMetaTest {
         assertEquals(listOf(127), p.peer.keys.toList())
         r.core.onHuBtHfpConnection(2)
         r.now += 6000
-        r.core.onCarlifeTouch(1, 10, 10)          // UP не ввод пользователя
+        r.core.onCarlifeTouch(1, 10, 10)          // UP is not user input
         r.core.onAudioStart(M.CH_AUDIO_MEDIA)
         assertEquals("автоплей после HFP: снова 127", listOf(127, 127), p.peer.keys.toList())
         assertTrue(r.logs.any { it.contains("автоплей, снова KEYCODE 127") })
@@ -1132,11 +1132,11 @@ class AaMetaTest {
         p.media()
         assertEquals("MEDIA не уходит", before, p.mediaData())
 
-        // не чаще раза в секунду
+        // no more than once a second
         r.now += 500
         r.core.onAudioStart(M.CH_AUDIO_MEDIA)
         assertEquals(listOf(127, 127), p.peer.keys.toList())
-        // автоплей через статус плеера: paused -> playing
+        // autoplay through the player status: paused -> playing
         r.now += 600
         r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 2))!!)
         r.now += 1500
@@ -1176,7 +1176,7 @@ class AaMetaTest {
         assertEquals("без HFP play снимает паузу", before + 1, p.mediaData())
         assertEquals(listOf(127), p.peer.keys.toList())
 
-        // HFP отключился (state=0) окно не открывает
+        // HFP disconnected (state=0) does not open the window
         val q = PausedRig()
         q.r.core.onHuBtHfpConnection(0)
         q.r.core.onAudioStart(M.CH_AUDIO_MEDIA)
@@ -1228,7 +1228,7 @@ class AaMetaTest {
         val peer = FakePeer()
         r.core.peer = peer
         r.start()
-        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 1))!!)       // AA на паузе (ассистент / пользователь)
+        r.core.onMediaStatus(AaPayload.parseMediaStatus(status(3, 1))!!)       // AA paused (assistant / user)
         assertFalse("MUSIC=0: ответ MUSIC=0", r.core.onCarlifeMusicControl(0))
         assertTrue("AA не играет: 127 не шлём", peer.keys.isEmpty())
         assertTrue(r.logs.any { it.contains("AA не играет: хвост MEDIA не пересылаю до play") })
@@ -1252,14 +1252,14 @@ class AaMetaTest {
         r.start()
         r.core.onMediaStatus(AaPayload.parseMediaStatus(status(2, 1))!!)
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
-        r.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)            // TTS инициализирован
+        r.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)            // TTS initialized
         assertTrue("MEDIA играет: MUSIC активна", r.core.musicActive)
         assertFalse("MUSIC=0: ответ MUSIC=0, хотя пауза MEDIA отложена", r.core.onCarlifeMusicControl(0))
         assertFalse("пауза MEDIA ждёт конца TTS", r.link.audio.contains(CarlifeAudio.MEDIA_PAUSE))
         assertTrue(r.logs.any { it.contains("MEDIA пауза отложена") })
         assertEquals("AA на паузе: 127 ушёл", listOf(AaBridgeCore.KEYCODE_MEDIA_PAUSE), peer.keys.toList())
 
-        // хвост MEDIA во время TTS на ГУ не идёт
+        // the MEDIA tail does not go to the HU during TTS
         val before = r.link.audio.count { it == CarlifeAudio.MEDIA_DATA }
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
         assertEquals(before, r.link.audio.count { it == CarlifeAudio.MEDIA_DATA })
@@ -1298,7 +1298,7 @@ class AaMetaTest {
         )
     }
 
-    // --- билдеры CarLife ---
+    // --- CarLife builders ---
     @Test
     fun mediaInfoWritesAllRequiredFields() {
         val body = Msgs.mediaInfo(CarlifeMediaInfo("src", "", "", "", null, 0), ByteArray(0))
@@ -1337,16 +1337,16 @@ class AaMetaTest {
         assertEquals("NAVI_NEXT_TURN_INFO", Msg.name(Msg.NAVI_NEXT_TURN_INFO))
     }
 
-    // --- Honda: стрелки после SUBSCRIBE_START, перевзвод NAVI 0->1 ---
+    // --- Honda: arrows after SUBSCRIBE_START, NAVI 0->1 re-arm ---
 
 
-    // --- Honda (приборка/HUD): перевзвод NAVI 0->1 перед SHOW, NAVI отпускается после TTS ---
+    // --- Honda (cluster/HUD): NAVI 0->1 re-arm before SHOW, NAVI released after TTS ---
     private fun hondaRoute(honda: Boolean = true): Rig {
         val r = Rig()
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         if (honda) r.core.onHuStatistic("20832117")
-        r.link.huResubscribes = honda                // ГУ Honda отвечает SUBSCRIBE_START на каждый NAVI=1
+        r.link.huResubscribes = honda                // the Honda HU replies SUBSCRIBE_START to every NAVI=1
         r.core.onNavStatus(1)
         r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 18))!!)
@@ -1360,13 +1360,13 @@ class AaMetaTest {
         val r = hondaRoute()
         assertEquals(listOf(1), r.link.navi())
         var m = 2000
-        repeat(25) {                                     // едем: SHOW каждые 10 с
+        repeat(25) {                                     // driving: SHOW every 10 s
             r.now += 1000
             m -= 10
             r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(m, 200))!!)
         }
         r.now += 1000
-        r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Second Ave"))!!)   // новый манёвр - SHOW
+        r.core.onNavTurn(AaPayload.parseNavState(navState(7, "Second Ave"))!!)   // a new maneuver - SHOW
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(300, 40))!!)
         assertTrue("периодические SHOW были", r.link.turns.count { it.action == 1 } >= 4)
         assertEquals(1, r.link.turns.last().action)
@@ -1377,7 +1377,7 @@ class AaMetaTest {
 
     @Test
     fun hondaEmptyRoadGetsManeuverText() {
-        // Google Maps на выездах со двора шлёт legacy 0x8004 с road="": Honda - подпись манёвра, остальное как прислал AA
+        // Google Maps sends legacy 0x8004 with road="" when leaving a yard: Honda - the maneuver caption, the rest as AA sent it
         for (honda in listOf(true, false)) for (road in listOf("", "  ", "ул. Мадояна")) {
             val r = Rig()
             r.link.huResubscribes = honda
@@ -1402,7 +1402,7 @@ class AaMetaTest {
 
     @Test
     fun hondaShowWaitsForSubscribe() {
-        // 17.10 16:18:02: NAVI=1 и манёвр одной пачкой - SHOW уходил раньше SUBSCRIBE_START
+        // 17.10 16:18:02: NAVI=1 and the maneuver in one burst - SHOW went out before SUBSCRIBE_START
         val r = Rig()
         r.link.huResubscribes = true
         r.core.onCarlifeSubscribe(listOf(0), true)
@@ -1428,7 +1428,7 @@ class AaMetaTest {
         r.core.onCarlifeSubscribe(listOf(0), true)
         r.start()
         r.core.onHuStatistic("20832117")
-        r.core.onNavStatus(1)                                   // ГУ не отвечает подпиской
+        r.core.onNavStatus(1)                                   // the HU does not reply with a subscription
         r.core.onNavTurn(AaPayload.parseNavState(navState(8, "Main St"))!!)
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(540, 123))!!)
         assertTrue(r.link.turns.isEmpty())
@@ -1468,7 +1468,7 @@ class AaMetaTest {
 
     @Test
     fun hondaSlowFirstTurnAfterRouteStartNoRearm() {
-        // 16:15:33 NAVI=1 (маршрут), подписка ГУ через 0,7 с, первый TURN_EVENT от AA через 2,1 с
+        // 16:15:33 NAVI=1 (route), the HU subscription 0.7 s later, the first TURN_EVENT from AA 2.1 s later
         val r = Rig()
         r.link.huResubscribes = true
         r.core.onCarlifeSubscribe(listOf(0), true)
@@ -1491,7 +1491,7 @@ class AaMetaTest {
         val r = hondaRoute()
         assertEquals(1, r.link.turns.last().action)
         assertEquals("NAVI=1 только что поднят маршрутом: перед первым SHOW не перевзводим", listOf(1), r.link.navi())
-        r.now += MetaRelay.NAVI_RESHOW_MS + 1000          // AA молчал
+        r.now += MetaRelay.NAVI_RESHOW_MS + 1000          // AA was silent
         r.core.onNavDistance(AaPayload.parseNavPosition(navPosition(30, 17))!!)
         r.pumpSubscribe()
         assertEquals(1, r.link.turns.last().action)
@@ -1512,7 +1512,7 @@ class AaMetaTest {
     @Test
     fun hondaRerouteWhileTtsHeldRearmsNavi() {
         val r = hondaRoute()
-        r.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)   // TTS идёт в момент перестроения
+        r.core.onAudioData(M.CH_AUDIO_SPEECH, ByteArray(640), 0)   // TTS is on at the moment of rerouting
         r.core.onNavStatus(2)
         assertEquals("NAVI держит TTS", listOf(1), r.link.navi())
         r.now += 6000
@@ -1533,7 +1533,7 @@ class AaMetaTest {
 
     @Test
     fun desktopMusicOffPausesPhonePlayerAndVezelMusicOnResumes() {
-        // Vezel (лог 2026-11-03): MUSIC=0 за секунду до обрыва USB при выключении машины
+        // Vezel (log 2026-11-03): MUSIC=0 a second before USB drops when the car is turned off
         val r = Rig()
         val media = FakeDesktopMedia(playing = true)
         r.core.desktopMedia = media
@@ -1564,18 +1564,18 @@ class AaMetaTest {
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
         assertEquals(0, r.link.audio.count { it == CarlifeAudio.MEDIA_DATA })
 
-        // пользователь включил музыку на телефоне: MEDIA снова пересылаем
+        // the user started music on the phone: MEDIA is forwarded again
         media.playing = true
         r.now += AaBridgeCore.DESKTOP_RESUME_GUARD_MS
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
         assertTrue(r.link.audio.count { it == CarlifeAudio.MEDIA_DATA } >= 1)
-        // MUSIC=1 у не-Vezel/G6S play не шлёт
+        // MUSIC=1 on non-Vezel/G6S does not send play
         assertTrue(media.calls.isEmpty())
     }
 
     private fun cn7CallRig(): Pair<Rig, FakeDesktopMedia> {
-        // h1049 (лог 17.11 14:27): звонок, MUSIC=0, плеер стоит; HFP 1 -> 3 -> 4, после звонка плеер заиграл сам
+        // h1049 (log 17.11 14:27): a call, MUSIC=0, the player stopped; HFP 1 -> 3 -> 4, after the call the player started by itself
         val r = Rig()
         val media = FakeDesktopMedia(playing = false)
         r.core.desktopMedia = media
@@ -1634,7 +1634,7 @@ class AaMetaTest {
         r.core.desktopMedia = media
         r.start()
         r.core.onCarlifeMusicControl(0)
-        media.playing = true                       // плеер ещё доигрывает хвост
+        media.playing = true                       // the player is still playing out its tail
         r.now += AaBridgeCore.DESKTOP_RESUME_GUARD_MS - 1
         r.core.onAudioData(M.CH_AUDIO_MEDIA, ByteArray(640), 0)
         assertEquals(0, r.link.audio.count { it == CarlifeAudio.MEDIA_DATA })
@@ -1642,7 +1642,7 @@ class AaMetaTest {
 
     @Test
     fun desktopPlayerShowsTrackWithoutMusicModuleStatus() {
-        // h1054: трек плеера рабочего стола -> MEDIA_INFO, но MODULE_STATUS MUSIC им не управляем (его ведёт звук рабочего стола)
+        // h1054: the desktop player's track -> MEDIA_INFO, but it does not control MODULE_STATUS MUSIC (desktop audio drives it)
         val r = Rig()
         r.core.usbAudioEnabled = false
         r.start()
@@ -1660,7 +1660,7 @@ class AaMetaTest {
 
     @Test
     fun moduleListResetIsFollowedByCurrentMusicAndNavi() {
-        // h1054: стартовая пачка MODULE_STATUS (все 0) уходит через 500 мс и затирала MUSIC=1 заигравшей раньше музыки
+        // h1054: the initial MODULE_STATUS burst (all 0) goes out after 500 ms and overwrote MUSIC=1 of music that started earlier
         val r = Rig()
         r.start()
         r.core.onModuleListSent()

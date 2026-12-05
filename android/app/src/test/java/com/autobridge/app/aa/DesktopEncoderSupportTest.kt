@@ -38,11 +38,11 @@ class DesktopEncoderSupportTest {
         assertThrows(IllegalArgumentException::class.java) { DesktopEncoderSupport.select(emptyList(), 1280, 720, 60, 8_000_000) }
     }
     @Test fun invalidRequestsNeverReachCodecCapabilityQueries() {
-        // select глотает исключения кандидата (сломанный вендор), поэтому fail() внутри ничего не проверял:
-        // считаем вызовы и требуем, чтобы их не было вовсе
+        // select swallows candidate exceptions (a broken vendor), so fail() inside checked nothing:
+        // count the calls and require that there be none at all
         var queried = 0
         val candidates = listOf(DesktopEncoderSupport.Candidate("spy") { _, _, _, _ -> queried++; true })
-        // 720x1280 - допустимый портрет (acceptsPortrait), сюда не входит; нечётная сторона и выход за пределы - нет
+        // 720x1280 is an acceptable portrait (acceptsPortrait), not included here; an odd side and out of bounds - not
         for ((w, h) in listOf(1921 to 1080, 3840 to 2160, 721 to 1280, 720 to 1922)) {
             assertThrows(IllegalArgumentException::class.java) { DesktopEncoderSupport.select(candidates, w, h, 60, 8_000_000) }
         }
@@ -50,7 +50,7 @@ class DesktopEncoderSupportTest {
             DesktopEncoderSupport.select(candidates, 1280, 720, fps, 8_000_000)
         }
         assertEquals(0, queried)
-        // допустимый портрет доходит до кодека
+        // an acceptable portrait reaches the codec
         assertEquals("spy", DesktopEncoderSupport.select(candidates, 720, 1280, 60, 8_000_000))
         assertEquals(1, queried)
     }

@@ -37,7 +37,7 @@ class VideoModeTest {
             assertEquals(m.name, r.w, m.outW)
             assertEquals(m.name, r.h, m.outH)
             assertEquals(m.name, r.bitrate, m.bitrate)
-            // выход CarLife = кадр AA без margin-ов (WIDE_976 - исключение: область 1920x836 масштабируется в 2240x976)
+            // CarLife output = the AA frame without margins (WIDE_976 is the exception: the 1920x836 area is scaled into 2240x976)
             if (m != VideoMode.WIDE_976) {
                 assertEquals(m.name, m.aaW - m.marginW, m.outW)
                 assertEquals(m.name, m.aaH - m.marginH, m.outH)
@@ -49,7 +49,7 @@ class VideoModeTest {
     @Test
     fun r1024() {
         val m = VideoMode.R1024
-        // из кадра AA 1280x720 вырезается центр 1024x600, масштаба нет: тач 1:1 с клампом в область
+        // the 1024x600 center is cut from the 1280x720 AA frame, no scaling: touch 1:1 with a clamp into the area
         assertEquals(1023 to 599, m.mapTouch(1100, 700))
         assertEquals(57 to 301, m.mapTouch(57, 301))
         assertEquals(128f / 1280f, m.crop.u0, 1e-6f)
@@ -57,7 +57,7 @@ class VideoModeTest {
         assertEquals(60f / 720f, m.crop.v0, 1e-6f)
         assertEquals(660f / 720f, m.crop.v1, 1e-6f)
         assertTrue(m.needsTranscode)
-        assertEquals(m, m.effective(transcode = false))         // 1:1 с полями: SPS-кроп в passthrough
+        assertEquals(m, m.effective(transcode = false))         // 1:1 with margins: SPS crop in passthrough
         assertEquals(m, m.effective(transcode = true))
         assertEquals("1024×600", m.outLabel)
         assertEquals(VideoMode.R1024, VideoMode.parse("R1024"))
@@ -112,16 +112,16 @@ class VideoModeTest {
         val w = VideoMode.WIDE
         assertEquals(640 to 0, w.mapTouch(640, 0))
         assertEquals(640 to 479, w.mapTouch(640, 479))
-        assertEquals(38 to 441, w.mapTouch(38, 441))         // кнопка сетки на Desay G6S
+        assertEquals(38 to 441, w.mapTouch(38, 441))         // the grid button on Desay G6S
         assertEquals(1279 to 240, w.mapTouch(1279, 240))
-        // за пределами кадра ГУ - clamp в область интерфейса 1280x480
+        // outside the HU frame - clamp into the 1280x480 UI area
         assertEquals(0 to 0, w.mapTouch(-5, -300))
         assertEquals(1279 to 479, w.mapTouch(2000, 900))
         assertEquals(1919 to 719, VideoMode.WIDE_HD.mapTouch(2000, 900))
         assertEquals(57 to 661, VideoMode.WIDE_HD.mapTouch(57, 661))
         assertEquals(180f / 1080f, VideoMode.WIDE_HD.crop.v0, 1e-6f)
         assertEquals(900f / 1080f, VideoMode.WIDE_HD.crop.v1, 1e-6f)
-        // h521: поля внизу (SPS-кроп), а перекодирование принудительное - транскодер режет верхние 720 строк (v вверх)
+        // h521: margins at the bottom (SPS crop) while transcoding is forced - the transcoder cuts the top 720 lines (v up)
         val bottom = VideoMode.WIDE_HD.cropFor(marginsAtBottom = true)
         assertEquals(360f / 1080f, bottom.v0, 1e-6f)
         assertEquals(1f, bottom.v1, 1e-6f)
@@ -150,7 +150,7 @@ class VideoModeTest {
 
     @Test
     fun square1080() {
-        // Honda e:NS1 (ADR 0105): центр 1080×1080 из 1920×1080 один к одному - SPS-кроп, без перекодирования
+        // Honda e:NS1 (ADR 0105): the 1080×1080 center of 1920×1080 one to one - SPS crop, no transcoding
         val s = VideoMode.SQUARE_1080
         assertTrue(s.spsCropable)
         assertEquals(s, s.effective(false))
@@ -188,14 +188,14 @@ class VideoModeTest {
         assertEquals(1f, k.crop.u1, 1e-6f)
         assertTrue(k.needsTranscode)
         assertEquals(VideoMode.WIDE_836, k.effective(transcode = false))
-        // рабочая область AA 1920x836 масштабируется в кадр ГУ 2240x976: тач пересчитывается и клампится в область
+        // the 1920x836 AA working area is scaled into the 2240x976 HU frame: touch is rescaled and clamped into the area
         assertEquals(1919 to 835, k.mapTouch(3000, 2000))
         assertEquals(960 to 418, k.mapTouch(1120, 488))
         assertEquals(0 to 0, k.mapTouch(0, 0))
         assertEquals(1919 to 835, k.mapTouch(2239, 975))
         assertEquals("2240×976", k.outLabel)
         assertEquals(VideoMode.WIDE_976, VideoMode.parse("WIDE_976"))
-        // убранный режим из старых prefs - режим по умолчанию
+        // a removed mode from old prefs - the default mode
         assertEquals(VideoMode.DEFAULT, VideoMode.parse("R1440"))
     }
 
@@ -204,7 +204,7 @@ class VideoModeTest {
         val core = AaBridgeCore({ _, _ -> })
         val peer = FakePeer()
         core.peer = peer
-        core.onCarlifeTouch(0, 640, 0)                       // по умолчанию R720: 1:1
+        core.onCarlifeTouch(0, 640, 0)                       // default R720: 1:1
         core.videoMode = VideoMode.WIDE
         core.onCarlifeTouch(0, 640, 0)
         core.onCarlifeTouch(2, 640, 479)
@@ -239,16 +239,16 @@ class VideoModeTest {
         assertEquals(listOf(100, 120, 140, 160, 180, 200, 220, 240, 260, 280), AaDensity.VALUES)
         assertEquals(AaDensity.AUTO, AaDensity.parse(0))
         assertEquals(200, AaDensity.parse(200))
-        assertEquals(AaDensity.AUTO, AaDensity.parse(210))      // вне сетки
-        assertEquals(AaDensity.AUTO, AaDensity.parse(320))      // вне диапазона
+        assertEquals(AaDensity.AUTO, AaDensity.parse(210))      // off the grid
+        assertEquals(AaDensity.AUTO, AaDensity.parse(320))      // out of range
         assertEquals(AaDensity.AUTO, AaDensity.parse(80))
-        // из авто - соседнее значение от density режима
+        // from auto - the neighboring value from the mode's density
         assertEquals(180, AaDensity.step(AaDensity.AUTO, 160, up = true))
         assertEquals(140, AaDensity.step(AaDensity.AUTO, 160, up = false))
         assertEquals(100, AaDensity.step(AaDensity.AUTO, 120, up = false))
-        assertEquals(280, AaDensity.step(AaDensity.AUTO, 320, up = false))      // авто выше максимума сетки
+        assertEquals(280, AaDensity.step(AaDensity.AUTO, 320, up = false))      // auto above the grid maximum
         assertEquals(AaDensity.AUTO, AaDensity.step(AaDensity.AUTO, 320, up = true))
-        // на краях стоим
+        // we stay at the edges
         assertEquals(280, AaDensity.step(280, 160, up = true))
         assertEquals(100, AaDensity.step(100, 160, up = false))
         assertEquals(220, AaDensity.step(200, 160, up = true))

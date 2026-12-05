@@ -204,9 +204,9 @@ class BridgeHostTest {
         host.onUsbSessionClosed(immediate = false)
         assertTrue(host.isInGrace)
         Thread.sleep(150)
-        assertTrue(host.onUsbSessionStarted())            // вернулся в окно
+        assertTrue(host.onUsbSessionStarted())            // came back into the window
         assertFalse(host.isInGrace)
-        Thread.sleep(600)                                  // таймер отменён: не сработает
+        Thread.sleep(600)                                  // timer cancelled: will not fire
         assertEquals(1, lc.starts.get())
         assertEquals(0, lc.stops.get())
         assertFalse(host.isDead)
@@ -269,7 +269,7 @@ class BridgeHostTest {
         val lc1 = FakeLifecycle(stopDelayMs = 500)
         val host1 = BridgeHost(core(), lc1, scheduler, { l, _ -> logs.add(l) })
         host1.onUsbSessionStarted()
-        host1.shutdown("тест")                              // закрытие идёт 500 мс
+        host1.shutdown("тест")                              // closing takes 500 ms
         val lc2 = FakeLifecycle()
         val host2 = BridgeHost(core(), lc2, scheduler, { l, _ -> logs.add(l) }, previous = host1)
         assertTrue(host2.onUsbSessionStarted())
@@ -281,7 +281,7 @@ class BridgeHostTest {
     }
 }
 
-/** Живая AA-сессия переживает обрыв USB: тот же сеанс, keyframe-цикл, источник вернулся на AA; по истечении grace - ByeBye. */
+/** A live AA session survives a USB break: the same session, the keyframe cycle, the source went back to AA; when grace expires - ByeBye. */
 class BridgeGraceIntegrationTest {
 
     private fun waitUntil(ms: Long = 20_000, cond: () -> Boolean) {

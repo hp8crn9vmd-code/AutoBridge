@@ -27,10 +27,10 @@ class ScreenProfilesTest {
     @Test fun eachScreenGetsBackItsOwnSettings() {
         val p = ScreenProfiles(MapKv())
         p.enter("car", "car", car)
-        // на планшете человек поменял настройки (общие теперь его), потом снова машина
+        // on the tablet a person changed settings (the shared ones are now its), then the car again
         val t = p.enter("tab", "tab", car)
         assertFalse(t.restored)
-        val back = p.enter("car", "car", tablet)          // общие сейчас - правки для планшета
+        val back = p.enter("car", "car", tablet)          // the shared ones now are the edits for the tablet
         assertTrue(back.restored)
         assertTrue(back.changed)
         assertEquals(car, back.settings)
@@ -41,7 +41,7 @@ class ScreenProfilesTest {
     @Test fun sameScreenKeepsEditsMadeWithoutTheCar() {
         val p = ScreenProfiles(MapKv())
         p.enter("car", "car", car)
-        val e = p.enter("car", "car", tablet)               // правка между поездками - для этой же машины
+        val e = p.enter("car", "car", tablet)               // an edit between trips - for the same car
         assertEquals(tablet, e.settings)
         assertFalse(e.restored)
         assertFalse(e.changed)

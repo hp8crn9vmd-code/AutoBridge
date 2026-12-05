@@ -22,14 +22,14 @@ class VolumeSwipeTest {
         assertFalse(t(AapMessages.TOUCH_DOWN, 1100, 500))
         assertTrue(t(ptrDown1, 1100, 500, 1200, 500))
         assertEquals(1, cancels)
-        assertTrue(t(AapMessages.TOUCH_MOVE, 1100, 380, 1200, 380))   // 120 px = 2 шага по 60
+        assertTrue(t(AapMessages.TOUCH_MOVE, 1100, 380, 1200, 380))   // 120 px = 2 steps of 60
         assertTrue(t(AapMessages.TOUCH_MOVE, 1100, 500, 1200, 500))
         assertEquals(listOf(2, -2), steps)
         assertTrue(t(ptrUp1, 1100, 500, 1200, 500))
-        assertTrue(t(AapMessages.TOUCH_MOVE, 1100, 100))               // после POINTER_UP шагов нет
+        assertTrue(t(AapMessages.TOUCH_MOVE, 1100, 100))               // no steps after POINTER_UP
         assertTrue(t(AapMessages.TOUCH_UP, 1100, 100))
         assertEquals(listOf(2, -2), steps)
-        assertFalse(t(AapMessages.TOUCH_DOWN, 1100, 500))              // жест закончился
+        assertFalse(t(AapMessages.TOUCH_DOWN, 1100, 500))              // the gesture ended
     }
 
     @Test fun outsideZoneOrDisabledPassesThrough() {
