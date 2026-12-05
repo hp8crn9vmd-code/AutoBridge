@@ -24,9 +24,9 @@ import androidx.compose.ui.res.stringResource
 import com.autobridge.app.R
 
 /*
- * Док как у Apple (ADR 0101): всегда внизу по центру - и на главном, и в приложениях (окно приложения над ним, док
- * его не закрывает). Только иконки: «Телефон», «Карты», четыре приложения на выбор; за чертой - «два окна»
- * (карта и приложение рядом) и микрофон голосового ввода в приложении. Без подписей, без «Назад», без движения.
+ * An Apple-style dock (ADR 0101): always at the bottom center - both on home and in apps (the app window is above it, the dock
+ * does not cover it). Icons only: "Phone", "Maps", four apps of choice; past the divider - "two windows"
+ * (map and app side by side) and the voice input microphone in an app. No labels, no "Back", no motion.
  */
 
 private val ICON_TINT = Color(0xFFEEF3FB)
@@ -78,7 +78,7 @@ internal fun Dock(g: AppDockLogic.Geometry) {
     }
 }
 
-/** Иконка приложения 1:1, под ней точка у открытого (как у Apple). Нет иконки - контурный значок. */
+/** App icon 1:1, with a dot under an open one (like Apple). No icon - an outline glyph. */
 @Composable
 private fun DockIcon(g: AppDockLogic.Geometry, ref: AppRef?, fallback: List<String>?, description: String, open: Boolean, onTap: () -> Unit) {
     val m = LocalMetrics.current
@@ -98,7 +98,7 @@ private fun DockIcon(g: AppDockLogic.Geometry, ref: AppRef?, fallback: List<Stri
     }
 }
 
-/** Круглая кнопка за чертой: «два окна» и микрофон; включённая - синяя. */
+/** Round button past the divider: "two windows" and microphone; enabled - blue. */
 @Composable
 private fun DockGlyph(g: AppDockLogic.Geometry, glyph: List<String>, description: String, on: Boolean, onTap: () -> Unit) {
     val m = LocalMetrics.current
@@ -111,11 +111,11 @@ private fun DockGlyph(g: AppDockLogic.Geometry, glyph: List<String>, description
     }
 }
 
-/** «Два окна»: два прямоугольника рядом; включено - левый закрашен линиями. */
+/** "Two windows": two rectangles side by side; enabled - the left one hatched. */
 private val SPLIT = listOf("M3 5h18v14H3z", "M12 5v14")
 private val SPLIT_ON = listOf("M3 5h18v14H3z", "M12 5v14", "M5.5 9h4", "M5.5 12h4", "M5.5 15h4")
 
-/** Раскладка «два окна» для слоёв (ADR 0101): карта и приложение рядом, когда включено и оба есть. */
+/** The "two windows" layout for the layers (ADR 0101): map and app side by side when enabled and both are present. */
 internal object EmbedSplit {
     fun active(): Boolean {
         val model = LauncherModel
@@ -123,7 +123,7 @@ internal object EmbedSplit {
         return model.split && model.navigatorPkg != null && model.appKey != null && (area == Area.Navigator || area is Area.App)
     }
 
-    /** Окно карты в «двух окнах» или null (тогда карта на всю область). */
+    /** The map window in "two windows" or null (then the map takes the whole area). */
     fun navRect(gapPx: Float): androidx.compose.ui.geometry.Rect? =
         LauncherModel.areaRect?.takeIf { active() }?.let { AppDockLogic.split(it, gapPx).first }
 }

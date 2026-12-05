@@ -57,13 +57,13 @@ import com.autobridge.app.carapp.Box as CarBox
 import kotlin.math.roundToInt
 
 
-/** Ключ «пакет/класс» для запуска пакета: первый вход из каталога лаунчерных приложений. */
+/** "package/class" key for launching a package: the first entry from the launchable app catalog. */
 private fun keyFor(pkg: String?): String? =
     pkg?.let { p -> LauncherModel.catalog.firstOrNull { it.packageName == p }?.key }
 
 /**
- * Живые окна чужих приложений поверх содержимого. Лежат в корне, а не внутри экранов: TextureView должен пережить
- * уход на главный, иначе текстура умрёт под работающим приложением.
+ * Live windows of other apps over the content. They live in the root, not inside screens: the TextureView must survive
+ * going home, otherwise the texture dies under a running app.
  */
 @Composable
 fun EmbedLayers() {
@@ -72,7 +72,7 @@ fun EmbedLayers() {
     val areaRect = model.areaRect
     val navKey = keyFor(model.navigatorPkg)
 
-    // навигатор на всю область; в «двух окнах» (ADR 0101) - карта слева, приложение справа
+    // navigator over the whole area; in "two windows" (ADR 0101) - map on the left, app on the right
     val split = EmbedSplit.active()
     val halves = if (split && areaRect != null) AppDockLogic.split(areaRect, LocalMetrics.current.spec.g / 2f) else null
     val navTarget = halves?.first ?: areaRect
@@ -80,14 +80,14 @@ fun EmbedLayers() {
         EmbedHost.want(EmbedHost.nav, navKey, navTarget?.width?.roundToInt() ?: 0, navTarget?.height?.roundToInt() ?: 0,
             navTarget?.width?.roundToInt() ?: 0, navTarget?.height?.roundToInt() ?: 0)
     }
-    // свой хост Car App: поверхность на весь экран, в карточке - её центр 1:1, туда же видимая область навигатора
+    // our own Car App host: full-screen surface, its center 1:1 in the card, and the navigator's visible area too
     val carNav = EmbedHost.nav.carHost
     val navCrop: CarBox? = null
     LaunchedEffect(carNav, navCrop) { if (carNav) CarAppHost.setCrop(navCrop) }
     SideEffect { EmbedHost.navCrop = navCrop }
-    // приложение: одно окно на все приложения, смена приложения = launch в тот же дисплей.
-    // Плашка-приложение на главном (YouTube или любое из «Слоёв») занимает это же окно размером с плашку: открыть
-    // другое приложение - вытеснить его, вернуться на главный - запустить снова (слотов всего два, второй - навигатор).
+    // app: one window for all apps, switching apps = launch into the same display.
+    // An app tile on home (YouTube or any from "Layers") takes this same window at tile size: opening
+    // another app displaces it, returning home relaunches it (there are only two slots, the second is the navigator).
     val appKey = model.appKey
     val appTarget = halves?.second ?: areaRect
     LaunchedEffect(appKey, appTarget?.width, appTarget?.height) {
@@ -102,9 +102,9 @@ fun EmbedLayers() {
     }
 
     val navShown = navKey != null && (area == Area.Navigator || split)
-    // без подписи приложения в углу: в 2:1/1:2 она закрывала кнопки навигатора (крестик Яндекс Карт)
-    // плашка навигатора живая, как плашка-приложение: касания идут в карту, на весь экран - кнопкой навигации
-    // на рейке или шайбой (Егор 11.11, h1045)
+    // no app label in the corner: in 2:1/1:2 it covered the navigator buttons (the Yandex Maps cross)
+    // the navigator tile is live, like the app tile: touches go to the map, full screen - via the navigation button
+    // on the rail or the knob (the owner 11.11, h1045)
     EmbedLayer(EmbedHost.nav, navTarget, shown = navShown, interactive = true,
         rounded = area != Area.Navigator, background = LocalPalette.current.mapBg,
         starting = stringResource(R.string.l_nav_starting), onCardTap = null,
@@ -115,9 +115,9 @@ fun EmbedLayers() {
             starting = stringResource(R.string.l_starting, label), onCardTap = null)
     }
 
-    // панель Алисы: у рейки (слева; в RTL справа), на всю высоту, шириной 0,8 высоты; с другой стороны затемнение, тап по нему закрывает
+    // Alice panel: next to the rail (left; right in RTL), full height, 0.8 of the height wide; a dim on the other side, tapping it closes
     val assistOpen = model.assistantOpen
-    // Gemini окна не занимает: открывается клавишей помощника на экране телефона (LauncherActions.voiceOnly)
+    // Gemini takes no window: it opens with the assistant key on the phone screen (LauncherActions.voiceOnly)
     val aliceKey = remember(assistOpen) { if (assistOpen && !LauncherActions.gemini()) LauncherActions.aliceKey() else null }
     val rtl = localeRtl()
     val aliceRect = areaRect?.let {
@@ -134,7 +134,7 @@ fun EmbedLayers() {
     }
     val aliceHidden = model.assistantHidden
     if (assistOpen && !aliceHidden && aliceRect != null) {
-        // слой лежит в Ltr-корне: padding(start) и width - от левого края экрана
+        // the layer lies in an Ltr root: padding(start) and width are from the left edge of the screen
         val scrim = if (rtl) {
             val widthDp = with(LocalDensity.current) { aliceRect.left.roundToInt().toDp() }
             Modifier.fillMaxHeight().width(widthDp)
@@ -145,7 +145,7 @@ fun EmbedLayers() {
         Pressable(scrim.background(Color(0xAA000000)),
             onTap = { LauncherActions.closeAssistant("тап по затемнению") }) {}
     }
-    // слой живёт и после закрытия (как у приложения): TextureView должен пережить панель
+    // the layer lives on after closing (as with the app): the TextureView must survive the panel
     var aliceUsed by remember { mutableStateOf(false) }
     if (assistOpen) aliceUsed = true
     if (aliceUsed) {
@@ -161,11 +161,11 @@ private val OFFSCREEN = IntOffset(-100_000, -100_000)
 internal fun EmbedLayer(
     slot: EmbedSlot, target: Rect?, shown: Boolean, interactive: Boolean, rounded: Boolean, background: Color,
     starting: String, onCardTap: (() -> Unit)?,
-    /** Буфер текстуры [buffer] (px) больше окна: показать его часть [crop] 1:1; crop null - буфер на всё окно. */
+    /** Texture buffer [buffer] (px) is larger than the window: show its part [crop] 1:1; crop null - the buffer fills the window. */
     crop: CarBox? = null, buffer: Pair<Int, Int>? = null,
     /**
-     * Дисплей живёт без показа (скрытая Алиса): окно 1x1 px в углу. За экраном TextureView не рисуется и не отдаёт
-     * SurfaceTexture, дочерний дисплей не создаётся (стенд 07.11: слот завис в CONNECTING).
+     * The display lives without being shown (hidden Alice): a 1x1 px window in the corner. Off screen the TextureView does not draw and does not provide
+     * a SurfaceTexture, the child display is not created (stand 07.11: the slot hung in CONNECTING).
      */
     hidden: Boolean = false,
 ) {
@@ -182,14 +182,14 @@ internal fun EmbedLayer(
     val shape = RoundedCornerShape(if (rounded) m.dp(m.spec.radius) else m.dp(0))
     val w = with(density) { rect.width.roundToInt().toDp() }
     val h = with(density) { rect.height.roundToInt().toDp() }
-    // Скрытый слой уводим за экран: AndroidView в Compose забирает касания в своих границах даже с INVISIBLE,
-    // и спрятанная карточка навигатора глушила стрелки «Все приложения». Сам TextureView при этом живёт.
+    // A hidden layer is moved off screen: AndroidView in Compose takes touches within its bounds even when INVISIBLE,
+    // and a hidden navigator card swallowed the "All apps" arrows. The TextureView itself stays alive.
     val onePx = with(density) { 1.toDp() }
     Box(
         Modifier.absoluteOffset { when { shown -> IntOffset(rect.left.roundToInt(), rect.top.roundToInt()); hidden -> IntOffset.Zero; else -> OFFSCREEN } }
             .size(if (hidden && !shown) onePx else w, if (hidden && !shown) onePx else h).clip(shape),
     ) {
-        // textureGen: кнопка перезапуска просит новый TextureView (свежая текстура без старого продюсера)
+        // textureGen: the restart button asks for a new TextureView (a fresh texture without the old producer)
         androidx.compose.runtime.key(slot.textureGen) { AndroidView(
             factory = { ctx ->
                 TextureView(ctx).apply {
@@ -198,7 +198,7 @@ internal fun EmbedLayer(
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                         override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = EmbedHost.textureAvailable(slot, st)
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
-                        // текстура принадлежит слоту: под ней работает продюсер дочернего дисплея
+                        // the texture belongs to the slot: the child display's producer runs under it
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = synchronized(slot.lock) { slot.texture !== st }
                         override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
                     }
@@ -210,7 +210,7 @@ internal fun EmbedLayer(
             modifier = Modifier.fillMaxSize(),
             update = { v ->
                 v.visibility = if (shown || hidden) android.view.View.VISIBLE else android.view.View.INVISIBLE
-                // TextureView растягивает буфер на окно; матрица возвращает масштаб 1:1 и сдвигает на вырезку
+                // TextureView stretches the buffer over the window; the matrix restores 1:1 scale and shifts to the crop
                 val b = buffer
                 v.setTransform(if (crop == null || b == null) null else android.graphics.Matrix().apply {
                     setScale(b.first / crop.width.toFloat(), b.second / crop.height.toFloat())
@@ -233,14 +233,14 @@ internal fun EmbedLayer(
                     }
                 }
             } else if (onCardTap != null && !interactive) {
-                // карточка навигатора: тап разворачивает окно, касания в приложение не идут
+                // navigator card: a tap expands the window, touches do not go into the app
                 Pressable(Modifier.fillMaxSize(), onTap = onCardTap) {}
             }
         }
     }
 }
 
-/** Область под встроенным приложением: слой рисуется поверх, здесь только фон. */
+/** Area under an embedded app: the layer is drawn on top, only the background here. */
 @Composable
 fun EmbedAreaBackdrop() {
     Box(Modifier.fillMaxSize().background(LocalPalette.current.bgSolid))

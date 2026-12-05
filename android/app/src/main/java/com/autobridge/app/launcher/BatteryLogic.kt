@@ -6,23 +6,23 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import kotlin.math.roundToInt
 
-/** Заряд телефона для строки статуса: [percent] 0..100, -1 - неизвестен; [charging] - стоит на зарядке (или полон на ней). */
+/** Phone charge for the status line: [percent] 0..100, -1 - unknown; [charging] - on charge (or full while on it). */
 data class BatteryInfo(val percent: Int = -1, val charging: Boolean = false) {
     companion object { val UNKNOWN = BatteryInfo() }
 }
 
-/** Разбор липкого ACTION_BATTERY_CHANGED без обращения к системе: проверяется юнит-тестом. */
+/** Parsing the sticky ACTION_BATTERY_CHANGED without touching the system: covered by a unit test. */
 internal object BatteryLogic {
-    /** Процент из EXTRA_LEVEL/EXTRA_SCALE; нет данных (-1, scale 0) - -1. */
+    /** Percent from EXTRA_LEVEL/EXTRA_SCALE; no data (-1, scale 0) - -1. */
     fun percent(level: Int, scale: Int): Int =
         if (level < 0 || scale <= 0) -1 else (level * 100f / scale).roundToInt().coerceIn(0, 100)
 
-    /** Заряжается: статус «заряжается», либо «полон», пока воткнут (plugged != 0). Разряд и «не заряжается» - нет. */
+    /** Charging: status "charging", or "full" while plugged (plugged != 0). Discharging and "not charging" - no. */
     fun charging(status: Int, plugged: Int): Boolean =
         status == BatteryManager.BATTERY_STATUS_CHARGING ||
             (status == BatteryManager.BATTERY_STATUS_FULL && plugged != 0)
 
-    /** Доля залитой части значка 0..1 по шагам в 1/8 (внутри значка восемь делений); неизвестный - пустой. */
+    /** Filled fraction of the icon 0..1 in 1/8 steps (eight divisions inside the icon); unknown - empty. */
     fun fill(percent: Int): Float {
         if (percent <= 0) return 0f
         return (percent.coerceAtMost(100) * 8 / 100f).roundToInt().coerceAtLeast(1) / 8f
@@ -36,7 +36,7 @@ internal object BatteryLogic {
         )
     }
 
-    /** Липкий интент читается без приёмника (receiver = null): ничего не регистрируется и не утекает. */
+    /** The sticky intent is read without a receiver (receiver = null): nothing is registered and nothing leaks. */
     fun read(ctx: Context): BatteryInfo =
         runCatching { parse(ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))) }
             .getOrDefault(BatteryInfo.UNKNOWN)

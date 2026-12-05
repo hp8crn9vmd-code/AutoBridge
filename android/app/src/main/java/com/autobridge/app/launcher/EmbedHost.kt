@@ -22,11 +22,11 @@ import com.autobridge.app.embed.EmbeddedSessionRegistry
 
 internal enum class EmbedStatus { IDLE, CONNECTING, STARTING, READY, FAILED }
 
-/** Один дочерний экран: навигатор, «текущее приложение» или панель Алисы. Лимит реестра - 3 окна, значит слотов ровно три. */
+/** One child screen: navigator, "current app" or the Alice panel. The registry limit is 3 windows, so there are exactly three slots. */
 internal class EmbedSlot(val name: String) {
     private var statusValue by mutableStateOf(EmbedStatus.IDLE)
 
-    /** Состояние для UI; пишется с рабочего потока. Смена попадает в лог: по ней видно, что показывал слой. */
+    /** State for the UI; written from the worker thread. Changes go to the log: they show what the layer was displaying. */
     var status: EmbedStatus
         get() = statusValue
         set(value) {
@@ -35,37 +35,37 @@ internal class EmbedSlot(val name: String) {
             statusValue = value
         }
 
-    /** Желаемое содержимое «пакет/класс» и размер дисплея в px; null - окно не нужно. */
+    /** Desired content "package/class" and display size in px; null - no window needed. */
     @Volatile var wantKey: String? = null
     @Volatile var wantW = 0
     @Volatile var wantH = 0
-    /** Размер на весь экран: поверхность своего хоста Car App всегда такая, карточка показывает её вырезку. */
+    /** Full-screen size: the surface of our own Car App host is always like that, the card shows a crop of it. */
     @Volatile var fullW = 0
     @Volatile var fullH = 0
     private var carHostValue by mutableStateOf(false)
-    /** Окно рисует свой хост Car App (только nav). Пишется с рабочего потока. */
+    /** The window is drawn by our own Car App host (nav only). Written from the worker thread. */
     var carHost: Boolean
         get() = carHostValue
         set(value) { if (value != carHostValue) carHostValue = value }
-    /** Касания в окно пересылаются (в карточке навигатора - нет: тап = развернуть). */
+    /** Touches are forwarded into the window (not in the navigator card: tap = expand). */
     @Volatile var interactive = false
 
-    // Поверхность принадлежит слоту, а не TextureView: при пересоздании Activity текстура остаётся
-    // живой под работающим продюсером (onSurfaceTextureDestroyed возвращает false).
+    // The surface belongs to the slot, not to the TextureView: when the Activity is recreated the texture stays
+    // alive under a running producer (onSurfaceTextureDestroyed returns false).
     val lock = Any()
     var texture: SurfaceTexture? = null
     var textureDisplay = -1
-    /** Смена значения пересоздаёт TextureView слоя: свежая текстура без старого продюсера (кнопка перезапуска). */
+    /** Changing the value recreates the layer's TextureView: a fresh texture without the old producer (restart button). */
     var textureGen by mutableStateOf(0)
 
-    // Только рабочий поток.
+    // Worker thread only.
     var surface: Surface? = null
     var handle = -1
     var token: Binder? = null
     var leaseDisplay = -1
     @Volatile var geomW = 0
     @Volatile var geomH = 0
-    /** Плотность дочернего дисплея; geomW x geomH - его буфер, у карт больше окна (EmbedRenderPolicy). */
+    /** Child display density; geomW x geomH - its buffer, larger than the window for maps (EmbedRenderPolicy). */
     var geomDpi = 0
     var launchedKey: String? = null
     var launchedAt = 0L
@@ -76,22 +76,22 @@ internal class EmbedSlot(val name: String) {
     var lastPacket: TouchPacket? = null
     var scheduled = false
 
-    /** Последний ответ taskState: 2 - сверху, 1 - в фоне, 0 - задачи нет, -1 - не удалось узнать; -2 - ещё не спрашивали. */
+    /** Last taskState answer: 2 - on top, 1 - in background, 0 - no task, -1 - unknown; -2 - not asked yet. */
     @Volatile var lastState = -2
-    /** С запуска хоть раз видели приложение сверху: только тогда «задачи нет» значит «закрыто», а не «ещё не появилась». */
+    /** The app has been seen on top at least once since launch: only then "no task" means "closed" rather than "not there yet". */
     var seenTop = false
-    /** Касания не пересылаются после «задача закрыта». Снимается запуском или state 2. */
+    /** Touches are not forwarded after "task closed". Cleared by a launch or state 2. */
     @Volatile var touchBlocked = false
-    /** uptime последнего Back: первую секунду после него касания не идут (TaskCheck.BACK_BLOCK_MS), потом снова при любом state. */
+    /** uptime of the last Back: touches do not go during the first second after it (TaskCheck.BACK_BLOCK_MS), then again in any state. */
     @Volatile var backAt = 0L
-    /** После Back состояние осталось неизвестным (-1): при следующем показе приложение запускается заново. */
+    /** After Back the state stayed unknown (-1): on the next show the app is relaunched. */
     var stale = false
     var dropped = 0
     val watchToken = Any()
     val fullscreenToken = Any()
     val fullscreenTracker = FullscreenApp.Tracker()
     private var fullscreenValue by mutableStateOf(false)
-    /** Приложение в окне в полноэкранном режиме ([FullscreenApp]): рейка спрятана. Пишется с рабочего потока. */
+    /** The app in the window is in full-screen mode ([FullscreenApp]): the rail is hidden. Written from the worker thread. */
     var fullscreen: Boolean
         get() = fullscreenValue
         set(value) {
@@ -113,17 +113,17 @@ internal class TouchPacket(
 }
 
 /**
- * Дочерние окна лаунчера. Все вызовы реестра блокирующие (до 30 с на Binder родителя), поэтому живут на одном
- * рабочем потоке и не вызываются с главного. Касания приходят с главного потока в очередь, MOVE схлопываются.
+ * Launcher child windows. All registry calls are blocking (up to 30 s on the parent's Binder), so they live on one
+ * worker thread and are not called from the main one. Touches come from the main thread into a queue, MOVEs are coalesced.
  */
 internal object EmbedHost {
     private const val RETRY_MS = 500L
     private const val MAX_ATTEMPTS = 40
     private const val CREATE_BUDGET_MS = 20_000L
-    /** Вызов реестра дольше этого попадает в лог: так видно, что рабочий поток завис на Binder. */
+    /** A registry call longer than this goes to the log: it shows that the worker thread is stuck on Binder. */
     private const val SLOW_MS = 300L
     private const val WATCH_MS = 2000L
-    /** Касание, простоявшее в очереди дольше (рабочий поток ждал Binder), уже не нужно. */
+    /** A touch that sat in the queue longer (the worker thread was waiting on Binder) is no longer needed. */
     private const val STALE_TOUCH_MS = 1000L
 
     val nav = EmbedSlot("nav")
@@ -136,31 +136,31 @@ internal object EmbedHost {
     private val main = Handler(android.os.Looper.getMainLooper())
     private val uid = Process.myUid()
 
-    /** Плотность родительского дисплея: дочерние окна живут с ней же. */
+    /** Parent display density: child windows live with the same. */
     @Volatile var densityDpi = 160
 
-    /** Ступень «Масштаба карты» навигатора по пакету (LauncherPrefs.mapScale); ставит LauncherModel. */
+    /** The navigator's "Map scale" step per package (LauncherPrefs.mapScale); set by LauncherModel. */
     @Volatile var mapScaleFor: (String) -> Int = { EmbedRenderPolicy.AUTO_STEP }
 
-    /** Задача приложения на дочернем дисплее исчезла (Back из корня, процесс убит). Вызывается на главном потоке. */
+    /** The app's task on the child display disappeared (Back from the root, process killed). Called on the main thread. */
     @Volatile var onGone: ((EmbedSlot) -> Unit)? = null
-    /** В панели Алисы открылась задача другого приложения. Главный поток. */
+    /** Another app's task opened in the Alice panel. Main thread. */
     @Volatile var onAssistantOpened: ((android.app.ActivityManager.RunningTaskInfo) -> Unit)? = null
 
-    /** Дочерний дисплей окна навигатора; 0 - нет. */
+    /** Child display of the navigator window; 0 - none. */
     fun aliceDisplayId(): Int = if (alice.handle <= 0) 0 else runCatching { EmbeddedSessionRegistry.childDisplayId(uid, alice.handle) }.getOrDefault(0)
 
     fun navDisplayId(): Int = if (nav.handle <= 0) 0 else runCatching { EmbeddedSessionRegistry.childDisplayId(uid, nav.handle) }.getOrDefault(0)
 
-    // --- вызовы с главного потока ---
+    // --- calls from the main thread ---
 
-    /** Нужное содержимое и размер слота. Тот же ключ и размер - ничего не происходит. [fullW]x[fullH] - на весь экран. */
+    /** The required content and size of the slot. Same key and size - nothing happens. [fullW]x[fullH] - full screen. */
     fun want(slot: EmbedSlot, key: String?, w: Int, h: Int, fullW: Int = w, fullH: Int = h) {
         if (fullW > 0 && fullH > 0) { slot.fullW = fullW; slot.fullH = fullH }
-        // другое приложение в то же окно: сразу «запускаем», не показывая на миг прежнее
+        // another app into the same window: "launching" right away, without flashing the previous one
         if (key != slot.wantKey) {
             slot.status = if (key == null) EmbedStatus.IDLE else EmbedStatus.STARTING
-            slot.fullscreen = false // трекер сбросит рабочий поток: следующий тик увидит STARTING
+            slot.fullscreen = false // the tracker will be reset by the worker thread: the next tick will see STARTING
         }
         slot.wantKey = key
         if (w > 0 && h > 0) { slot.wantW = w; slot.wantH = h }
@@ -168,14 +168,14 @@ internal object EmbedHost {
     }
 
     /**
-     * Окно снова показали или тапнули по уже открытому: если задачи приложения нет (Back из корня, процесс убит)
-     * либо состояние после Back осталось неизвестным, запустить заново.
+     * The window was shown again or an already open one was tapped: if the app has no task (Back from the root, process killed)
+     * or the state after Back stayed unknown, relaunch.
      */
     fun refresh(slot: EmbedSlot) {
         worker.post { slot.recheck = true; reconcile(slot) }
     }
 
-    /** Пакеты задач дочернего дисплея слота (свежие первыми) для «Недавних»; [onResult] на главном потоке, null - не удалось узнать. */
+    /** Task packages of the slot's child display (newest first) for "Recents"; [onResult] on the main thread, null - unknown. */
     fun taskPackages(slot: EmbedSlot, onResult: (List<String>?) -> Unit) {
         worker.post {
             val result = if (slot.handle <= 0) null else try {
@@ -193,30 +193,30 @@ internal object EmbedHost {
         worker.post { slot.attempts = 0; slot.createdAt = SystemClock.uptimeMillis(); reconcile(slot) }
     }
 
-    /** Пересобрать окно навигатора (после смены навигатора или настроек хоста). */
+    /** Rebuild the navigator window (after a change of navigator or host settings). */
     fun reproject() {
         worker.post { reconcile(nav) }
     }
 
 
 
-    /** Поверхность, отданная декодеру AA или своему хосту Car App (только рабочий поток). */
+    /** The surface handed to the AA decoder or our own Car App host (worker thread only). */
     private var projSurface: Surface? = null
-    /** Окно навигатора рисует свой хост Car App: касания идут ему, а не в реестр. */
+    /** The navigator window is drawn by our own Car App host: touches go to it, not to the registry. */
     @Volatile private var projCar = false
     @Volatile private var projW = 0
     @Volatile private var projH = 0
-    /** Вырезка поверхности своего хоста, которую показывает карточка на главном; null - на весь экран. */
+    /** Crop of our host's surface shown by the card on home; null - full screen. */
     @Volatile var navCrop: com.autobridge.app.carapp.Box? = null
 
     @Volatile var appContext: Context? = null
 
-    /** Навигатор слота nav на Car App Library, последний ответ каталога (только рабочий поток). */
+    /** The nav slot navigator on the Car App Library, the catalog's last answer (worker thread only). */
     private var carPkg: String? = null
     private var carTarget: CarAppTarget? = null
 
     init {
-        // навигатор отказал хосту: следующий проход откроет его обычным окном
+        // the navigator refused the host: the next pass will open it as a regular window
         CarAppHost.onRefused = { pkg -> worker.post { if (carPkg == pkg) carPkg = null; reconcile(nav) } }
     }
 
@@ -227,7 +227,7 @@ internal object EmbedHost {
         projCar = false
     }
 
-    /** Навигатор [pkg] на Car App Library, которому хост ещё не отказал; null - показывать окном. Только рабочий поток. */
+    /** Navigator [pkg] on the Car App Library that has not refused the host yet; null - show as a window. Worker thread only. */
     private fun carTargetFor(pkg: String?): CarAppTarget? {
         val ctx = appContext
         if (pkg == null || ctx == null || !CarAppHost.enabled) return null
@@ -255,7 +255,7 @@ internal object EmbedHost {
             }
             if (old != null) {
                 if (slot === nav) unproject()
-                // окно жило на прежней поверхности: освобождаем его по-настоящему, reconcile создаст новое на этой
+                // the window lived on the previous surface: release it for real, reconcile will create a new one on this one
                 if (slot.handle > 0) releaseLease(slot) else dropSurface(slot)
                 runCatching { old.release() }
             }
@@ -263,7 +263,7 @@ internal object EmbedHost {
         }
     }
 
-    /** Текстуру, оставшуюся от прошлого рабочего стола, выбрасываем: её продюсер уже мёртв. */
+    /** A texture left over from the previous desktop is discarded: its producer is already dead. */
     fun adoptable(slot: EmbedSlot): SurfaceTexture? = synchronized(slot.lock) {
         val t = slot.texture
         if (t != null && !t.isReleased && slot.textureDisplay == DexState.displayId) t else null
@@ -278,7 +278,7 @@ internal object EmbedHost {
             val w = projW
             val h = projH
             if (w > 0 && h > 0 && slot.interactive) {
-                // все пальцы: щипок карты навигатора (h1216)
+                // all fingers: navigator map pinch (h1216)
                 val crop = navCrop
                 val xs = FloatArray(count)
                 val ys = FloatArray(count)
@@ -307,7 +307,7 @@ internal object EmbedHost {
         worker.post { drainTouch(slot) }
     }
 
-    /** Шайба ГУ в окно: нажатие навигационной клавиши на дочернем дисплее. false - окна нет, клавиша не ушла. */
+    /** HU knob into the window: a navigation key press on the child display. false - no window, the key did not go out. */
     fun key(slot: EmbedSlot, keycode: Int): Boolean {
         if (slot.status != EmbedStatus.READY) return false
         worker.post {
@@ -323,13 +323,13 @@ internal object EmbedHost {
     }
 
     /**
-     * Back в окно; если приложение ушло из корня (его задачи больше нет сверху), onClosed вызовется на главном потоке.
-     * Задачу проверяем несколько раз: у закрывающейся активности top ещё держится, а ответ -1 (список задач
-     * недоступен) раньше навсегда оставлял слой поверх пустого дисплея.
+     * Back into the window; if the app left the root (its task is no longer on top), onClosed is called on the main thread.
+     * The task is checked several times: a closing activity still holds top, and a -1 answer (task list
+     * unavailable) used to leave the layer over an empty display forever.
      */
     fun back(slot: EmbedSlot, onClosed: () -> Unit) {
         if (slot === nav && projCar) {
-            // свой хост: на карте с маршрутом «Назад» - на главный, на остальных экранах навигатор возвращается сам
+            // our own host: on the map with a route "Back" goes home, on other screens the navigator goes back by itself
             if (CarAppHost.template?.template is androidx.car.app.navigation.model.NavigationTemplate) onClosed() else CarAppHost.back()
             return
         }
@@ -370,7 +370,7 @@ internal object EmbedHost {
                 main.post(onClosed)
             }
             TaskCheck.AfterBack.STAYED_MORE -> {
-                slot.backAt = 0L // приложение приняло Back внутри себя, касания снова идут
+                slot.backAt = 0L // the app took Back internally, touches go again
                 worker.postDelayed({ checkAfterBack(slot, attempt + 1, onClosed) }, TaskCheck.BACK_CHECKS[attempt + 1])
             }
             TaskCheck.AfterBack.STAYED -> {
@@ -380,7 +380,7 @@ internal object EmbedHost {
             TaskCheck.AfterBack.UNKNOWN_MORE ->
                 worker.postDelayed({ checkAfterBack(slot, attempt + 1, onClosed) }, TaskCheck.BACK_CHECKS[attempt + 1])
             TaskCheck.AfterBack.UNKNOWN -> {
-                // узнать не удалось за 1,5 с: считаем, что приложение ушло из корня; следующий показ запустит его заново
+                // could not find out within 1.5 s: assume the app left the root; the next show will relaunch it
                 AppLog.i("EMBED ${slot.name}: после Back состояние неизвестно (state=$state), считаю закрытым, возврат на главный", false)
                 slot.stale = true
                 slot.launchedKey = null
@@ -391,7 +391,7 @@ internal object EmbedHost {
         }
     }
 
-    /** Спросить реестр о задаче слота. Окно, которое реестр уже закрыл, считается «задачи нет» (0). Только рабочий поток. */
+    /** Ask the registry about the slot's task. A window the registry has already closed counts as "no task" (0). Worker thread only. */
     private fun queryState(slot: EmbedSlot, source: String, strict: Boolean = false): Int {
         val pkg = slot.pkg
         val raw = if (pkg == null || slot.handle <= 0) 0 else try {
@@ -400,7 +400,7 @@ internal object EmbedHost {
             AppLog.i("EMBED ${slot.name}: taskState ($source) не удался: ${e.javaClass.simpleName}: ${e.message}", false)
             if (leaseGone(e)) { lostLease(slot); 0 } else -1
         }
-        // «не виден» (3) различают только Back и повторный показ; запуск и наблюдатель считают такое приложение сверху
+        // "not visible" (3) is distinguished only by Back and a repeat show; the launch and the watcher treat such an app as on top
         val state = if (raw == TaskCheck.MOVED_TO_BACK && !strict) TaskCheck.TOP else raw
         if (raw == TaskCheck.TOP || raw == TaskCheck.MOVED_TO_BACK) slot.seenTop = true
         if (state != slot.lastState || raw != state || source.startsWith("back")) {
@@ -410,7 +410,7 @@ internal object EmbedHost {
         return state
     }
 
-    /** Вызов реестра; если он занял больше [SLOW_MS], строка в логе. */
+    /** A registry call; if it took longer than [SLOW_MS], a log line. */
     private inline fun <T> timed(slot: EmbedSlot, what: String, block: () -> T): T {
         val t0 = SystemClock.uptimeMillis()
         try {
@@ -421,7 +421,7 @@ internal object EmbedHost {
         }
     }
 
-    /** Приложение пропало с дочернего дисплея: слой надо убрать с экрана, касания в пустоту не слать. */
+    /** The app disappeared from the child display: the layer must be removed from the screen, touches must not be sent into the void. */
     private fun gone(slot: EmbedSlot, why: String) {
         AppLog.i("EMBED ${slot.name}: задача приложения исчезла ($why), pkg=${slot.pkg}", false)
         slot.launchedKey = null
@@ -431,10 +431,10 @@ internal object EmbedHost {
         main.post { onGone?.invoke(slot) }
     }
 
-    /** Пока слой на экране и принимает касания, раз в 2 с проверяем, что задача на месте (процесс убит, Back из корня). */
+    /** While the layer is on screen and accepts touches, check every 2 s that the task is in place (process killed, Back from the root). */
     private fun watchTick(slot: EmbedSlot) {
         if (slot.wantKey == null || slot.handle <= 0 || slot.status != EmbedStatus.READY) return
-        if (slot.interactive && !slot.touchBlocked && slot.backAt == 0L) { // проверки после Back идут своим ходом
+        if (slot.interactive && !slot.touchBlocked && slot.backAt == 0L) { // checks after Back run on their own
             val state = queryState(slot, "watch")
             if (TaskCheck.vanished(state, slot.seenTop)) { gone(slot, "watch"); return }
         }
@@ -450,7 +450,7 @@ internal object EmbedHost {
         }
     }
 
-    /** Пока в окне приложения YouTube, раз в 0,5 с: не перешёл ли он в полноэкранный режим. Любое сомнение - рейка видна. */
+    /** While YouTube is in the app window, every 0.5 s: did it switch to full-screen mode. Any doubt - the rail is visible. */
     private fun fullscreenTick(slot: EmbedSlot) {
         val pkg = slot.pkg
         if (pkg == null || !FullscreenApp.watched(pkg) || slot.handle <= 0 || slot.status != EmbedStatus.READY) {
@@ -475,7 +475,7 @@ internal object EmbedHost {
         slot.fullscreen = false
     }
 
-    // --- рабочий поток ---
+    // --- worker thread ---
 
     private fun schedule(slot: EmbedSlot, delayMs: Long) {
         worker.removeCallbacksAndMessages(slot)
@@ -492,13 +492,13 @@ internal object EmbedHost {
         }
     }
 
-    /** Реестр говорит, что окна больше нет (закрыто, сеанс рабочего стола завершился). */
+    /** The registry says the window is gone (closed, the desktop session ended). */
     private fun leaseGone(e: Exception): Boolean {
         val m = e.message.orEmpty()
         return e is android.os.DeadObjectException || m.contains("закрыто") || m.contains("завершился")
     }
 
-    /** Реестр отвечает «не готов» первые секунды сеанса: повторяем до 40 раз и 20 с, как клиент-образец. */
+    /** The registry answers "not ready" in the first seconds of a session: retry up to 40 times and 20 s, like the reference client. */
     private fun retryLater(slot: EmbedSlot) {
         if (slot.wantKey == null) return
         val now = SystemClock.uptimeMillis()
@@ -516,15 +516,15 @@ internal object EmbedHost {
         if (key == null) { if (slot === nav) unproject(); releaseLease(slot); slot.status = EmbedStatus.IDLE; return }
         val display = DexState.displayId
         if (display <= 0) { slot.status = EmbedStatus.CONNECTING; schedule(slot, 1000); return }
-        if (slot.handle > 0 && slot.leaseDisplay != display) lostLease(slot) // новый сеанс рабочего стола
+        if (slot.handle > 0 && slot.leaseDisplay != display) lostLease(slot) // new desktop session
         val texture = synchronized(slot.lock) { slot.texture }
         if (texture == null || texture.isReleased) { slot.status = EmbedStatus.CONNECTING; return }
         if (slot === nav) {
             val car = carTargetFor(slot.pkg)
             if (car != null) {
-                // Свой хост Car App: карта навигатора прямо в эту поверхность; телефонную часть навигатора не запускаем -
-                // иначе она держит его движок и машинная часть висит на заставке. Поверхность всегда на весь экран,
-                // карточка показывает её вырезку (CarAppHost.setCrop): смена размера той же Surface вешает 2ГИС.
+                // Our own Car App host: the navigator map straight into this surface; the phone part of the navigator is not launched -
+                // otherwise it holds its engine and the car part hangs on the splash. The surface is always full screen,
+                // the card shows a crop of it (CarAppHost.setCrop): resizing the same Surface hangs 2GIS.
                 val w = slot.fullW
                 val h = slot.fullH
                 if (w < 128 || h < 128) return
@@ -543,13 +543,13 @@ internal object EmbedHost {
             }
             slot.carHost = false
             if (projCar) { unproject(); dropSurface(slot) }
-            if (CarAppHost.pkg != null) CarAppHost.stop() // навигатор сменили на оконный или хосту отказали
-            if (projSurface != null) { unproject(); dropSurface(slot) } // назад к окну реестра на свежей поверхности
+            if (CarAppHost.pkg != null) CarAppHost.stop() // the navigator was switched to a windowed one or the host was refused
+            if (projSurface != null) { unproject(); dropSurface(slot) } // back to the registry window on a fresh surface
         }
         if (slot.wantW < 128 || slot.wantH < 128) return
-        // буфер карт Яндекса больше окна, TextureView ужимает его; касания пересчитываются по geomW/geomH
-        // остальным окнам плотность ниже стола: короткая сторона от 600 dp, иначе портретное приложение идёт столбиком
-        // навигаторам - плотность стола × «Масштаб карты» (ADR 0055)
+        // the Yandex Maps buffer is larger than the window, TextureView shrinks it; touches are recomputed by geomW/geomH
+        // other windows get a density lower than the desktop: short side from 600 dp, otherwise a portrait app runs as a column
+        // navigators - desktop density × "Map scale" (ADR 0055)
         val g = EmbedRenderPolicy.geometry(slot.pkg, slot.wantW, slot.wantH, densityDpi, wide = slot !== alice,
             step = slot.pkg?.let { mapScaleFor(it) } ?: EmbedRenderPolicy.AUTO_STEP)
         val w = g.width
@@ -582,7 +582,7 @@ internal object EmbedHost {
         }
         var launch = slot.launchedKey != key
         if (!launch && slot.recheck) {
-            // -1 (список задач недоступен) перезапуск вызывает только после Back с неизвестным итогом
+            // -1 (task list unavailable) triggers a relaunch only after Back with an unknown outcome
             val state = queryState(slot, "refresh", strict = true)
             launch = TaskCheck.needsRelaunch(state, slot.stale)
             if (state == 2) slot.touchBlocked = false
@@ -593,7 +593,7 @@ internal object EmbedHost {
             val pkg = key.substringBefore('/')
             val cls = key.substringAfter('/')
             AppLog.i("EMBED ${slot.name}: запуск $key handle=${slot.handle} (state=${slot.lastState} stale=${slot.stale})", false)
-            // То же решение о режиме окна, что примет хост (DelegatedDesktopRuntime): его лог в файл не попадает
+            // The same window mode decision the host will make (DelegatedDesktopRuntime): its log does not go into the file
             appContext?.packageManager?.let { pm ->
                 val orientation = runCatching {
                     pm.getActivityInfo(android.content.ComponentName(pkg, if (cls.startsWith('.')) pkg + cls else cls), 0).screenOrientation
@@ -605,17 +605,17 @@ internal object EmbedHost {
             if (slot === alice && pkg == com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE) {
                 appContext?.let { com.autobridge.app.dex.PhoneAssistant.clearPackage(it, pkg) }
             }
-            // vivo A16: заставка приложения уходит на дисплей стола поверх лаунчера (h1635): возвращаем в окно 8 с,
-            // ловец стартует до запуска - launch блокирующий, задача успевает уйти раньше
+            // vivo A16: the app splash goes to the desktop display over the launcher (h1635): return it to the window for 8 s,
+            // the catcher starts before the launch - launch is blocking, the task manages to leave earlier
             if (slot === app) {
                 val handle = slot.handle
-                slot.lastState = -2 // диагностика ловца ждёт «приложение сверху» именно от этого запуска
+                slot.lastState = -2 // catcher diagnostics wait for "app on top" from exactly this launch
                 appContext?.let { com.autobridge.app.dex.PhoneAssistant.pullBackApp(it, display, pkg,
                     { EmbeddedSessionRegistry.childDisplayId(uid, handle) }, { slot.lastState }) }
             }
             timed(slot, "launch") { EmbeddedSessionRegistry.launch(uid, slot.handle, pkg, cls) }
-            // Яндекс-помощник по умолчанию перезапускает себя через MainActivity на экране телефона: ловим и переносим
-            // другое приложение в панели (Алиса открыла Навигатор с маршрутом) - в лаунчер
+            // the default Yandex assistant relaunches itself via MainActivity on the phone screen: catch and move it
+            // another app in the panel (Alice opened Navigator with a route) - to the launcher
             if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.watch(it,
                 EmbeddedSessionRegistry.childDisplayId(uid, slot.handle), pkg) { t -> main.post { onAssistantOpened?.invoke(t) } } }
             slot.launchedKey = key
@@ -634,7 +634,7 @@ internal object EmbedHost {
         }
     }
 
-    /** Холодный старт: ждём, пока приложение станет верхним на дочернем дисплее, но не дольше 8 с. */
+    /** Cold start: wait until the app becomes top on the child display, but no longer than 8 s. */
     private fun pollStarted(slot: EmbedSlot) {
         val key = slot.launchedKey ?: return
         val elapsed = SystemClock.uptimeMillis() - slot.launchedAt
@@ -652,7 +652,7 @@ internal object EmbedHost {
         while (true) {
             val p = synchronized(slot.touchQueue) { slot.touchQueue.removeFirstOrNull() } ?: return
             if (slot.handle <= 0 || !slot.interactive) continue
-            // в дисплей без живой задачи касания не идут: после Back до подтверждения, после «задача закрыта», до готовности
+            // touches do not go to a display without a live task: after Back until confirmed, after "task closed", until ready
             val reason = when {
                 slot.touchBlocked -> "заблокированы (задача закрыта)"
                 TaskCheck.blockedAfterBack(SystemClock.uptimeMillis(), slot.backAt) -> "заблокированы (сразу после Back)"
@@ -677,7 +677,7 @@ internal object EmbedHost {
         }
     }
 
-    /** Отброшенные касания: строка на первое и дальше на каждое 20-е, чтобы лог не забивался. */
+    /** Dropped touches: a line for the first one and then every 20th, so the log does not get clogged. */
     private fun noteDropped(slot: EmbedSlot, reason: String) {
         slot.dropped++
         if (slot.dropped == 1 || slot.dropped % 20 == 0) {
@@ -695,7 +695,7 @@ internal object EmbedHost {
         runCatching { EmbeddedSessionRegistry.touchPoints(uid, slot.handle, c.action, c.index, c.ids, c.xs, c.ys) }
     }
 
-    /** Реестр уже потерял окно (сеанс рабочего стола кончился): забываем его без вызова release. */
+    /** The registry has already lost the window (the desktop session ended): forget it without calling release. */
     private fun lostLease(slot: EmbedSlot) {
         AppLog.i("EMBED ${slot.name}: окно потеряно (handle=${slot.handle})", false)
         slot.handle = -1
@@ -718,7 +718,7 @@ internal object EmbedHost {
                 .onFailure { AppLog.i("EMBED ${slot.name}: release не удался: ${it.javaClass.simpleName}", false) }
         }
         lostLease(slot)
-        // Поверхность освобождается только после подтверждённого release: продюсер мог остаться жив.
+        // The surface is released only after a confirmed release: the producer may still be alive.
         dropSurface(slot)
     }
 

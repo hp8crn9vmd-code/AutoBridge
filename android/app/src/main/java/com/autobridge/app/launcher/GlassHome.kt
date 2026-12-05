@@ -59,16 +59,16 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /*
- * Главный экран машины, «стекло» (ADR 0094, макет LauncherP/LauncherL.dc.html): часы, Gemini Live, «Телефон»,
- * «Карты» и четыре приложения пользователя на матовом стекле. Всё двигается медленно: плитки чуть плавают, по кромке
- * стекла бежит отражённый свет, его цвет тихо меняется, по фону текут световые ленты. Без анимаций - тот же вид, стоя.
- * Анимированные значения читаются только при рисовании (drawBehind / graphicsLayer): экран не перекомпонуется каждый кадр.
+ * Car home screen, "glass" (ADR 0094, mockup LauncherP/LauncherL.dc.html): clock, Gemini Live, "Phone",
+ * "Maps" and four user apps on frosted glass. Everything moves slowly: tiles float a little, reflected light runs along the
+ * glass edge, its color changes quietly, light ribbons flow across the background. Without animations - the same look, static.
+ * Animated values are read only while drawing (drawBehind / graphicsLayer): the screen is not recomposed every frame.
  */
 
 /**
- * Медленное время экрана: [turn] - оборот отражения (28 с), [hue] - смена цвета (туда-обратно, 2×20 с), [t] - фаза 48 с.
- * Шаг - [GlassHomeLogic.TICK_MS], не каждый кадр: экран машины - это видео, каждый изменившийся кадр кодируется и
- * идёт по кабелю (ADR 0097). Без [live] или без анимаций - стоит.
+ * Slow screen time: [turn] - reflection revolution (28 s), [hue] - color change (back and forth, 2×20 s), [t] - 48 s phase.
+ * Step - [GlassHomeLogic.TICK_MS], not every frame: the car screen is video, every changed frame is encoded and
+ * goes over the cable (ADR 0097). Without [live] or without animations - static.
  */
 internal class GlassTime(ms: State<Long>) {
     val turn: State<Float> = derivedStateOf { GlassHomeLogic.turn(ms.value) }
@@ -92,7 +92,7 @@ internal fun rememberGlassTime(live: Boolean = true): GlassTime {
 
 private const val TAU = (2 * PI).toFloat()
 
-/** Синус фазы [t] с [cycles] периодами за 48 с и сдвигом [shift] (доля периода). */
+/** Sine of phase [t] with [cycles] periods per 48 s and shift [shift] (fraction of a period). */
 private fun wave(t: Float, cycles: Int, shift: Float = 0f): Float = sin((t * cycles + shift) * TAU)
 
 private val BG_TOP = Color(0xFF141F36)
@@ -104,7 +104,7 @@ private val WARM = Color(0xFFFDBA8C)
 private val TEXT_HI = Color(0xFFEEF3FB)
 private val TEXT_SUB = Color(0xFF9FB0C9)
 
-/** Фон: небо по времени суток ([GlassHomeLogic.sky]), два дышащих свечения и световые ленты, которые медленно плывут. */
+/** Background: sky by time of day ([GlassHomeLogic.sky]), two breathing glows and slowly drifting light ribbons. */
 private fun DrawScope.glassBackdrop(time: GlassTime, sky: GlassHomeLogic.Sky) {
     val w = size.width
     val h = size.height
@@ -137,8 +137,8 @@ private fun DrawScope.glassBackdrop(time: GlassTime, sky: GlassHomeLogic.Sky) {
 }
 
 /**
- * Матовое стекло: полупрозрачная заливка сверху светлее, отражения (холодное сверху и тёплое снизу) медленно меняют
- * место и цвет, по кромке вращается свет.
+ * Frosted glass: a semi-transparent fill lighter at the top, reflections (cold at the top and warm at the bottom) slowly change
+ * place and color, light rotates along the edge.
  */
 internal fun Modifier.glass(radiusPx: Float, time: GlassTime): Modifier = drawBehind {
     val r = CornerRadius(radiusPx)
@@ -166,7 +166,7 @@ internal fun Modifier.glass(radiusPx: Float, time: GlassTime): Modifier = drawBe
 private fun lerpColor(a: Color, b: Color, f: Float): Color = Color(
     a.red + (b.red - a.red) * f, a.green + (b.green - a.green) * f, a.blue + (b.blue - a.blue) * f, a.alpha + (b.alpha - a.alpha) * f)
 
-/** Небо по времени суток (ADR 0099): пересчёт раз в минуту вместе с часами. */
+/** Sky by time of day (ADR 0099): recomputed once a minute together with the clock. */
 @Composable
 internal fun rememberSky(): GlassHomeLogic.Sky {
     val time = LauncherModel.status.time
@@ -176,7 +176,7 @@ internal fun rememberSky(): GlassHomeLogic.Sky {
     }
 }
 
-/** Фон всего экрана машины: небо и неподвижные световые ленты (ADR 0101: без движения - кодер и кабель свободны). */
+/** Background of the whole car screen: sky and static light ribbons (ADR 0101: no motion - the encoder and cable are free). */
 @Composable
 internal fun Modifier.skyBackground(): Modifier {
     val sky = rememberSky()
@@ -184,7 +184,7 @@ internal fun Modifier.skyBackground(): Modifier {
     return drawBehind { glassBackdrop(time, sky) }
 }
 
-/** Главный экран (ADR 0101): только часы с датой; небо - фон корня, док - под областью. */
+/** Home screen (ADR 0101): only the clock with the date; the sky is the root background, the dock is under the area. */
 @Composable
 internal fun GlassHome() {
     val m = LocalMetrics.current

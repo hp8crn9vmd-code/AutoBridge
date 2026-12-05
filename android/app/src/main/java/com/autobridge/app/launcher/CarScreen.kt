@@ -43,18 +43,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /*
- * Экран машины (ADR 0086, 0094, 0098, 0099): главный - небо, часы и док (GlassHome); открытое приложение на весь
- * экран, док по полоске снизу (AppDock). Здесь - общие куски: список дока, плашка голоса, звонок, иконки.
+ * The car screen (ADR 0086, 0094, 0098, 0099): home - sky, clock and dock (GlassHome); an open app takes the whole
+ * screen, the dock on a strip at the bottom (AppDock). Here - shared pieces: dock list, voice pill, call, icons.
  */
 
-/** Приложения панели: выбранные в настройках телефона, не больше шести, по порядку. */
+/** Panel apps: those chosen in the phone settings, no more than six, in order. */
 fun sidebarApps(apps: List<AppRef>): List<AppRef> = apps.take(AppList.MAX)
 
-/** Приложение [ref] сейчас на экране (навигатор живёт в своём окне - [Area.Navigator]). */
+/** App [ref] is on screen now (the navigator lives in its own window - [Area.Navigator]). */
 internal fun isOpen(ref: AppRef, area: Area, navigatorPkg: String?): Boolean =
     area == Area.App(ref) || (area == Area.Navigator && ref.pkg == navigatorPkg)
 
-/** Плашка голосового ввода снизу по центру окна: что услышано и что вставлено. */
+/** Voice input pill at the bottom center of the window: what was heard and what was inserted. */
 @Composable
 internal fun VoiceTypePill() {
     val phase = VoiceType.phase
@@ -78,7 +78,7 @@ internal fun VoiceTypePill() {
     }
 }
 
-/** Пока приложение не открыто: большие часы, дата и подсказка. */
+/** While no app is open: a big clock, the date and a hint. */
 @Composable
 internal fun IdleClock() {
     val m = LocalMetrics.current
@@ -94,7 +94,7 @@ internal fun IdleClock() {
     }
 }
 
-/** Звонок поверх всего: имя, «Ответить» (входящий) и «Завершить». */
+/** Call on top of everything: name, "Answer" (incoming) and "End". */
 @Composable
 internal fun CallCard() {
     val state = PhoneController.callState
@@ -132,7 +132,7 @@ private fun CallButton(icon: List<String>, color: Color, desc: String, onTap: ()
 
 @Composable
 fun rememberAppIcon(ref: AppRef): ImageBitmap? {
-    // при смене ref слот переиспользуется: сбрасываем, иначе осталась бы иконка прошлого приложения
+    // on ref change the slot is reused: reset, otherwise the previous app's icon would remain
     val icon by produceState(LauncherModel.cachedIcon(ref), ref) {
         value = LauncherModel.cachedIcon(ref)
         if (value == null) value = withContext(Dispatchers.IO) { LauncherModel.loadIcon(ref) }

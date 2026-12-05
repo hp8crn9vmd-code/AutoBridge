@@ -15,19 +15,19 @@ enum class DockSide {
     }
 }
 
-/** Размеры дока и раскладка «два окна» (ADR 0101). Чистая логика. */
+/** Dock sizes and the "two windows" layout (ADR 0101). Pure logic. */
 object AppDockLogic {
-    /** Иконок приложений: «Телефон», «Карты» и четыре на выбор. */
+    /** App icons: "Phone", "Maps" and four of choice. */
     const val APPS = 6
-    /** Кнопок за чертой: «два окна» и микрофон. */
+    /** Buttons past the divider: "two windows" and microphone. */
     const val EXTRAS = 2
 
     class Geometry(val icon: Int, val gap: Int, val pad: Int, val dot: Int, val radius: Int, val margin: Int,
                    val vertical: Boolean = false) {
-        /** Высота самого дока и полосы под него (с отступами сверху и снизу). */
+        /** Height of the dock itself and of the strip for it (with top and bottom padding). */
         val dockH: Int get() = pad + icon + dot + pad
         val stripH: Int get() = dockH + 2 * margin
-        /** Ширина дока со всеми кнопками и чертой. */
+        /** Dock width with all buttons and the divider. */
         val width: Int get() = 2 * pad + (APPS + EXTRAS) * icon + (APPS + EXTRAS) * gap + gap
         /** Upright dock (left/right): its width and the strip beside it. */
         val dockW: Int get() = pad + icon + pad
@@ -54,8 +54,8 @@ object AppDockLogic {
         dot = max(5, icon * 14 / 100), radius = max(10, icon * 42 / 100), margin = max(6, short / 70), vertical = vertical)
 
     /**
-     * Два окна (ADR 0102): на широкой области карта слева и приложение справа, на высокой (портретный ГУ, e:NS1)
-     * карта сверху и приложение снизу - иначе обе половины узкие. Между ними щель [gapPx].
+     * Two windows (ADR 0102): on a wide area the map on the left and the app on the right, on a tall one (portrait HU, e:NS1)
+     * the map on top and the app below - otherwise both halves are narrow. A [gapPx] gap between them.
      */
     fun split(area: Rect, gapPx: Float, mapShare: Float = 0.5f): Pair<Rect, Rect> {
         if (stacked(area)) {
@@ -66,6 +66,6 @@ object AppDockLogic {
         return Rect(area.left, area.top, mid - gapPx / 2, area.bottom) to Rect(mid + gapPx / 2, area.top, area.right, area.bottom)
     }
 
-    /** Область выше, чем шире: окна друг над другом. */
+    /** The area is taller than wide: windows stacked vertically. */
     fun stacked(area: Rect): Boolean = area.height > area.width
 }

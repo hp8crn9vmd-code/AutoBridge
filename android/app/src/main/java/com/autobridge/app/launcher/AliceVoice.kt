@@ -16,14 +16,14 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.dex.DesktopAudioState
 
 /**
- * Что делает скрытая Алиса - для плашки снизу по центру ([AliceVoicePill]). Окно Яндекса живёт на скрытом дисплее, поэтому
- * состояние берём со стороны звука, без Яндекса:
- * - «Я вас слушаю» - открыт микрофон (getActiveRecordingConfigurations: источник MIC / VOICE_RECOGNITION, наш захват
- *   рабочего стола - REMOTE_SUBMIX/микс, не считается);
- * - «Говорю» - играет речь (USAGE_MEDIA/ASSISTANT + CONTENT_TYPE_SPEECH, стенд 07.11) и захват слышит звук;
- * - «Думаю...» - микрофон закрылся, речи ещё нет;
- * - «Маршрут в навигаторе» - маршрут ушёл в плитку, несколько секунд.
- * Главный поток.
+ * What the hidden Alice is doing - for the bottom-center pill ([AliceVoicePill]). The Yandex window lives on a hidden display, so
+ * the state is taken from the audio side, without Yandex:
+ * - "I'm listening" - a microphone is open (getActiveRecordingConfigurations: source MIC / VOICE_RECOGNITION; our desktop
+ *   capture is REMOTE_SUBMIX/mix and does not count);
+ * - "Speaking" - speech is playing (USAGE_MEDIA/ASSISTANT + CONTENT_TYPE_SPEECH, stand 07.11) and capture hears sound;
+ * - "Thinking..." - the microphone closed, no speech yet;
+ * - "Route in the navigator" - the route went to the tile, for a few seconds.
+ * Main thread.
  */
 object AliceVoice {
     enum class Phase { HIDDEN, LISTENING, THINKING, SPEAKING, ROUTE }
@@ -31,20 +31,20 @@ object AliceVoice {
     var phase by mutableStateOf(Phase.HIDDEN)
         private set
 
-    /** Левая панель навигатора (варианты маршрута, карточка манёвра), px области: плашка встаёт по центру карты. */
+    /** The navigator's left panel (route options, maneuver card), area px: the pill sits at the center of the map. */
     @Volatile var navLeftPx = 0
 
     private const val TICK_MS = 120L
-    private const val NO_MIC_MS = 6_000L      // микрофон так и не открылся - убираем
-    private const val THINK_MS = 12_000L      // ответа нет - убираем
-    private const val SPEECH_TAIL_MS = 1_500L // тишина после речи - убираем (новый вопрос снова откроет микрофон)
+    private const val NO_MIC_MS = 6_000L      // the microphone never opened - remove
+    private const val THINK_MS = 12_000L      // no answer - remove
+    private const val SPEECH_TAIL_MS = 1_500L // silence after speech - remove (a new question will open the microphone again)
     private const val LOUD_MS = 600L
     private const val LOUD = 0.02f
     private const val ROUTE_MS = 5_000L
 
     /**
-     * Дольше этого открытый микрофон - не вопрос, а фоновое прослушивание Яндекса (после ответа с музыкой он держит MIC
-     * минутами, стенд 07.11: плашка висела на «Я вас слушаю»). Такую сессию дальше не считаем.
+     * A microphone open longer than this is not a question but Yandex background listening (after an answer with music it holds MIC
+     * for minutes, stand 07.11: the pill hung on "I'm listening"). Such a session is no longer counted.
      */
     private const val LISTEN_MAX_MS = 10_000L
 
@@ -52,14 +52,14 @@ object AliceVoice {
     private var audio: AudioManager? = null
     private var running = false
     private var startedAt = 0L
-    /** Нажали «Голос», микрофон ещё не открылся: плашку не показываем, пока нет джингла (Егор 07.11). */
+    /** "Voice" pressed, the microphone is not open yet: the pill is not shown until the jingle (the owner 07.11). */
     private var pending = false
     private var micSeen = false
     private var thinkingSince = 0L
     private var lastSpeechAt = 0L
     private var lastLoudAt = 0L
     private var routeUntil = 0L
-    /** Сессии микрофона, которые не вопрос: были открыты до нажатия или висят дольше [LISTEN_MAX_MS]. */
+    /** Microphone sessions that are not a question: opened before the press or hanging longer than [LISTEN_MAX_MS]. */
     private val ignored = HashSet<Int>()
     private val firstSeen = HashMap<Int, Long>()
 
@@ -67,11 +67,11 @@ object AliceVoice {
     private val MIC_SOURCES = setOf(MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_RECOGNITION,
         MediaRecorder.AudioSource.VOICE_COMMUNICATION, MediaRecorder.AudioSource.UNPROCESSED, MediaRecorder.AudioSource.DEFAULT)
 
-    /** Помощник плашки - Gemini (значок и цвета Gemini), иначе Алиса. */
+    /** The pill's assistant is Gemini (Gemini icon and colors), otherwise Alice. */
     var gemini by mutableStateOf(false)
         private set
 
-    /** Кнопка голоса: Алиса или Gemini ([isGemini]) запущены на скрытом дисплее. */
+    /** Voice button: Alice or Gemini ([isGemini]) launched on the hidden display. */
     fun start(ctx: Context, isGemini: Boolean = false) {
         gemini = isGemini
         audio = ctx.applicationContext.getSystemService(AudioManager::class.java)
@@ -86,14 +86,14 @@ object AliceVoice {
         if (!running) { running = true; h.post(tick) }
     }
 
-    /** Маршрут от Алисы ушёл в навигатор. */
+    /** The route from Alice went to the navigator. */
     fun route() {
         routeUntil = SystemClock.uptimeMillis() + ROUTE_MS
         set(Phase.ROUTE)
         if (!running) { running = true; h.post(tick) }
     }
 
-    /** Панель Алисы закрыта (тап по плашке, «Назад», таймер). */
+    /** The Alice panel is closed (tap on the pill, "Back", timer). */
     fun stop() {
         pending = false
         if (phase != Phase.ROUTE) set(Phase.HIDDEN)
@@ -101,9 +101,9 @@ object AliceVoice {
     }
 
     /**
-     * Помощник занят (нажали «Голос» и ждём микрофон, слушает, думает, говорит) - true / закончил: мост держит музыку
-     * на паузе при звуке по BT (ADR 0077). С нажатия, а не с LISTENING: плеер теряет фокус через ~50 мс после микрофона,
-     * а LISTENING ждёт 400 мс устойчивого микрофона - к нему музыка уже «не играет».
+     * The assistant is busy ("Voice" pressed and waiting for the microphone, listening, thinking, speaking) - true / done: the bridge keeps music
+     * paused with audio over BT (ADR 0077). From the press, not from LISTENING: the player loses focus ~50 ms after the microphone,
+     * while LISTENING waits 400 ms for a steady microphone - by then the music is already "not playing".
      */
     @Volatile var onActive: ((Boolean) -> Unit)? = null
     private var activeSent = false
@@ -129,16 +129,16 @@ object AliceVoice {
             when (phase) {
                 Phase.HIDDEN -> {
                     if (!pending && !LauncherModel.assistantOpen) { running = false; return }
-                    // микрофон мигает на доли секунды сразу после нажатия (стенд 07.11): ждём, что он держится
+                    // the microphone blinks for fractions of a second right after the press (stand 07.11): wait for it to hold
                     if (mic && now - micSince >= MIC_STEADY_MS) { pending = false; micSeen = true; set(Phase.LISTENING) }
                     else if (pending && now - startedAt > NO_MIC_MS) { pending = false; sendActive(false) }
                 }
                 Phase.ROUTE -> if (now > routeUntil) set(Phase.HIDDEN)
                 else -> {
-                    // речь без звука в захвате (звук не по USB) тоже считаем речью
+                    // speech without sound in the capture (audio not over USB) also counts as speech
                     val speech = speechPlaying() && (!DesktopAudioState.running || now - lastLoudAt < LOUD_MS)
                     when {
-                        // Алиса включила музыку - разговор кончился, фоновый микрофон не вопрос
+                        // Alice started music - the conversation is over, the background microphone is not a question
                         phase == Phase.LISTENING && lastSpeechAt > 0 && musicPlaying() -> {
                             ignored.addAll(micSessions()); set(Phase.HIDDEN)
                         }
@@ -152,14 +152,14 @@ object AliceVoice {
                 }
             }
             expired = false
-            // в HIDDEN тикаем, пока панель открыта: Алиса может сама снова открыть микрофон (уточняющий вопрос)
+            // in HIDDEN we keep ticking while the panel is open: Alice may reopen the microphone itself (a follow-up question)
             h.postDelayed(this, TICK_MS)
         }
     }
 
-    /** Только что выкинули сессию по [LISTEN_MAX_MS]: из «Я вас слушаю» - прятать, а не «Думаю...». */
+    /** A session was just dropped by [LISTEN_MAX_MS]: from "I'm listening" - hide, not "Thinking...". */
     private var expired = false
-    /** С какого момента открыт самый старый подходящий микрофон (для [MIC_STEADY_MS]). */
+    /** Since when the oldest matching microphone has been open (for [MIC_STEADY_MS]). */
     private var micSince = 0L
     private const val MIC_STEADY_MS = 400L
 
@@ -169,7 +169,7 @@ object AliceVoice {
         }?.map { it.clientAudioSessionId }?.toSet() ?: emptySet()
     }.getOrDefault(emptySet())
 
-    /** Открыт микрофон под вопрос: не из [ignored] и не дольше [LISTEN_MAX_MS]. */
+    /** A microphone is open for a question: not from [ignored] and not longer than [LISTEN_MAX_MS]. */
     private fun micOpen(now: Long): Boolean {
         val open = micSessions()
         firstSeen.keys.retainAll(open)
@@ -190,7 +190,7 @@ object AliceVoice {
         return any
     }
 
-    /** Играет не речь (музыка, видео): USAGE_MEDIA без CONTENT_TYPE_SPEECH. */
+    /** Something other than speech is playing (music, video): USAGE_MEDIA without CONTENT_TYPE_SPEECH. */
     private fun musicPlaying(): Boolean = runCatching {
         audio?.activePlaybackConfigurations?.any { c ->
             val a = c.audioAttributes
@@ -205,7 +205,7 @@ object AliceVoice {
         } ?: false
     }.getOrDefault(false)
 
-    /** AudioPlaybackConfiguration.getPlayerState() скрыт; главный процесс без проверок скрытого API. Не вышло - считаем играющим. */
+    /** AudioPlaybackConfiguration.getPlayerState() is hidden; the main process has no hidden API checks. On failure - treat as playing. */
     private fun started(c: AudioPlaybackConfiguration): Boolean = runCatching {
         AudioPlaybackConfiguration::class.java.getMethod("getPlayerState").invoke(c) as Int == 2 // PLAYER_STATE_STARTED
     }.getOrDefault(true)

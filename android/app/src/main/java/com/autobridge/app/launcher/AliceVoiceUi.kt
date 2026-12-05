@@ -53,15 +53,15 @@ private val VIOLET = Color(0xFFA98BFF)
 private val VIOLET_LIGHT = Color(0xFFCDBDFF)
 private val GOLD = Color(0xFFF2B33D)
 private val SUB = Color(0xFFB4BCCB)
-/** Gemini: синий акцент и градиент звезды (синий - фиолетовый - розовый), свой рисунок, без файла Google. */
+/** Gemini: blue accent and star gradient (blue - purple - pink), our own drawing, no Google file. */
 private val GEM_BLUE = Color(0xFF6FA3F7)
 private val GEM_BLUE_LIGHT = Color(0xFFB8D0FB)
 private val GEM_BG = Color(0xFF1E1F22)
 private val GEM_GRADIENT = listOf(Color(0xFF4796E3), Color(0xFF9177C7), Color(0xFFCA6673))
 
 /**
- * Плашка скрытой Алисы снизу по центру области (макет «Алиса на рабочем столе», 07.11): иконка Алисы и состояние
- * ([AliceVoice.Phase]). В навигаторе с левой панелью - по центру карты, чтобы не закрыть «Поехали». Тап закрывает Алису.
+ * The hidden Alice pill at the bottom center of the area ("Alice on the desktop" mockup, 07.11): Alice icon and state
+ * ([AliceVoice.Phase]). In a navigator with a left panel - at the center of the map, so as not to cover "Go". A tap closes Alice.
  */
 @Composable
 fun AliceVoicePill() {
@@ -70,7 +70,7 @@ fun AliceVoicePill() {
     if (phase == AliceVoice.Phase.HIDDEN) return
     val r = model.areaRect ?: return
     val m = LocalMetrics.current
-    // в портрете высота экрана 1152+ растянула бы плашку на 1,6: масштаб по T, как у уведомлений
+    // in portrait a screen height of 1152+ would stretch the pill by 1.6: scale by T, like notifications
     val k = if (m.spec.portrait) m.spec.t / 96f else m.spec.h / 720f
     fun px(v: Int) = (v * k).roundToInt()
     val left = if (model.area == Area.Navigator) AliceVoice.navLeftPx.coerceIn(0, (r.width / 2).roundToInt()) else 0
@@ -91,7 +91,7 @@ fun AliceVoicePill() {
             .border(m.dp(1), if (route) ROUTE_EDGE else PILL_EDGE, RoundedCornerShape(50)),
     ) {
         Pressable(
-            // отступы внутри Row, не в modifier Pressable: рамка шайбы рисуется после modifier и сжалась бы внутрь них
+            // padding inside the Row, not in the Pressable modifier: the knob frame is drawn after the modifier and would shrink inside it
             Modifier.height(m.dp(h)),
             description = stringResource(if (gemini) R.string.l_gemini_close else R.string.l_alice_close),
             onTap = { LauncherActions.closeAssistant("тап по плашке помощника"); AliceVoice.stop() },
@@ -133,7 +133,7 @@ fun AliceVoicePill() {
     }
 }
 
-/** «Я вас слушаю»: пять полосок ровно пульсируют по очереди - громкость чужого микрофона нам не видна. */
+/** "I'm listening": five bars pulse evenly in turn - another app's microphone volume is not visible to us. */
 @Composable
 private fun ListenBars(px: (Int) -> Int, color: Color) {
     val m = LocalMetrics.current
@@ -150,7 +150,7 @@ private fun ListenBars(px: (Int) -> Int, color: Color) {
     }
 }
 
-/** «Думаю...»: три точки прыгают по очереди. */
+/** "Thinking...": three dots jump in turn. */
 @Composable
 private fun ThinkDots(px: (Int) -> Int, color: Color) {
     val m = LocalMetrics.current
@@ -167,7 +167,7 @@ private fun ThinkDots(px: (Int) -> Int, color: Color) {
     }
 }
 
-/** «Говорю»: высота полосок от громкости голоса в захвате звука рабочего стола; без захвата - мягкая анимация. */
+/** "Speaking": bar height from the voice volume in the desktop audio capture; without capture - a soft animation. */
 @Composable
 private fun SpeakBars(px: (Int) -> Int, light: Color) {
     val m = LocalMetrics.current
@@ -193,7 +193,7 @@ private fun SpeakBars(px: (Int) -> Int, light: Color) {
     }
 }
 
-/** Четырёхлучевая звезда Gemini с вогнутыми гранями и градиентом по диагонали. */
+/** Four-pointed Gemini star with concave sides and a diagonal gradient. */
 @Composable
 private fun GeminiSpark(size: androidx.compose.ui.unit.Dp) {
     Canvas(Modifier.size(size)) {
@@ -212,7 +212,7 @@ private fun GeminiSpark(size: androidx.compose.ui.unit.Dp) {
     }
 }
 
-/** Стрелка навигации на жёлтом круге плашки маршрута. */
+/** Navigation arrow on the yellow circle of the route pill. */
 @Composable
 private fun NavArrow(size: androidx.compose.ui.unit.Dp) {
     Canvas(Modifier.size(size)) {

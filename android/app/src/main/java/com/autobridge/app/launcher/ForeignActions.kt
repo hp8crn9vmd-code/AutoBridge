@@ -7,16 +7,16 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.dex.DexPrefs
 
 /**
- * Режим чужого лаунчера: окно [EmbedHost.app] над нашей панелью навигации. Дисплей ГУ по-прежнему отдан
- * LauncherActivity, поэтому смена выбора и кнопка HOME доходят до неё как onNewIntent. Всё на главном потоке.
+ * Third-party launcher mode: the [EmbedHost.app] window above our navigation panel. The HU display still belongs to
+ * LauncherActivity, so a choice change and the HOME button reach it as onNewIntent. Everything on the main thread.
  */
 internal object ForeignActions {
     private val model get() = LauncherModel
 
     /**
-     * Перечитать DexPrefs.desktopComponent (onCreate, onNewIntent, onResume, стенд). [goHome] - это ещё и «Домой»
-     * (HOME ГУ, смена выбора в настройках); без него лаунчер уже запущенного режима не трогаем.
-     * [displayId] - дисплей ГУ: откат и история действуют в пределах одного сеанса.
+     * Re-read DexPrefs.desktopComponent (onCreate, onNewIntent, onResume, stand). [goHome] also means "Home"
+     * (HU HOME, choice change in settings); without it the launcher of an already running mode is left alone.
+     * [displayId] - the HU display: rollback and history apply within one session.
      */
     fun reload(ctx: Context, displayId: Int, goHome: Boolean) {
         if (displayId != model.foreignDisplay) {
@@ -28,7 +28,7 @@ internal object ForeignActions {
         val changed = component != model.foreignSeen
         if (changed) {
             model.foreignSeen = component
-            model.foreignBroken = null // новый выбор: пробуем заново
+            model.foreignBroken = null // new choice: try again
             model.recentsHistory = emptyList()
         }
         val ref = component?.let(AppRef::parse)
@@ -46,33 +46,33 @@ internal object ForeignActions {
         if (resolved != previous) {
             AppLog.i("LAUNCHER чужой лаунчер ${resolved.key} в окне над панелью навигации", false)
             model.foreign = resolved
-            model.areaRect = null // окно считается заново по новой раскладке
+            model.areaRect = null // the window is recomputed for the new layout
             model.area = Area.Home
             home()
         } else if (goHome) home()
     }
 
-    /** Пакет есть, включён и открывается так же, как запустит реестр окна: exported-вход под LAUNCHER именно этого класса. */
+    /** The package exists, is enabled and opens the same way the window registry will launch it: an exported LAUNCHER entry of exactly this class. */
     private fun desktopUsable(ctx: Context, ref: AppRef): Boolean = runCatching {
         ctx.packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ref.pkg), 0,
         ).any {
             val a = it.activityInfo
             a != null && ComponentName(a.packageName, a.name).flattenToString() == ComponentName(ref.pkg, ref.cls).flattenToString() &&
-                a.exported && a.applicationInfo.enabled // a.enabled - из манифеста, у включённого на ходу alias false
+                a.exported && a.applicationInfo.enabled // a.enabled - from the manifest, false for an alias enabled at runtime
         }
     }.getOrDefault(false)
 
     /**
-     * ● : лаунчер поверх всего, что открыто в окне. Если в окне сейчас другое приложение, меняется ключ окна и запуск
-     * идёт обычным путём (слот следит уже за лаунчером); если лаунчер и так в окне - проверка его задачи, перезапуск
-     * только когда он не сверху. refresh вместе со сменой ключа не зовём: на рабочем потоке он прочитал бы старый ключ.
+     * ● : the launcher over everything open in the window. If another app is in the window now, the window key changes and the launch
+     * goes the regular way (the slot already tracks the launcher); if the launcher is already in the window - check its task, relaunch
+     * only when it is not on top. refresh is not called together with the key change: on the worker thread it would read the old key.
      */
     fun home() {
         val ref = model.foreign ?: return
         model.recentsOpen = false
         if (EmbedHost.app.status == EmbedStatus.FAILED) {
-            // прежний FAILED не должен сразу откатить новую попытку: статус сбрасываем до того, как слой его увидит
+            // a previous FAILED must not immediately roll back a new attempt: the status is reset before the layer sees it
             EmbedHost.app.status = EmbedStatus.CONNECTING
             EmbedHost.retry(EmbedHost.app)
         }
@@ -82,7 +82,7 @@ internal object ForeignActions {
         } else EmbedHost.refresh(EmbedHost.app)
     }
 
-    /** Нажатие кнопки панели или аппаратный Back ГУ. */
+    /** A panel button press or the HU hardware Back. */
     fun press(key: ForeignDesktop.NavKey) {
         AppLog.i("LAUNCHER панель: $key, недавние=${model.recentsOpen}, окно=${EmbedHost.app.pkg}", false)
         when (ForeignDesktop.press(key, model.recentsOpen)) {
@@ -93,21 +93,21 @@ internal object ForeignActions {
         }
     }
 
-    /** Back вывел задачу из корня: если это был лаунчер или открытое из «Недавних» приложение - лаунчер заново, один раз на нажатие. */
+    /** Back took the task out of the root: if it was the launcher or an app opened from "Recents" - the launcher again, once per press. */
     fun backClosed() {
         model.launchLock.finish()
         model.starting = null
         home()
     }
 
-    /** Задача в окне пропала сама (процесс убит, Back не наш): лаунчер перезапускается, откат не нужен. */
+    /** The task in the window disappeared by itself (process killed, Back not ours): the launcher is relaunched, no rollback needed. */
     fun gone() {
         AppLog.i("LAUNCHER задача в окне пропала (${EmbedHost.app.pkg}), поднимаю лаунчер", false)
         home()
     }
 
 
-    /** Уйти в наш рабочий стол: окно чужого лаунчера освобождается (оно держит одну из двух аренд). */
+    /** Go to our desktop: the third-party launcher window is released (it holds one of two leases). */
     private fun leave(why: String) {
         AppLog.i("LAUNCHER выход из режима чужого лаунчера: $why", false)
         model.foreign = null
@@ -120,7 +120,7 @@ internal object ForeignActions {
         model.home()
     }
 
-    // --- «Недавние» ---
+    // --- "Recents" ---
 
     private fun openRecents() {
         val ref = model.foreign ?: return

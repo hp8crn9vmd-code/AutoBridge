@@ -1,9 +1,9 @@
 package com.autobridge.app.launcher
 
 /**
- * Что показывает плашка главного. Имена - значения prefs: «card_view» (большая) и «small_view» (малая).
- * [APP] - приложение во встроенном окне (какое - [HomeTiles.app]); до настройки «Слоёв» это всегда был YouTube,
- * старое значение «YOUTUBE» читается как [APP].
+ * What the home tile shows. Names are prefs values: "card_view" (large) and "small_view" (small).
+ * [APP] - an app in the embedded window (which one - [HomeTiles.app]); before the "Layers" setting this was always YouTube,
+ * the old value "YOUTUBE" is read as [APP].
  */
 enum class CardView { NAVIGATOR, APP, MUSIC, CLOCK;
     companion object {
@@ -12,7 +12,7 @@ enum class CardView { NAVIGATOR, APP, MUSIC, CLOCK;
     }
 }
 
-/** Раскладка главного: четыре плашки или две на всю высоту - 2:1 (большая слева) и 1:2 (большая справа). */
+/** Home layout: four tiles or two at full height - 2:1 (large on the left) and 1:2 (large on the right). */
 enum class HomeLayout { QUAD, WIDE_LEFT, WIDE_RIGHT;
     val two: Boolean get() = this != QUAD
 
@@ -21,22 +21,22 @@ enum class HomeLayout { QUAD, WIDE_LEFT, WIDE_RIGHT;
     }
 }
 
-/** Слой - что может встать в большую плашку: встроенный вид (навигатор, музыка, часы) или любое приложение. */
+/** A layer - what can go into the large tile: a built-in view (navigator, music, clock) or any app. */
 sealed interface Layer {
     data class View(val view: CardView) : Layer
-    /** Приложение по пакету: ключ запуска берётся из каталога, поэтому смена activity при обновлении не ломает слой. */
+    /** An app by package: the launch key comes from the catalog, so an activity change on update does not break the layer. */
     data class App(val pkg: String) : Layer
 }
 
 /**
- * Что листают «Слои» (настройки «Экран», блок под «Раскладкой»): до [MAX] слоёв в порядке пользователя, минимум один.
- * «+» открывает выбор: сначала убранные встроенные виды, потом установленные приложения (ADR 0030).
+ * What "Layers" cycle through (settings "Screen", the block under "Layout"): up to [MAX] layers in the user's order, at least one.
+ * "+" opens the choice: first the removed built-in views, then installed apps (ADR 0030).
  */
 object LayerList {
     const val MAX = 5
-    /** Встроенные виды, которые бывают слоями (APP - это любое приложение, отдельным видом не бывает). */
+    /** Built-in views that can be layers (APP is any app, it is never a separate view). */
     val BUILTIN = listOf(CardView.NAVIGATOR, CardView.MUSIC, CardView.CLOCK)
-    /** Как было до настройки: навигатор, YouTube, музыка, часы. */
+    /** As before the setting: navigator, YouTube, music, clock. */
     val DEFAULT: List<Layer> =
         listOf(Layer.View(CardView.NAVIGATOR), Layer.App(FullscreenApp.YOUTUBE), Layer.View(CardView.MUSIC), Layer.View(CardView.CLOCK))
     private const val APP = "app:"
@@ -60,28 +60,28 @@ object LayerList {
         }
     }
 
-    /** Встроенные виды, которых нет в списке: в выборе по «+» идут первыми. */
+    /** Built-in views not in the list: they come first in the "+" choice. */
     fun freeBuiltins(list: List<Layer>): List<CardView> =
         if (list.size >= MAX) emptyList() else BUILTIN.filter { Layer.View(it) !in list }
 
-    /** Приложения для выбора по «+»: без уже выбранных и без навигатора (его пакет живёт в своём окне). */
+    /** Apps for the "+" choice: without already chosen ones and without the navigator (its package lives in its own window). */
     fun pickableApps(installed: List<String>, list: List<Layer>, navigatorPkg: String?): List<String> =
         if (list.size >= MAX) emptyList()
         else installed.distinct().filter { pkg -> pkg != navigatorPkg && Layer.App(pkg) !in list }
 
     fun add(list: List<Layer>, l: Layer): List<Layer> = if (l in list || list.size >= MAX) list else list + l
 
-    /** Последний не убирается: листать было бы нечего. */
+    /** The last one cannot be removed: there would be nothing to cycle. */
     fun remove(list: List<Layer>, l: Layer): List<Layer> = if (list.size <= 1) list else list - l
 }
 
-/** Содержимое большой и малой плашки; [app] - пакет приложения плашки [CardView.APP]. */
+/** Contents of the large and small tile; [app] - the app package of the [CardView.APP] tile. */
 data class HomeTiles(val big: CardView, val small: CardView, val app: String = FullscreenApp.YOUTUBE)
 
 /**
- * Правила плашек главного. «Слои» листают большую плашку и пропускают то, что в малой; ⇄ меняет плашки местами.
- * В четырёх плашках малая - всегда музыка. Окно приложения одно (слот EmbedHost.app), поэтому плашка-приложение на
- * экране одна. Приложение не ставится, если его нет на телефоне ([appOk] / [installed] false).
+ * Home tile rules. "Layers" cycle the large tile and skip what is in the small one; ⇄ swaps the tiles.
+ * In four tiles the small one is always music. There is one app window (slot EmbedHost.app), so only one app tile can be
+ * on screen. An app is not placed if it is not on the phone ([appOk] / [installed] false).
  */
 object HomeTilesLogic {
     fun normalize(t: HomeTiles, layout: HomeLayout, appOk: Boolean): HomeTiles {
@@ -93,9 +93,9 @@ object HomeTilesLogic {
     }
 
     /**
-     * «Слои»: следующий из [layers] (порядок пользователя). Пропускает то, что в малой (приложение - если в малой
-     * плашка-приложение: окно одно), неустановленные приложения и музыку в четырёх плашках. Большой нет в списке -
-     * встаёт первый подходящий.
+     * "Layers": the next one from [layers] (the user's order). Skips what is in the small tile (an app - if the small one is
+     * an app tile: there is one window), uninstalled apps and music in four tiles. If the large one is not in the list -
+     * the first suitable one takes its place.
      */
     fun nextBig(t: HomeTiles, layout: HomeLayout, installed: (String) -> Boolean, layers: List<Layer> = LayerList.DEFAULT): HomeTiles {
         val n = normalize(t, layout, installed(t.app))

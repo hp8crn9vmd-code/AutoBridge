@@ -5,8 +5,8 @@ import java.time.temporal.TemporalAccessor
 import java.util.Locale
 
 /**
- * Формат часов десктопа: 24 ч «14:05» или 12 ч «2:05» ([LauncherPrefs.clock12h]). AM/PM не пишем: рейка рассчитана
- * на пять моноширинных знаков, а «Средняя» режет время по двоеточию. Цифры латинские при любом языке (Locale.ROOT).
+ * Desktop clock format: 24 h "14:05" or 12 h "2:05" ([LauncherPrefs.clock12h]). No AM/PM: the rail is designed
+ * for five monospace characters, and "Medium" splits the time at the colon. Latin digits in any language (Locale.ROOT).
  */
 object ClockFormat {
     private val h24 = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
@@ -14,7 +14,7 @@ object ClockFormat {
 
     fun format(t: TemporalAccessor, twelveHour: Boolean): String = (if (twelveHour) h12 else h24).format(t)
 
-    /** Часы и минуты с полуночи, для времени прибытия навигатора. */
+    /** Hours and minutes since midnight, for the navigator arrival time. */
     fun format(hour: Int, minute: Int, twelveHour: Boolean): String =
         if (twelveHour) "%d:%02d".format(Locale.ROOT, (hour + 11) % 12 + 1, minute)
         else "%02d:%02d".format(Locale.ROOT, hour, minute)
