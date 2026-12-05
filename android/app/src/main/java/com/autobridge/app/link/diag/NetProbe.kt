@@ -13,11 +13,11 @@ import java.net.NetworkInterface
 import java.net.SocketTimeoutException
 
 /**
- * Отладочная проба локальной сети (команда `cmd=net_probe`): пускает ли платформа маяк и ответчик ветки B.
- * Шлёт UDP «CarlifeHost» на 7999 (broadcast каждого IPv4-интерфейса с broadcast-адресом и, если задан, unicast),
- * слушает UDP 8999 и отвечает JSON готовности. Всё в WL-лог: состояние ACCESS_LOCAL_NETWORK, интерфейсы, исход
- * каждой отправки (ok или класс исключения), принятые датаграммы (адрес, длина, есть ли строка carlifehost).
- * Входящий TCP проверяется отдельно: debug tcp6 с `--es debug_tcp6_bind 0.0.0.0`.
+ * A debug local-network probe (command `cmd=net_probe`): whether the platform lets the branch B beacon and responder through.
+ * Sends UDP "CarlifeHost" to 7999 (broadcast of every IPv4 interface with a broadcast address and, if given, unicast),
+ * listens on UDP 8999 and answers with the readiness JSON. Everything to the WL log: the ACCESS_LOCAL_NETWORK state, interfaces, the outcome
+ * of every send (ok or the exception class), received datagrams (address, length, whether the carlifehost string is there).
+ * Incoming TCP is checked separately: debug tcp6 with `--es debug_tcp6_bind 0.0.0.0`.
  */
 object NetProbe {
     const val BEACON_PORT = 7999
@@ -25,7 +25,7 @@ object NetProbe {
     private val BEACON = "CarlifeHost".toByteArray()
     private val READY = """{"carlifehost":"carlife","status":"ready"}""".toByteArray()
 
-    /** Есть ли ACCESS_LOCAL_NETWORK (до Android 17 разрешения нет, доступ к LAN открыт). */
+    /** Whether ACCESS_LOCAL_NETWORK is granted (before Android 17 there is no such permission and LAN access is open). */
     fun localNetworkGranted(ctx: Context): String =
         if (Build.VERSION.SDK_INT < 37) "n/a(api ${Build.VERSION.SDK_INT})"
         else if (ctx.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) "granted"

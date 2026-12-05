@@ -18,12 +18,12 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Прошивальщик бокса smartBox: скачать .swu с GitHub, войти в Wi-Fi бокса, залить по протоколу панели ([BoxFlashProto]),
- * применить и дождаться возврата бокса. Состояние для экрана - поля [step], [progress], [boxName], [wrong]
- * (экран опрашивает их в tick, как [com.autobridge.app.update.Updater]). Вся работа - в одной нити на запуск.
+ * The smartBox flasher: download the .swu from GitHub, join the box Wi-Fi, upload by the panel protocol ([BoxFlashProto]),
+ * apply and wait for the box to come back. State for the screen: the [step], [progress], [boxName], [wrong] fields
+ * (the screen polls them in tick, like [com.autobridge.app.update.Updater]). All the work runs in one thread per launch.
  *
- * Сеть бокса держит свой запрос [Link]; HTTP идёт через `network.openConnection`, процесс к сети не привязываем.
- * Обрыв до submition безопасен: бокс ничего не применил.
+ * The box network holds its own request [Link]; HTTP goes through `network.openConnection`, the process is not bound to the network.
+ * A drop before submition is safe: the box has applied nothing.
  */
 object BoxFlasher {
     enum class Step { IDLE, DOWNLOAD, JOIN, CONFIRM, UPLOAD, INSTALL, REBOOT, DONE, FAIL_NET, FAIL_UPLOAD, WRONG, LOST }
@@ -34,7 +34,7 @@ object BoxFlasher {
     var step = Step.IDLE
         private set
 
-    /** 0..100, только пока [step] = UPLOAD. */
+    /** 0..100, only while [step] = UPLOAD. */
     @Volatile
     var progress = 0
         private set
@@ -43,19 +43,19 @@ object BoxFlasher {
     var target = Target.HEADSWAP
         private set
 
-    /** Имя Wi-Fi бокса (SSID) или null, если система его не отдала. */
+    /** The box Wi-Fi name (SSID) or null if the system did not give it. */
     @Volatile
     var boxName: String? = null
         private set
 
-    /** Что ответил неподходящий бокс (пусто - не ответил); null вне [Step.WRONG]. */
+    /** What an unsuitable box answered (empty - no answer); null outside [Step.WRONG]. */
     @Volatile
     var wrong: Map<String, String>? = null
         private set
 
     private class Cancelled : Exception()
 
-    /** Сбой со своим исходным состоянием экрана. */
+    /** A failure with its own initial screen state. */
     private class Failed(val to: Step, message: String, cause: Throwable? = null) : Exception(message, cause)
 
     @Volatile private var gen = 0
@@ -66,7 +66,7 @@ object BoxFlasher {
 
     private val fw: BoxFw get() = if (target == Target.HEADSWAP) BoxFlashProto.HEADSWAP else BoxFlashProto.STOCK
 
-    /** Состояния, в которых отмены нет: в бокс уже идёт заливка или установка. */
+    /** States with no cancel: upload or install into the box is already under way. */
     val busy: Boolean get() = step == Step.UPLOAD || step == Step.INSTALL || step == Step.REBOOT
 
     @Synchronized
@@ -78,12 +78,12 @@ object BoxFlasher {
         run(Step.DOWNLOAD)
     }
 
-    /** CONFIRM -> UPLOAD: человек согласился прошить. */
+    /** CONFIRM -> UPLOAD: the person agreed to flash. */
     fun confirm() {
         if (step == Step.CONFIRM) confirmed = true
     }
 
-    /** FAIL_UPLOAD - заново с входа в Wi-Fi; FAIL_NET - заново со скачивания. */
+    /** FAIL_UPLOAD - again from joining Wi-Fi; FAIL_NET - again from downloading. */
     @Synchronized
     fun retry() {
         when (step) {
@@ -93,13 +93,13 @@ object BoxFlasher {
         }
     }
 
-    /** LOST: войти в сеть бокса и ещё раз спросить версию. */
+    /** LOST: join the box network and ask the version again. */
     @Synchronized
     fun recheck() {
         if (step == Step.LOST) run(Step.JOIN, recheck = true)
     }
 
-    /** Отмена там, где она допустима (не при заливке, установке и перезагрузке). */
+    /** Cancel where it is allowed (not during upload, install and reboot). */
     @Synchronized
     fun cancel() {
         if (busy) return
@@ -107,7 +107,7 @@ object BoxFlasher {
         step = Step.IDLE
     }
 
-    /** Закрыть итог (WRONG, DONE) и любое состояние, где отмена допустима. */
+    /** Close the result (WRONG, DONE) and any state where cancel is allowed. */
     fun reset() = cancel()
 
     private fun stop() {
@@ -120,7 +120,7 @@ object BoxFlasher {
         wrong = null
     }
 
-    /** Запуск нити: [from] - первое состояние экрана (DOWNLOAD или JOIN); [recheck] - только войти в сеть и проверить версию. */
+    /** Thread start: [from] - the first screen state (DOWNLOAD or JOIN); [recheck] - only join the network and check the version. */
     private fun run(from: Step, recheck: Boolean = false) {
         stop()
         val my = gen
@@ -165,14 +165,14 @@ object BoxFlasher {
 
     private fun work(my: Int, recheck: Boolean) {
         if (recheck) {
-            // «Проверить снова»: бокс не вернулся после ребута, смотрим, появился ли
+            // "Check again": the box did not come back after the reboot; see whether it has appeared
             val l = join(my, Step.LOST)
             val v = version(l, my, 20_000)
             if (v == null || !BoxFlashProto.isCompatible(v)) throw Failed(Step.LOST, "бокс не отвечает или не наш")
             finish(my, Step.DONE)
             return
         }
-        val file = download(my)      // лежащий в кэше и сошедшийся файл не качает: на retry с JOIN это мгновенно
+        val file = download(my)      // a cached file that matches is not downloaded: on retry with JOIN this is instant
         setStep(my, Step.JOIN)
         val l = join(my, Step.IDLE)
         val v = version(l, my, 8_000)
@@ -198,9 +198,9 @@ object BoxFlasher {
         finish(my, Step.DONE)
     }
 
-    // --- скачивание ---
+    // --- download ---
 
-    /** Файл в cacheDir/boxfw; уже лежащий и совпавший по размеру и md5 не качаем. До входа в Wi-Fi бокса: в его сети интернета нет. */
+    /** File in cacheDir/boxfw; one already there matching in size and md5 is not downloaded. Before joining the box Wi-Fi: its network has no internet. */
     private fun download(my: Int): File {
         val dir = File(app.cacheDir, "boxfw").apply { mkdirs() }
         val f = File(dir, fw.name)
@@ -256,9 +256,9 @@ object BoxFlasher {
         return BoxFlashProto.hex(md.digest())
     }
 
-    // --- сеть бокса ---
+    // --- box network ---
 
-    /** Запрос сети бокса и то, что колбэк о ней узнал. Поля пишет нить ConnectivityManager, читает наша. */
+    /** The box network request and what the callback learnt about it. The ConnectivityManager thread writes the fields, ours reads them. */
     private class Link(val cm: ConnectivityManager) {
         @Volatile var net: Network? = null
         @Volatile var ssid: String? = null
@@ -270,7 +270,7 @@ object BoxFlasher {
         fun onLost(n: Network) { if (n == net) lost = true }
         fun onCaps(c: NetworkCapabilities) {
             val s = (c.transportInfo as? WifiInfo)?.ssid?.trim('"')
-            // без FLAG_INCLUDE_LOCATION_INFO (API 31+) система отдаёт заглушку
+            // without FLAG_INCLUDE_LOCATION_INFO (API 31+) the system returns a placeholder
             if (!s.isNullOrEmpty() && !s.startsWith("<unknown")) ssid = s
         }
 
@@ -280,7 +280,7 @@ object BoxFlasher {
         }
     }
 
-    /** Войти в Wi-Fi бокса: системный диалог выбора сети. Закрыли диалог или вышло время - состояние [onNone] без ошибки. */
+    /** Join the box Wi-Fi: the system network picker dialog. Dialog closed or time out - state [onNone] without an error. */
     private fun join(my: Int, onNone: Step): Link {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -296,7 +296,7 @@ object BoxFlasher {
             }
             Thread.sleep(100)
         }
-        await(my, 1_500) { l.ssid != null }      // SSID приходит отдельным колбэком после onAvailable
+        await(my, 1_500) { l.ssid != null }      // the SSID comes in a separate callback after onAvailable
         boxName = l.ssid ?: boxName
         WLog.ev(WLog.LINK, "box-flash-joined", "named" to (boxName != null))
         return l
@@ -308,7 +308,7 @@ object BoxFlasher {
             .setWpa2Passphrase("12345678").build()
         val req = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)      // AP бокса без интернета
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)      // the box AP has no internet
             .setNetworkSpecifier(spec).build()
         val l = Link(cm)
         val cb = if (Build.VERSION.SDK_INT >= 31) {
@@ -331,7 +331,7 @@ object BoxFlasher {
         return l
     }
 
-    /** getversion с повторами: веб-панель поднимается позже Wi-Fi. null - не ответила за [ms]. */
+    /** getversion with retries: the web panel comes up later than Wi-Fi. null - no answer within [ms]. */
     private fun version(l: Link, my: Int, ms: Long): Map<String, String>? {
         val end = System.currentTimeMillis() + ms
         while (true) {
@@ -370,7 +370,7 @@ object BoxFlasher {
         }
     }
 
-    // --- заливка, ребут ---
+    // --- upload, reboot ---
 
     private fun upload(l: Link, f: File, my: Int) {
         val data = f.readBytes()
@@ -396,8 +396,8 @@ object BoxFlasher {
     }
 
     /**
-     * Ребут. Если звать reboot.cgi сразу после submition, бокс не перезагружается: ждём 3 с, зовём и ждём пропажи сети до 10 с,
-     * не пропала - зовём ещё раз. Потом ждём возврата сети до 90 с и спрашиваем версию.
+     * Reboot. If reboot.cgi is called right after submition, the box does not reboot: wait 3 s, call it and wait up to 10 s for the network to vanish;
+     * if it did not vanish, call again. Then wait up to 90 s for the network to return and ask the version.
      */
     private fun reboot(l: Link, my: Int) {
         sleep(my, 3_000)
@@ -407,7 +407,7 @@ object BoxFlasher {
             try {
                 http(cur, "GET", "${BoxFlashProto.HOST}/cgi-bin/reboot.cgi", null, 5_000)
             } catch (_: IOException) {
-                // бокс мог оборвать ответ, уходя в ребут: исход видно по сети
+                // the box may cut the reply when going into reboot: the outcome shows in the network
             }
             WLog.ev(WLog.LINK, "box-flash-reboot-sent", "attempt" to attempt)
             if (await(my, 10_000) { cur.lost }) {
@@ -417,7 +417,7 @@ object BoxFlasher {
         }
         if (!dropped) throw Failed(Step.LOST, "сеть бокса не пропала после reboot.cgi")
         val end = System.currentTimeMillis() + 90_000
-        // тот же запрос обычно сам ловит возвращённую сеть; не поймал за 30 с - просим заново
+        // the same request usually catches the returned network itself; if not within 30 s, ask again
         if (!await(my, 30_000) { !cur.lost || cur.unavailable }) {
             WLog.ev(WLog.LINK, "box-flash-rerequest")
             cur = request(cur.cm, maxOf(1_000L, end - System.currentTimeMillis()).toInt())
@@ -434,7 +434,7 @@ object BoxFlasher {
         await(my, ms) { false }
     }
 
-    /** Ждать условия до [ms] мс; false - не дождались. Отмена прерывает ожидание. */
+    /** Wait for the condition up to [ms] ms; false - did not get it. Cancel interrupts the wait. */
     private fun await(my: Int, ms: Long, cond: () -> Boolean): Boolean {
         val end = System.currentTimeMillis() + ms
         while (!cond()) {

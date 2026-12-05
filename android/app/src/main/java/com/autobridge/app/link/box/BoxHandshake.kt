@@ -5,17 +5,17 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * Рукопожатие беспроводного Android Auto с боксом smartBox (AK3918), чтобы он ушёл в AA-режим и поднял
- * TCP-сервер данных. Расшифровано из живого захвата — см. smartbox/firmware/aa-wireless-handshake.md.
+ * The wireless Android Auto handshake with the smartBox (AK3918), so that it enters AA mode and brings up
+ * the TCP data server. Decoded from a live capture, see smartbox/firmware/aa-wireless-handshake.md.
  *
- * RFCOMM-клиент к боксу (UUID [SERVICE_UUID]). Кадр: [uint16 len BE][uint16 type BE][protobuf payload].
- * Поля боксовой нумерации (не Google): 4 VersionReq, 5 StartReq, 1 StartResp(ip,port), 2 InfoReq,
- * 3 InfoResp(ssid,psk,bssid,sec), 6/7 статус.
+ * An RFCOMM client to the box (UUID [SERVICE_UUID]). Frame: [uint16 len BE][uint16 type BE][protobuf payload].
+ * Fields in the box's numbering (not Google's): 4 VersionReq, 5 StartReq, 1 StartResp(ip,port), 2 InfoReq,
+ * 3 InfoResp(ssid,psk,bssid,sec), 6/7 status.
  *
- * Чистая логика (работает со стримами) — тестируется без Bluetooth.
+ * Pure logic (works on streams), tested without Bluetooth.
  */
 object BoxHandshake {
-    const val SERVICE_UUID = "4de17a00-52cb-11e6-bdf4-0800200c9a66"  // стандартный AA-wireless
+    const val SERVICE_UUID = "4de17a00-52cb-11e6-bdf4-0800200c9a66"  // standard AA wireless
 
     const val T_START_RESPONSE = 1
     const val T_INFO_REQUEST = 2
@@ -25,16 +25,16 @@ object BoxHandshake {
     const val T_STATUS6 = 6
     const val T_STATUS7 = 7
 
-    /** Куда коннектиться после рукопожатия (из StartResponse бокса). */
+    /** Where to connect after the handshake (from the box StartResponse). */
     data class Wifi(val ip: String, val port: Int)
 
-    /** Учётка Wi-Fi бокса (из InfoResponse). */
+    /** The box Wi-Fi credentials (from InfoResponse). */
     data class Creds(val ssid: String, val psk: String, val bssid: String, val security: Int)
 
-    /** Итог рукопожатия: куда и по какому Wi-Fi идти. */
+    /** Handshake result: where to go and over which Wi-Fi. */
     data class Outcome(val wifi: Wifi, val creds: Creds)
 
-    // --- кадры ---
+    // --- frames ---
 
     fun frame(type: Int, payload: ByteArray): ByteArray {
         val b = ByteArray(4 + payload.size)
@@ -44,7 +44,7 @@ object BoxHandshake {
         return b
     }
 
-    /** Прочитать один кадр. null — EOF. */
+    /** Read one frame. null - EOF. */
     fun readFrame(input: DataInputStream): Pair<Int, ByteArray>? {
         val len = try { input.readUnsignedShort() } catch (e: Exception) { return null }
         val type = input.readUnsignedShort()
@@ -53,15 +53,15 @@ object BoxHandshake {
         return type to payload
     }
 
-    // --- исходящие сообщения (байты сверены с захватом Google AA) ---
+    // --- outgoing messages (bytes checked against a Google AA capture) ---
 
-    /** type5: f1=0, f2=0, f3=id(строка), f4=0. id — случайный токен телефона. */
+    /** type5: f1=0, f2=0, f3=id(string), f4=0. id is a random phone token. */
     fun startRequest(id: String): ByteArray {
         val idb = id.toByteArray(Charsets.US_ASCII)
         val p = ByteArray(6 + idb.size)
         p[0] = 0x08; p[1] = 0x00; p[2] = 0x10; p[3] = 0x00
         p[4] = 0x1A; p[5] = idb.size.toByte(); idb.copyInto(p, 6)
-        // хвост f4=0: 20 00
+        // tail f4=0: 20 00
         return frame(T_START_REQUEST, p + byteArrayOf(0x20, 0x00))
     }
 
@@ -69,9 +69,9 @@ object BoxHandshake {
     fun status7(): ByteArray = frame(T_STATUS7, byteArrayOf(0x18, 0x00))
     fun status6(): ByteArray = frame(T_STATUS6, byteArrayOf(0x08, 0x00))
 
-    // --- разбор входящих ---
+    // --- parsing incoming ---
 
-    /** StartResponse (type1): f1=ip(строка), f2=port(varint), f3=status. */
+    /** StartResponse (type1): f1=ip(string), f2=port(varint), f3=status. */
     fun parseStartResponse(payload: ByteArray): Wifi {
         val f = readFields(payload)
         val ip = f[1]?.let { String(it, Charsets.US_ASCII) } ?: error("StartResponse без ip")
@@ -90,8 +90,8 @@ object BoxHandshake {
     }
 
     /**
-     * Прогнать рукопожатие поверх открытого RFCOMM-стрима. Возвращает Wi-Fi и учётку бокса; после этого
-     * бокс открывает TCP-сервер данных. Бросает при обрыве/мусоре. [send] шлёт статусы в конце.
+     * Run the handshake over an open RFCOMM stream. Returns the box Wi-Fi and credentials; after that
+     * the box opens the TCP data server. Throws on a drop/garbage. [send] sends the statuses at the end.
      */
     fun run(input: InputStream, output: OutputStream, deviceId: String): Outcome {
         val din = DataInputStream(input)
@@ -99,7 +99,7 @@ object BoxHandshake {
         var wifi: Wifi? = null
         var creds: Creds? = null
         var infoAsked = false
-        // Бокс ведёт: VersionRequest -> StartResponse -> InfoResponse. Читаем, отвечаем по месту.
+        // The box leads: VersionRequest -> StartResponse -> InfoResponse. We read and answer in place.
         while (wifi == null || creds == null) {
             val (type, payload) = readFrame(din) ?: error("рукопожатие: обрыв до конца")
             when (type) {
@@ -116,9 +116,9 @@ object BoxHandshake {
         return Outcome(wifi, creds)
     }
 
-    // --- минимальный protobuf-разбор ---
+    // --- minimal protobuf parsing ---
 
-    /** Поля wire 2 (строки/байты) и 0 (varint) по номеру. Для нашего рукопожатия хватает. */
+    /** Fields of wire type 2 (strings/bytes) and 0 (varint) by number. Enough for our handshake. */
     private fun readFields(b: ByteArray): Map<Int, ByteArray> {
         val out = HashMap<Int, ByteArray>()
         var i = 0

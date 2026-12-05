@@ -19,25 +19,25 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Рукопожатие прошло, адрес бокса есть, а связи с ним нет: ни прямо, ни через вход в его Wi-Fi. Экран: этап NO_LINK. */
+/** The handshake passed and the box address is known, but there is no link to it: neither direct nor by joining its Wi-Fi. Screen: the NO_LINK stage. */
 class BoxNoLinkException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * Режим бокса: телефон играет роль беспроводного Android Auto перед боксом smartBox (AK3918).
+ * Box mode: the phone plays wireless Android Auto in front of the smartBox (AK3918).
  *
- * 1) RFCOMM-клиент к боксу ([BoxHandshake.SERVICE_UUID]), прогон [BoxHandshake] → бокс уходит в AA-режим,
- *    отдаёт Wi-Fi (ssid/psk) и адрес сервера данных (ip:6733).
- * 2) Подключение к Wi-Fi бокса ([WifiNetworkSpecifier], Android 10+), привязка к этой сети.
- * 3) TCP на ip:port поверх сети бокса → сокет отдаётся в обычную сессию (бокс прозрачен нашим патчем
- *    libSdAuto, поток — CarLife как есть, тот же StreamTransport(USB_TCP), что у свистка).
+ * 1) An RFCOMM client to the box ([BoxHandshake.SERVICE_UUID]), running [BoxHandshake] → the box enters AA mode,
+ *    gives out Wi-Fi (ssid/psk) and the data server address (ip:6733).
+ * 2) Joining the box's Wi-Fi ([WifiNetworkSpecifier], Android 10+), binding to that network.
+ * 3) TCP to ip:port over the box network → the socket goes into an ordinary session (the box is transparent with our
+ *    libSdAuto patch; the stream is CarLife as is, the same StreamTransport(USB_TCP) as for the dongle).
  *
- * Запускать на фоновой нити. Bluetooth-устройство бокса должно быть сопряжено.
+ * Run on a background thread. The box's Bluetooth device must be paired.
  */
 class BoxConnector(
     private val ctx: Context,
-    /** MAC бокса из [com.autobridge.app.link.car.CarProfile] (режим BOX); null - ищем по [btNameMatch]. */
+    /** The box MAC from [com.autobridge.app.link.car.CarProfile] (BOX mode); null - search by [btNameMatch]. */
     private val mac: String? = null,
-    /** Фильтр имени сопряжённого BT-устройства бокса. */
+    /** Name filter for the box's paired BT device. */
     private val btNameMatch: (String?) -> Boolean = { it != null && it.contains("Dongle", true) },
 ) {
     @Volatile private var cancelled = false
@@ -48,8 +48,8 @@ class BoxConnector(
 
     fun cancel() { cancelled = true }
 
-    /** Телефон — Wi-Fi-клиент бокса; в энергосбережении точка копит ему пакеты до маяка (~100 мс),
-     *  а Vezel принимает ответ на HU_PROTOCOL_VERSION только в окне ~100 мс. Держим радио бодрым. */
+    /** The phone is a Wi-Fi client of the box; in power save the AP buffers packets for it until the beacon (~100 ms),
+     *  while the Vezel accepts the reply to HU_PROTOCOL_VERSION only within a ~100 ms window. Keep the radio awake. */
     @Suppress("DEPRECATION")
     private fun holdWifiAwake() {
         val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
@@ -64,8 +64,8 @@ class BoxConnector(
     }
 
     /**
-     * Выполнить всё и вернуть подключённый сокет к серверу данных бокса. Бросает при любой неудаче;
-     * [BoxNoLinkException] - рукопожатие прошло с адресом, а ни прямой TCP, ни вход в Wi-Fi бокса не удались.
+     * Do everything and return a socket connected to the box's data server. Throws on any failure;
+     * [BoxNoLinkException] - the handshake passed with an address, but neither direct TCP nor joining the box Wi-Fi worked.
      */
     @SuppressLint("MissingPermission")
     fun connect(): Socket {
@@ -79,20 +79,20 @@ class BoxConnector(
         val rfcomm: BluetoothSocket = dev.createRfcommSocketToServiceRecord(UUID.fromString(BoxHandshake.SERVICE_UUID))
         val outcome: BoxHandshake.Outcome
         try {
-            // cancelDiscovery() намеренно не зовём: он требует BLUETOOTH_SCAN, а мы коннектимся к
-            // сопряжённому устройству и сами скан не ведём — для connect() хватает BLUETOOTH_CONNECT.
+            // cancelDiscovery() is deliberately not called: it needs BLUETOOTH_SCAN, while we connect to a
+            // paired device and do not scan ourselves; BLUETOOTH_CONNECT is enough for connect().
             rfcomm.connect()
             outcome = BoxHandshake.run(rfcomm.inputStream, rfcomm.outputStream, randomId())
             WLog.ev(WLog.BT, "box-handshake", "ip" to outcome.wifi.ip, "port" to outcome.wifi.port, "ssid" to outcome.creds.ssid)
         } finally {
-            try { rfcomm.close() } catch (_: Exception) {}   // рукопожатие сделано, RFCOMM больше не нужен
+            try { rfcomm.close() } catch (_: Exception) {}   // handshake done, RFCOMM is no longer needed
         }
         if (cancelled) error("отменено")
-        // рукопожатие «прошло» с пустыми полями (в логе: ip="" port=0): без адреса идти некуда
+        // the handshake "passed" with empty fields (log: ip="" port=0): without an address there is nowhere to go
         if (outcome.wifi.ip.isBlank() || outcome.wifi.port <= 0) error("бокс не выдал адрес")
 
-        // 1) Одна прямая попытка: проходит, только когда Wi-Fi бокса у телефона основная сеть (мобильные данные
-        //    выключены). С сотовой сокет уходит в неё, даже если телефон сидит в Wi-Fi бокса (лог 28.11) - не ждём.
+        // 1) One direct attempt: it works only when the box Wi-Fi is the phone's main network (mobile data
+        //    off). With cellular on, the socket goes there even if the phone sits in the box Wi-Fi (log 28.11) - do not wait.
         val direct = Socket()
         try {
             direct.tcpNoDelay = true
@@ -105,7 +105,7 @@ class BoxConnector(
         }
         if (cancelled) error("отменено")
 
-        // 2) Основной путь: сами входим в Wi-Fi бокса запросом сети.
+        // 2) The main path: join the box Wi-Fi ourselves with a network request.
         val net = joinWifi(outcome.creds.ssid, outcome.creds.psk)
         val sock = Socket()
         try {
@@ -120,21 +120,21 @@ class BoxConnector(
         }
     }
 
-    /** Подключиться к Wi-Fi бокса через WifiNetworkSpecifier; вернуть привязанную Network. */
+    /** Join the box Wi-Fi via WifiNetworkSpecifier; return the bound Network. */
     private fun joinWifi(ssid: String, psk: String): Network {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "режим бокса: нужен Android 10+" }
         val spec = WifiNetworkSpecifier.Builder().setSsid(ssid).setWpa2Passphrase(psk).build()
         val req = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)  // AP бокса без интернета
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)  // the box AP has no internet
             .setNetworkSpecifier(spec).build()
         val c = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         cm = c
         val latch = CountDownLatch(1)
-        var result: Network? = null  // публикуется через latch (await/countDown — барьер)
+        var result: Network? = null  // published through a latch (await/countDown is the barrier)
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                // привязку процесса пробуем прямо в колбэке — из другой нити Android 16 отвечает false
+                // try binding the process right in the callback: from another thread Android 16 answers false
                 boundProcess = try { c.bindProcessToNetwork(network) } catch (e: Exception) { false }
                 WLog.ev(WLog.P2P, "box-bind", "proc" to boundProcess)
                 result = network; latch.countDown()
@@ -152,7 +152,7 @@ class BoxConnector(
         return net
     }
 
-    /** Отпустить сеть бокса (после закрытия сессии): вернуть маршрут процесса и снять запрос сети. */
+    /** Release the box network (after the session closes): restore the process route and drop the network request. */
     fun release() {
         if (boundProcess) try { cm?.bindProcessToNetwork(null) } catch (_: Exception) {}
         boundProcess = false
@@ -167,7 +167,7 @@ class BoxConnector(
 
     companion object {
         private const val CONNECT_MS = 4000
-        private const val DIRECT_MS = 1500   // проверка «Wi-Fi бокса уже основная сеть»: в своей подсети ответ мгновенный
+        private const val DIRECT_MS = 1500   // the "box Wi-Fi is already the main network" check: within its own subnet the reply is instant
         private const val WIFI_JOIN_S = 25L
     }
 }

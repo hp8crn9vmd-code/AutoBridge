@@ -22,23 +22,23 @@ import java.io.IOException
 import java.util.UUID
 
 /**
- * Ветка A (Bluetooth + Wi-Fi Direct): RFCOMM-серверы `carlife`, как у Baidu MD (BluetoothClient:28-29,76,119).
- * Если ГУ умеет беспроводной CarLife через Wi-Fi Direct, она сама подключается сюда. Обмен: WIRELESS_INFO_REQUEST,
- * TARGET_INFO_REQUEST, по реквизитам из TARGET_INFO телефон входит в P2P-группу ГУ ([P2pJoin]), на IP_REQUEST
- * отвечает MD_WIFI_IP с адресом в группе. Дальше ГУ подключает TCP-каналы к Tcp6Listener (пускает [ownsPeer]).
- * Bluetooth-соединение держим, пока ждём машину и идёт сессия. Секретов в лог не пишет (см. BtSummary).
+ * Branch A (Bluetooth + Wi-Fi Direct): `carlife` RFCOMM servers, as in Baidu MD (BluetoothClient:28-29,76,119).
+ * If the head unit can do wireless CarLife over Wi-Fi Direct, it connects here by itself. Exchange: WIRELESS_INFO_REQUEST,
+ * TARGET_INFO_REQUEST; using the details from TARGET_INFO the phone joins the head unit's P2P group ([P2pJoin]); to IP_REQUEST
+ * it answers MD_WIFI_IP with the address in the group. Then the head unit connects the TCP channels to Tcp6Listener (lets in [ownsPeer]).
+ * The Bluetooth connection is kept while we wait for the car and the session runs. No secrets in the log (see BtSummary).
  */
 class CarlifeBtProbe(
     private val ctx: Context,
-    /** ГУ подключилась к RFCOMM (нить bt-accept-*). */
+    /** The head unit connected to RFCOMM (thread bt-accept-*). */
     private val onAccept: () -> Unit = {},
-    /** ГУ прислала реквизиты Wi-Fi Direct, mac - адрес её Bluetooth (нить bt-accept-*). */
+    /** The head unit sent the Wi-Fi Direct details; mac - its Bluetooth address (thread bt-accept-*). */
     private val onTargetInfo: (mac: String?) -> Unit = {},
-    /** Wi-Fi Direct занят (обычно включён хотспот телефона), главная нить. */
+    /** Wi-Fi Direct is busy (usually the phone hotspot is on), main thread. */
     private val onP2pBusy: () -> Unit = {},
-    /** Wi-Fi на телефоне выключен (false, Wi-Fi Direct не войдёт) или включён (true) на входе в группу ГУ (главная нить). */
+    /** Phone Wi-Fi is off (false, Wi-Fi Direct cannot join) or on (true) when joining the head-unit group (main thread). */
     private val onWifi: (on: Boolean) -> Unit = {},
-    /** Телефон вошёл в P2P-группу ГУ (в том числе заново после распада). */
+    /** The phone joined the head unit's P2P group (including again after a breakup). */
     private val onJoined: () -> Unit = {},
 ) {
     @Volatile private var running = false
@@ -47,19 +47,19 @@ class CarlifeBtProbe(
     @Volatile private var accepts = 0
     @Volatile private var active: BluetoothSocket? = null
     private val p2p = P2pJoin(ctx, onBusy = { onP2pBusy() }, onWifi = { on -> onWifi(on) }, onJoined = { ip -> onP2pJoined(ip) }, onLost = { onP2pLost() })
-    /** Адрес телефона в группе ГУ (после входа) и запрос IP от ГУ: MD_WIFI_IP уходит, когда есть оба. */
+    /** The phone address in the head-unit group (after joining) and the IP request from the head unit: MD_WIFI_IP goes out when both exist. */
     @Volatile private var p2pIp: String? = null
     @Volatile private var ipRequested = false
     private val txLock = Any()
     private val main = Handler(Looper.getMainLooper())
-    /** Последние реквизиты от ГУ, даже пропущенные «уже в группе»: по ним входим заново после распада группы (h211). */
+    /** The last details from the head unit, even skipped as "already in the group": we rejoin with them after the group breaks up (h211). */
     @Volatile private var lastTarget: P2pTarget? = null
-    /** Поколение восстановления после распада группы: новый BT-сеанс, вход в группу или стоп его отменяют. */
+    /** Recovery generation after a group breakup: a new BT session, joining the group or a stop cancels it. */
     @Volatile private var rejoinGen = 0
     @Volatile private var rejoining = false
     private var adapterReceiver: BroadcastReceiver? = null
 
-    /** Входящий TCP из P2P-группы ГУ: пускаем в Tcp6Listener наравне с подсетями маяка. */
+    /** Incoming TCP from the head unit's P2P group: let into Tcp6Listener on a par with the beacon subnets. */
     fun ownsPeer(a: java.net.InetAddress): Boolean = p2p.owns(a)
 
     fun hasPermission(): Boolean =
@@ -76,7 +76,7 @@ class CarlifeBtProbe(
         lastTarget = null
         rejoinGen++
         rejoining = false
-        accepts = 0     // за этот запуск: в строке `stop` accepts= считаются подключения ГУ с последнего start
+        accepts = 0     // for this run: accepts= in the `stop` line counts head-unit connections since the last start
         val adapter = ctx.getSystemService(BluetoothManager::class.java)?.adapter
         when {
             adapter == null -> return fail("нет адаптера")
@@ -99,19 +99,19 @@ class CarlifeBtProbe(
     }
 
     /**
-     * Ожидание без толку: нет ни RFCOMM от ГУ, ни входа в группу, либо слушатели умерли. h211: ГУ закрыла RFCOMM сразу
-     * после приглашения и за ~5 с вернула ACL; старые слушатели и P2P по мёртвой цели держались минутами, а ГУ
-     * открыла SPP только после чистого перезапуска.
+     * Waiting in vain: no RFCOMM from the head unit, no group join, or the listeners died. h211: the head unit closed RFCOMM right
+     * after the invitation and brought the ACL back within ~5 s; the old listeners and P2P to a dead target held for minutes, and the head unit
+     * opened SPP only after a clean restart.
      */
     fun idle(): Boolean = active == null && p2pIp == null || synchronized(lock) { running && servers.isEmpty() }
 
-    /** stop + start: новые записи SDP, P2P по старой цели снимается. */
+    /** stop + start: new SDP records, P2P to the old target is dropped. */
     fun restart(why: String) {
         stop(why)
         start()
     }
 
-    /** Состояние Bluetooth телефона в лог: по логу иначе не понять, чей BT выключали (h211). */
+    /** The phone Bluetooth state to the log: otherwise the log cannot tell whose BT was switched off (h211). */
     private fun watchAdapter() {
         if (adapterReceiver != null) return
         val r = object : BroadcastReceiver() {
@@ -157,7 +157,7 @@ class CarlifeBtProbe(
             val s = try {
                 ss.accept()
             } catch (e: IOException) {
-                // не stop(): слушатель умер сам (BT телефона выключили); restart по следующему ACL поднимет заново
+                // not stop(): the listener died by itself (phone BT switched off); restart on the next ACL brings it up again
                 if (running) {
                     synchronized(lock) { servers.remove(ss) }
                     WLog.ev(WLog.BT, "listen-dead", "uuid" to tag, "err" to e.message)
@@ -181,10 +181,10 @@ class CarlifeBtProbe(
         val parser = BtFrameParser()
         var why = "?"
         var targetAsked = false
-        active?.let { old -> try { old.close() } catch (_: IOException) {} }      // ГУ переподключилась: старый канал закрываем
+        active?.let { old -> try { old.close() } catch (_: IOException) {} }      // the head unit reconnected: close the old channel
         active = s
         ipRequested = false
-        rejoinGen++      // ГУ переподключила BT: TARGET_INFO придёт обычным обменом, свои запросы снимаем
+        rejoinGen++      // the head unit reconnected BT: TARGET_INFO will come in the normal exchange, drop our own requests
         rejoining = false
         try {
             val inp = s.inputStream
@@ -253,14 +253,14 @@ class CarlifeBtProbe(
         rejoining = false
         rejoinGen++
         onJoined()
-        // MD_WIFI_IP только на IP_REQUEST, как Baidu (BluetoothWirlessHelper:65-69, 289-291): без запроса не шлём
+        // MD_WIFI_IP only on IP_REQUEST, as Baidu does (BluetoothWirlessHelper:65-69, 289-291): not sent without a request
         sendIpIfReady()
     }
 
     /**
-     * Группа ГУ распалась (главная нить). Если Bluetooth тоже упал, ГУ переподключит его и пришлёт TARGET_INFO сама.
-     * Если жив (h211: Mazda G6S на заднем ходу снимает Wi-Fi Direct, RFCOMM держит), новый TARGET_INFO не придёт до сна
-     * машины: входим заново по последним реквизитам и просим TARGET_INFO сами, пока не войдём.
+     * The head-unit group broke up (main thread). If Bluetooth dropped too, the head unit reconnects it and sends TARGET_INFO by itself.
+     * If it is alive (h211: the Mazda G6S drops Wi-Fi Direct in reverse and keeps RFCOMM), no new TARGET_INFO comes until the car
+     * sleeps: rejoin with the last details and ask for TARGET_INFO ourselves until we are in.
      */
     private fun onP2pLost() {
         p2pIp = null
@@ -302,9 +302,9 @@ class CarlifeBtProbe(
     }
 
     /**
-     * ГУ отвечает TARGET_INFO, а группу не поднимает (h211, h185): закрываем только активный сокет, слушатели остаются.
-     * Цикл accept принимает переподключение ГУ, и TARGET_INFO приходит обычным обменом. Попытку входа снимаем: иначе
-     * тот же TARGET_INFO после переподключения попадёт в SKIP «попытка идёт». [stop] тут нельзя: он оборвёт слушателей.
+     * The head unit answers TARGET_INFO but does not bring up the group (h211, h185): close only the active socket, the listeners stay.
+     * The accept loop takes the head unit's reconnect, and TARGET_INFO comes in the normal exchange. Drop the join attempt: otherwise
+     * the same TARGET_INFO after the reconnect falls into SKIP "attempt in progress". [stop] is not allowed here: it would cut the listeners.
      */
     private fun dropBt(s: BluetoothSocket, attempts: Int) {
         rejoining = false
@@ -316,7 +316,7 @@ class CarlifeBtProbe(
         try { s.close() } catch (_: IOException) {}
     }
 
-    /** MD_WIFI_IP после IP_REQUEST и входа в группу; на повторный запрос того же адреса отвечаем снова. */
+    /** MD_WIFI_IP after IP_REQUEST and joining the group; a repeated request for the same address is answered again. */
     private fun sendIpIfReady() {
         val ip = p2pIp ?: return
         val s = active ?: return

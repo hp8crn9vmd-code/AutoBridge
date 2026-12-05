@@ -3,14 +3,14 @@ package com.autobridge.app.link.box
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 
-/** Файл прошивки бокса на GitHub: размер и md5 зашиты в код (граница доверия), из сети их не берём. */
+/** The box firmware file on GitHub: size and md5 are hard-coded (trust boundary), never taken from the network. */
 class BoxFw(val name: String, val size: Long, val md5: String) {
     val url: String get() = BoxFlashProto.FW_BASE + name
 }
 
 /**
- * Протокол панели бокса smartBox (Anyka AK3918AN, Suding): getversion -> downfile (куски 10 КиБ) -> submition -> reboot.
- * Чистая логика без android.*; эталон - smartbox/relay/flash.sh. Сеть и потоки - в [BoxFlasher].
+ * The smartBox panel protocol (Anyka AK3918AN, Suding): getversion -> downfile (10 KiB chunks) -> submition -> reboot.
+ * Pure logic without android.*; the reference is smartbox/relay/flash.sh. Network and threads are in [BoxFlasher].
  */
 object BoxFlashProto {
     const val HOST = "http://192.168.1.101"
@@ -24,17 +24,17 @@ object BoxFlashProto {
     const val PLATFORM = "ak3918an"
     const val CUSTOM = "suding"
 
-    /** Число кусков файла; меньше двух не заливаем: у flash.sh на одном куске имя `.0` без md5 (не проверено на боксе). */
+    /** Number of file chunks; fewer than two are not uploaded: flash.sh names a single chunk `.0` without md5 (not checked on a box). */
     fun chunks(size: Long): Int = ((size + CHUNK - 1) / CHUNK).toInt().also { require(it >= 2) { "файл меньше двух кусков" } }
 
-    /** Имя куска в `filename=`: первый `.0`, средние `.1`, последний `<name>:<md5>.2` (именно двоеточие). */
+    /** Chunk name in `filename=`: the first `.0`, middle ones `.1`, the last `<name>:<md5>.2` (a colon indeed). */
     fun chunkName(i: Int, n: Int, name: String, md5: String): String = when (i) {
         0 -> "$name.0"
         n - 1 -> "$name:$md5.2"
         else -> "$name.1"
     }
 
-    /** Тело multipart одного куска: одно поле `chunk`. Заголовок запроса - [contentType]. */
+    /** The multipart body of one chunk: a single `chunk` field. The request header is [contentType]. */
     fun multipart(filename: String, data: ByteArray, off: Int = 0, len: Int = data.size): ByteArray {
         val out = ByteArrayOutputStream(len + 256)
         out.write(
@@ -48,7 +48,7 @@ object BoxFlashProto {
 
     const val CONTENT_TYPE = "multipart/form-data; boundary=$BOUNDARY"
 
-    /** `key:value` по строкам; ключ в нижнем регистре, значения обрезаны. Строки без двоеточия пропускаем. */
+    /** `key:value` per line; the key lower-cased, values trimmed. Lines without a colon are skipped. */
     fun parseVersion(text: String): Map<String, String> {
         val m = LinkedHashMap<String, String>()
         for (line in text.lineSequence()) {
@@ -59,7 +59,7 @@ object BoxFlashProto {
         return m
     }
 
-    /** Бокс подходит, только если и чип, и вендор прошивки совпали (регистр не важен). */
+    /** A box fits only if both the chip and the firmware vendor match (case-insensitive). */
     fun isCompatible(v: Map<String, String>): Boolean =
         v["platform"]?.trim().equals(PLATFORM, true) && v["custom"]?.trim().equals(CUSTOM, true)
 
