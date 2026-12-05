@@ -13,7 +13,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.usb.UsbManager
-import android.media.AudioManager
 import android.net.Network
 import android.os.Build
 import android.os.Handler
@@ -35,9 +34,6 @@ import com.autobridge.app.aa.DesktopVideoSelection
 import com.autobridge.app.aa.EqLive
 import com.autobridge.app.aa.MetaRelay
 import com.autobridge.app.aa.MicMode
-import com.autobridge.app.aa.PhoneCall
-import com.autobridge.app.aa.PhoneMicCapture
-import com.autobridge.app.aa.RefDecoder
 import com.autobridge.app.aa.VideoGeometry
 import com.autobridge.app.dex.DelegatedDesktopAccess
 import com.autobridge.app.dex.DelegatedDexConnector
@@ -1284,7 +1280,6 @@ class BridgeService : Service() {
         owner.core.transcodeEnabled = true
         owner.core.videoLimitedRange = dexPrefs.effectiveLimitedRange(aaPrefs.carPreset)
         owner.core.crvDesktopPacing = aaPrefs.carPreset?.settings?.crvDesktopPacing == true
-        owner.core.spliceMs = 0L
         owner.core.carVwId = aaPrefs.carPreset == CarPreset.VW_ID_UNYX
         // кнопка голоса: системный помощник клавишей KEYCODE_ASSIST (как долгое нажатие питания), см. createDesktopHost
         acquireSessionWakeLocks()
@@ -1348,11 +1343,9 @@ class BridgeService : Service() {
             core.dupDownFilterProvider = { aaPrefs.dupDownFilter }
             EqLive.settings = aaPrefs.eq   // иначе в свежем процессе EQ плоский, пока не тронешь ползунок (Тимур, CN7, 01.12)
             core.transcodeEnabled = true
-            core.refDecoderFactory = { sink -> RefDecoder(sink) { AppLog.i(it, false) } }
             core.videoMode = mode
             core.densityOverride = densityOverride
             core.marginsAtBottom = false
-            core.spliceMs = 0L
             core.expectFeatureConfig = false
             val ref = arrayOfNulls<BridgeHost>(1)
             val conn = DelegatedDexConnector(applicationContext, core) { reason ->
@@ -1674,7 +1667,6 @@ class BridgeService : Service() {
         /** Машина отключилась по Bluetooth (ACL_DISCONNECTED): через debounce снять ожидание. */
         const val ACTION_WIFI_B_AUTO_OFF = "com.autobridge.app.WIFI_B_AUTO_OFF"
         private const val CHANNEL = "bridge"
-        private const val IDR_SPLICE_MS = 2000L             // период своего IDR в passthrough
         private const val NOTIF_ID = 1
         private const val HINT_NOTIF_ID = 2
         private const val USB_TO_AIR_NOTIF_ID = 5

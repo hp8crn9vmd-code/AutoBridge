@@ -63,7 +63,7 @@ object SpsVui {
     fun parse(nal: ByteArray): Info {
         require(nal.isNotEmpty() && nal[0].toInt() and 0x1F == 7) { "не SPS" }
         val rbsp = SpsCrop.removeEmulationPrevention(nal)
-        val r = IdrSplice.Bits(rbsp)
+        val r = SpsBits(rbsp)
         try {
             r.skip(8)
             val profile = r.u(8)
@@ -129,9 +129,9 @@ object SpsVui {
         }
     }
 
-    private fun IdrSplice.Bits.u32(): Long = (u(16).toLong() shl 16) or u(16).toLong()
+    private fun SpsBits.u32(): Long = (u(16).toLong() shl 16) or u(16).toLong()
 
-    private fun skipHrd(r: IdrSplice.Bits) {
+    private fun skipHrd(r: SpsBits) {
         val cpbCnt = r.ue() + 1
         r.skip(8)                                       // bit_rate_scale, cpb_size_scale
         repeat(cpbCnt) {
@@ -140,12 +140,41 @@ object SpsVui {
         r.skip(20)                                      // 4 поля по 5 бит
     }
 
-    private fun skipScalingList(r: IdrSplice.Bits, size: Int) {
+    private fun skipScalingList(r: SpsBits, size: Int) {
         var last = 8
         var next = 8
         for (j in 0 until size) {
             if (next != 0) next = (last + r.se() + 256) % 256
             last = if (next == 0) last else next
         }
+    }
+}
+
+/** Чтение битов RBSP (u(n), ue, se) для разбора SPS в лог. */
+internal class SpsBits(private val d: ByteArray) {
+    var pos = 0
+
+    fun skip(n: Int) {
+        pos += n
+    }
+
+    fun u(n: Int): Int {
+        var v = 0
+        repeat(n) {
+            v = (v shl 1) or ((d[pos ushr 3].toInt() ushr (7 - (pos and 7))) and 1)
+            pos++
+        }
+        return v
+    }
+
+    fun ue(): Int {
+        var zeros = 0
+        while (u(1) == 0) if (++zeros > 31) throw IllegalArgumentException("Exp-Golomb длиннее 32 бит")
+        return ((1L shl zeros) - 1 + u(zeros)).toInt()
+    }
+
+    fun se(): Int {
+        val k = ue()
+        return if (k and 1 == 1) (k + 1) / 2 else -(k / 2)
     }
 }

@@ -2,6 +2,7 @@
 package com.autobridge.app.aa
 
 import android.view.Surface
+import com.autobridge.app.AnnexB
 import org.junit.Assert.*
 import org.junit.Test
 import java.util.concurrent.CopyOnWriteArrayList
@@ -107,7 +108,7 @@ class DesktopSurfaceCoreTest {
     }
 
     @Test fun nativeSurfaceStartsOnlyAtCarlifeStartAndNeverUsesCompressedInput() = Fixture().use { f ->
-        val sps = SpsCrop.parse(IdrSplicer.nals(cfg).first())
+        val sps = SpsCrop.parse(AnnexB.nals(cfg).first())
         assertEquals(1600, sps.codedW)
         assertEquals(912, sps.codedH)
         assertEquals(900, sps.visibleH)

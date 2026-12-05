@@ -2,8 +2,6 @@ package com.autobridge.app.aa
 
 import com.autobridge.app.AnnexB
 import com.autobridge.app.Hex
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -114,7 +112,7 @@ class AaBridgeCore(
     private val disconnectedText: String = TEXT_AA_LOST,
     /** «Запустите сервер ГУ» на заглушке; в приложении из ресурсов (язык интерфейса), в тестах константа. */
     val startServerText: String = TEXT_START_SERVER,
-) : AaVideoSink, AaAudioSink, AaMicSink, AaMetaSink, TranscodeOutput, RefPictureSink {
+) : AaVideoSink, AaAudioSink, AaMicSink, AaMetaSink, TranscodeOutput {
     enum class Source { PLACEHOLDER, AA }
 
     @Volatile var peer: AaPeer? = null
@@ -307,21 +305,6 @@ class AaBridgeCore(
     /** SDR ушёл с полями целиком справа и снизу (h529, ui_config): SPS-кроп режет только справа и снизу. Снимается вместе с videoMode. */
     @Volatile var marginsAtBottom = false
 
-    /**
-     * Свой IDR в passthrough ([IdrSplice]): раз в столько мс ГУ получает ключевой кадр из декодированной на телефоне
-     * картинки AA, без перекодирования и без цикла VideoFocus. 0 - выкл. Ставит BridgeService на старте CarLife-сессии.
-     */
-    @Volatile var spliceMs = 0L
-
-    /**
-     * Сколько кадров AA перед картинкой своего IDR не уходит в ГУ (в движении): IDR встаёт вместо drop + 1 кадров AA,
-     * очередь ГУ с постоянной частотой показа укорачивается на drop кадров. P-кадр после IDR ссылается только на его картинку.
-     * Только для тестов: 0 - IDR встаёт вместо одного кадра AA, без выброса.
-     */
-    internal var spliceDrop = 1
-
-    /** Декодер опорных картинок для своего IDR (MediaCodec, ставит BridgeService); null - вставки нет. */
-    @Volatile var refDecoderFactory: ((RefPictureSink) -> RefPictureDecoder?)? = null
     private var transcoder: VideoTranscoder? = null
     private var encCsd: ByteArray? = null
     private var outGotIdr = false
@@ -754,7 +737,6 @@ class AaBridgeCore(
         touchPacer.reset()
         touchPacerLogged = false
         sessionKickDone = false
-        spliceCancel("новая CarLife-сессия")
         latStats.resetSession()
         mediaRateLogged = MEDIA_RATE
         mediaChunkLogged = CarlifeAudio.MAX_CHUNK
@@ -1246,7 +1228,6 @@ class AaBridgeCore(
         gotIdr = false
         telephonyCall = null                   // подписка на телефонию закрыта вместе с сессией
         callPausedAa = false
-        spliceCancel("CarLife закрыт")
         resetAudio()
         stopTranscoderAsync()
         active = Source.PLACEHOLDER
@@ -1322,8 +1303,6 @@ class AaBridgeCore(
     }
 
     private var spsCropKickAt = NEVER              // h529: когда запросить повторный IDR после первого в CarLife-сессии
-    private var spsCropKickBase = NEVER            // когда ушёл тот первый IDR: свой IDR после него заменяет повтор
-    private var spsCropKickDeferred = false        // повтор уже отложен один раз в ожидании своего IDR
     private var sessionKickDone = false            // повторный IDR уже назначен в этой CarLife-сессии; после PAUSE/START мост и так шлёт цикл
     private var spsCropSrc: ByteArray? = null      // последний исходный SPS AA и его переписанная версия (null = не вышло)
     private var spsCropDst: ByteArray? = null
@@ -1346,7 +1325,7 @@ class AaBridgeCore(
 
     /** SPS из AU в лог: POC, опорные кадры, VUI (bitstream_restriction решает, держит ли декодер ГУ кадры в DPB). */
     private fun logSps(who: String, au: ByteArray) {
-        for (nal in IdrSplicer.nals(au)) {
+        for (nal in AnnexB.nals(au)) {
             if (nal[0].toInt() and 0x1F != 7) continue
             val d = try {
                 SpsVui.parse(nal).toString()
@@ -1634,7 +1613,6 @@ class AaBridgeCore(
     @Synchronized
     fun onAaConnecting() {
         resetTranscodeForAa()
-        spliceReset()
         gotIdr = false
         aaConfig = null
         aaVideoSeen = false
@@ -1645,7 +1623,6 @@ class AaBridgeCore(
         meta.onAaEnded()
         stopAllAudio("AA завершился")
         resetTranscodeForAa()
-        spliceReset()
         val wasAa = active == Source.AA
         gotIdr = false
         aaConfig = null
@@ -2312,8 +2289,6 @@ class AaBridgeCore(
         log("BRIDGE AA CODEC_CONFIG ${annexB.size} Б nal=${AnnexB.nalTypes(aaConfig!!)}", true)
         logSps("AA", aaConfig!!)
         if (carlifeStarted) transcoder?.feedConfig(aaConfig!!)
-        splicer?.onConfig(aaConfig!!)
-        refDecoder?.feedConfig(aaConfig!!)
     }
 
     @Synchronized
@@ -2322,10 +2297,6 @@ class AaBridgeCore(
         aaVideoSeen = true
         AaState.frames.incrementAndGet()
         AaState.bytes += annexB.size
-        if (splicePendingSeq != 0L && spliceHold) {
-            spliceHeld.add(annexB)              // свой IDR собирается из последней картинки: новые кадры ждут его
-            return
-        }
         aaFrame(annexB, ptsUs)
     }
 
@@ -2334,13 +2305,11 @@ class AaBridgeCore(
             drop("desktop video stopped after encoder failure")
             return
         }
-        // свой IDR: декодер опорных картинок и разбор заголовков видят каждый кадр AA, и до START тоже
-        val spliced = if (spliceOn) spliceTrack(AnnexB.normalize(annexB)) else null
         if (!carlifeStarted) {
             drop("CarLife ещё не прислал START")
             return
         }
-        val b = spliced ?: AnnexB.normalize(annexB)
+        val b = AnnexB.normalize(annexB)
         val types = AnnexB.nalTypes(b)
         val frameAt = clockMs()
         aaFrameGapMs = if (lastAaFrameAt > 0) frameAt - lastAaFrameAt else Long.MAX_VALUE
@@ -2351,49 +2320,7 @@ class AaBridgeCore(
             feedTranscoder(t, b, types, ptsUs)
             return
         }
-        if (spliceOn && spliceReplaceNow(b, types)) return
         passthroughFrame(b, types)
-        if (spliceOn) spliceRequest(fromFrame = true)
-    }
-
-    /**
-     * Пора свой IDR и AA шлёт кадры - этот кадр не уходит, свой IDR из его картинки уйдёт вместо него.
-     * Без этого IDR идёт лишним кадром после своей картинки: ГУ, которая показывает кадры с постоянной частотой, копит его.
-     * В движении ещё [spliceDrop] кадров перед картинкой IDR не уходят ([spliceDropped]), IDR встаёт вместо
-     * всех; не вышло (статика, отказ, таймаут) - они уходят как были, раньше остальных.
-     */
-    private fun spliceReplaceNow(b: ByteArray, types: List<Int>): Boolean {
-        if (!gotIdr || 5 in types || splicePendingSeq != 0L) {
-            spliceFlushDropped()
-            return false
-        }
-        if (spliceDropped.size < spliceDrop) {
-            if (spliceDropped.isEmpty()) {
-                if (aaFrameGapMs >= SPLICE_QUIET_MS || !spliceDue(clockMs())) return false
-                spliceDroppedAt = clockMs()
-            } else if (aaFrameGapMs >= SPLICE_QUIET_MS) {
-                spliceFlushDropped()
-                return false
-            }
-            spliceDropped.add(b)
-            return true
-        }
-        spliceRequest(fromFrame = true)
-        if (splicePendingSeq == 0L || !spliceHold || splicePendingSeq != spliceLastSeq) {
-            spliceFlushDropped()
-            return false
-        }
-        spliceReplaced = b
-        return true
-    }
-
-    /** Выброшенные под свой IDR кадры AA всё-таки уходят в ГУ (IDR не будет): по порядку, они уже прошли splicer. */
-    private fun spliceFlushDropped() {
-        if (spliceDropped.isEmpty()) return
-        val frames = ArrayList(spliceDropped)
-        spliceDropped.clear()
-        latStats.dropUndone++
-        if (carlifeStarted) for (f in frames) passthroughFrame(f, AnnexB.nalTypes(f))
     }
 
     private fun passthroughFrame(b: ByteArray, types: List<Int>) {
@@ -2420,16 +2347,13 @@ class AaBridgeCore(
             sent++
             idrSent++
             lastIdrSentMs = clockMs()
-            latStats.sent(lastIdrSentMs, own = false)
+            latStats.sent(lastIdrSentMs)
             // h529 (Vezel): первый IDR AA сразу за IDR заглушки ГУ иногда теряет, и экран чёрный до следующего IDR AA (~60 с).
             // Лог 211335: так и без кропа (R1080), поэтому повторный IDR во всех режимах passthrough и на всех ГУ,
             // но один раз за CarLife-сессию: после PAUSE/START он дал бы лишнюю встряску (0,9 с стоп-кадра)
-            // Со своим IDR повтор не нужен, но это решается в tick: здесь декодер ещё не выдал ни одной картинки
             if (!sessionKickDone) {
                 sessionKickDone = true
                 spsCropKickAt = lastIdrSentMs + SPS_CROP_KICK_MS
-                spsCropKickBase = lastIdrSentMs
-                spsCropKickDeferred = false
             }
             if (active != Source.AA) {
                 active = Source.AA
@@ -2450,7 +2374,7 @@ class AaBridgeCore(
             return
         }
         sent++
-        latStats.sent(clockMs(), own = false)
+        latStats.sent(clockMs())
         if (5 in types) {
             idrSent++
             lastIdrSentMs = clockMs()
@@ -2465,21 +2389,15 @@ class AaBridgeCore(
         if (dropLogged <= 3 || dropLogged % 100 == 0L) log("BRIDGE отброшен AA-кадр (#$dropped): $why", false)
     }
 
-    /** Раз в 0.5 с: ключевой кадр, если после START долго нет IDR; свой IDR на статичном экране. */
-    fun tick() {
-        tickLocked()
-        spliceRun()                                    // сборка IDR вне блокировки ядра
-    }
-
+    /** Раз в 0.5 с: ключевой кадр, если после START долго нет IDR. */
     @Synchronized
-    private fun tickLocked() {
+    fun tick() {
         logStats()
         if (!carlifeStarted) return
         if (desktopSurfaceEnabled) return // Direct input has no upstream compressed stream to recover.
         val now = clockMs()
-        if (spliceOn) spliceTick(now)
         latStats.logIfDue(now)
-        if (spsCropKickAt != NEVER && now >= spsCropKickAt && spliceKickNeeded(now)) {
+        if (spsCropKickAt != NEVER && now >= spsCropKickAt) {
             spsCropKickAt = NEVER
             lastKeyframeRequest = now
             keyframeRequests++
@@ -2496,490 +2414,46 @@ class AaBridgeCore(
         }
     }
 
-    /**
-     * h529-повтор IDR от AA или свой IDR. Свой уже ушёл после первого IDR сессии - повтор не нужен. Вставка работает
-     * (декодер отдаёт картинки), но свой ещё не ушёл - ждём его ещё [SPLICE_KICK_GRACE_MS] один раз. Иначе - повтор как в h529.
-     */
-    private fun spliceKickNeeded(now: Long): Boolean {
-        if (spliceLastSentAt != NEVER && spliceLastSentAt > spsCropKickBase) {
-            log("BRIDGE повторный ключевой кадр от AA не нужен: свой IDR уже ушёл", true)
-            spsCropKickAt = NEVER
-            return false
-        }
-        if (spliceWorks && !spsCropKickDeferred) {
-            spsCropKickDeferred = true
-            spsCropKickAt = now + SPLICE_KICK_GRACE_MS
-            return false
-        }
-        return true
-    }
-
-    // --- свой IDR в passthrough (IdrSplice) ---
-    private var splicer: IdrSplicer? = null
-    private var refDecoder: RefPictureDecoder? = null
-    private var refDecoderFailed = false
-    @Volatile private var spliceLastSeq = 0L           // номер последней картинки AA, прошедшей через splicer
-    @Volatile private var refOutSeq = 0L               // последняя картинка на выходе декодера (скопирована или нет)
-    @Volatile private var refPic: IdrSplice.Picture? = null
-    @Volatile private var refPicSeq = 0L
-    @Volatile private var splicePendingSeq = 0L        // картинка для своего IDR: ждём её из декодера или собираем; 0 - нет
-    private var splicePendingAt = 0L
-    private var spliceHold = false                     // кадры AA ждут IDR (AA шлёт кадры); иначе сборка в фоне
-    private var spliceBuilding = false
-    private var spliceNotBefore = NEVER                // следующая попытка не раньше (после отказа, пропуска, таймаута)
-    private var spliceBlockLogged: String? = null
-    private val spliceHeld = ArrayList<ByteArray>()     // кадры AA, пришедшие, пока собирается свой IDR (spliceHold)
-    private var spliceReplaced: ByteArray? = null       // кадр AA, вместо которого уйдёт свой IDR, уже через splicer
-    private val spliceDropped = ArrayList<ByteArray>()  // кадры AA перед картинкой своего IDR, которые он заменит (spliceDrop), уже через splicer
-    private var spliceDroppedAt = 0L
-    private val guModel = GuQueueModel()
-    private val latStats = LatencyStats()
-    private var spliceLastSentAt = NEVER               // когда свой IDR последний раз ушёл на ГУ
-    private var spliceMisses = 0                       // картинка не пришла из декодера, подряд
-    private var spliceBackoffUntil = NEVER             // пауза после [SPLICE_MAX_MISSES] пропусков: до этого момента свой IDR не пробуем
-    private var spliceBackoffs = 0                     // сколько таких пауз за AA-сессию
-    private var spliceSendFails = 0                    // свой IDR не принят CarLife, подряд
-    private var spliceSendBackoffUntil = NEVER         // пауза после отказа sendVideo: до этого момента свой IDR не пробуем
-    private var refLagSince = NEVER                    // с какого момента декодер отстаёт от кадров AA больше чем на 2 и не двигается
-    private var refLagOutSeq = 0L                      // refOutSeq в начале этого отставания: сдвинулся - декодер жив
-    private var spliceDisabled: String? = null          // вставка невозможна до конца AA-сессии (причина)
-    private var aaFrameGapMs = Long.MAX_VALUE          // пауза перед последним кадром AA
-    private var builder: IdrBuilder? = null
-    private val spliceStats = SpliceStats()
-
-    /** Нить сборки своего IDR; null - своя, создаётся при первой сборке. Тесты ставят исполнитель в той же нити. */
-    var spliceExecutor: Executor? = null
-
-    /** Пул для слайсов IDR; null - свой на [SPLICE_SLICES] нитей. */
-    var spliceSlicePool: ExecutorService? = null
-
-    private val spliceOn: Boolean get() = spliceMs > 0 && !transcodeEnabled
-
-    /**
-     * Свой IDR реально возможен: декодер уже отдал картинку, поток подходит, пауза после пропусков кончилась. Тогда
-     * повторный IDR от AA (встряска) не нужен. Пока паузы или вставший декодер - false: h529 работает как страховка.
-     */
-    internal val spliceWorks: Boolean
-        get() = spliceOn && spliceDisabled == null && refDecoder != null && refPicSeq > 0 &&
-            clockMs() >= spliceBackoffUntil && clockMs() >= spliceSendBackoffUntil && splicer?.blocker() == null
-
-    /** Кадр AA через splicer (frame_num/POC после своего IDR) и в декодер опорных картинок. */
-    private fun spliceTrack(b: ByteArray): ByteArray {
-        val sp = splicer ?: IdrSplicer().also { s ->
-            splicer = s
-            aaConfig?.let { s.onConfig(it) }
-        }
-        val out = sp.process(b)
-        spliceLastSeq = sp.seq
-        var d = refDecoder
-        if (d == null && !refDecoderFailed) {
-            d = refDecoderFactory?.invoke(this)
-            if (d == null) {
-                refDecoderFailed = true
-                log("BRIDGE свой IDR: декодера опорных картинок нет, вставка выключена", true)
-            } else {
-                refDecoder = d
-                aaConfig?.let { d.feedConfig(it) }
-                log("BRIDGE свой IDR: включён, раз в ${spliceMs} мс (passthrough)", true)
-            }
-        }
-        d?.feed(b, sp.seq)
-        return out
-    }
-
-    /**
-     * Пора ли заменить последнюю картинку AA своим IDR: по периоду, а без IDR на ГУ - сразу (с паузой между попытками).
-     * IDR должен идти сразу за своей картинкой: иначе ГУ продолжит P-кадры AA от другого кадра и в движении поедет картинка.
-     * Поэтому, если AA шлёт кадры (пауза перед кадром меньше [SPLICE_QUIET_MS]), кадры ждут сборку (не дольше
-     * [SPLICE_HOLD_MAX_MS]); на статике IDR собирается в фоне, а пришедший за это время кадр делает его устаревшим.
-     */
-    private fun spliceRequest(fromFrame: Boolean) {
-        if (spliceDropped.isNotEmpty() && !fromFrame) return     // выброс начат: IDR соберётся из следующего кадра AA
-        val now = clockMs()
-        if (!spliceDue(now)) return
-        val sp = splicer ?: return
-        splicePendingSeq = sp.seq
-        splicePendingAt = now
-        spliceHold = if (fromFrame) aaFrameGapMs < SPLICE_QUIET_MS else now - lastAaFrameAt < SPLICE_QUIET_MS
-    }
-
-    /** Пора собирать свой IDR: период прошёл, декодер не отстал, поток подходит. */
-    private fun spliceDue(now: Long): Boolean {
-        if (splicePendingSeq != 0L || spliceDisabled != null || !carlifeStarted || active != Source.AA) return false
-        val sp = splicer ?: return false
-        if (refDecoder == null || sp.seq == 0L || sp.seq - refOutSeq > 2) return false     // декодер отстал или ждёт IDR
-        if (now < spliceNotBefore || now < spliceBackoffUntil || now < spliceSendBackoffUntil) return false
-        if (gotIdr && now - lastIdrSentMs < spliceMs) return false
-        val why = sp.blocker()
-        if (why != null) {
-            if (why != spliceBlockLogged) log("BRIDGE свой IDR невозможен: $why", true)
-            spliceBlockLogged = why
-            spliceNotBefore = now + SPLICE_RETRY_MS
-            return false
-        }
-        return true
-    }
-
-    /**
-     * Раз в 0.5 с. Пропуски картинки из декодера ([SPLICE_MAX_MISSES] подряд) вставку не выключают: пауза [SPLICE_BACKOFF_MS]
-     * и новая попытка (телефон мог просто притормозить), пока пауза - [spliceWorks] false. Вставший декодер перезапускается.
-     */
-    private fun spliceTick(now: Long) {
-        spliceCheckStall(now)
-        // выброс начат, а следующего кадра AA нет (экран встал): выброшенные уходят, на статике очередь ГУ уходит и так
-        if (spliceDropped.isNotEmpty() && now - spliceDroppedAt > SPLICE_QUIET_MS) spliceFlushDropped()
-        val seq = splicePendingSeq
-        if (seq != 0L && !spliceBuilding && refPicSeq != seq && now - splicePendingAt > SPLICE_WAIT_MS) {
-            log("BRIDGE свой IDR: картинка #$seq не пришла из декодера за $SPLICE_WAIT_MS мс, пропускаю", true)
-            spliceStats.noPicture++
-            spliceNotBefore = now + SPLICE_RETRY_MS
-            spliceCancel(null)
-            if (++spliceMisses >= SPLICE_MAX_MISSES) {
-                spliceBackoffs++
-                log("BRIDGE свой IDR: картинка из декодера не пришла $spliceMisses раз подряд, пауза $SPLICE_BACKOFF_MS мс, потом снова " +
-                    "(пауз за сессию $spliceBackoffs)", true)
-                spliceMisses = 0
-                spliceBackoffUntil = now + SPLICE_BACKOFF_MS
-                spliceNotBefore = spliceBackoffUntil
-            }
-        } else if (seq != 0L && spliceHold && now - splicePendingAt > SPLICE_HOLD_MAX_MS) {
-            // сборка не успела: кадры AA уходят, IDR по готовности выбрасывается (splicePendingSeq сброшен)
-            spliceStats.holdTimeout++
-            spliceNotBefore = now + SPLICE_RETRY_MS
-            spliceCancel(null)
-        } else {
-            spliceRequest(fromFrame = false)
-        }
-        spliceStats.logIfDue(now, builder?.qp)
-    }
-
-    /**
-     * Декодер встал: кадры AA идут, а его вывод не двигается и отстаёт больше чем на 2 дольше [SPLICE_STALL_MS]. Без этого
-     * своего IDR нет, а [spliceWorks] (картинка когда-то была) глушил бы повтор IDR от AA (h529). Декодер останавливается, новый создаст
-     * [spliceTrack] на следующем кадре AA; ему нужен IDR от AA, до него картинок нет ([refPicSeq] 0, [spliceWorks] false).
-     * Пока вывода у нового декодера не было ([refOutSeq] 0), он просто ждёт IDR - не вставший, повторно не перезапускаем.
-     * AA молчит дольше [SPLICE_STALL_IDLE_MS] (статика, декодер держит последние кадры) - отсчёт идёт заново.
-     */
-    private fun spliceCheckStall(now: Long) {
-        val sp = splicer
-        if (sp == null || refDecoder == null || spliceDisabled != null || refOutSeq == 0L || sp.seq - refOutSeq <= 2) {
-            refLagSince = NEVER
-            return
-        }
-        if (refLagSince == NEVER || refOutSeq != refLagOutSeq || now - lastAaFrameAt > SPLICE_STALL_IDLE_MS) {
-            refLagSince = now
-            refLagOutSeq = refOutSeq
-            return
-        }
-        if (now - refLagSince < SPLICE_STALL_MS) return
-        log("BRIDGE свой IDR: декодер встал ${now - refLagSince} мс, перезапускаю", true)
-        refDecoder?.stop()
-        refDecoder = null                       // refDecoderFailed не трогаем: фабрика вернёт null - тогда он станет true, как при старте
-        refPicSeq = 0
-        refOutSeq = 0
-        refPic = null
-        refLagSince = NEVER
-        spliceCancel(null)
-    }
-
-    override fun wantsRefPicture(seq: Long): Boolean {
-        refOutSeq = seq
-        return seq == spliceLastSeq
-    }
-
-    override fun onRefUnavailable(why: String) = synchronized(this) { spliceDisable(why) }
-
-    /**
-     * Вставка невозможна до конца AA-сессии: декодер стоп, кадры AA больше не придерживаются, повтор IDR от AA (h529)
-     * работает как без галки. Сдвиг frame_num после уже ушедшего своего IDR держится до IDR от AA.
-     */
-    private fun spliceDisable(why: String) {
-        if (spliceDisabled != null) return
-        spliceDisabled = why
-        log("BRIDGE свой IDR: !!!!!! выключен до конца AA-сессии: $why", true)
-        refDecoder?.stop()
-        refDecoder = null
-        refDecoderFailed = true
-        spliceCancel(null)
-    }
-
-    override fun onRefPicture(seq: Long, pic: IdrSplice.Picture) {
-        refPic = pic
-        refPicSeq = seq
-        if (seq == splicePendingSeq) spliceRun()
-    }
-
-    /** Отдать сборку своего IDR на её нить, если картинка уже есть. Зовётся вне блокировки ядра. */
-    private fun spliceRun() {
-        val task = synchronized(this) {
-            val seq = splicePendingSeq
-            val ready = refPicSeq == seq                // сначала номер, потом картинка: она не старше номера
-            val pic = refPic
-            val sp = splicer
-            if (seq == 0L || spliceBuilding || !ready || pic == null || sp == null || disposed) return
-            val job = sp.prepare()
-            if (job == null || job.seq != seq) {
-                // в фоне: AA прислал кадр раньше, чем декодер отдал картинку
-                spliceStats.stale++
-                spliceNotBefore = clockMs() + SPLICE_RETRY_MS
-                spliceCancel(null)
-                return
-            }
-            spliceBuilding = true
-            val b = builder ?: IdrBuilder(spliceSlicePool ?: newSlicePool(), SPLICE_SLICES).also { builder = it }
-            val exec = spliceExecutor ?: newBuildThread()
-            BuildTask(job, b, exec, pic)
-        }
-        val job = task.job
-        val b = task.builder
-        // копия: в фоне декодер может писать в тот же буфер следующую картинку (тогда этот IDR и так устареет)
-        val pic = task.pic.copy()
-        val exec = task.exec
-        try {
-            exec.execute {
-                val t0 = clockMs()
-                val r = try {
-                    b.build(job, pic)
-                } catch (e: Throwable) {      // и ExecutionException слайса из пула: иначе spliceBuilding навсегда true
-                    log("BRIDGE свой IDR: !!!!!! сборка упала: ${e.javaClass.simpleName}: ${e.message}", true)
-                    null
-                }
-                spliceComplete(job, r, clockMs() - t0)
-            }
-        } catch (_: RejectedExecutionException) {      // dispose() успел между блокировкой и execute
-            spliceComplete(job, null, 0)
-        }
-    }
-
     @Volatile private var disposed = false
 
     /**
-     * Ядро окончательно снесено (хост закрыт, переиспользовать не будем): гасим нити сборки IDR и таймеры.
-     * Поздние кадры после этого свой IDR не собирают и в закрытые исполнители не пишут.
+     * Ядро окончательно снесено (хост закрыт, переиспользовать не будем): гасим таймеры.
      */
     @Synchronized
     fun dispose() {
         if (disposed) return
         disposed = true
-        (spliceExecutor as? ExecutorService)?.shutdownNow()
-        spliceSlicePool?.shutdownNow()
         if (audioTimerLazy.isInitialized()) audioTimer.shutdownNow()
         if (micTimerLazy.isInitialized()) micTimer.shutdownNow()
     }
 
-    private class BuildTask(val job: IdrSplicer.Job, val builder: IdrBuilder, val exec: Executor, val pic: IdrSplice.Picture)
-
-    private fun newBuildThread(): Executor =
-        Executors.newSingleThreadExecutor { r -> Thread(r, "aa-idr-build").also { it.isDaemon = true } }.also { spliceExecutor = it }
-
-    private fun newSlicePool(): ExecutorService =
-        Executors.newFixedThreadPool(SPLICE_SLICES) { r -> Thread(r, "aa-idr-slice").also { it.isDaemon = true } }.also { spliceSlicePool = it }
-
-    @Synchronized
-    private fun spliceComplete(job: IdrSplicer.Job, r: IdrSplice.Result?, buildMs: Long) {
-        spliceBuilding = false
-        if (splicePendingSeq != job.seq) return        // отменён (держали дольше потолка, новая сессия): кадры уже отпущены
-        val now = clockMs()
-        spliceNotBefore = now + SPLICE_RETRY_MS
-        spliceMisses = 0
-        spliceStats.build(buildMs)
-        val sp = splicer
-        when {
-            r == null || sp == null || !carlifeStarted || active != Source.AA -> {}
-            sp.seq != job.seq -> spliceStats.stale++    // в фоне: пока собирали, AA прислал кадр
-            r.nal.size > SPLICE_MAX_BYTES -> {
-                spliceStats.big++
-                if (gotIdr) spliceNotBefore = now + spliceMs      // картинка та же или похожая: не собирать каждую секунду
-            }
-            else -> spliceSend(sp, job, r, buildMs, now)
-        }
-        spliceCancel(null)
-    }
-
-    private fun spliceSend(sp: IdrSplicer, job: IdrSplicer.Job, r: IdrSplice.Result, buildMs: Long, now: Long) {
-        // Очередь уже забита: свой IDR только добьёт её. Отпускаем придержанные кадры и ждём IDR от AA.
-        val stats = link.videoStats()
-        if (stats != null && ownIdrBlocked(stats)) {
-            spliceStats.deferred++
-            if (spliceStats.deferred <= 3) {
-                log("BRIDGE свой IDR отложен: очередь ${stats.queueFrames} кадр/${stats.queueBytes / 1024} КБ, " +
-                    "бэклог ${stats.backlogMs} мс", false)
-            }
-            spliceNotBefore = now + SPLICE_RETRY_MS
-            return
-        }
-        // SPS/PPS через раз: Honda после сброса ждёт их в кадре (h295), Java-ГУ CarLife в сбросе берёт только голый IDR
-        val cfg = aaConfig
-        val recovered = !gotIdr
-        val glued = cfg != null && sp.spliced % 2 == 0L
-        val payload = if (glued) spsCrop(AnnexB.glue(cfg!!, r.nal)) else r.nal
-        if (!link.sendVideo(payload)) {
-            spliceSendFails++
-            spliceStats.sendFailed++
-            val delay = minOf(SPLICE_SEND_BACKOFF_MS * spliceSendFails, SPLICE_SEND_BACKOFF_MAX_MS)
-            spliceSendBackoffUntil = now + delay
-            spliceNotBefore = spliceSendBackoffUntil
-            log("BRIDGE свой IDR ${payload.size} Б не принят CarLife (очередь/закрыто), пауза $delay мс " +
-                "(отказов подряд $spliceSendFails), потом снова", true)
-            return
-        }
-        spliceSendFails = 0
-        spliceSendBackoffUntil = NEVER
-        sp.commit(job)
-        spliceStats.sent++
-        spliceLastSentAt = now
-        val replaced = spliceReplaced != null
-        spliceReplaced = null                           // кадр AA этой картинки ГУ не получит: его место занял IDR
-        val dropped = spliceDropped.size
-        spliceDropped.clear()                           // и кадры перед ней (spliceDrop)
-        latStats.sent(now, own = true, replaced = replaced, holdMs = if (spliceHold) now - splicePendingAt else -1, held = spliceHeld.size, dropped = dropped)
-        gotIdr = true
-        waitSince = 0
-        sent++
-        idrSent++
-        lastIdrSentMs = now
-        if (recovered || sp.spliced <= 5 || sp.spliced % 30 == 0L) {
-            log("BRIDGE свой IDR #${sp.spliced}${if (recovered) " (ГУ была без IDR)" else ""}: ${payload.size} Б, " +
-                (if (r.qp < 0) "без потерь (PCM ${r.pcm})" else "QP ${r.qp}") + ", сборка $buildMs мс, " +
-                (if (spliceHold) "кадры AA ждали ${now - splicePendingAt} мс" else "в фоне") + ", ${if (glued) "с SPS/PPS" else "голый"}" +
-                (if (!replaced) "" else if (dropped == 0) ", вместо кадра AA" else ", вместо ${dropped + 1} кадров AA"), true)
-        }
-    }
-
-    /** Больше не ждём картинку: придержанные кадры AA уходят своим путём (могут снова встать в очередь за новым IDR). */
-    private fun spliceCancel(why: String?) {
-        if (splicePendingSeq == 0L) {
-            spliceFlushDropped()
-            return
-        }
-        if (why != null) log("BRIDGE свой IDR отменён: $why", false)
-        splicePendingSeq = 0
-        spliceHold = false
-        spliceFlushDropped()
-        // кадр, вместо которого ждали IDR, уже прошёл через splicer: в ГУ как есть, раньше придержанных
-        spliceReplaced?.let { b ->
-            spliceReplaced = null
-            if (carlifeStarted) passthroughFrame(b, AnnexB.nalTypes(b))
-        }
-        while (spliceHeld.isNotEmpty() && splicePendingSeq == 0L) aaFrame(spliceHeld.removeAt(0), 0)
-    }
-
-    /** Новая AA-сессия: поток с нуля, декодер пересоздаётся. Придержанные кадры старого потока выбрасываются. */
-    private fun spliceReset() {
-        splicePendingSeq = 0
-        spliceHold = false
-        spliceHeld.clear()
-        spliceReplaced = null
-        spliceDropped.clear()
-        splicer = null
-        refDecoder?.stop()
-        refDecoder = null
-        refDecoderFailed = false
-        spliceDisabled = null
-        spliceMisses = 0
-        spliceBackoffUntil = NEVER
-        spliceBackoffs = 0
-        spliceSendFails = 0
-        spliceSendBackoffUntil = NEVER
-        refLagSince = NEVER
-        spliceLastSentAt = NEVER
-        spliceLastSeq = 0
-        refOutSeq = 0
-        refPic = null
-        refPicSeq = 0
-        spliceBlockLogged = null
-    }
-
     /**
-     * Поток в ГУ раз в [SPLICE_STATS_MS] (passthrough): кадры AA и свои IDR, сколько из них лишние (сверх кадров AA),
-     * придержка кадров AA и задержка модели ГУ с постоянной частотой показа ([GuQueueModel]). Для поиска накопления задержки.
+     * Поток в ГУ раз в [LAT_STATS_MS] (passthrough): кадры AA и задержка модели ГУ с постоянной частотой показа
+     * ([GuQueueModel]). Для поиска накопления задержки.
      */
     private inner class LatencyStats {
         private var aa = 0
-        private var own = 0
-        private var replaced = 0
-        private var holds = 0
-        private var holdSum = 0L
-        private var holdMax = 0L
-        private var heldMax = 0
-        private var extraTotal = 0L
-        private var dropped = 0
-        private var droppedTotal = 0L
-        var dropUndone = 0                          // выброс начат, но IDR не ушёл: кадры отправлены как были
         private var since = NEVER
 
-        fun sent(now: Long, own: Boolean, replaced: Boolean = false, holdMs: Long = -1, held: Int = 0, dropped: Int = 0) {
-            if (own) {
-                this.own++
-                if (replaced) this.replaced++ else extraTotal++
-                this.dropped += dropped
-                droppedTotal += dropped
-                if (holdMs >= 0) {
-                    holds++
-                    holdSum += holdMs
-                    holdMax = maxOf(holdMax, holdMs)
-                    heldMax = maxOf(heldMax, held)
-                }
-            } else aa++
-            guModel.onFrame(now)                    // IDR вместо кадра AA занимает его место, лишний - добавляет кадр
+        fun sent(now: Long) {
+            aa++
+            guModel.onFrame(now)
         }
 
         fun logIfDue(now: Long) {
             if (since == NEVER) since = now
-            if (now - since < SPLICE_STATS_MS) return
+            if (now - since < LAT_STATS_MS) return
             val sec = (now - since) / 1000.0
-            if (aa + own > 0 && transcoder == null) {
-                log("BRIDGE поток в ГУ за ${sec.toInt()} с: кадров AA $aa (${"%.1f".format(aa / sec)} fps), своих IDR $own " +
-                    "(вместо кадра AA $replaced, лишних ${own - replaced}, лишних за сессию $extraTotal)" +
-                    (if (spliceDrop > 0) "; выброшено кадров AA $dropped (за сессию $droppedTotal), выброс отменён $dropUndone раз" else "") +
-                    (if (holds > 0) "; кадры AA ждали IDR ср ${holdSum / holds} мс, макс $holdMax мс, в пачке до $heldMax" else "") +
+            if (aa > 0 && transcoder == null) {
+                log("BRIDGE поток в ГУ за ${sec.toInt()} с: кадров AA $aa (${"%.1f".format(aa / sec)} fps)" +
                     "; модель ГУ ${guModel.fps} fps без пропусков: задержка сейчас ${guModel.delayMs(now)} мс, макс ${guModel.maxMs} мс", true)
             }
-            aa = 0; own = 0; replaced = 0; holds = 0; holdSum = 0; holdMax = 0; heldMax = 0; dropped = 0; dropUndone = 0
+            aa = 0
             guModel.resetMax()
             since = now
         }
 
-        fun resetSession() {
-            extraTotal = 0
-            droppedTotal = 0
-            guModel.reset()
-        }
-    }
-
-    /** Сводка своего IDR раз в [SPLICE_STATS_MS]: в лог попадает всё, а не каждая N-я строка. */
-    private inner class SpliceStats {
-        var sent = 0
-        var stale = 0
-        var big = 0
-        var holdTimeout = 0
-        var noPicture = 0
-        var deferred = 0
-        var sendFailed = 0
-        private var builds = 0
-        private var buildSum = 0L
-        private var buildMax = 0L
-        private var since = NEVER
-
-        fun build(ms: Long) {
-            builds++
-            buildSum += ms
-            buildMax = maxOf(buildMax, ms)
-        }
-
-        fun logIfDue(now: Long, qp: Int?) {
-            if (since == NEVER) since = now
-            if (now - since < SPLICE_STATS_MS) return
-            if (sent + stale + big + holdTimeout + noPicture + deferred + sendFailed > 0) {
-                log("BRIDGE свой IDR за ${(now - since) / 1000} с: ушло $sent, устарел (AA прислал кадр) $stale, больше $SPLICE_MAX_BYTES Б $big, " +
-                    "держали кадры дольше $SPLICE_HOLD_MAX_MS мс $holdTimeout, без картинки $noPicture, " +
-                    "отложено из-за очереди $deferred, не принято CarLife $sendFailed; сборка " +
-                    (if (builds > 0) "ср ${buildSum / builds} мс, макс $buildMax мс" else "-") + (if (qp != null) ", QP $qp" else ""), true)
-            }
-            sent = 0; stale = 0; big = 0; holdTimeout = 0; noPicture = 0; deferred = 0; sendFailed = 0
-            builds = 0; buildSum = 0; buildMax = 0
-            since = now
-        }
+        fun resetSession() = guModel.reset()
     }
 
     // --- перекодирование ---
@@ -3184,7 +2658,7 @@ class AaBridgeCore(
             stopDesktopVideo("Энкодер CarLife не выдал SPS/PPS")
             return
         }
-        if (desktopInputEnabled) for (nal in IdrSplicer.nals(csd)) {
+        if (desktopInputEnabled) for (nal in AnnexB.nals(csd)) {
             if (nal[0].toInt() and 0x1f != 7) continue
             try {
                 val info = SpsCrop.parse(nal)
@@ -3593,27 +3067,7 @@ class AaBridgeCore(
         const val SPS_CROP_KICK_MS = 2000L
         const val KEYFRAME_RETRY_MS = 4000L
 
-        /** Свой IDR не отправляем, если очередь уже забита: иначе он сам становится причиной переполнения. */
-        internal fun ownIdrBlocked(stats: LinkVideoStats): Boolean =
-            stats.backlogMs > SPLICE_BACKLOG_MAX_MS || stats.queueFrames > SPLICE_QUEUE_MAX_FRAMES
-
-        /** Свой IDR: не больше этого (буфер приёма C++-ГУ CarLife 600 КиБ, docs/carlife-protocol.md §6). */
-        const val SPLICE_MAX_BYTES = 560_000
-        const val SPLICE_WAIT_MS = 300L          // картинку из декодера ждём не дольше
-        const val SPLICE_QUIET_MS = 200L         // пауза в кадрах AA, после которой IDR собирается в фоне, без держания кадров
-        const val SPLICE_HOLD_MAX_MS = 250L      // дольше кадры AA не держим: отпускаем, IDR по готовности выбрасывается
-        const val SPLICE_SLICES = 4              // слайсов в сжатом IDR: собираются параллельно
-        const val SPLICE_STATS_MS = 30_000L
-        const val SPLICE_MAX_MISSES = 3          // таймаутов картинки подряд - пауза [SPLICE_BACKOFF_MS] и новая попытка
-        const val SPLICE_BACKOFF_MS = 5000L      // пауза своего IDR после [SPLICE_MAX_MISSES] пропусков (spliceWorks в ней false)
-        const val SPLICE_BACKLOG_MAX_MS = 200L   // при таком бэклоге свой IDR не отправляем: очередь и так забита
-        const val SPLICE_QUEUE_MAX_FRAMES = 10   // то же по числу кадров в очереди
-        const val SPLICE_SEND_BACKOFF_MS = 10_000L   // пауза растёт с каждым отказом подряд: 10, 20, 30 с (свой IDR не выключаем)
-        const val SPLICE_SEND_BACKOFF_MAX_MS = 30_000L
-        const val SPLICE_STALL_MS = 3000L        // декодер опорных картинок не двигается при идущих кадрах AA дольше - перезапуск
-        const val SPLICE_STALL_IDLE_MS = 1000L   // AA молчит дольше - кадров нет, декодер вставшим не считаем
-        const val SPLICE_KICK_GRACE_MS = 1500L   // h529-повтор IDR от AA откладывается на столько, если свой IDR вот-вот уйдёт
-        const val SPLICE_RETRY_MS = 1000L        // пауза между попытками (без IDR на ГУ, после отказа, пропуска, таймаута)
+        const val LAT_STATS_MS = 30_000L
 
         private const val NEVER = Long.MIN_VALUE / 4
     }

@@ -745,6 +745,25 @@ object Hex {
 object AnnexB {
     private val SC4 = byteArrayOf(0, 0, 0, 1)
 
+    /** NAL-ы access unit без старт-кодов (старт-коды 3 или 4 байта). */
+    fun nals(au: ByteArray): List<ByteArray> {
+        val starts = ArrayList<Int>()
+        val bodies = ArrayList<Int>()
+        var i = 0
+        while (i + 2 < au.size) {
+            if (au[i].toInt() == 0 && au[i + 1].toInt() == 0 && au[i + 2].toInt() == 1) {
+                starts.add(if (i > 0 && au[i - 1].toInt() == 0) i - 1 else i)
+                bodies.add(i + 3)
+                i += 3
+            } else i++
+        }
+        return bodies.indices.map { k ->
+            var end = if (k + 1 < starts.size) starts[k + 1] else au.size
+            while (end > bodies[k] && au[end - 1].toInt() == 0) end--
+            au.copyOfRange(bodies[k], end)
+        }.filter { it.isNotEmpty() }
+    }
+
     /** Позиции стартовых кодов: (начало кода, длина кода 3 или 4). */
     private fun startCodes(d: ByteArray): List<IntArray> {
         val res = ArrayList<IntArray>()
