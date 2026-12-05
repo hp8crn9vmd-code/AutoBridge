@@ -38,7 +38,7 @@ internal object ForeignDesktop {
         return ref
     }
 
-    /** Rollback mark: the same launcher on the same HU screen is not tried again; a new session or a new choice - try.
+    /** Rollback mark: the same launcher on the same HU screen is not tried again; a new session or a new choice - try. */
     fun brokenKey(ref: AppRef, displayId: Int): String = "${ref.key}@$displayId"
 
     /**

@@ -268,7 +268,7 @@ object NavPlayerPlate {
     const val SCALE = 1.4f
     const val W = 476
     const val H = 101
-    /** Bottom offset of the default place: to the right of the navigator's lower-left panel (the owner 24.11), the user drags it from there.
+    /** Bottom offset of the default place: to the right of the navigator's lower-left panel (the owner 24.11), the user drags it from there. */
     const val BOTTOM = 19
 
     /**
