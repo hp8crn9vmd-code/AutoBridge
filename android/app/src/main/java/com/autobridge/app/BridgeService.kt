@@ -25,7 +25,6 @@ import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.aa.AaState
 import com.autobridge.app.aa.BridgeHost
 import com.autobridge.app.aa.BridgeMode
-import com.autobridge.app.aa.CallStateSource
 import com.autobridge.app.aa.CarPreset
 import com.autobridge.app.aa.DesktopVideoSelection
 import com.autobridge.app.aa.EqLive
@@ -1040,7 +1039,7 @@ class BridgeService : Service() {
         stopRequested = false
 
         val sref = arrayOfNulls<CarLifeSession>(1)
-        val s = CarLifeSession(transport, cfg, owner.core, PhoneThermal(this), CallStateSource.NONE, onHuSize = { w, hh -> aaPrefs.saveHuSize(w, hh) },
+        val s = CarLifeSession(transport, cfg, owner.core, PhoneThermal(this), PhoneCalls(this, aaPrefs.callsToHu), onHuSize = { w, hh -> aaPrefs.saveHuSize(w, hh) },
             encoderProbe = com.autobridge.app.aa.MediaCodecEncoderProbe(),
             encoderMemory = com.autobridge.app.aa.PrefsEncoderMemory(this),
             screenMemory = com.autobridge.app.dex.PrefsScreenMemory(this)) { reason -> main.post { onSessionClosed(sref[0]!!, reason) } }
