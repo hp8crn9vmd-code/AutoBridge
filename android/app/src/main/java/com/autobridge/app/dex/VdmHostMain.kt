@@ -28,6 +28,8 @@ import kotlin.system.exitProcess
  * Скрытые API здесь доступны: app_process не из zygote, ограничения не включены.
  */
 @Keep
+// запускается только при VdmHostPolicy.supported (Android 16+); VirtualDisplayConfig - API 34
+@androidx.annotation.RequiresApi(34)
 class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
     private val user = Process.myUid() / 100000
     private val notes = ArrayList<String>()
