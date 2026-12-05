@@ -1,48 +1,51 @@
-# AutoBridge — النسخة المستقرة (الهدف: 2.0.0)
+# AutoBridge — the stable release (shipped as 6.0.0)
 
-خطة من 13 مرحلة تقدّم الثبات على أي ميزة جديدة. نقطة البداية: commit `c998b83` (5.7.0)، ثم أُعيد ترقيم الإصدارات من 1.0.0 (versionCode 112) بطلب المالك.
+A 13-phase plan that puts stability ahead of any new feature. Starting point: commit `c998b83` (5.7.0); versions were
+then renumbered from 1.0.0 (versionCode 112) at the owner's request. The stable release shipped as 6.0.0 (not the
+planned 2.0.0) because 5.7.0 had already been published and the updater compares version numbers.
 
-## القواعد
+## Rules
 
-1. لا مستودعات خارجية، ولا اعتماديات جديدة إلا بدليل قياس يثبت الحاجة إليها.
-2. نعيد استخدام ما هو موجود قبل كتابة أي جديد.
-3. نحذف الكود والإعدادات والصلاحيات غير المستخدمة، ولا نُبقي «إعدادًا شبحًا» (زر في الواجهة لا يغيّر سلوك المحرك).
-4. نحافظ على هوية واجهة السيارة.
-5. التطبيق مستقل عن Android Auto.
-6. لا تُعدّ مرحلة منتهية دون اختبار حقيقي: CI والمحاكي، ثم السيارة حين يتعلق الأمر بها.
-7. لا تعديل على نظام شاشة السيارة، ولا أي محاولة لاختراقها، لأنها تتحكم في المكيّف.
-8. أولويات القرار بالترتيب: السلامة، ثم الموثوقية، ثم التوافق، ثم صحة الإعدادات، ثم الاستجابة، ثم سهولة الاستخدام، ثم جودة الصوت والصورة، ثم التصميم.
+1. No external repositories, and no new dependencies without a measurement that proves the need.
+2. Reuse what exists before writing anything new.
+3. Remove unused code, settings and permissions; keep no "ghost setting" (a UI control that does not change engine behaviour).
+4. Keep the identity of the car UI.
+5. The app is independent of Android Auto.
+6. No phase is done without a real test: CI and the emulator, then the car when the phase concerns it.
+7. Never modify the head unit's system or try to break into it: it controls the air conditioning.
+8. Decision priorities, in order: safety, reliability, compatibility, correct settings, responsiveness, ease of use,
+   audio and video quality, design.
 
-## ترتيب التنفيذ
+## Execution order
 
-رُتّبت المراحل حسب الأولويات أعلاه، لذلك لا يطابق ترتيب التنفيذ أرقامها.
+Phases are ordered by the priorities above, so the execution order does not match their numbers.
 
-| الترتيب | المرحلة | المحتوى | الحالة |
+| Order | Phase | Content | Status |
 |---|---|---|---|
-| 1 | 01 التدقيق | جرد الكود والإعدادات والصلاحيات وخط أساس للأداء، دون تغيير أي سلوك | ✅ [التقرير](audit/01-baseline.md) |
-| 2 | 03 الاتصال | فشل USB بالرسالة «phone not reading» قبل نجاح الجلسة، وثبات التشغيل التلقائي | ينتظر سجل الهاتف |
-| 3 | 04 العرض | التحقق في السيارة من ملء نافذة e:NS1 بالوضع `SQUARE_1080`، ثم التعرّف التلقائي على السيارة | ينتظر صورة وسجلًا من السيارة |
-| 4 | 07 الإعدادات الحقيقية | سجلّ لكل إعداد بأربع قيم: المطلوب، المدعوم، المطبّق، المقاس. وإصلاح الإعدادات الشبحية أو حذفها | ✅ حذف `aaDensity` (ADR 0110)، إعادة ربط `callsToHu` (ADR 0111، تجربة السيارة معلّقة)، سجلّ الإعدادات (ADR 0112) |
-| 5 | 02 التنظيف | حذف الكود الميت وبقايا Android Auto وتقسيم الملفات الضخمة | ✅ الخطوات 1–4 (ADR 0106–0109). ما بقي من تقسيم الملفات يُعاد كتابته في 05 و10 |
-| 6 | 05 / 10 / 11 / 12 | الأداء، ثم التعافي، ثم الأمان، ثم ضمان الجودة | 11 ✅ [تدقيق الأمان](audit/11-security.md)؛ 12 [قائمة الاختبار](audit/12-qa.md) تنتظر السيارة؛ 05 و10 جارية |
-| 7 | 08 ثم 06 | واجهة السيارة، ثم إعادة تصميم واجهة الهاتف. تبدأ كل منهما بنموذج على لوحة Claude Design قبل كتابة أي كود | — |
-| 8 | 09 ثم 13 | أوضاع AUTO وMANUAL وSAFE، ثم الإصدار المستقر | الإصدار المستقر صدر برقم 6.0.0 (لا 2.0.0) لأن 5.7.0 منشور سابقًا؛ الأوضاع لاحقًا |
+| 1 | 01 Audit | Inventory of code, settings and permissions and a performance baseline, without changing behaviour | ✅ [report](audit/01-baseline.md) |
+| 2 | 03 Connection | USB failing with "phone not reading" before the session succeeds; stable auto-start | ✅ emulator side (ADR 0120), background start (ADR 0117); a phone log is still welcome |
+| 3 | 04 Display | Verify in the car that `SQUARE_1080` fills the e:NS1 window, then recognise the car automatically | waiting for a photo and a log from the car |
+| 4 | 07 Real settings | A record per setting with four values: requested, supported, applied, measured. Fix or remove ghost settings | ✅ `aaDensity` removed (ADR 0110), `callsToHu` reconnected (ADR 0111, car test pending), settings ledger (ADR 0112) |
+| 5 | 02 Cleanup | Remove dead code and Android Auto leftovers, split huge files | ✅ steps 1–4 (ADR 0106–0109); dead launcher code removed; `AaBridge` split step 1 (`HuQuirks`), further steps after the car test (ADR 0122) |
+| 6 | 05 / 10 / 11 / 12 | Performance, recovery, security, quality assurance | 10 ✅ USB reopen (ADR 0121); 11 ✅ [security audit](audit/11-security.md); 12 [test list](audit/12-qa.md) waits for the car; lint in CI (ADR 0119) |
+| 7 | 08 then 06 | Car UI, then the phone UI redesign; each starts with a Claude Design mockup before any code | — |
+| 8 | 09 then 13 | AUTO, MANUAL and SAFE modes, then the stable release | ✅ 6.0.0 released; the modes come later |
 
-## منجز سابقًا ويُبنى عليه
+## Already done and built upon
 
-هذه الأجزاء موجودة في الكود، فلا تُعاد كتابتها:
+These parts exist in the code; do not rewrite them:
 
-- `ScreenProfiles` و`EncoderMemory`: حفظ ما تعلّمناه عن كل شاشة سيارة.
-- `EncoderLadder`: النزول التدريجي في إعدادات المرمّز عند الفشل.
-- `VideoReport`: يحمل المطلوب والمطبّق والمقاس للفيديو، وهو أساس المرحلة 07.
-- `SessionMeter` و`ThermalMonitor` و`BitratePolicy`: قياس الجلسة وحرارة الهاتف ومعدّل البت.
-- `LogRedact`: إخفاء البيانات الحساسة في السجلات.
-- توقيع الإصدارات بمفتاح ثابت (ADR 0091).
-- اختبار شامل من 100 دورة في CI، ومحاكي شاشة السيارة في CI.
-- `SQUARE_1080` وإعداد السيارة «Honda e:NS1» (ADR 0105) وملف المحاكي e:NS1 (الإصدار 2.2.0).
+- `ScreenProfiles` and `EncoderMemory`: what we learned about each car screen.
+- `EncoderLadder`: stepping encoder settings down on failure.
+- `VideoReport`: requested, applied and measured video values — the basis of phase 07.
+- `SessionMeter`, `ThermalMonitor` and `BitratePolicy`: session, phone temperature and bitrate measurement.
+- `LogRedact`: hiding sensitive data in logs.
+- Release signing with a fixed key (ADR 0091).
+- A 100-cycle end-to-end test in CI, and the head-unit simulator in CI.
+- `SQUARE_1080` and the "Honda e:NS1" car preset (ADR 0105), and the e:NS1 emulator profile (2.2.0).
 
-## كيف تُقفل كل مرحلة
+## How a phase is closed
 
-- فرع `claude/stable-NN-*`، ثم CI أخضر، ثم دمج في main.
-- لا نرفع رقم الإصدار ولا نُخرج APK حتى 2.0.0 (قرار المالك). آخر إصدار منشور 1.0.12، والتغييرات بعده تُدمج في main دون إصدار.
-- تحديث هذا الجدول.
+- A `claude/stable-NN-*` branch, green CI, then merge into main.
+- A version bump and a release only when the owner asks for one.
+- Update this table.

@@ -1,39 +1,48 @@
-# حالة التطوير المستمر (يُستأنف منها كل تشغيل)
+# Continuous development state (every run resumes from here)
 
-آخر تحديث: 2026-12-05. المرجع: توجيه «AutoBridge — Fully Autonomous Continuous Development» وخطة `STABLE_PLAN.md`.
+Last update: 2026-12-05. Reference: the "AutoBridge — Fully Autonomous Continuous Development" directive and `STABLE_PLAN.md`.
 
-## قواعد ثابتة تحكم العمل الذاتي
-- لا رفع لرقم إصدار التطبيق ولا APK قبل 2.0.0 (قرار المستخدم). المحاكي يُرفع فقط بموافقة صريحة.
-- أي واجهة جديدة: نموذج Claude Design قبل الكود (CLAUDE.md). الحذف والتبسيط الذي حدده المستخدم نصًا لا يحتاج نموذجًا.
-- لا تعديل لبرمجيات الشاشة (تتحكم بمكيف السيارة). لا مستودعات أو اعتماديات خارجية.
-- كل ادعاء أداء يحتاج قياسًا حقيقيًا (سجل سيارة أو المحاكي)؛ لا أرقام مختلقة.
+## Fixed rules for autonomous work
+- App and emulator versions are bumped and released only when the user asks for it.
+- Any new UI: a Claude Design mockup before code (CLAUDE.md). Removal and simplification the user specified in words need no mockup.
+- Never modify the head unit's software (it controls the car's AC). No external repositories or dependencies.
+- Every performance claim needs a real measurement (car log or emulator); no made-up numbers.
+- Repository text is English; the app UI has English and Arabic only.
 
-## البنود (رقم البند من التوجيه)
-| البند | الحالة | ملاحظات |
+## Items (numbers from the directive)
+| Item | Status | Notes |
 |---|---|---|
-| 6 التحديث التلقائي | ✅ في main | لا زر فحص ولا مفتاح؛ فحص عند فتح التطبيق (كل 6 س) وعند فتح القسم (كل 10 د)؛ «تنزيل التحديث» فقط عند وجود أحدث |
-| 7 إزالة «دعم Yegor» | ✅ في main | حُذف الزر والنصوص والأيقونة؛ بقيت حقوق المؤلف في «حول» والتراخيص |
-| 8 الشريط بأربعة مواضع | 🧪 ADR 0118 ينتظر تجربة السيارة | الإعداد القديم «يسار/يمين» كان وهميًا؛ استُبدل بـ `dockSide` (أسفل/أعلى/يسار/يمين) يعمل فعلًا، والنوافذ واللمس تتبع المساحة الباقية |
-| 9 الاستغناء عن التصحيح اللاسلكي | 🧪 ADR 0116 ينتظر تجربة الهاتف | مسار إضافي: إن كان adbd على 5555 (بعد tcpip من التابلت/الحاسوب) يُفعَّل عبر 127.0.0.1:5555 بلا Wi-Fi ولا رمز اقتران؛ المسار القديم باقٍ. حدّ: بعد إعادة تشغيل الهاتف يلزم tcpip من جديد |
-| 10 تشغيل خلفي كامل | 🧪 ADR 0117 ينتظر تجربة | توصيل الكابل يشغّل الجسر في الخلفية دون فتح نافذة التطبيق؛ النافذة فقط للإعداد الأول أو طلب الإذن. التالي: إعادة الاتصال/الاستعادة بعد الانقطاع (المرحلة 10 من الخطة) |
-| 11 أيقونة الاتصال | ✅ ADR 0115 | الشاشة يرسمها الهاتف (`VideoSource`) لا HeadSwap: صارت الأيقونة فقط؛ سطر نص فقط عندما يلزم تصرف السائق. شاشة CarLife الخاصة بالسيارة قبل الفيديو من البرمجيات الثابتة ولا تُمس. يحتاج صورة من السيارة |
-| 12 الضبط الذكي التلقائي | ⏳ يحتاج بيانات سيارة | `SettingsLedger` (ADR 0112) أساس القياس |
-| 3/4 واجهة السيارة والهاتف | ⏳ نموذج تصميم أولًا | |
-| 5 إعدادات حقيقية | جارٍ (المرحلة 07 ✅) | تدقيق 12-05: كل مفتاح ظاهر في إعدادات الهاتف (الوضع، التفعيل، المظهر، تطبيقات السيارة، الفيديو، الصوت) له قارئ فعلي. `WlModePrefs.boxFlashed` يُقرأ (`isFlashed`) فليس وهميًا. بقايا غير ظاهرة: في `LauncherModel` محرر الألوان والخلفية والتخطيط/الطبقات (`editColors`, `editWallpaper`, `openColors`, `chooseRailSize/Style`) بلا مستدعٍ بعد حذف صفحات إعدادات السيارة؛ القيم تعمل بالافتراضي. ليست إعدادًا وهميًا للمستخدم، تنظيفها مؤجل (تعديل واسع بلا فائدة ظاهرة) |
+| 6 Automatic updates | ✅ in main | No check button and no switch; checked on app open (every 6 h) and on opening the section (every 10 min); "Download update" only when a newer release exists |
+| 7 Remove "Support Yegor" | ✅ in main | Button, texts and icon removed; author credits stay in About and the licenses |
+| 8 Dock on four edges | 🧪 ADR 0118, waits for the car | The old "left/right" setting was a ghost; replaced by `dockSide` (bottom/top/left/right) that really works; windows and touch follow the remaining area |
+| 9 No wireless debugging | 🧪 ADR 0116, waits for the phone | Extra path: if adbd listens on 5555 (after tcpip from the tablet/PC), activation goes through 127.0.0.1:5555 without Wi-Fi or a pairing code; the old path stays. Limit: after a phone reboot tcpip is needed again |
+| 10 Full background operation | 🧪 ADR 0117, 0121 | Plugging the cable starts the bridge in the background; the window only for first setup or a permission. A USB session drop with the cable in reopens the accessory (ADR 0121) |
+| 11 Connection icon | ✅ ADR 0115 | The screen is drawn by the phone (`VideoSource`): icon only, a text line only when the driver must act. The car's own CarLife screen before video is firmware and is not touched. Needs a photo from the car |
+| 12 Smart auto-configuration | ⏳ needs car data | `SettingsLedger` (ADR 0112) is the measurement basis |
+| 3/4 Car and phone UI | ⏳ design mockup first | |
+| 5 Real settings | ✅ | Audit 12-05: every visible phone setting has a real reader; dead launcher setters removed (233 lines) |
 
-## مشكلات مفتوحة
-- إصدارات GitHub القديمة v4.x/v5.x: من ثبّت 5.7.0 لن يرى 1.0.x «أحدث» (مقارنة الأرقام). يحتاج قرار المستخدم (حذفها أو القفز إلى 2.0.0 > ... لا يكفي لأن 5.7 > 2.0).
-- أمر المحاكي Wi-Fi لـ CarLife يحتاج تشغيل الوضع اللاسلكي في تطبيق الهاتف.
+## Open issues
+- Emulator Wi-Fi CarLife needs the wireless mode switched on in the phone app.
 
-## دورة 6.0.0 (05.12)
-- أُصدر 6.0.0 كأول إصدار مستقر (versionCode 125)، فوق 5.7.0، فيصل التحديث التلقائي للجميع.
-- lint في CI مع خط أساس (ADR 0119)؛ حذف 233 سطرًا من كود الشاشة اليتيم؛ إعادة فتح الملحق بعد انقطاع USB (ADR 0121)؛
-  صبر أول كتابة AOA في المحاكي (ADR 0120، يُنشر مع إصدار المحاكي القادم بعد موافقة المستخدم)؛ تأجيل تقسيم AaBridge (ADR 0122).
+## 6.0.0 cycle (05.12)
+- 6.0.0 released as the first stable release (versionCode 125), above 5.7.0, so the auto-update reaches everyone.
+- Lint in CI with a baseline (ADR 0119); dead launcher code removed; accessory reopen after a USB drop (ADR 0121);
+  `AaBridge` split deferred (ADR 0122).
 
-## الدورة التالية تبدأ من
-1. نتائج جلسة السيارة (`docs/audit/12-qa.md`)، خصوصًا «Honda e:NS1» لنصف الشاشة.
-2. بعدها: تقسيم AaBridge حسب ADR 0122.
-3. تقليص خط أساس lint: الموارد غير المستخدمة والترجمات.
+## Emulator 2.4.0 and cleanup cycle (05.12)
+- Emulator 2.4.0: first AOA write waits for the phone (ADR 0120), decoder self-recovery, reconnect backoff,
+  phone-silence log (ADR 0123).
+- `AaBridge` split step 1: head-unit flags in `HuQuirks` with one `reset()`.
+- UI languages: only English and Arabic in the repository (ru, fr, zh-CN resources removed).
+- Repository text moving to English: README, CLAUDE.md files, plan and state done; then ARCHITECTURE, audits, ADRs,
+  code comments. Log strings stay until migrated together with `tools/logdiag_rules.json` (ADR 0016).
 
-## نُهُج فشلت (لا تُكرر بلا دليل جديد)
-- (لا شيء مسجل بعد في هذه الدورة)
+## Next cycle starts from
+1. Continue the English migration: `docs/ARCHITECTURE.md`, `docs/audit/*`, `docs/ROADMAP.md`, ADRs, code comments.
+2. Car session results (`docs/audit/12-qa.md`), especially "Honda e:NS1" for the half screen — postponed by the user.
+3. `AaBridge` split steps 2–3 and the `aa` naming — after the car session (ADR 0122).
+4. Shrink the lint baseline: unused resources.
+
+## Approaches that failed (do not repeat without new evidence)
+- (none recorded yet)
