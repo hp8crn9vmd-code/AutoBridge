@@ -156,7 +156,7 @@ private val MICS = listOf(
     Triple(MicMode.AUTO, R.string.mic_auto_title, R.string.mic_auto_sub),
 )
 
-private val EQ_PRESETS = listOf(
+internal val EQ_PRESETS = listOf(
     EqPreset.FLAT to R.string.eq_preset_flat,
     EqPreset.BASS to R.string.eq_preset_bass,
     EqPreset.VOCAL to R.string.eq_preset_vocal,
@@ -165,7 +165,7 @@ private val EQ_PRESETS = listOf(
     EqPreset.CUSTOM to R.string.eq_preset_custom,
 )
 
-private fun Context.eqPresetName(p: EqPreset): String = getString(EQ_PRESETS.first { it.first == p }.second)
+internal fun Context.eqPresetName(p: EqPreset): String = getString(EQ_PRESETS.first { it.first == p }.second)
 
 /** Состояние активации рабочего стола с ПК: подпись и цвет. Дёшево (проверка четырёх разрешений), годится для тикера. */
 private fun Context.desktopActivation(): Pair<String, Int> = when (DelegatedDesktopAccess.status(this)) {
@@ -442,12 +442,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var densityAuto: TextView? = null
     private var fpsNote: TextView? = null
     private var micNote: TextView? = null
-    private val eqPresetBtns = ArrayList<Pair<TextView, EqPreset>>()
-    private val eqBars = ArrayList<SeekBar>()
-    private val eqValues = ArrayList<TextView>()
-    private var eqPreBar: SeekBar? = null
-    private var eqPreValue: TextView? = null
-    private var eqUsbNote: TextView? = null
     private var eqEntrySub: TextView? = null
     private var eqEntryRow: View? = null
     /** Карточка приложений для видео: пересобирается при каждом возврате на экран (после браузера и установщика). */
@@ -459,6 +453,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     /** Раздел «По воздуху» (этап 3 плана, ADR 0104): только у SettingsSection.WIRELESS. */
     private val wireless: WirelessSettings? = if (section == SettingsSection.WIRELESS) WirelessSettings(host) else null
     private val body: LinearLayout = ctx.vbox(6).apply { pad(ctx, 16, 4, 16, 16) }
+    /** Эквалайзер (этап 3 плана, ADR 0104): только у SettingsSection.EQ. */
+    private val eq: EqualizerSection? = if (section == SettingsSection.EQ) EqualizerSection(ctx, aa, body) else null
     override val view: View
 
     init {
@@ -468,7 +464,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             SettingsSection.APPEARANCE -> buildAppearance()
             SettingsSection.VIDEO -> buildVideo()
             SettingsSection.SOUND -> buildSound()
-            SettingsSection.EQ -> buildEq()
+            SettingsSection.EQ -> eq!!.build()
             SettingsSection.UPDATES -> body.addView(updateCard(), lp(MATCH, WRAP).margins(ctx, 0, 8, 0, 0))
             SettingsSection.WIRELESS -> body.addView(wireless!!.card(), lp(MATCH, WRAP).margins(ctx, 0, 8, 0, 0))
         }
@@ -479,7 +475,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         if (section == SettingsSection.MODE) refreshMode()      // активацию могли выполнить, пока экран был закрыт
         if (section == SettingsSection.VIDEO) refreshVideoMode()      // своё разрешение могли поменять в разделе для разработчиков
         refreshMic()
-        refreshEq()
+        eq?.refresh()
         refreshEqEntry()
         refreshApps()
         refreshUpdate()
@@ -1370,139 +1366,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         val missing = ctx.micMissing(aa)
         note.text = if (missing) ctx.getString(R.string.mic_no_permission) else ""
         note.visibility = if (missing) View.VISIBLE else View.GONE
-    }
-
-    // --- эквалайзер ---
-
-    private fun buildEq() {
-        val c = ctx
-        eqUsbNote = note(c.getString(R.string.eq_usb_only), R.color.warn)
-        body.addView(c.sectionTitle(c.getString(R.string.eq_presets)))
-        // каждая кнопка отдельная пилюля, по две в ряд
-        val grid = c.vbox(8)
-        for (row in EQ_PRESETS.chunked(2)) {
-            val line = c.hbox(8)
-            for ((p, titleRes) in row) {
-                val b = c.text(c.getString(titleRes), 15f, 600).apply {
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    pad(c, 8, 0, 8, 0)
-                    isClickable = true
-                    setOnClickListener { pickEqPreset(p) }
-                }
-                eqPresetBtns.add(b to p)
-                line.addView(b, lp(0, c.dp(48), 1f))
-            }
-            grid.addView(line, lp(MATCH, WRAP))
-        }
-        body.addView(grid, lp(MATCH, WRAP))
-
-        body.addView(c.sectionTitle(c.getString(R.string.eq_bands)))
-        val bands = c.card().apply { pad(c, 0, 6, 0, 6) }
-        for ((i, f) in EQ_FREQS.withIndex()) {
-            val (row, bar, value) = eqSliderRow(freqLabel(f), EQ_BAND_MIN, EQ_BAND_MAX) { setEqBand(i, it) }
-            eqBars.add(bar)
-            eqValues.add(value)
-            bands.addView(row)
-        }
-        body.addView(bands, lp(MATCH, WRAP))
-
-        body.addView(c.sectionTitle(c.getString(R.string.eq_preamp)))
-        val pre = c.card().apply { pad(c, 0, 6, 0, 6) }
-        val (preRow, preBar, preValue) = eqSliderRow("", EQ_PREAMP_MIN, EQ_PREAMP_MAX) { setEqPreamp(it) }
-        eqPreBar = preBar
-        eqPreValue = preValue
-        pre.addView(preRow)
-        body.addView(pre, lp(MATCH, WRAP))
-
-        body.addView(c.tonalButton(c.getString(R.string.eq_reset)).apply { setOnClickListener { pickEqPreset(EqPreset.FLAT) } },
-            c.lpDp(MATCH, 52).margins(c, 0, 12, 0, 0))
-        note(c.getString(R.string.eq_note))
-        refreshEq()
-    }
-
-    /** Строка «подпись | слайдер | значение в дБ»; onChange только от пальца. */
-    private fun eqSliderRow(label: String, min: Int, max: Int, onChange: (Int) -> Unit): Triple<View, SeekBar, TextView> {
-        val c = ctx
-        val value = c.text("", 14f, 500, c.clr(R.color.on2)).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        val bar = SeekBar(c).apply {
-            this.max = max - min
-            progressTintList = ColorStateList.valueOf(c.clr(R.color.acc))
-            thumbTintList = ColorStateList.valueOf(c.clr(R.color.acc))
-            progressBackgroundTintList = ColorStateList.valueOf(c.clr(R.color.line))
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (fromUser) onChange(progress + min)
-                }
-
-                override fun onStartTrackingTouch(sb: SeekBar) {}
-
-                override fun onStopTrackingTouch(sb: SeekBar) {}
-            })
-        }
-        val row = c.hbox(4).apply {
-            layoutDirection = View.LAYOUT_DIRECTION_LTR      // частоты и ползунок физически слева направо
-            pad(c, 16, 0, 16, 0)
-            if (label.isNotEmpty()) addView(c.text(label, 14f, 500).apply { maxLines = 1 }, c.lpDp(c.dp(64), 44))
-            addView(bar, c.lpDp(0, 44, 1f))
-            addView(value, c.lpDp(c.dp(64), 44))
-        }
-        return Triple(row, bar, value)
-    }
-
-    private fun freqLabel(f: Int): String {
-        if (f < 1000) return ctx.getString(R.string.eq_hz, f.toString())
-        val loc = Locale.Builder().setLocale(ctx.resources.configuration.locales[0]).setUnicodeLocaleKeyword("nu", "latn").build()
-        val nf = NumberFormat.getInstance(loc).apply { maximumFractionDigits = 1 }
-        return ctx.getString(R.string.eq_khz, nf.format(f / 1000.0))
-    }
-
-    /** Знак и число в изоляции LTR (U+2066..U+2069): в RTL строке знак не уезжает на другую сторону числа. */
-    private fun dbLabel(v: Int): String =
-        ctx.getString(R.string.eq_db, "\u2066" + (if (v > 0) "+$v" else if (v < 0) "−${-v}" else "0") + "\u2069")
-
-    /** Любое движение слайдера = «Свой»; его значения запоминаются отдельно. */
-    private fun applyCustomEq(s: EqSettings) {
-        aa.eq = s
-        aa.eqCustom = s
-        aa.eqPreset = EqPreset.CUSTOM
-        refreshEq()
-    }
-
-    private fun setEqBand(i: Int, v: Int) {
-        val cur = aa.eq
-        applyCustomEq(cur.copy(bands = cur.bands.toMutableList().also { it[i] = v }))
-    }
-
-    private fun setEqPreamp(v: Int) = applyCustomEq(aa.eq.copy(preamp = v))
-
-    private fun pickEqPreset(p: EqPreset) {
-        aa.eq = p.settings ?: aa.eqCustom
-        aa.eqPreset = p
-        refreshEq()
-    }
-
-    private fun refreshEq() {
-        val usbNote = eqUsbNote ?: return
-        val s = aa.eq
-        for ((i, bar) in eqBars.withIndex()) {
-            val v = s.bands[i]
-            if (bar.progress != v - EQ_BAND_MIN) bar.progress = v - EQ_BAND_MIN
-            eqValues[i].text = dbLabel(v)
-        }
-        eqPreBar?.let { if (it.progress != s.preamp - EQ_PREAMP_MIN) it.progress = s.preamp - EQ_PREAMP_MIN }
-        eqPreValue?.text = dbLabel(s.preamp)
-        val preset = aa.eqPreset
-        val c = ctx
-        for ((b, p) in eqPresetBtns) {
-            val on = p == preset
-            b.background = c.rippleBg(if (on) c.shape(c.clr(R.color.pric), 24) else c.shape(0, 24, c.clr(R.color.line), 1.5f), 24)
-            b.setTextColor(c.clr(if (on) R.color.onpric else R.color.on))
-            val title = c.eqPresetName(p)
-            b.text = if (on) "✓ $title" else title
-        }
-        usbNote.visibility = if (aa.usbAudio) View.GONE else View.VISIBLE
     }
 
     // --- марка автомобиля (на экране «Режим», в режиме Android Auto) ---
