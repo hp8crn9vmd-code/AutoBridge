@@ -50,6 +50,25 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest :emulator:testDebugUnitTest --continue
 
+      # ADR 0119: lint. Пока базовой линии нет - CI создаёт её и печатает в лог (gz+base64), файл коммитится
+      - name: Lint
+        run: |
+          if [ -f app/lint-baseline.xml ]; then
+            ./gradlew :app:lintDebug --stacktrace
+          else
+            ./gradlew :app:lintDebug -q || true
+            ls -la app/lint-baseline.xml
+            echo "LINT-BASELINE-GZ-BASE64-BEGIN"; gzip -9c app/lint-baseline.xml | base64 -w0; echo; echo "LINT-BASELINE-GZ-BASE64-END"
+          fi
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lint-report
+          path: android/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+
       # ADR 0103: замеры сквозного теста в лог; файла нет - тест не запускался, это ошибка
       - name: End-to-end metrics
         run: cat app/build/reports/e2e/e2e-metrics.txt

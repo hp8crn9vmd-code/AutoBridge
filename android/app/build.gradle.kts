@@ -99,6 +99,12 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+    // Lint в CI (ADR 0119): старые замечания - в базовой линии, новая ошибка валит сборку
+    lint {
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+        checkDependencies = false
+    }
 }
 
 // Правила диагностики подключения общие с tools/logdiag.py: лежат в tools/, в APK копируются как assets/logdiag_rules.json
