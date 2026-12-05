@@ -22,6 +22,7 @@ import com.autobridge.app.aa.NaviTurnInfo
 import com.autobridge.app.aa.ThermalLevel
 import com.autobridge.app.aa.ThermalSource
 import com.autobridge.app.aa.ThermalThrottle
+import com.autobridge.app.aa.ThermalMonitor
 import com.autobridge.app.aa.TranscodeOutput
 import com.autobridge.app.aa.VideoGeometry
 import com.autobridge.app.aa.VideoQueueLimit
@@ -95,10 +96,9 @@ class CarLifeSession(
     private val bitratePolicy: BitratePolicy get() = if (encodingSurface) surfaceBitratePolicy else legacyBitratePolicy
     @Volatile private var vwIdrCutMs = NEVER_MS
     @Volatile private var hondaIdrCutMs = NEVER_MS
-    private val thermalThrottle = ThermalThrottle()
-    private var thermalStatus = 0                       // только нить cl-sched
-    private var thermalHeadroom = Float.NaN
-    private var headroomAtMs = NEVER_MS
+    /** Нагрев (ADR 0104): опрос и ступень; только нить cl-sched. */
+    private val thermalMonitor = ThermalMonitor(thermal)
+    private val thermalThrottle: ThermalThrottle get() = thermalMonitor.throttle
     private var thermalPassthroughLogged = false
     private val pauseKeepaliveMs = if (air) PAUSE_KEEPALIVE_AIR_MS else PAUSE_KEEPALIVE_MS
     private var overflows = 0
@@ -1663,16 +1663,9 @@ class CarLifeSession(
      */
     private fun checkThermal(now: Long) {
         try {
-            val status = thermal.status()
-            if (headroomAtMs == NEVER_MS || now - headroomAtMs >= HEADROOM_POLL_MS) {
-                headroomAtMs = now
-                thermalHeadroom = thermal.headroom()
-            }
-            if (status != thermalStatus) {
-                AppLog.i("нагрев: статус телефона ${thermalName(thermalStatus)} -> ${thermalName(status)} (headroom ${headroomText()})")
-                thermalStatus = status
-            }
-            val level = thermalThrottle.update(now, status, thermalHeadroom) ?: return
+            val p = thermalMonitor.poll(now)
+            p.oldStatus?.let { AppLog.i("нагрев: статус телефона ${ThermalMonitor.name(it)} -> ${ThermalMonitor.name(thermalMonitor.status)} (headroom ${thermalMonitor.headroomText()})") }
+            val level = p.level ?: return
             applyThermal(level)
         } catch (e: Exception) {
             AppLog.e("нагрев", e)
@@ -1680,7 +1673,7 @@ class CarLifeSession(
     }
 
     private fun applyThermal(level: ThermalLevel) {
-        val why = "статус ${thermalName(thermalStatus)}, headroom ${headroomText()}"
+        val why = "статус ${ThermalMonitor.name(thermalMonitor.status)}, headroom ${thermalMonitor.headroomText()}"
         if (!bridge.transcodeEnabled) {
             if (level != ThermalLevel.NORMAL && !thermalPassthroughLogged) {
                 thermalPassthroughLogged = true
@@ -1701,13 +1694,9 @@ class CarLifeSession(
         val capText = if (cap == Int.MAX_VALUE) "снят" else "${bitratePolicy.thermalCapBps / 1000} кбит/с"
         AppLog.i("нагрев: ступень ${level.name} ($why): fps $fps (ГУ/настройка $targetFps), потолок битрейта $capText, " +
             "битрейт ${old / 1000} -> ${bitratePolicy.current / 1000} кбит/с${if (live) "" else " (транскодера нет, применится при старте)"}")
-        if (air) WLog.ev(WLog.VIDEO, "thermal", "level" to level.name, "status" to thermalStatus, "fps" to fps,
+        if (air) WLog.ev(WLog.VIDEO, "thermal", "level" to level.name, "status" to thermalMonitor.status, "fps" to fps,
             "capKbps" to if (cap == Int.MAX_VALUE) 0 else bitratePolicy.thermalCapBps / 1000)
     }
-
-    private fun headroomText(): String = if (thermalHeadroom.isNaN()) "н/д" else "%.2f".format(thermalHeadroom)
-
-    private fun thermalName(status: Int): String = THERMAL_NAMES.getOrElse(status) { "$status" }
 
     private fun logSummary(reason: String) {
         val sb = StringBuilder("== РЕЗЮМЕ СЕССИИ (${(SystemClock.elapsedRealtime() - t0) / 1000} с, причина: $reason)\n")
@@ -1718,7 +1707,7 @@ class CarLifeSession(
         sb.append("  запрошенное разрешение: $requested; ответ: $chosen\n")
         sb.append("  тач: ${touchInput.touchMode}, событий=${touchInput.touchCount}\n")
         sb.append("  видео: кадров=$vFrames ключевых=$vKeys heartbeat=$vBeats сброшено=$vDropped\n")
-        sb.append("  нагрев: статус ${thermalName(thermalStatus)}, макс. ступень ${thermalThrottle.maxLevel.name}, разгрузка ${thermalThrottle.throttledMs / 1000} с\n")
+        sb.append("  нагрев: статус ${ThermalMonitor.name(thermalMonitor.status)}, макс. ступень ${thermalThrottle.maxLevel.name}, разгрузка ${thermalThrottle.throttledMs / 1000} с\n")
         sb.append("  HU_INFO: ${huInfo ?: "не приходил"}\n")
         sb.append("  принятые типы: ")
         for ((t, c) in rxByType) sb.append("${Msg.hex(t)} ${Msg.name(t)} x$c; ")
@@ -1742,11 +1731,6 @@ class CarLifeSession(
         private const val VW_20082138_CUT_INTERVAL_MS = 1000L
         private const val NEVER_MS = Long.MIN_VALUE
 
-        /** getThermalHeadroom чаще раза в секунду отдаёт NaN, прогноз на 10 с - хватает раза в 10 с. */
-        private const val HEADROOM_POLL_MS = 10_000L
-
-        /** PowerManager.THERMAL_STATUS_* по порядку. */
-        private val THERMAL_NAMES = listOf("NONE", "LIGHT", "MODERATE", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")
         private const val SILENCE_MS = 10_000L
         /** Сколько лестница энкодера может держать INIT_DONE (ГУ ждёт ответа). */
         private const val LADDER_BUDGET_MS = 2_500L
