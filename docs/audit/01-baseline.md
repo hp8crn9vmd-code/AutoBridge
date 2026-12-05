@@ -1,30 +1,30 @@
-# المرحلة 01 — تقرير التدقيق (خط الأساس)
+# Phase 01 — audit report (baseline)
 
-- **نقطة الأساس:** commit `c998b83`، الإصدار 5.7.0 (`autobridge-5.7.0.apk`، الحجم 31.4 ميغابايت؛ نسخة lab الحجم 38.7 ميغابايت).
-- **النطاق:** قراءة فقط. هذه المرحلة لم تغيّر أي سلوك. الإصلاحات المقترحة هنا تنفَّذ في المراحل 02 و03 و07.
-- **طريقة الجرد:**
-  - بحث نصي في `android/app/src/main/java/com/autobridge/app`.
-  - تحقق يدوي من كل إعداد لا يقرؤه المحرك مباشرة.
-  - مقاييس الأداء من سجل CI للـ commit نفسه.
+- **Baseline:** commit `c998b83`, version 5.7.0 (`autobridge-5.7.0.apk`, 31.4 MB; lab build 38.7 MB).
+- **Scope:** read only. This phase changed no behaviour. The fixes proposed here are done in phases 02, 03 and 07.
+- **Method:**
+  - Text search in `android/app/src/main/java/com/autobridge/app`.
+  - Manual check of every setting the engine does not read directly.
+  - Performance numbers from the CI log of the same commit.
 
-## 1. حجم الكود
+## 1. Code size
 
-يضم التطبيق 50,640 سطر Kotlin موزعة على الحزم التالية:
+The app had 50,640 lines of Kotlin in these packages:
 
-| الحزمة | ملفات | أسطر | الدور |
+| Package | Files | Lines | Role |
 |---|---|---|---|
-| `aa` | 54 | 12,575 | نواة الوسائط: الفيديو والصوت والمرمّز والإعدادات (اسم تاريخي من Android Auto) |
-| `launcher` | 42 | 7,832 | واجهة السيارة (Compose) |
-| `ui` | 30 | 7,669 | واجهة الهاتف والإعدادات |
-| `dex` | 63 | 7,481 | سطح المكتب الافتراضي (VDM/Shizuku/adb) |
-| الجذر | 23 | 6,979 | `BridgeService` و`CarLifeSession` والبروتوكول |
-| `link/*` | 28 | 4,679 | Bluetooth وWi‑Fi وصندوق CarLife والتشغيل التلقائي |
-| `carapp` | 9 | 1,663 | مضيف Car App Library للملاحة |
-| البقية | 13 | 1,762 | `diag` و`update` و`embed` و`notify` و`about` و`desktop` |
+| `aa` | 54 | 12,575 | Media core: video, audio, encoder, settings (historical name from Android Auto) |
+| `launcher` | 42 | 7,832 | Car UI (Compose) |
+| `ui` | 30 | 7,669 | Phone UI and settings |
+| `dex` | 63 | 7,481 | Virtual desktop (VDM/Shizuku/adb) |
+| root | 23 | 6,979 | `BridgeService`, `CarLifeSession` and the protocol |
+| `link/*` | 28 | 4,679 | Bluetooth, Wi-Fi, CarLife box, auto start |
+| `carapp` | 9 | 1,663 | Car App Library host for navigation |
+| others | 13 | 1,762 | `diag`, `update`, `embed`, `notify`, `about`, `desktop` |
 
-**الملفات الضخمة:**
+**Huge files:**
 
-| الملف | أسطر |
+| File | Lines |
 |---|---|
 | `aa/AaBridge.kt` | 3620 |
 | `CarLifeSession.kt` | 1781 |
@@ -34,47 +34,47 @@
 | `Protocol.kt` | 840 |
 | `aa/AaMeta.kt` | 820 |
 
-**الاختبارات والتوثيق:** 127 ملف اختبار فيها 1366 اختبارًا، و103 ملفات ADR.
+**Tests and documentation:** 127 test files with 1366 tests, and 103 ADR files.
 
-## 2. الاعتماديات
+## 2. Dependencies
 
-لا توجد اعتماديات زائدة. كل اعتمادية لها مستخدم في الكود:
+No superfluous dependencies. Each one has a user in the code:
 
-| الاعتمادية | السبب |
+| Dependency | Why |
 |---|---|
-| `androidx.annotation` 1.8.1 | التعليقات التوضيحية |
-| `com.flyfishxu:kadb` 2.1.5 | تفعيل سطح المكتب من الهاتف نفسه (اقتران adb لاسلكي) |
-| `kotlinx-coroutines-core` 1.11.0 | لا تُستخدم إلا مع `Kadb.pair` |
-| Compose BOM 2025.10.01 (ui, foundation, runtime) و`activity-compose` 1.11.0 | واجهة السيارة دون material3 |
-| `androidx.car.app` 1.7.0 | مضيف Car App للملاحة (ADR 0022) |
-| `junit` و`org.json` | للاختبارات فقط |
+| `androidx.annotation` 1.8.1 | Annotations |
+| `com.flyfishxu:kadb` 2.1.5 | Activating the desktop from the phone itself (wireless adb pairing) |
+| `kotlinx-coroutines-core` 1.11.0 | Used only with `Kadb.pair` |
+| Compose BOM 2025.10.01 (ui, foundation, runtime) and `activity-compose` 1.11.0 | Car UI, without material3 |
+| `androidx.car.app` 1.7.0 | Car App host for navigation (ADR 0022) |
+| `junit` and `org.json` | Tests only |
 
-**ملاحظة للمرحلة 02:** وزن `coroutines` لا يقابله إلا استدعاء واحد. يُدرس استبداله باستدعاء متزامن إن سمحت `kadb` بذلك.
+**Note for phase 02:** the weight of `coroutines` serves one call. Replacing it with a blocking call is to be studied if `kadb` allows it.
 
-## 3. الصلاحيات
+## 3. Permissions
 
-في الملف 28 صلاحية:
+The manifest declares 28 permissions:
 
-| الصلاحية | من يستخدمها | الحكم |
+| Permission | Used by | Verdict |
 |---|---|---|
-| `FOREGROUND_SERVICE`, `…_CONNECTED_DEVICE` | `BridgeService` | لازمة |
-| `FOREGROUND_SERVICE_MICROPHONE`, `RECORD_AUDIO` | الميكروفون للسيارة (`SoundSection`, `Readiness`) | لازمة |
-| `INTERNET`, شبكة/Wi‑Fi (4), `ACCESS_LOCAL_NETWORK` | الاتصال اللاسلكي والتحديث و adb المحلي | لازمة |
-| `POST_NOTIFICATIONS`, `WAKE_LOCK` | الإشعار الدائم و`DisplayWakeLocks` | لازمة |
-| `BLUETOOTH`, `BLUETOOTH_ADMIN` (حتى API 30) و`BLUETOOTH_CONNECT` | `CarPairing`, `CarAutoStart`, `AudioDiag` | لازمة |
-| `NEARBY_WIFI_DEVICES`, الموقع (حتى API 32) | `P2pJoin` و`CarAppLocation` | لازمة |
-| `REQUEST_COMPANION_*` (2) | `CarPairing` (CompanionDeviceManager) للتشغيل من الخلفية | لازمة |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | `Readiness` | لازمة |
-| `REQUEST_INSTALL_PACKAGES` | `Updater` (تثبيت التحديث) | لازمة |
-| `READ_CONTACTS`, `CALL_PHONE`, `ANSWER_PHONE_CALLS`, `READ_CALL_LOG` | `launcher/PhoneController` (شاشة الهاتف في السيارة) | لازمة |
-| `READ_PHONE_STATE` | تطلبها `SoundSection` لخيار «إبلاغ السيارة بالمكالمات»، لكن المستهلك الوحيد `PhoneCalls` لا يُنشأ (انظر P1) | **مشكوك فيها**: تُحذف أو يُعاد ربطها في المرحلة 07 |
-| `TEMPLATE_RENDERER` (مخصصة) | مضيف Car App (ADR 0022) | لازمة |
+| `FOREGROUND_SERVICE`, `…_CONNECTED_DEVICE` | `BridgeService` | needed |
+| `FOREGROUND_SERVICE_MICROPHONE`, `RECORD_AUDIO` | Car microphone (`SoundSection`, `Readiness`) | needed |
+| `INTERNET`, network/Wi-Fi (4), `ACCESS_LOCAL_NETWORK` | Wireless link, updates and local adb | needed |
+| `POST_NOTIFICATIONS`, `WAKE_LOCK` | Persistent notification and `DisplayWakeLocks` | needed |
+| `BLUETOOTH`, `BLUETOOTH_ADMIN` (up to API 30) and `BLUETOOTH_CONNECT` | `CarPairing`, `CarAutoStart`, `AudioDiag` | needed |
+| `NEARBY_WIFI_DEVICES`, location (up to API 32) | `P2pJoin` and `CarAppLocation` | needed |
+| `REQUEST_COMPANION_*` (2) | `CarPairing` (CompanionDeviceManager) for background start | needed |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | `Readiness` | needed |
+| `REQUEST_INSTALL_PACKAGES` | `Updater` (installing the update) | needed |
+| `READ_CONTACTS`, `CALL_PHONE`, `ANSWER_PHONE_CALLS`, `READ_CALL_LOG` | `launcher/PhoneController` (phone screen in the car) | needed |
+| `READ_PHONE_STATE` | Requested by `SoundSection` for "Tell the car about calls", but its only consumer `PhoneCalls` was never created (see P1) | **doubtful**: remove or reconnect in phase 07 |
+| `TEMPLATE_RENDERER` (custom) | Car App host (ADR 0022) | needed |
 
-## 4. جرد الإعدادات
+## 4. Settings inventory
 
-في التطبيق 90 إعدادًا موزعة على ستة مخازن:
+The app had 90 settings in six stores:
 
-| المخزن | عدد الإعدادات |
+| Store | Settings |
 |---|---|
 | `AaSettings` | 37 |
 | `LauncherPrefs` | 36 |
@@ -83,87 +83,87 @@
 | `UpdatePrefs` | 3 |
 | `CarProfile` | 1 |
 
-### 4.1 يقرؤها المحرك (فعّالة)
+### 4.1 Read by the engine (effective)
 
-**الفيديو:**
-- `videoMode` و`transcode`
-- `customRes/W/H`: عبر `videoGeometry` → `CustomVideoMode.resolve`
-- `fpsSetting` و`videoTimeMs`
-- `lastHuW/H`: تُكتب عبر `saveHuSize` وتُقرأ في المطوّر
+**Video:**
+- `videoMode` and `transcode`
+- `customRes/W/H`: through `videoGeometry` → `CustomVideoMode.resolve`
+- `fpsSetting` and `videoTimeMs`
+- `lastHuW/H`: written by `saveHuSize`, read in the developer screen
 - `carPreset`
 
-**الصوت:**
-- `usbAudio` = `DexPrefs.usbPlaybackAudio`: المفتاح نفسه في المخزن نفسه
-- `musicRate` و`mediaChunk` و`voiceChunk` و`ttsPreroll` و`navChannel`
-- `eq`، وهو نطاقات المعادل التي تطبقها `Equalizer`
-- `micMode` و`micVrStatus`
+**Audio:**
+- `usbAudio` = `DexPrefs.usbPlaybackAudio`: the same key in the same store
+- `musicRate`, `mediaChunk`, `voiceChunk`, `ttsPreroll` and `navChannel`
+- `eq`, the equalizer bands applied by `Equalizer`
+- `micMode` and `micVrStatus`
 
-**اللمس:**
-- `touchDecimation` و`dupDownFilter` و`volumeSwipe`
+**Touch:**
+- `touchDecimation`, `dupDownFilter` and `volumeSwipe`
 
-**البيانات للعدّاد:**
-- `metaMusic` و`metaArt16k` و`metaNavi` و`naviField6` و`progressSeconds`
+**Cluster data:**
+- `metaMusic`, `metaArt16k`, `metaNavi`, `naviField6` and `progressSeconds`
 
-**أخرى:**
-- `bridgeMode` و`carMake` و`connMode`
-- إعدادات `DexPrefs` كلها، و`WlModePrefs` كلها
-- `LauncherPrefs` كلها: تقرؤها `LauncherModel` أو `LauncherActions`
+**Other:**
+- `bridgeMode`, `carMake` and `connMode`
+- All `DexPrefs` and all `WlModePrefs` settings
+- All `LauncherPrefs` settings: read by `LauncherModel` or `LauncherActions`
 
-### 4.2 واجهة فقط، ومقبولة
+### 4.2 UI only, acceptable
 
-- `eqPreset` و`eqCustom`: اختيار القالب يكتب `eq` الذي يقرؤه المحرك.
-- `appsWarningShown` و`lastCheck` و`dismissed`: حالة واجهة أو تحديث.
-- `aaDensity`: بقية من Android Auto، ما زالت ظاهرة في `CarChooser` و`SettingsScreen`. يجب التحقق هل تؤثر في CarLife. **تُراجع في 07.**
+- `eqPreset` and `eqCustom`: choosing a preset writes `eq`, which the engine reads.
+- `appsWarningShown`, `lastCheck` and `dismissed`: UI or update state.
+- `aaDensity`: an Android Auto leftover still shown in `CarChooser` and `SettingsScreen`. Check whether it affects CarLife. **Review in 07.**
 
-### 4.3 إعدادات شبحية
+### 4.3 Ghost settings
 
-هذه أزرار لا تغيّر أي سلوك:
+Controls that change no behaviour:
 
-| الإعداد | أين يظهر | الحقيقة |
+| Setting | Where shown | Reality |
 |---|---|---|
-| `callsToHu` «إبلاغ السيارة بالمكالمات» | `SoundSection` (إعدادات الصوت) | منذ `cf9000b` تمرّر `BridgeService.kt:1295` القيمة `CallStateSource.NONE` بدل `PhoneCalls(this, aaPrefs.callsToHu)`. `PhoneCalls.kt` موجود لكن لا يُنشأ |
-| `ownIdr` | شاشة المطوّر | لا يقرؤه أحد. `AaBridge.ownIdrBlocked` يعتمد على الإحصاءات لا على الإعداد |
-| `serverWorked` | لا مكان | لا قارئ ولا كاتب، بقية من Android Auto |
+| `callsToHu` "Tell the car about calls" | `SoundSection` (audio settings) | Since `cf9000b`, `BridgeService.kt:1295` passes `CallStateSource.NONE` instead of `PhoneCalls(this, aaPrefs.callsToHu)`. `PhoneCalls.kt` exists but is never created |
+| `ownIdr` | Developer screen | Nobody reads it. `AaBridge.ownIdrBlocked` depends on statistics, not on the setting |
+| `serverWorked` | nowhere | No reader and no writer, an Android Auto leftover |
 
-> **تصحيح (المرحلة 02):** `naviIcon` و`naviTime` ليسا شبحيين، فهما يعملان عبر `AaSettings.naviField6` الذي يقرؤه `BridgeService`.
+> **Correction (phase 02):** `naviIcon` and `naviTime` are not ghosts: they work through `AaSettings.naviField6`, which `BridgeService` reads.
 
-> **تحديث (المرحلة 02، ADR 0108):** `carMake` و`appsWarningShown` كانا أيضًا بلا أثر، فالقسم الذي يعرضهما في الإعدادات لم يكن يُستدعى. حُذفا.
+> **Update (phase 02, ADR 0108):** `carMake` and `appsWarningShown` had no effect either: the settings section showing them was never called. Removed.
 
-## 5. حالة الميزات
+## 5. Feature status
 
-| الميزة | الحالة |
+| Feature | Status |
 |---|---|
-| CarLife عبر USB (مصافحة وفيديو وصوت ولمس) | تعمل، ومغطاة بالاختبار الشامل من 100 دورة |
-| الوضع المربع للسيارة e:NS1 (`SQUARE_1080`) | منفّذ ويعمل في المحاكي، وينتظر التأكيد في السيارة |
-| سطح المكتب الافتراضي (dex) | يعمل، والتعافي فيه محاولتان |
-| الاتصال اللاسلكي وصندوق CarLife | تجريبي (`docs/wireless-*.md`) |
-| واجهة السيارة (launcher) ومضيف Car App | يعملان |
-| إبلاغ السيارة بالمكالمات | **معطّل** (P1) |
-| تشفير CONTENT_ENCRYPTION | يُكتشف فقط، وهو مؤجّل عن قصد |
-| بقايا Android Auto | `AA_ENABLED = false`، و`AaBridgeCore` ما زال قلب الوسائط |
+| CarLife over USB (handshake, video, audio, touch) | Works, covered by the 100-cycle end-to-end test |
+| Square mode for the e:NS1 (`SQUARE_1080`) | Implemented and working in the emulator, waiting for confirmation in the car |
+| Virtual desktop (dex) | Works, recovery with two attempts |
+| Wireless link and CarLife box | Experimental (`docs/wireless-*.md`) |
+| Car UI (launcher) and Car App host | Work |
+| Telling the car about calls | **broken** (P1) |
+| CONTENT_ENCRYPTION | Only detected, deliberately postponed |
+| Android Auto leftovers | `AA_ENABLED = false`; `AaBridgeCore` is still the media core |
 
-## 6. خط أساس الأداء
+## 6. Performance baseline
 
-من CI على `c998b83`، باستخدام المحاكي على JVM:
+From CI on `c998b83`, with the emulator on the JVM:
 
-| المقياس | القيمة |
+| Metric | Value |
 |---|---|
-| المصافحة (100 دورة) | الوسيط 1 ms، p95 2 ms، الأقصى 13 ms |
-| من INIT إلى أول إطار | 0 ms |
-| من آخر إطار إلى اللمس | 349 ms، منها 300 ms تأخير لمس مقصود في الاختبار |
-| الإطارات في الجلسة | 60 |
+| Handshake (100 cycles) | median 1 ms, p95 2 ms, max 13 ms |
+| INIT to first frame | 0 ms |
+| Last frame to touch | 349 ms, of which 300 ms is an intentional touch delay in the test |
+| Frames per session | 60 |
 
-هذه أرقام المنطق وحده. أرقام الجهاز الحقيقي (حرارة، معدّل بت، تأخير) تُجمع في المرحلة 05 من `SessionMeter` على السيارة.
+These are logic-only numbers. Real device numbers (heat, bitrate, latency) are collected in phase 05 from `SessionMeter` in the car.
 
-## 7. قائمة المشكلات
+## 7. Problem list
 
-| # | المشكلة | الأثر | المرحلة |
+| # | Problem | Impact | Phase |
 |---|---|---|---|
-| P1 | `callsToHu` شبحي، و`PhoneCalls` لا يُنشأ، و`READ_PHONE_STATE` تُطلب بلا فائدة | المستخدم يظن أن السيارة تعرف بالمكالمة | 07: أُعيد ربطه (ADR 0111)، ينتظر تجربة السيارة |
-| P2 | فشل USB خمس مرات بالرسالة «phone not reading» قبل نجاح الجلسة (سجل التابلت) | تأخير الاتصال | 03، ويحتاج سجل الهاتف |
-| P3 | `ownIdr` و`serverWorked` شبحية | فوضى في شاشة المطوّر | 02 ✅ (ADR 0106) |
-| P4 | `aaDensity` بقية من Android Auto ظاهرة للمستخدم | إعداد قد لا يفعل شيئًا في CarLife | 07 ✅ حُذف (ADR 0110) |
-| P5 | ملفات ضخمة: `AaBridge` 3620 سطرًا، و`CarLifeSession` و`BridgeService` أكثر من 1700 سطر لكل منهما | صعوبة الصيانة | 02، بعد تثبيت الاختبارات |
-| P6 | ملء نافذة e:NS1 لم يُؤكَّد في السيارة | المشكلة الأصلية «نصف الشاشة» | 04 |
-| P7 | لا سجلّ موحّد يجمع المطلوب والمدعوم والمطبّق والمقاس خارج الفيديو | لا نعرف هل طُبّق الإعداد فعلًا | 07 ✅ `SettingsLedger` (ADR 0112) |
-| P8 | `kotlinx-coroutines` من أجل استدعاء واحد | وزن زائد | 02 (دراسة) |
+| P1 | `callsToHu` is a ghost, `PhoneCalls` is never created, `READ_PHONE_STATE` is requested for nothing | The user thinks the car knows about the call | 07: reconnected (ADR 0111), waits for the car test |
+| P2 | USB fails five times with "phone not reading" before the session succeeds (tablet log) | Slow connection | 03 ✅ emulator side (ADR 0120); a phone log is still welcome |
+| P3 | `ownIdr` and `serverWorked` are ghosts | Clutter on the developer screen | 02 ✅ (ADR 0106) |
+| P4 | `aaDensity`, an Android Auto leftover visible to the user | A setting that may do nothing in CarLife | 07 ✅ removed (ADR 0110) |
+| P5 | Huge files: `AaBridge` 3620 lines, `CarLifeSession` and `BridgeService` over 1700 lines each | Hard maintenance | 02: partly done (ADR 0109); `AaBridge` step 1 `HuQuirks`, further steps after the car test (ADR 0122) |
+| P6 | Filling the e:NS1 window not confirmed in the car | The original "half screen" problem | 04 |
+| P7 | No single record of requested, supported, applied and measured values outside video | Unknown whether a setting was applied | 07 ✅ `SettingsLedger` (ADR 0112) |
+| P8 | `kotlinx-coroutines` for one call | Extra weight | 02 (study) |

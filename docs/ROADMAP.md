@@ -1,107 +1,114 @@
-# خطة تطوير AutoBridge على مراحل
+# AutoBridge development roadmap in phases
 
-> **الخطة الحالية:** [النسخة المستقرة 2.0.0](STABLE_PLAN.md) تتقدّم على ما يلي. تقرير التدقيق: [audit/01-baseline.md](audit/01-baseline.md).
+> **Current plan:** [the stable release](STABLE_PLAN.md) (shipped as 6.0.0) takes precedence over what follows. Audit
+> report: [audit/01-baseline.md](audit/01-baseline.md).
 
-بُنيت على دراسة شاملة لـ 5.0.0 (commit `6b943a4`) بعد التحقق من ادعاءاتها في الكود. كل مرحلة تنتهي بإصدار بعد نجاح البناء.
-الحالة تُحدَّث هنا مع كل إصدار.
+Built on a full study of 5.0.0 (commit `6b943a4`) after checking its claims in the code. Each phase ended with a
+release after a green build. Status is updated here with each release.
 
-## ما تأكد في الكود
+## Confirmed in the code
 
-| النقطة | الحالة في 5.0.0 |
+| Point | State in 5.0.0 |
 |---|---|
-| ملفات ضخمة | AaBridge 3620 سطرًا، SettingsScreen 2528، CarLifeSession 1869، BridgeService 1713 |
-| بقايا Android Auto | `AA_ENABLED = false`، و12 ملفًا ما زالت تعتمد على `AaBridgeCore` |
-| CONTENT_ENCRYPTION | يُكتشف ويُسجَّل فقط، سلسلة RSA/AES غير منفّذة |
-| حدود الأبعاد | أفقي حتى 1920×1080، طولي حتى 1080×1920؛ 2240×976 كان يرجع إلى 1280×720 |
-| استعادة سطح المكتب | محاولتان: بعد 1 ث ثم 3 ث |
-| «LINK WEAK» | يُكتب في السجل فقط |
-| «تطبيقان» | يمين ويسار دائمًا، حتى على الشاشة الطولية |
-| CI | الإجراءات مثبّتة بالوسوم لا بالبصمات |
+| Huge files | AaBridge 3620 lines, SettingsScreen 2528, CarLifeSession 1869, BridgeService 1713 |
+| Android Auto leftovers | `AA_ENABLED = false`, and 12 files still depended on `AaBridgeCore` |
+| CONTENT_ENCRYPTION | Detected and logged only; the RSA/AES chain is not implemented |
+| Size limits | Landscape up to 1920×1080, portrait up to 1080×1920; 2240×976 fell back to 1280×720 |
+| Desktop recovery | Two attempts: after 1 s, then 3 s |
+| "LINK WEAK" | Only written to the log |
+| "Two apps" | Always left and right, even on a portrait screen |
+| CI | Actions pinned by tags, not by hashes |
 
-## أين نختلف مع الدراسة
+## Where we disagree with the study
 
-- **الشاشة الكاملة في Honda e:NS1:** شاشة السيارة (Alpine 31AA/31BA، نظام Linux 3.14، بلا أندرويد ولا متصفح) هي التي تحدد نافذة CarLife.
-  الصور أظهرت أن النافذة بين شريط الحالة وشريط التكييف شبه مربعة، وأن إطار 16:9 يملأ نصفها العلوي فقط، وأن حلًا تجاريًا
-  يملؤها كلها من جهة الهاتف. لذلك أُضيف الوضع `SQUARE_1080` وإعداد السيارة «Honda e:NS1» (5.7.0، ADR 0105)، وينتظر التأكيد في السيارة.
-- **التشفير:** لم تطلبه أي سيارة في السجلات حتى الآن، ويحتاج غالبًا مفاتيح Baidu. يؤجَّل حتى يظهر في سجل حقيقي.
-- **تفكيك الملفات:** يبدأ بعد الاختبار الكامل في المرحلة 2، لا قبله.
-- **الدرجات التقديرية:** نعتمد بدلها على القياسات من المرحلة 2.
+- **Full screen on the Honda e:NS1:** the head unit (Alpine 31AA/31BA, Linux 3.14, no Android, no browser) decides the
+  CarLife window. Photos showed the window between the status bar and the AC bar is nearly square, that a 16:9 frame
+  fills only its top half, and that a commercial solution fills it entirely from the phone side. Hence the
+  `SQUARE_1080` mode and the "Honda e:NS1" car preset (5.7.0, ADR 0105), waiting for confirmation in the car.
+- **Encryption:** no car has asked for it in the logs so far, and it most likely needs Baidu keys. Postponed until it
+  shows up in a real log.
+- **Splitting files:** starts after the full test of phase 2, not before.
+- **Estimated scores:** we rely on phase 2 measurements instead.
 
-## ما نأخذه من DRIVELINK (أفكار تُعاد كتابتها، لا نسخ كود)
+## What we take from DRIVELINK (ideas rewritten, no code copied)
 
-راجعنا فرع `runtime/drivelink-android` (commit `fa12550`). فيه نحو 40 ألف سطر Python و7.5 آلاف سطر Kotlin/Java، وأغلبه
-نماذج LAB تعمل على بيانات تركيبية، ولا ترسل أي إعداد إلى السيارة (`vehicleDispatchAuthorized = false`).
-لذلك نأخذ الفكرة ونكتبها من جديد بلغة Kotlin فوق محركات AutoBridge الحقيقية، داخل المراحل نفسها، دون خطة موازية.
-لا نُدخل كود Python إلى التطبيق، ولا ننقل أي جزء تشغيلي من DRIVELINK (المصافحة، المرمّز، الواجهة، MainActivity).
-الترخيص: لا ننسخ كودًا، فلا عائق. وإن نُسخ ملف حرفيًا لاحقًا، يُرخَّص أولًا تحت GPL-3.0 من مالك DRIVELINK.
+We reviewed the `runtime/drivelink-android` branch (commit `fa12550`): about 40k lines of Python and 7.5k lines of
+Kotlin/Java, mostly LAB models running on synthetic data that send no setting to the car
+(`vehicleDispatchAuthorized = false`). So we take the idea and rewrite it in Kotlin on top of AutoBridge's real
+engines, within the same phases, without a parallel plan. No Python code goes into the app, and no operational part of
+DRIVELINK (handshake, encoder, UI, MainActivity) is moved. License: no code is copied, so there is no obstacle; if a
+file is ever copied verbatim, the DRIVELINK owner licenses it under GPL-3.0 first.
 
-| فكرة DRIVELINK | أين تدخل | على ماذا تُبنى في AutoBridge |
+| DRIVELINK idea | Where it goes | Built on in AutoBridge |
 |---|---|---|
-| عقود واضحة بين المحركات، و«جيل اتصال» يرفض الأوامر المتأخرة | المرحلة 3 | رموز `DesktopRecoveryPolicy` و`ProtocolHandshake` الموجودة |
-| Verified Settings: المطلوب، المدعوم، المطبّق، المقاس | المرحلة 4، أول بند | `VideoReport` (يحمل المطلوب والمطبّق والمقاس للفيديو أصلًا)، ثم الصوت واللمس |
-| Screen Discovery: أدلة من USB وHU_INFO وVIDEO_ENCODER_INIT، والمجهول لا يُعامل كمؤكد | المرحلة 4 | `onHuInfo` و`onHuStatistic` و`ScreenProfiles` |
-| Common Capabilities: الأدنى المشترك بين طلب الشاشة والمرمّز والنقل | المرحلة 4 | `EncoderLadder` و`BitratePolicy` (بلا استبدال) |
-| Smart Profiles: الإعدادات المثبتة والفاشلة، إصدار الملف، إعادة التحقق عند تغيّر الشاشة | المرحلة 4 | `ScreenProfiles` و`EncoderMemory` |
-| مساحة العرض ونقل اللمس المربوطان بهندسة الإطار الحالية | المرحلة 4 | `DesktopVideoGeometry` ومسار اللمس في `CarLifeSession` |
-| Anti-Oscillation: تأكيدات متتالية، فترة تهدئة، ميزانية لكل اتصال | المرحلة 4 | يلتف حول `BitratePolicy` والحرارة و«LINK WEAK» |
-| AUTO / MANUAL / SAFE: عند فشل التحقق نرجع إلى إعداد محافظ مثبت | المرحلة 4 | «Авто» والإعدادات اليدوية الحالية |
-| تلميحات استعادة مشفرة (AES-GCM وKeystore وصلاحية زمنية) | المرحلة 5 | آخر تطبيق ووضع التطبيقين بعد إعادة الاتصال |
-| أولوية نظام السيارة الأصلي | المرحلة 5 | فقط الإشارات التي تصلنا فعلًا (PAUSE، MODULE_CONTROL، بيانات السيارة المشترَك فيها)، بلا أحداث مفترضة |
-| حارس محتوى APK والصلاحيات في CI | المرحلة 2 أو 3 | خطوة «Verify release signature» الموجودة |
-| تنقية التشخيص | مستمرة | `LogRedact`، ويُوسَّع إلى الأرقام التسلسلية وأسماء الشبكات |
+| Clear contracts between engines, and a "connection generation" that rejects late commands | Phase 3 | The existing `DesktopRecoveryPolicy` and `ProtocolHandshake` tokens |
+| Verified Settings: requested, supported, applied, measured | Phase 4, first item | `VideoReport` (already carries requested, applied and measured video), then audio and touch |
+| Screen Discovery: evidence from USB, HU_INFO and VIDEO_ENCODER_INIT; the unknown is not treated as confirmed | Phase 4 | `onHuInfo`, `onHuStatistic` and `ScreenProfiles` |
+| Common Capabilities: the common minimum of the screen request, the encoder and the transport | Phase 4 | `EncoderLadder` and `BitratePolicy` (not replaced) |
+| Smart Profiles: proven and failed settings, profile version, re-check when the screen changes | Phase 4 | `ScreenProfiles` and `EncoderMemory` |
+| Display area and touch mapping tied to the current frame geometry | Phase 4 | `DesktopVideoGeometry` and the touch path in `CarLifeSession` |
+| Anti-oscillation: consecutive confirmations, cool-down, a budget per connection | Phase 4 | Wraps `BitratePolicy`, heat and "LINK WEAK" |
+| AUTO / MANUAL / SAFE: on failed verification, fall back to a proven conservative setting | Phase 4 | The current "Auto" and manual settings |
+| Encrypted recovery hints (AES-GCM, Keystore, expiry) | Phase 5 | Last app and two-app mode after reconnecting |
+| Priority of the car's own system | Phase 5 | Only signals we really receive (PAUSE, MODULE_CONTROL, subscribed car data), no assumed events |
+| APK content and permission guard in CI | Phase 2 or 3 | The existing "Verify release signature" step |
+| Diagnostics redaction | ongoing | `LogRedact`, extended to serial numbers and network names |
 
-**ما لا يحله DRIVELINK:** الشاشة الكاملة في Honda. هو نفسه يمنع اعتبار الدقة الكبيرة إذنًا بملء الشاشة، ولا يملك طريقة مثبتة.
+**What DRIVELINK does not solve:** the full screen on the Honda. It explicitly refuses to treat a large resolution as
+permission to fill the screen and has no proven method.
 
-## المرحلة 0: بيانات من السيارة (بلا كود)
+## Phase 0: data from the car (no code)
 
-- [ ] ما يحدث عند توصيل الكابل والهاتف مقفول: صورة وسجل.
-- [ ] تجارب نصف الشاشة في Honda: تلقائي، 3:4، 5:6، 720×1280، 800×1280، وسطر «ГУ ПРОСИТ РАЗРЕШЕНИЕ» من السجل.
-- [ ] رأي المستخدم في 5.0.0: السرعة، الدوك، وضع التطبيقين.
+- [ ] What happens when the cable is plugged with the phone locked: photo and log.
+- [ ] Half-screen tests on the Honda: auto, 3:4, 5:6, 720×1280, 800×1280, and the `ГУ ПРОСИТ РАЗРЕШЕНИЕ` line from the log.
+- [ ] The user's opinion of 5.0.0: speed, dock, two-app mode.
 
-## المرحلة 1: تحسينات سريعة (5.1.0)
+## Phase 1: quick improvements (5.1.0)
 
-- [x] وضع التطبيقين حسب اتجاه الشاشة: في الطولية الخرائط فوق والتطبيق تحت (ADR 0102).
-- [x] دقة أكبر من الحدود (مثل 2240×976): تصغير مع الحفاظ على النسبة إلى 1920×836، بدل 1280×720.
-- [x] استعادة سطح المكتب: ثلاث محاولات (1 ث، 3 ث، 8 ث).
-- [x] «LINK WEAK»: خفض فوري لمعدل البيانات ×0.7، ثم يعود تدريجيًا عند الاستقرار.
-- [x] إخفاء عناوين MAC في السجل والتقرير المرسلين (يبقى آخر بايتين).
-- [x] تثبيت إجراءات CI ببصمات commit.
-- [ ] التشغيل التلقائي عند التوصيل: يُقوّى حسب سجل المرحلة 0.
-- [x] التحقق من بصمات مكتبات Gradle: نُقل إلى المرحلة 2.
+- [x] Two-app mode by screen orientation: on a portrait screen the map on top and the app below (ADR 0102).
+- [x] Resolutions above the limits (like 2240×976): scaled down keeping the ratio to 1920×836 instead of 1280×720.
+- [x] Desktop recovery: three attempts (1 s, 3 s, 8 s).
+- [x] "LINK WEAK": immediate bitrate drop ×0.7, then a gradual return when stable.
+- [x] MAC addresses hidden in the shared log and report (the last two bytes stay).
+- [x] CI actions pinned by commit hashes.
+- [x] Auto start on connect: background start without the app window (ADR 0117), reopen after a USB drop (ADR 0121).
+- [x] Gradle library hash verification: moved to phase 2.
 
-## المرحلة 2: القياس والاختبار (5.2.0، ADR 0103)
+## Phase 2: measurement and testing (5.2.0, ADR 0103)
 
-- [x] كود البروتوكول الحقيقي في التطبيق (Kotlin) ضد محاكي السيارة (Python) داخل CI: المصادقة، الفيديو، اللمس، الفصل.
-  الجلسة الكاملة بكل أجزائها (MediaCodec والخدمة) تحتاج Android، فتبقى للمنصة التجريبية والسيارة.
-- [x] 100 اتصال وفصل متتالٍ في المحاكي، مع زمن المصافحة (الوسيط وp95).
-- [x] قياسات على الهاتف كل 30 ثانية في السجل: زمن اللمس حتى الإطار التالي، المعالج، الذاكرة، عدد الخيوط.
-- [x] عدد الإطارات الواصلة فعلًا يُقارن بالمرسلة في الاختبار.
-- [ ] `verification-metadata.xml`: يولّده CI، ثم يُضاف إلى المستودع.
+- [x] The app's real protocol code (Kotlin) against the car simulator (Python) in CI: authentication, video, touch, disconnect.
+  The full session with all its parts (MediaCodec and the service) needs Android, so it stays for the stand and the car.
+- [x] 100 consecutive connects and disconnects in the simulator, with handshake time (median and p95).
+- [x] Phone measurements every 30 s in the log: touch to next frame, CPU, memory, thread count.
+- [x] The number of frames actually received is compared with the frames sent in the test.
+- [x] `verification-metadata.xml`: generated by CI and committed.
+- [x] Android lint with a baseline (ADR 0119).
 
-## المرحلة 3: تفكيك النواة (بلا تغيير في السلوك، ADR 0104)
+## Phase 3: splitting the core (no behaviour change, ADR 0104)
 
-- [ ] CarLifeSession: مصافحة، فيديو، صوت، لمس، نبض.
-  - [x] اللمس وأزرار السيارة ← `CarLifeTouchInput` (5.3.0).
-  - [x] معلومات الهاتف للمصافحة ← `PhoneDeviceInfo` (5.3.0).
-  - [x] مراقبة حرارة الهاتف ← `ThermalMonitor` مع اختبارات (5.4.0).
-  - [ ] مسار الفيديو.
-- [ ] BridgeService: دورة الحياة، النقل، سطح المكتب.
-- [ ] نقل المشترك من نواة Android Auto إلى نواة مستقلة، وحذف الباقي.
-- [ ] SettingsScreen: شاشة لكل قسم.
-  - [x] «عبر الهواء» ← `WirelessSettings` (5.3.0)، فنزل الملف من 2528 سطرًا إلى 1673.
-  - [x] «المعادل الصوتي» ← `EqualizerSection` (5.5.0)، فصار 1536 سطرًا.
-  - [x] «الصوت» ← `SoundSection` (5.6.0)، فصار 1381 سطرًا.
-- [ ] «جيل الاتصال» من DRIVELINK: رمز واحد يرفض أوامر الجلسة القديمة في كل الأجزاء المفصولة.
+- [ ] CarLifeSession: handshake, video, audio, touch, heartbeat.
+  - [x] Touch and car buttons → `CarLifeTouchInput` (5.3.0).
+  - [x] Phone info for the handshake → `PhoneDeviceInfo` (5.3.0).
+  - [x] Phone heat monitoring → `ThermalMonitor` with tests (5.4.0).
+  - [ ] The video path.
+- [ ] BridgeService: lifecycle, transport, desktop.
+- [ ] Moving what is shared from the Android Auto core into an independent core, and deleting the rest.
+  - [x] Head-unit flags → `HuQuirks` (ADR 0122 step 1). Further steps after the car test.
+- [ ] SettingsScreen: one screen per section.
+  - [x] "Over the air" → `WirelessSettings` (5.3.0): the file went from 2528 lines to 1673.
+  - [x] "Equalizer" → `EqualizerSection` (5.5.0): 1536 lines.
+  - [x] "Sound" → `SoundSection` (5.6.0): 1381 lines.
+- [ ] DRIVELINK's "connection generation": one token that rejects old-session commands in every split part.
 
-## المرحلة 4: إعدادات مبنية على قدرات الشاشة
+## Phase 4: settings built on the screen's capabilities
 
-- [ ] هوية شاشة أقوى: الاسم، القناة، الأبعاد، الإصدار، معرّف الجهاز.
-- [ ] ذاكرة أشمل لكل شاشة: كل إعدادات الفيديو والصوت والأداء الناجحة.
-- [ ] التحقق من تطبيق الإعدادات: المطلوب، ثم المطبّق، ثم المرسَل، وتصحيح الفرق.
-- [ ] CarPreset يصبح تلميحات لا شرطًا.
+- [ ] A stronger screen identity: name, channel, size, version, device id.
+- [ ] A broader memory per screen: every successful video, audio and performance setting.
+- [ ] Verifying settings: requested, then applied, then sent, and correcting the difference.
+- [ ] CarPreset becomes hints, not a condition.
 
-## المرحلة 5: البروتوكول والسلامة
+## Phase 5: protocol and safety
 
-- [ ] سياسة القيادة إن كانت السيارة ترسل السرعة أو وضع ناقل الحركة.
-- [ ] CONTENT_ENCRYPTION إن ظهر في سجل سيارة حقيقية.
-- [ ] نصف الشاشة في Honda: الوضع المربع 1080×1080 وإعداد «Honda e:NS1» جاهزان (5.7.0)؛ يُضبط المقاس حسب صور السيارة وسجلها.
+- [ ] A driving policy if the car sends speed or gear.
+- [ ] CONTENT_ENCRYPTION if it shows up in a real car log.
+- [ ] Half screen on the Honda: the square 1080×1080 mode and the "Honda e:NS1" preset are ready (5.7.0); the size is tuned from the car's photos and log.
