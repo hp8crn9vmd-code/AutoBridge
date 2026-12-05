@@ -195,6 +195,7 @@ class CarLifeSession(
         bridge.attach(this)
         AppLog.i("сессия: старт")
         CarLifeState.resetSession()
+        SettingsLedger.reset()
         CarLifeState.videoMode = mode
         CarLifeState.densityOverride = bridge.densityOverride
         AppLog.i(mode.describe(bridge.densityOverride))
@@ -210,7 +211,7 @@ class CarLifeSession(
         sched.scheduleWithFixedDelay({ pauseHeartbeat() }, PAUSE_HEARTBEAT_MS, PAUSE_HEARTBEAT_MS, TimeUnit.MILLISECONDS)
         sched.scheduleWithFixedDelay({ adaptBitrate() }, 1000, BITRATE_POLL_MS, TimeUnit.MILLISECONDS)
         sched.scheduleWithFixedDelay({ mobisKeepalive() }, MOBIS_KEEPALIVE_POLL_MS, MOBIS_KEEPALIVE_POLL_MS, TimeUnit.MILLISECONDS)
-        val callsOn = calls.start { state ->
+        callsOn = calls.start { state ->
             try {
                 sched.execute { onCallState(state) }
             } catch (_: java.util.concurrent.RejectedExecutionException) {   // сессия уже закрывается
@@ -218,6 +219,10 @@ class CarLifeSession(
         }
         AppLog.i("звонки: ${if (callsOn) "слежу (VW CNS2 Delphi, VW CNS3 20082122: сообщаю ГУ MODULE_STATUS PHONE + TELE_STATE)" else "не слежу (флажок выкл или нет READ_PHONE_STATE)"}")
     }
+
+    /** Подписка на звонки вышла (флажок включён и разрешение есть); строка журнала настроек - один раз после START. */
+    @Volatile private var callsOn = false
+    private var callsLedgered = false
 
     /** Нить cl-sched. Последнее состояние звонка, отправленное ГУ. */
     private var callState = CallStateSource.IDLE
@@ -627,6 +632,8 @@ class CarLifeSession(
         bridge.configureDesktopVideo(this, mode, selection.densityFor(mode))
         CarLifeState.videoMode = mode
         CarLifeState.densityOverride = selection.densityFor(mode)
+        AppLog.i(SettingsLedger.record(SettingsLedger.Row("desktop.dpi", if (selection.densityOverride == 0) "auto" else "${selection.densityOverride}",
+            "-", "${selection.densityFor(mode)}")), false)
     }
 
     private val ladder = DesktopEncoderLadder(encoderProbe, encoderMemory, bridge) { mode }
@@ -1375,6 +1382,11 @@ class CarLifeSession(
         if (closed.get()) return
         val now = SystemClock.elapsedRealtime()
         sessionThermal.check(now)
+        if (carlifeStarted && !callsLedgered) {
+            callsLedgered = true
+            AppLog.i(SettingsLedger.record(SettingsLedger.Row("calls.to_hu", if (callsOn) "on" else "off",
+                if (bridge.huReportsCalls) "VW CNS2/CNS3" else "no", if (callsOn && bridge.huReportsCalls) "report" else "log-only")), false)
+        }
         if (transport.rxBytes == 0L && now - t0 > SILENCE_MS && (now - t0) % 10_000 < 1000) {
             AppLog.i("ГУ не прислало ни одного байта за ${(now - t0) / 1000} с (ждём HU_PROTOCOL_VERSION)")
             CarLifeState.status = "ГУ молчит, байт от него нет"

@@ -1604,6 +1604,8 @@ class AaBridgeCore(
                 return
             }
             audioInited[ch] = true
+            if (ch == CarlifeAudio.CH_MEDIA) log(com.autobridge.app.SettingsLedger.record(com.autobridge.app.SettingsLedger.Row("audio.music_rate",
+                setting.name, if (huPioneerRm56) "Pioneer RM56" else if (huHyundaiCn7) "Hyundai CN7" else "-", "$rate")), false)
             log("BRIDGE CarLife ${chName(ch)} INIT ${rate}Гц ${channels}к 16бит (0x%08x)".format(CarlifeAudio.initType(ch)), true)
             if (ch == CarlifeAudio.CH_TTS) {
                 val prerollMs = ttsPrerollProvider().ms ?: if (huVw20082120) TTS_PREROLL_MS else 0

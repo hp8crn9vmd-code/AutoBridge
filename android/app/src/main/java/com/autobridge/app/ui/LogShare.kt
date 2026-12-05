@@ -17,6 +17,7 @@ import android.widget.Toast
 import com.autobridge.app.AppLog
 import com.autobridge.app.BuildConfig
 import com.autobridge.app.CarLifeState
+import com.autobridge.app.SettingsLedger
 import com.autobridge.app.R
 import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.aa.AaState
@@ -245,6 +246,9 @@ object LogShare {
             appendLine("  микрофон: ${aa.micMode.label}, MODULE_STATUS VR: ${aa.micVrStatus}")
             appendLine("  проверка обновлений: ${upd.enabled}, на GitHub: ${upd.release()?.version ?: "не проверялось"}")
             appendLine("  метаданные: музыка ${aa.metaMusic}, обложка ≤16 КБ ${aa.metaArt16k}, навигация ${aa.metaNavi}, поле 6 NAVI_NEXT_TURN_INFO: ${aa.naviField6}, прогресс в ${if (aa.progressSeconds) "с" else "мс"}")
+            appendLine()
+            appendLine("Настройки сессии (просили · ГУ · применено · измерено)")
+            append(SettingsLedger.table(SettingsLedger.videoRows(CarLifeState.report, aa.videoGeometry.label, aa.fpsSetting.name)))
             appendLine()
             appendLine("Данные ГУ и состояние")
             appendLine(CarLifeState.summary())
