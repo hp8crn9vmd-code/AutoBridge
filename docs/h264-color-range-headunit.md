@@ -1,168 +1,168 @@
-# H.264: диапазон и матрица цвета в CarLife-потоке
+# H.264: colour range and matrix in the CarLife stream
 
-Заметка о мерцании яркости/цвета на ГУ и о том, как оно лечится на стороне телефона.
-Случай, с которого всё началось: Honda CR-V 2026 Hybrid, ГУ на SemiDrive X9, CarLife по Wi-Fi.
+A note on brightness/colour flicker on the head unit and how it is fixed on the phone side.
+The case it started with: Honda CR-V 2026 Hybrid, a head unit on SemiDrive X9, CarLife over Wi-Fi.
 
-## Итог: что дало результат
+## Result: what worked
 
-1. **Limited range на финальном H.264** — `MediaFormat.KEY_COLOR_RANGE =
-   COLOR_RANGE_LIMITED`. Одно это убрало общее мерцание во всех режимах
-   с перекодированием: desktop «Прямое», desktop «Транскодирование»,
-   AA «Перекодирование». В дампе: `video_full_range_flag=0`.
-   Включается пресетом Honda CR-V 2026 / CR-V 2026 Hybrid; у остальных машин
-   поток не меняется, ручной выбор остаётся.
-2. **Матрицу не форсировать** — оставить натуральную BT.601. Попытка вместе
-   с limited range задать BT.709 убрала общее мерцание, но добавила локальное
-   на насыщенных цветах (зелёная кнопка звонка, синие иконки карты).
-3. В приложении это настройка **Видео → Цветовой диапазон**: «Авто»
-   (по умолчанию; limited только для пресетов CR-V), «Ограниченный» и «Полный» —
-   ручной выбор для любой машины.
-4. Причина: прошивка ГУ попеременно обрабатывает кадры двумя путями композиции
-   (аппаратный overlay и GPU), у которых по-разному настроены range/матрица.
-   Full range попадал в рассогласование, limited — нет.
-5. Как нашли: сравнение дампа энкодера с видеозаписью экрана ГУ **в одни и те же
-   секунды**. Поток был стабилен (`YAVG` ±0,1), а камера видела пульс ~1,7 Гц.
-   Сдвиг яркости совпал с преобразованием full → limited: `Y' = 0,859·Y + 16`.
-6. **Что не дало результата** (не повторять): pacer 30/60 fps, CBR, фиксированный
-   PTS, промежуточный transcode как самоцель, screen wake lock, приоритеты
-   потоков, Doze whitelist и отключение idle. Поток и до фикса был ровным —
-   проблема была не в телефоне.
-7. **Ограничение:** AA passthrough не перекодируется, настройка на него
-   не действует — там диапазон и матрица такие, какие отдаёт сам AA-поток,
-   поэтому общее мерцание в этом режиме может вернуться. Лечится AA
-   «Перекодированием». Частота кадров в passthrough не регулируется
-   (в логе: «passthrough: частота не регулируется»), так что AUTO и FPS30
-   там не отличаются — причина не в fps.
+1. **Limited range on the final H.264**: `MediaFormat.KEY_COLOR_RANGE =
+   COLOR_RANGE_LIMITED`. This alone removed the overall flicker in all
+   re-encoding modes: desktop "Direct", desktop "Transcoding",
+   AA "Re-encoding". In the dump: `video_full_range_flag=0`.
+   Enabled by the Honda CR-V 2026 / CR-V 2026 Hybrid preset; for other cars
+   the stream does not change, manual choice remains.
+2. **Do not force the matrix**: keep the natural BT.601. An attempt to set BT.709
+   together with limited range removed the overall flicker but added local flicker
+   on saturated colours (the green call button, blue map icons).
+3. In the app this is the **Video → Colour range** setting: "Auto"
+   (default; limited only for the CR-V presets), "Limited" and "Full" are
+   a manual choice for any car.
+4. Cause: the head-unit firmware alternately processes frames through two composition
+   paths (hardware overlay and GPU) whose range/matrix are configured differently.
+   Full range hit the mismatch, limited does not.
+5. How it was found: comparing the encoder dump with a video recording of the head-unit
+   screen **at the same seconds**. The stream was stable (`YAVG` ±0.1), while the camera saw
+   a ~1.7 Hz pulse. The brightness shift matched the full → limited conversion: `Y' = 0.859·Y + 16`.
+6. **What did not help** (do not repeat): 30/60 fps pacer, CBR, fixed
+   PTS, intermediate transcode as an end in itself, screen wake lock, thread
+   priorities, Doze whitelist and disabling idle. The stream was smooth even before the fix:
+   the problem was not in the phone.
+7. **Limitation:** AA passthrough is not re-encoded and the setting does not
+   apply to it: there the range and matrix are whatever the AA stream itself gives,
+   so the overall flicker may come back in that mode. The fix there is AA
+   "Re-encoding". The frame rate in passthrough is not controlled
+   (log: «passthrough: частота не регулируется»), so AUTO and FPS30
+   do not differ there: fps is not the cause.
 
+(The AA modes above were later removed together with the AA stack, ADR 0107.)
 
+## In short
 
-## Кратко
+- The phone sent H.264 in **full range** (0–255) with the BT.601 matrix.
+- The head unit alternately processed frames through two composition paths whose
+  range and/or matrix are configured differently → the picture "breathed" (overall flicker ~1.7 Hz),
+  and after aligning the range, local flicker of saturated colours remained.
+- Fix: the final encoder outputs **limited range** (16–235) with the correct flag
+  `video_full_range_flag=0`; the matrix stays the natural BT.601 (BT.470BG).
+  App setting: **Video → Colour range → Auto / Limited / Full**;
+  "Auto" enables limited for the CR-V 2026 / Hybrid presets.
 
-- Телефон отдавал H.264 в **full range** (0–255) с матрицей BT.601.
-- ГУ попеременно обрабатывало кадры двумя путями композиции, у которых по-разному
-  настроены range и/или матрица → картинка «дышала» (общее мерцание ~1,7 Гц),
-  а после выравнивания range осталось локальное мерцание насыщенных цветов.
-- Решение: финальный энкодер отдаёт **limited range** (16–235) с корректным флагом
-  `video_full_range_flag=0`; матрица остаётся натуральной BT.601 (BT.470BG).
-  Настройка в приложении: **Видео → Цветовой диапазон → Авто / Ограниченный / Полный**;
-  «Авто» включает limited для пресетов CR-V 2026 / Hybrid.
+## Symptoms
 
-## Симптомы
+1. Overall flicker of the whole picture on the head unit, independent of content
+   (launcher map, white page, clock): about 1.7–1.8 Hz.
+2. After moving to limited range the overall flicker went away, but local flicker remained:
+   the green call button, blue parking icons on the map.
 
-1. Общее мерцание всей картинки на ГУ, независимое от контента
-   (карта лаунчера, белая страница, часы) — примерно 1,7–1,8 Гц.
-2. После перехода на limited range общее мерцание ушло, но осталось локальное:
-   зелёная кнопка звонка, синие иконки парковок на карте.
+## Measurements
 
-## Замеры
+We compared the encoded stream (encoder dump) and a phone-camera recording of the head-unit
+screen at the same seconds.
 
-Сравнивались закодированный поток (дамп энкодера) и запись экрана ГУ камерой телефона
-в одни и те же секунды.
-
-| Что | В потоке | В записи камерой |
+| What | In the stream | In the camera recording |
 |---|---|---|
-| Вся картинка (лаунчер, статичный экран) | `YAVG` 42,711–42,837, `U/V` ±0,03 | 41,2 ↔ 52,3 (1,78 Гц) |
-| Зелёная кнопка звонка | `Y` 149,8 ±0,4; `U` 103,4 ±0,4; `V` 73,7 ±0,5 | `Y` p2p 30, `U` p2p 21, `V` p2p 23 (1,65 Гц) |
-| Карта | rms 0,03 | rms 1,06 |
+| Whole picture (launcher, static screen) | `YAVG` 42.711–42.837, `U/V` ±0.03 | 41.2 ↔ 52.3 (1.78 Hz) |
+| Green call button | `Y` 149.8 ±0.4; `U` 103.4 ±0.4; `V` 73.7 ±0.5 | `Y` p2p 30, `U` p2p 21, `V` p2p 23 (1.65 Hz) |
+| Map | rms 0.03 | rms 1.06 |
 
-Вывод: поток со стороны телефона стабилен, мерцание добавляет ГУ после приёма.
+Conclusion: the stream from the phone is stable; the head unit adds the flicker after receiving it.
 
-Характер общего сдвига — **аддитивный**, а не масштабирование подсветки:
-чёрное 21,8 ↔ 33,1, светлое 55,3 ↔ 63,1. Это совпадает с преобразованием
-full → limited: `Y' = 0,859·Y + 16` (21,8 → 34,7; 55,3 → 63,5).
+The overall shift is **additive**, not a backlight scaling:
+black 21.8 ↔ 33.1, light 55.3 ↔ 63.1. This matches the
+full → limited conversion: `Y' = 0.859·Y + 16` (21.8 → 34.7; 55.3 → 63.5).
 
-## Механизм
+## Mechanism
 
-Android-устройство выводит видео на панель двумя способами и выбирает их автоматически:
+An Android device puts video on the panel in two ways and picks between them automatically:
 
-1. **Аппаратный видеослой** (HWC / overlay) — декодер отдаёт кадр дисплейному
-   контроллеру, минуя GPU.
-2. **GPU-композиция** — кадр проходит через SurfaceFlinger/GPU-шейдер.
+1. **Hardware video layer** (HWC / overlay): the decoder hands the frame to the display
+   controller, bypassing the GPU.
+2. **GPU composition**: the frame goes through a SurfaceFlinger/GPU shader.
 
-Переключение зависит от тайминга: успел ли кадр к VSYNC, нужно ли масштабирование,
-занят ли overlay и т.п. У каждого пути свой этап YUV→RGB, и в прошивках ГУ они
-часто настроены по-разному: один читает флаги из SPS, второй зашит в прошивке
-(обычно как BT.601 — исторический дефолт для видео).
+The switch depends on timing: whether the frame made it to VSYNC, whether scaling is needed,
+whether the overlay is busy, etc. Each path has its own YUV→RGB stage, and in head-unit firmware they
+are often configured differently: one reads the flags from the SPS, the other is hard-coded in the firmware
+(usually as BT.601, the historical default for video).
 
-Отсюда два уровня симптома:
+Hence two levels of the symptom:
 
-- **range** — разница видна на всей картинке, включая нейтральные тона;
-- **matrix** — разница видна в основном на насыщенных цветах: на сером/белом
-  601 и 709 дают почти одинаковый RGB, на зелёном и синем расходятся на десятки
-  единиц U/V.
+- **range**: the difference is visible on the whole picture, including neutral tones;
+- **matrix**: the difference is visible mostly on saturated colours: on grey/white
+  601 and 709 give almost the same RGB, on green and blue they diverge by tens
+  of U/V units.
 
-## Почему limited — правильный режим по умолчанию
+## Why limited is the right default
 
-H.264 в видео традиционно передаётся в limited range 16–235: так вещают, так отдают
-Android Auto и CarPlay. Full range — редкий для видео режим, и часть прошивок
-обрабатывает его некорректно. Переход на limited не «костыль под CR-V», а приведение
-потока к стандартному виду проекции телефона.
+H.264 video is traditionally carried in limited range 16–235: that is how broadcasts are done and
+what Android Auto and CarPlay output. Full range is rare for video, and some firmware
+handles it incorrectly. Moving to limited is not "a hack for the CR-V" but bringing
+the stream to the standard form of phone projection.
 
-Важно: флаг в потоке выставляется корректно (`video_full_range_flag=0`), поэтому
-декодер сам растянет 16–235 в полный RGB — картинка не становится бледной.
+Important: the flag in the stream is set correctly (`video_full_range_flag=0`), so the
+decoder itself expands 16–235 to full RGB: the picture does not turn pale.
 
-## Что делает приложение
+## What the app does
 
-Файл: `android/app/src/main/java/com/autobridge/app/aa/AaTranscoder.kt`.
+File: `android/app/src/main/java/com/autobridge/app/aa/AaTranscoder.kt`.
 
-В `format()` при включённом limited range:
+In `format()` with limited range on:
 
 ```kotlin
 f.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
 ```
 
-Матрица (`KEY_COLOR_STANDARD` / `KEY_COLOR_TRANSFER`) **не задаётся** — остаётся
-натуральная BT.601/BT.470BG, как было до всех правок. Попытка форсировать BT.709
-вместе с limited range дала обратный эффект: общее мерцание ушло, но появилось
-локальное мерцание насыщенных цветов (см. выше) — то есть пути ГУ разошлись по матрице.
+The matrix (`KEY_COLOR_STANDARD` / `KEY_COLOR_TRANSFER`) is **not set**: the
+natural BT.601/BT.470BG stays, as before all the changes. An attempt to force BT.709
+together with limited range had the opposite effect: the overall flicker went away, but
+local flicker of saturated colours appeared (see above), i.e. the head unit's paths diverged on the matrix.
 
-Настройка: `DexPrefs.videoRangeMode` (`AUTO` по умолчанию), UI —
-**Настройки → Видео → Цветовой диапазон**. `AUTO` берёт значение из пресета машины
-(`CarSettings.limitedRange`, сейчас только CR-V 2026 / Hybrid), `LIMITED`/`FULL` —
-ручной выбор. Читается при старте сессии.
+Setting: `DexPrefs.videoRangeMode` (`AUTO` by default), UI:
+**Settings → Video → Colour range**. `AUTO` takes the value from the car preset
+(`CarSettings.limitedRange`, currently only CR-V 2026 / Hybrid), `LIMITED`/`FULL` are
+a manual choice. Read at session start.
 
-## Область действия
+## Scope
 
-- По умолчанию (режим «Авто») действует **только на пресеты Honda CR-V 2026 /
-  CR-V 2026 Hybrid**: AA-перекодирование и desktop (прямое и транскодирование).
-- У остальных машин поток прежний (full range), пока пользователь вручную не выберет
-  «Ограниченный».
-- **Passthrough** (прямой проброс AA) не перекодируется — настройка на него не влияет:
-  там диапазон и матрица такие, какие отдаёт сам Android Auto.
-- Промежуточный H.264 в desktop-транскодировании остаётся full range: он не покидает
-  телефон, а его декодер и GL-релей согласованы между собой.
+- By default ("Auto" mode) it applies **only to the Honda CR-V 2026 /
+  CR-V 2026 Hybrid presets**: AA re-encoding and desktop (direct and transcoding).
+- For other cars the stream is unchanged (full range) until the user manually chooses
+  "Limited".
+- **Passthrough** (direct AA forwarding) is not re-encoded, and the setting does not affect it:
+  there the range and matrix are whatever Android Auto itself gives.
+- The intermediate H.264 in desktop transcoding stays full range: it never leaves
+  the phone, and its decoder and GL relay agree with each other.
 
-## Другие ГУ
+## Other head units
 
-Сам механизм «overlay ↔ GPU» есть в любом Android — это штатная работа композитора.
-Проблемой становится только рассинхрон цветовых преобразователей между путями:
-это баг прошивки, чаще встречается в недорогих послепродажных ГУ на китайских SoC,
-реже — у брендовых и штатных систем.
+The "overlay ↔ GPU" mechanism itself exists in any Android: it is normal compositor work.
+It becomes a problem only when the colour converters of the two paths are out of sync:
+that is a firmware bug, more common in cheap aftermarket head units on Chinese SoCs,
+rarer in branded and factory systems.
 
-Практика:
+In practice:
 
-- limited range — стандартный режим, корректно понимается практически любым декодером;
-- если конкретное ГУ покажет «плоские» цвета, переключатель **«Полный»** возвращает
-  прежнее поведение;
-- привязка к пресетам машин (`CarSettings.limitedRange`) уже сделана: новая машина
-  с такой же особенностью добавляется одной строкой, без влияния на остальные.
+- limited range is the standard mode and is understood correctly by practically any decoder;
+- if a particular head unit shows "flat" colours, the **"Full"** switch restores
+  the previous behaviour;
+- binding to car presets (`CarSettings.limitedRange`) is already done: a new car
+  with the same quirk is added with one line, without affecting the others.
 
-## Как проверить поток
+## How to check the stream
 
 ```bash
-# флаги в SPS
+# flags in the SPS
 ffmpeg -f h264 -i video.h264 -frames:v 1 -c copy -bsf:v trace_headers -f null -
-# ожидаем: video_full_range_flag=0, matrix_coefficients=5 (BT.470BG)
+# expected: video_full_range_flag=0, matrix_coefficients=5 (BT.470BG)
 
-# стабильность картинки
+# picture stability
 ffmpeg -f h264 -i video.h264 -vf signalstats,metadata=print -f null -
-# YAVG/UAVG/VAVG не должны периодически ходить
+# YAVG/UAVG/VAVG must not swing periodically
 ```
 
-## Источники
+## Sources
 
-- `headswap-logs/video-dump-20261111-late/video-desktop-20261111-184528.*` —
-  full range, общее мерцание (видео `мерцание6.mp4`).
-- `headswap-logs/video-dump-20261111-range/video-desktop-final-20261111-193543.*` —
-  limited range + BT.709, остаточное локальное мерцание
-  (видео `мерцает зелёная кнопка и карта.mp4`).
+- `headswap-logs/video-dump-20261111-late/video-desktop-20261111-184528.*`:
+  full range, overall flicker (a phone video of the flicker).
+- `headswap-logs/video-dump-20261111-range/video-desktop-final-20261111-193543.*`:
+  limited range + BT.709, residual local flicker
+  (a phone video of the flickering green button and map).

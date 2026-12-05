@@ -1,159 +1,159 @@
-# Накопление задержки картинки на ГУ со своим IDR (PR #115)
+# Picture latency building up on the head unit with our own IDR (PR #115)
 
-> **Архив.** Свой IDR (`IdrSplice`, `IdrIntra`, `RefDecoder`) удалён в 1.0.2 (ADR 0107). Ссылки на код и тесты ниже исторические; `GuQueueModel` и `SpsVui` остались в `aa/LatencyLab.kt`.
+> **Archive.** Our own IDR (`IdrSplice`, `IdrIntra`, `RefDecoder`) was removed in 1.0.2 (ADR 0107). The code and test references below are historical; `GuQueueModel` and `SpsVui` remain in `aa/LatencyLab.kt`.
 
-Ветка `claude/idr-latency-research` поверх `claude/idr-splice`. Симптом: Honda Vezel, 1920x1080 passthrough, свой IDR раз в 2 с.
-Отклик на тач за 37 минут поездки дорастает до 5–6 с, к концу на статичном экране около 2 с. После задней передачи
-(ГУ сбрасывает декодер) снова мгновенный. Тач, ответ AA и USB проверены по логу и в норме. Значит, задержка копится
-внутри ГУ, между приёмом и показом.
+Branch `claude/idr-latency-research` on top of `claude/idr-splice`. Symptom: Honda Vezel, 1920x1080 passthrough, our own IDR every 2 s.
+Touch response over a 37-minute drive grows to 5–6 s, by the end about 2 s on a static screen. After reverse gear
+(the head unit resets the decoder) it is instant again. Touch, the AA reply and USB were checked in the log and are fine. So the latency builds up
+inside the head unit, between reception and display.
 
-## Главное
+## The main point
 
-**Свой IDR не заменяет кадр AA в потоке к ГУ, а добавляется к нему.** `aaFrame()` сначала отправляет кадр AA
-(`passthroughFrame`), а потом зовёт `spliceRequest(fromFrame = true)`. Картинка для IDR — это `sp.seq`, только что
-ушедший кадр. В итоге ГУ получает P(n) и сразу за ним IDR(n) с той же картинкой. Оба кадра ГУ декодирует и показывает.
-Тест `IdrSpliceBridgeTest.motionHoldsNextFrameUntilOwnIdrAndShiftsIt` это фиксирует: 7 кадров AA превращаются в 8 кадров к ГУ.
-В фоне, на статике, IDR из картинки, которая ушла давно, — тоже лишний кадр.
+**Our IDR does not replace an AA frame in the stream to the head unit; it is added to it.** `aaFrame()` first sends the AA frame
+(`passthroughFrame`), then calls `spliceRequest(fromFrame = true)`. The picture for the IDR is `sp.seq`, the frame that has just
+gone out. So the head unit gets P(n) and right after it IDR(n) with the same picture. The head unit decodes and shows both frames.
+The test `IdrSpliceBridgeTest.motionHoldsNextFrameUntilOwnIdrAndShiftsIt` pins this: 7 AA frames become 8 frames to the head unit.
+In the background, on a static screen, an IDR from a picture that left long ago is also an extra frame.
 
-В H.264 нельзя пометить кадр как «не показывать». У HEVC есть `pic_output_flag`, у H.264 нет. Поэтому каждый наш IDR — лишний выведенный кадр.
-13 IDR за 30 с дают 0,43 лишних кадра в секунду. Поток к ГУ — 30,4 кадра/с, хотя AA шлёт 30.
+H.264 cannot mark a frame as "do not show". HEVC has `pic_output_flag`, H.264 does not. So every IDR of ours is an extra displayed frame.
+13 IDRs in 30 s give 0.43 extra frames per second. The stream to the head unit is 30.4 frames/s, although AA sends 30.
 
-Если ГУ показывает кадры с постоянной частотой 30 fps и не пропускает их, лишний кадр остаётся в очереди навсегда.
-Так бывает, когда кадры идут по часам дисплея или PTS считается по счётчику кадров: метка VIDEO_DATA у нас в секундах,
-и ГУ не на что больше опереться. Рост ≈ 14 мс задержки на каждую секунду потока, где AA шлёт полные 30 fps. 5 с
-набегают примерно за 6 минут движения карты. Уходит очередь только там, где AA шлёт меньше 30 fps, то есть на статике.
-Это совпадает с «к концу на статике ~2 с». Сброс декодера после задней передачи очищает очередь, и это совпадает с
-«после задней снова мгновенно». USB и наша очередь при этом чистые: так и видно в логе.
+If the head unit shows frames at a constant 30 fps and never skips, an extra frame stays in the queue forever.
+That happens when frames go by the display clock or PTS is derived from a frame counter: our VIDEO_DATA timestamp is in seconds,
+and the head unit has nothing else to rely on. Growth ≈ 14 ms of latency for every second of stream in which AA sends a full 30 fps. 5 s
+builds up in about 6 minutes of a moving map. The queue drains only where AA sends less than 30 fps, i.e. on a static screen.
+This matches "about 2 s on a static screen by the end". The decoder reset after reverse gear clears the queue, which matches
+"instant again after reverse". USB and our queue are clean meanwhile: the log shows exactly that.
 
-## Гипотезы по убыванию вероятности
+## Hypotheses, most likely first
 
-### 1. Лишний кадр на каждый свой IDR + показ на ГУ с постоянной частотой (высокая)
-- Код: см. выше. `spliceRequest` после `passthroughFrame`, `IdrSplicer.commit` — «наш IDR ушёл на ГУ вместо последней
-  картинки», но к этому моменту сама картинка уже ушла P-кадром.
-- Количественно сходится с симптомом: порядок секунд за минуты, рост на движущемся экране, спад на статике,
-  сброс задней передачей.
-- Проверка: тумблер **«Ключевой кадр вместо кадра AA»** (`SpliceTuning.replace`). Пока AA шлёт кадры, P(n) придерживается
-  вместе со следующими (придержка как сейчас, 100–150 мс), и вместо него уходит IDR(n). Кадров к ГУ столько же,
-  сколько от AA. На статике (кадр после паузы ≥ 200 мс) всё как раньше, IDR собирается в фоне: на статике
-  лишний кадр безвреден, очередь там уходит. Не успел IDR (> 250 мс, > 560 КБ, ГУ не приняла) — P(n) уходит первым,
-  потом придержанные.
-- В логе раз в 30 с новая строка: `BRIDGE поток в ГУ за 30 с: кадров AA …, своих IDR … (вместо кадра AA …, лишних …,
-  лишних за сессию …) …; модель ГУ 30 fps без пропусков: задержка сейчас … мс, макс … мс`. Модель ([GuQueueModel])
-  считает, какой была бы задержка у ГУ с постоянной частотой показа. Совпадёт с замером на экране — ГУ устроена так.
+### 1. An extra frame for each IDR of ours + constant-rate display on the head unit (high)
+- Code: see above. `spliceRequest` after `passthroughFrame`; `IdrSplicer.commit` means "our IDR went to the head unit instead of the last
+  picture", but by then the picture itself has already gone out as a P-frame.
+- Quantitatively it matches the symptom: seconds over minutes, growth on a moving screen, decline on a static one,
+  reset by reverse gear.
+- Check: the **"Key frame instead of an AA frame"** toggle (`SpliceTuning.replace`). While AA sends frames, P(n) is held back
+  together with the following ones (hold as now, 100–150 ms), and IDR(n) goes instead of it. As many frames go to the head unit
+  as come from AA. On a static screen (a frame after a pause ≥ 200 ms) everything is as before, the IDR is built in the background: on a static screen
+  the extra frame is harmless, the queue drains there. If the IDR is late (> 250 ms, > 560 KB, the head unit did not accept it), P(n) goes first,
+  then the held frames.
+- A new log line every 30 s: `BRIDGE поток в ГУ за 30 с: кадров AA …, своих IDR … (вместо кадра AA …, лишних …,
+  лишних за сессию …) …; модель ГУ 30 fps без пропусков: задержка сейчас … мс, макс … мс`. The model ([GuQueueModel])
+  computes what the latency would be on a head unit with a constant display rate. If it matches the on-screen measurement, that is how the head unit works.
 
-### 2. Декодер ГУ на пределе в 1080p, тяжёлый I-кадр не успевает рассосаться (средняя)
-- Наш IDR 140–180 КБ CAVLC I16x16 при QP 18–20 — это 5–20 обычных P-кадров AA по битам. CAVLC-разбор на
-  аппаратном декодере зависит от числа бит, поэтому такой кадр может занимать несколько кадровых интервалов.
-- Само по себе разовое торможение задержку не копит. Копит, только если запас декодера на 30 fps меньше, чем
-  «стоимость IDR» за 2 с. Тогда очередь растёт на каждом IDR, а на статике (мелкие P-кадры, запас больше) уходит.
-  Эта картина тоже совпадает с симптомом, поэтому гипотеза вторая.
-- Проверка: **«Лёгкий ключевой кадр»** (цель 120 КБ, QP ≥ 24): сборка быстрее, декодирование легче. Если
-  «вместо кадра AA» не помогло, а «лёгкий» помог — дело в пропускной способности декодера.
-- Сигнал от ГУ: Java-ГУ CarLife при отставании декодера сама снижает fps и шлёт `VIDEO_ENCODER_FRAME_RATE_CHANGE`
-  (`DecodeUtil.java:336-346,636-666`, docs/carlife-protocol.md §5.3). В passthrough мы его игнорируем. Искать в логе
-  `FRAME_RATE_CHANGE fps=` — если Vezel его шлёт, это прямое свидетельство отставания.
+### 2. The head-unit decoder is at its limit at 1080p; a heavy I-frame does not get absorbed (medium)
+- Our IDR, 140–180 KB CAVLC I16x16 at QP 18–20, is 5–20 ordinary AA P-frames in bits. CAVLC parsing on a
+  hardware decoder depends on the number of bits, so such a frame may take several frame intervals.
+- A one-off slowdown by itself does not accumulate latency. It does only if the decoder's headroom at 30 fps is smaller than
+  "the cost of an IDR" every 2 s. Then the queue grows on every IDR and drains on a static screen (small P-frames, more headroom).
+  This picture also matches the symptom, hence hypothesis two.
+- Check: **"Light key frame"** (target 120 KB, QP ≥ 24): faster to build, lighter to decode. If
+  "instead of an AA frame" did not help and "light" did, the decoder throughput is the issue.
+- A signal from the head unit: the CarLife Java HU lowers fps by itself when the decoder lags and sends `VIDEO_ENCODER_FRAME_RATE_CHANGE`
+  (`DecodeUtil.java:336-346,636-666`, docs/carlife-protocol.md §5.3). In passthrough we ignore it. Look in the log for
+  `FRAME_RATE_CHANGE fps=`: if the Vezel sends it, that is direct evidence of lag.
 
-### 3. Джиттер-буфер ГУ растёт от пачек после придержки (средне-низкая)
-- Пока IDR собирается, кадры AA придерживаются на 100–150 мс (до 250), потом уходят пачкой из 3–5 штук с IDR впереди.
-  Адаптивный буфер, который только растёт, вырос бы до длины самой большой паузы, то есть ~0,25 с, а не 5 с. Сам по
-  себе он не объясняет секунды. Если буфер растёт с каждой паузой без спада, рост неограничен.
-- Проверка косвенная: при «вместо кадра AA» придержка остаётся. Если с ним задержка всё равно копится, а «лёгкий»
-  (короче придержка) помогает частично — смотреть сюда. В логе: `кадры AA ждали IDR ср … мс, макс … мс, в пачке до …`.
-- Сделать без придержки нельзя: P(n+1) AA ссылается на картинку n. IDR не из последней картинки — и следующий
-  P-кадр AA декодируется от другой опоры, картинка плывёт. Можно только укоротить сборку.
+### 3. The head unit's jitter buffer grows from bursts after a hold (medium-low)
+- While the IDR is built, AA frames are held for 100–150 ms (up to 250), then go in a burst of 3–5 with the IDR in front.
+  An adaptive buffer that only grows would grow to the length of the largest pause, i.e. ~0.25 s, not 5 s. By
+  itself it does not explain seconds. If the buffer grows with every pause without shrinking, growth is unbounded.
+- The check is indirect: with "instead of an AA frame" the hold remains. If latency still builds up with it, while "light"
+  (shorter hold) helps partly, look here. In the log: `кадры AA ждали IDR ср … мс, макс … мс, в пачке до …`.
+- It cannot be done without a hold: AA's P(n+1) references picture n. An IDR not from the last picture means the next
+  AA P-frame decodes from a different reference and the picture drifts. Only the build can be shortened.
 
-### 4. SPS/PPS через раз (низкая)
-- SPS/PPS у нас байт в байт те же, что у AA (после того же кропа). Нормальный декодер на совпадающий SPS не
-  переинициализируется. Если ГУ на каждом SPS делает flush/reconfigure, это скорее сбросило бы задержку, чем копило.
-  Вредно было бы, если бы ГУ при SPS создавала новый декодер, а очередь старого оставляла жить. Это маловероятно.
-- Проверка: **«SPS/PPS в своём ключевом кадре: Всегда / Никогда»**. «Никогда» всё равно клеит SPS/PPS, когда ГУ
-  без IDR (восстановление после потери кадра). Внимание: Honda после сброса ждёт SPS в кадре (h295). С «Никогда»
-  восстановление после камеры может не сработать — проверять задний ход.
+### 4. SPS/PPS every other time (low)
+- Our SPS/PPS are byte for byte the same as AA's (after the same crop). A normal decoder does not
+  reinitialise on a matching SPS. If the head unit did a flush/reconfigure on every SPS, that would rather reset latency than accumulate it.
+  It would be harmful if the head unit created a new decoder on SPS and left the old one's queue alive. That is unlikely.
+- Check: **"SPS/PPS in our key frame: Always / Never"**. "Never" still attaches SPS/PPS when the head unit
+  is without an IDR (recovery after a lost frame). Note: the Honda waits for SPS in the frame after a reset (h295). With "Never"
+  recovery after the camera may fail: check reverse gear.
 
-### 5. DPB «bumping» / POC после склейки (низкая)
-- SPS AA 720p из записи pc-headunit: Baseline, `pic_order_cnt_type = 2`, VUI с `bitstream_restriction`,
-  `max_num_reorder_frames = 0`, `max_dec_frame_buffering = 1`. С POC type 2 порядок вывода равен порядку
-  декодирования, и декодер может выводить сразу. Наш IDR идёт с тем же SPS/PPS: POC type у него и у AA одинаковый.
-  `frame_num` после склейки переписывается правильно (сверено ffmpeg, IdrSpliceTest).
-- Даже без `bitstream_restriction` задержка из-за DPB ограничена его размером: не больше 16 кадров, 0,53 с
-  (у 1080p на уровне 4.x — 4 кадра). На каждом IDR (`no_output_of_prior_pics_flag = 0`) DPB выводится целиком.
-  5 с так не набрать.
-- Новое в логе на каждый CODEC_CONFIG: `BRIDGE SPS AA: profile … level …, POC type …, max_num_ref_frames …, VUI: …`
-  (с hex). Если у 1080p на Vezel нет `bitstream_restriction` или `reorder > 0`, включить **«SPS без
-  переупорядочивания»** (`SpsVui.lowDelay`: дописывает или правит VUI, `max_num_reorder_frames = 0`,
+### 5. DPB "bumping" / POC after splicing (low)
+- AA's 720p SPS from a pc-headunit recording: Baseline, `pic_order_cnt_type = 2`, VUI with `bitstream_restriction`,
+  `max_num_reorder_frames = 0`, `max_dec_frame_buffering = 1`. With POC type 2 the output order equals the decoding
+  order, and the decoder may output at once. Our IDR goes with the same SPS/PPS: the POC type is the same as AA's.
+  `frame_num` after splicing is rewritten correctly (checked with ffmpeg, IdrSpliceTest).
+- Even without `bitstream_restriction` the DPB latency is bounded by its size: at most 16 frames, 0.53 s
+  (for 1080p at level 4.x, 4 frames). On every IDR (`no_output_of_prior_pics_flag = 0`) the DPB is output entirely.
+  5 s cannot build up this way.
+- New in the log on each CODEC_CONFIG: `BRIDGE SPS AA: profile … level …, POC type …, max_num_ref_frames …, VUI: …`
+  (with hex). If 1080p on the Vezel has no `bitstream_restriction` or `reorder > 0`, turn on **"SPS without
+  reordering"** (`SpsVui.lowDelay`: adds or fixes the VUI, `max_num_reorder_frames = 0`,
   `max_dec_frame_buffering = max(1, max_num_ref_frames)`).
 
-### 6. Несколько слайсов в IDR (низкая)
-- Слайсы — обычное средство H.264, аппаратные декодеры их понимают. На вывод кадра число слайсов не влияет, только на
-  стоимость разбора (немного выше).
-- Проверка: «Слайсов: 1/2/4/8». Сборка с 1 слайсом идёт в одной нити, примерно ×4 по времени, и почти наверняка
-  упрётся в потолок придержки 250 мс. Разумно пробовать 2.
+### 6. Several slices in the IDR (low)
+- Slices are an ordinary H.264 tool, hardware decoders understand them. The number of slices does not affect frame output, only
+  parsing cost (slightly higher).
+- Check: "Slices: 1/2/4/8". A 1-slice build runs in one thread, about ×4 the time, and will almost certainly
+  hit the 250 ms hold ceiling. 2 is worth trying.
 
-### 7. Метка времени VIDEO_DATA в секундах (низкая)
-- Java-ГУ её читает и игнорирует. CarProjection шлёт `(int) System.currentTimeMillis()`. Если Honda по ней что-то
-  делает (например, синхронизирует показ), 30 кадров с одной меткой в секунду — странный вход.
-- Проверка: **«Метка VIDEO_DATA в миллисекундах»**. Работает и без своего IDR.
+### 7. VIDEO_DATA timestamp in seconds (low)
+- The Java HU reads and ignores it. CarProjection sends `(int) System.currentTimeMillis()`. If the Honda does something with it
+  (for example, syncs display), 30 frames per second with one timestamp is a strange input.
+- Check: **"VIDEO_DATA timestamp in milliseconds"**. Works without our own IDR too.
 
-### Ещё что заметил
-- На статике IDR повторяется раз в 2 с с той же картинкой: это тоже лишний кадр, но на статике очередь уходит.
-- Первый IDR сессии и h529-повтор — разовые, на накопление не влияют.
-- `AnnexB.fixSps` (уровень > 4.1 → уровень по размеру) меняет MaxDpbFrames. Это только верхняя граница, п. 5.
+### Other observations
+- On a static screen the IDR repeats every 2 s with the same picture: also an extra frame, but on a static screen the queue drains.
+- The session's first IDR and the h529 repeat are one-off and do not affect accumulation.
+- `AnnexB.fixSps` (level > 4.1 → level by size) changes MaxDpbFrames. That is only an upper bound, item 5.
 
-## Как мерить задержку на ГУ без её логов
+## How to measure latency on the head unit without its logs
 
-1. **Метка в кадре + часы телефона** (тумблер «Метка времени в кадре»). В правом верхнем углу своего IDR рисуется
-   время телефона «сс.сс» (секунды по модулю 1000, сотые) на чёрной плашке, выровненной по макроблокам. P-кадры AA
-   ссылаются на эту картинку, поэтому метка держится, пока AA не перерисует угол, и сменяется следующим IDR.
-   В разделе для разработчиков под тумблерами — крупные часы телефона в том же формате. Снять на видео одним кадром
-   экран ГУ и телефон. Когда на ГУ метка сменилась на X, а телефон показывает Y, задержка ≈ Y − X − (сборка, в логе:
-   `BRIDGE метка X в своём IDR #N ушла в ГУ через … мс после снимка`). Точность — кадр видео. Снимать в начале,
-   через 10, 20, 30 мин и сразу после задней передачи.
-2. **Тап на видео.** Замедленная съёмка (240 fps), палец и экран в кадре. Время от касания до реакции минус 0,15–0,5 с
-   ответа AA (оно в логе). Без сборки.
-3. **Модель в логе** (`модель ГУ 30 fps …`), сравнить с п. 1. Если растут вместе — гипотеза 1.
-4. **Сигналы ГУ:** `FRAME_RATE_CHANGE` (п. 2); рост задержки после задней передачи с нуля: по гипотезе 1 примерно
-   1 с за 70 с движения карты.
+1. **A stamp in the frame + the phone clock** (the "Timestamp in frame" toggle). The top-right corner of our IDR shows
+   the phone time "ss.ss" (seconds modulo 1000, hundredths) on a black plate aligned to macroblocks. AA's P-frames
+   reference this picture, so the stamp stays until AA redraws the corner and is replaced by the next IDR.
+   In the developer section, under the toggles, there is a large phone clock in the same format. Film the head-unit screen and the phone in one video
+   frame. When the stamp on the head unit changes to X and the phone shows Y, latency ≈ Y − X − (build time, in the log:
+   `BRIDGE метка X в своём IDR #N ушла в ГУ через … мс после снимка`). Accuracy is one video frame. Film at the start,
+   at 10, 20, 30 min and right after reverse gear.
+2. **A tap on video.** Slow motion (240 fps), finger and screen in the frame. Time from touch to reaction minus 0.15–0.5 s
+   of AA's reply (it is in the log). No build needed.
+3. **The model in the log** (`модель ГУ 30 fps …`), compare with item 1. If they grow together, hypothesis 1.
+4. **Head-unit signals:** `FRAME_RATE_CHANGE` (item 2); latency growth from zero after reverse gear: under hypothesis 1 about
+   1 s per 70 s of a moving map.
 
-## План поездок
+## Drive plan
 
-Тумблеры читаются при подключении к ГУ. Сменил — переподключи USB, в логе появится
-`BRIDGE задержка ГУ, варианты: …`. Галка «Свой ключевой кадр раз в 2 с» включена во всех поездках.
+Toggles are read when connecting to the head unit. After a change, reconnect USB; the log shows
+`BRIDGE задержка ГУ, варианты: …`. "Own key frame every 2 s" is on in all drives.
 
-| Поездка | Что включить | Что значит результат |
+| Drive | What to enable | What the result means |
 |---|---|---|
-| 1, первые ~15 мин | только «Метка времени в кадре» | Контроль: замерить рост задержки меткой (п. 1), сверить с моделью в логе |
-| 1, остаток (переподключить USB) | «Ключевой кадр вместо кадра AA» + метка | Не копится — гипотеза 1, готово. Проверить задний ход: восстановление за ~2 с |
-| 2, если копится | «вместо кадра AA» + «Лёгкий ключевой кадр» + метка | Помогло — декодер ГУ на пределе (п. 2): оставить лёгкий, подобрать цель |
-| 3, если всё ещё копится | по очереди: «SPS/PPS Всегда» / «SPS без переупорядочивания» (если в логе SPS 1080p без restriction) / «Метка VIDEO_DATA в мс» | Ищем по одному тумблеру за подключение |
+| 1, first ~15 min | only "Timestamp in frame" | Control: measure latency growth with the stamp (item 1), compare with the model in the log |
+| 1, the rest (reconnect USB) | "Key frame instead of an AA frame" + stamp | No build-up: hypothesis 1, done. Check reverse gear: recovery in ~2 s |
+| 2, if it builds up | "instead of an AA frame" + "Light key frame" + stamp | Helped: the head-unit decoder is at its limit (item 2): keep light, tune the target |
+| 3, if it still builds up | one at a time: "SPS/PPS Always" / "SPS without reordering" (if the log shows a 1080p SPS without restriction) / "VIDEO_DATA timestamp in ms" | One toggle per connection |
 
-Что прислать после поездки: лог целиком (строки `BRIDGE поток в ГУ`, `BRIDGE SPS`, `BRIDGE свой IDR за 30 с`,
-`BRIDGE метка`, `FRAME_RATE_CHANGE`) и видео с меткой и часами.
+What to send after the drive: the whole log (lines `BRIDGE поток в ГУ`, `BRIDGE SPS`, `BRIDGE свой IDR за 30 с`,
+`BRIDGE метка`, `FRAME_RATE_CHANGE`) and the video with the stamp and the clock.
 
-## Если «вместо кадра AA» не поможет: другие способы
+## If "instead of an AA frame" does not help: other options
 
-- **IDR только при подозрении на сброс.** Сигналы: тач после паузы ≥ 4 с (был в h295, удалён), `MODULE_CONTROL MUSIC=0`
-  на Civic при задней, смена `PAUSE/START`. Восстановление тогда — «первый тач после камеры», а не 2 с всегда.
-  Это хуже, чем сейчас, поэтому план Б.
-- **Реже, но не реже, чем нужно:** период по движению экрана (на статике раз в 2 с — дёшево, в движении реже).
-  Егор против, оставлено на крайний случай.
-- **GDR / recovery point SEI.** Для этого P-кадры AA пришлось бы перекодировать с intra-полосой, это уже
-  транскодер. Свои P-кадры с intra-полосой и P_Skip — снова лишние кадры (маленькие, но п. 1). К тому же ГУ после сброса,
-  скорее всего, ждёт именно IDR (h295: Honda молча ждёт ключевой кадр). Не стоит усилий, пока не исключены пп. 1–2.
-- **Компенсировать лишний кадр выбросом другого** просто так нельзя: все P-кадры AA опорные, выброс ломает следующие.
-  Но свой IDR — точка склейки: P(n+1) ссылается только на картинку n, и IDR(n) может встать вместо нескольких кадров AA.
-  Это **«Выброс кадров AA перед своим ключевым кадром»** (`SpliceTuning.drop`, 0/1/2, idrtest9): в движении drop кадров
-  перед картинкой IDR не уходят, IDR встаёт вместо drop + 1 кадров. Выброс 1 раз в 2 с — поток 29,5 кадра/с, очередь
-  ГУ с постоянной частотой тает ~15 мс/с и заодно съедает расхождение часов ГУ и телефона (29,97 против 30 — ~1 с
-  за 15 мин). Цена — рывок прокрутки на кадр раз в 2 с. Не вышло (статика, AA замолчал > 200 мс, IDR не успел) —
-  выброшенные уходят как были. В логе `выброшено кадров AA … выброс отменён …` в строке `BRIDGE поток в ГУ`.
+- **IDR only on a suspected reset.** Signals: a touch after a pause ≥ 4 s (was in h295, removed), `MODULE_CONTROL MUSIC=0`
+  on the Civic in reverse, a `PAUSE/START` change. Recovery then becomes "the first touch after the camera" rather than always 2 s.
+  That is worse than now, hence plan B.
+- **Less often, but not less than needed:** a period based on screen motion (every 2 s on a static screen is cheap, less often in motion).
+  The owner is against it; kept as a last resort.
+- **GDR / recovery point SEI.** AA's P-frames would have to be re-encoded with an intra band, which is already
+  a transcoder. Our own P-frames with an intra band and P_Skip are extra frames again (small, but item 1). Besides, after a reset the head unit
+  most likely waits for an IDR specifically (h295: the Honda silently waits for a key frame). Not worth the effort until items 1–2 are ruled out.
+- **Compensating an extra frame by dropping another** is not possible just like that: all AA P-frames are references, a drop breaks the following ones.
+  But our IDR is a splice point: P(n+1) references only picture n, and IDR(n) can stand in for several AA frames.
+  That is **"Drop AA frames before our key frame"** (`SpliceTuning.drop`, 0/1/2, idrtest9): in motion, drop frames
+  before the IDR picture do not go out, and the IDR replaces drop + 1 frames. Dropping 1 every 2 s gives a 29.5 frames/s stream; a constant-rate head-unit
+  queue melts ~15 ms/s and also absorbs the clock drift between head unit and phone (29.97 vs 30, ~1 s
+  in 15 min). The cost is a one-frame scroll jerk every 2 s. If it fails (static screen, AA silent > 200 ms, IDR late),
+  the dropped frames go out as they were. In the log: `выброшено кадров AA … выброс отменён …` in the `BRIDGE поток в ГУ` line.
 
-## Что в коде
+## What is in the code
 
-- `aa/LatencyLab.kt`: `SpliceTuning`/`SpliceSps` (варианты), `GuQueueModel` (модель очереди ГУ), `SpsVui` (разбор
-  VUI и `max_num_reorder_frames = 0`), `FrameStamp` (метка 5x7).
-- `aa/AaBridge.kt`: `spliceReplaceNow`, `spliceReplaced`, режимы SPS в `spliceSend`, `LatencyStats`, `logSps`,
-  метка в `spliceRun`, VUI в `spsCrop`.
-- `aa/IdrSplice.kt`: `IdrBuilder` принимает `minQp`/`startQp`.
-- `CarLifeSession.kt`: метка VIDEO_DATA в мс по `tuning.tsMs`.
-- `aa/AaSettings.kt`, `ui/DevScreen.kt`, `BridgeService.kt`: тумблеры, часы, лог вариантов на старте сессии.
-- Тесты: `LatencyLabTest`, `IdrSpliceTuningTest` (`android/app/src/test/.../aa/LatencyLabTest.kt`).
+- `aa/LatencyLab.kt`: `SpliceTuning`/`SpliceSps` (variants), `GuQueueModel` (head-unit queue model), `SpsVui` (VUI
+  parsing and `max_num_reorder_frames = 0`), `FrameStamp` (5x7 stamp).
+- `aa/AaBridge.kt`: `spliceReplaceNow`, `spliceReplaced`, SPS modes in `spliceSend`, `LatencyStats`, `logSps`,
+  the stamp in `spliceRun`, VUI in `spsCrop`.
+- `aa/IdrSplice.kt`: `IdrBuilder` takes `minQp`/`startQp`.
+- `CarLifeSession.kt`: VIDEO_DATA timestamp in ms via `tuning.tsMs`.
+- `aa/AaSettings.kt`, `ui/DevScreen.kt`, `BridgeService.kt`: toggles, the clock, the variant log at session start.
+- Tests: `LatencyLabTest`, `IdrSpliceTuningTest` (`android/app/src/test/.../aa/LatencyLabTest.kt`).
