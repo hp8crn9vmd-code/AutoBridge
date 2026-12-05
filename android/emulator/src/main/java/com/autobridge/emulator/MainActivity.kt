@@ -238,15 +238,20 @@ class MainActivity : Activity(), EmuController.Ui {
                 val wifi = via.checkedRadioButtonId == wifiBtn.id
                 val line = command.text.toString()
                 prefs.edit().putBoolean("adbWifi", wifi).putString("adbHost", host.text.toString().trim()).putString("adbCommand", line).apply()
-                statusText.text = "ADB…"
-                ctl.adb(if (wifi) host.text.toString().trim() else null, line) { r ->
-                    statusText.text = r.lineSequence().first()
-                    if (r.contains('\n')) android.app.AlertDialog.Builder(this).setTitle("رد الهاتف")
-                        .setMessage(r).setPositiveButton("حسنًا", null).show()
-                }
+                ctl.adb(if (wifi) host.text.toString().trim() else null, line, ::adbReply)
             }
             .setNegativeButton("إلغاء", null)
             .show()
+    }
+
+    /** ADB answers always show (a toast while it runs, a dialog at the end): the status line is hidden in a session. */
+    private fun adbReply(r: String) {
+        if (isFinishing) return
+        if (r.startsWith("ADB ") || r.startsWith("اسمح بالتصحيح")) {
+            android.widget.Toast.makeText(this, r, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this).setTitle("ADB").setMessage(r).setPositiveButton("حسنًا", null).show()
     }
 
     private fun connect() {
@@ -399,7 +404,7 @@ class MainActivity : Activity(), EmuController.Ui {
         val more = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         more.addView(Glass.button(c, "عبر Wi-Fi", false) { if (ctl.phase == Phase.IDLE) askWifi() else ctl.disconnect() },
             Glass.lp(-2, -2).apply { marginEnd = dp(c, 14f) })
-        more.addView(Glass.button(c, "تفعيل ADB لاسلكي", false) { ctl.enableWifiAdb { statusText.text = it } },
+        more.addView(Glass.button(c, "تفعيل ADB لاسلكي", false) { ctl.enableWifiAdb(::adbReply) },
             Glass.lp(-2, -2).apply { marginEnd = dp(c, 14f) })
         more.addView(Glass.button(c, "أوامر ADB", false) { askAdb() }, Glass.lp(-2, -2))
         card.addView(more, Glass.lp().apply { topMargin = dp(c, 12f) })

@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  * [HuEngine] speaks outer frames, so this link adds the outer header to what it reads and strips it from what it writes.
  * Pure Kotlin.
  */
-class Tcp6Link private constructor(private val sockets: Map<Int, Socket>) : LinkIo {
+class Tcp6Link private constructor(private val sockets: Map<Int, Socket>, val host: String) : LinkIo {
     private val incoming = LinkedBlockingQueue<ByteArray>()
     @Volatile private var closed = false
     @Volatile private var failure: String? = null
@@ -124,7 +124,7 @@ class Tcp6Link private constructor(private val sockets: Map<Int, Socket>) : Link
                 opened.values.forEach { runCatching { it.close() } }
                 throw IOException("تعذر الاتصال بالهاتف $host: ${e.message}")
             }
-            return Tcp6Link(opened)
+            return Tcp6Link(opened, host)
         }
 
         /** Wait for the phone's UDP beacon (it shares a hotspot and calls out); returns the sender address or null. */

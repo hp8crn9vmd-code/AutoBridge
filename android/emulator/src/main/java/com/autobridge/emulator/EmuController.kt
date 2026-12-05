@@ -70,6 +70,8 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
     private val usb = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "usb-setup") }
+    /** ADB jobs: their own thread, never queued behind a 15 s Wi-Fi search on [worker]. */
+    private val adbWorker = Executors.newSingleThreadExecutor { Thread(it, "adb-host") }
     private var armed = false
     private var profile: HuProfile = HuProfile.AUTO
     @Volatile private var engine: HuEngine? = null
@@ -159,8 +161,14 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         setPhase(Phase.SWITCHING, if (wanted.isBlank()) "بانتظار إشارة الهاتف على Wi-Fi…" else "الاتصال بالهاتف $wanted…")
         worker.execute {
             try {
-                val host = wanted.ifBlank { Tcp6Link.discover(WIFI_DISCOVER_MS) ?: throw java.io.IOException("لم تصل إشارة الهاتف خلال ${WIFI_DISCOVER_MS / 1000} ث") }
-                val link = Tcp6Link.connect(host)
+                val link = if (wanted.isNotBlank()) Tcp6Link.connect(wanted) else {
+                    // the phone is usually the hotspot: its address is this tablet's gateway; the beacon is the fallback
+                    val gw = gateway()
+                    val direct = gw?.let { runCatching { Tcp6Link.connect(it) }.getOrNull() }
+                    direct ?: Tcp6Link.connect(Tcp6Link.discover(WIFI_DISCOVER_MS) ?: throw java.io.IOException(
+                        "لا رد من الهاتف على ${gw ?: "الشبكة"} ولم تصل إشارته خلال ${WIFI_DISCOVER_MS / 1000} ث: فعّل الاتصال اللاسلكي في AutoBridge أو FT، أو اكتب عنوان الهاتف"))
+                }
+                val host = link.host
                 log.add("Wi-Fi: متصل بالهاتف $host (6 قنوات)")
                 main.post { startEngine(link, "متصل عبر Wi-Fi $host") }
             } catch (e: Exception) {
@@ -179,12 +187,13 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
      * not accessory); else «host[:port]» = adbd on Wi-Fi (5555 after tcpip), and CarLife may run meanwhile. [input] as typed
      * on a computer: «tcpip 5555», «adb shell "…"» (FT's "computer command" pastes as is), or a bare shell line.
      */
-    fun adb(wifi: String?, input: String, done: (String) -> Unit) {
+    fun adb(wifi: String?, input: String, reply: (String) -> Unit) {
+        val done = { text: String -> if (!text.startsWith("اسمح بالتصحيح")) log.add("ADB: ${text.lineSequence().first()}"); reply(text) }
         val command = Adb.parse(input) ?: return done("اكتب أمرًا")
         val open: () -> AdbIo
         val where: String
         if (wifi == null) {
-            if (engine != null && wifiHost == null) return done("أنهِ جلسة CarLife عبر USB أولًا")
+            if (engine != null && wifiHost == null) return done("الهاتف الآن في وضع CarLife عبر USB، وADB عبر USB لا يعمل معه: أنهِ الجلسة ثم اضغط مرة أخرى، أو اختر Wi-Fi في «أوامر ADB»")
             val d = usb.deviceList.values.firstOrNull { AdbUsb.adbInterface(it) != null }
                 ?: return done(if (usb.deviceList.values.any { Aoa.looksLikePhone(it) }) "تصحيح USB غير مفعّل على الهاتف (خيارات المطوّر)" else "وصّل الهاتف بمنفذ USB")
             if (!usb.hasPermission(d)) {
@@ -196,13 +205,14 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
             where = "USB"
         } else {
             val (host, port) = AdbTcp.split(wifi.ifBlank { phoneOnWifi() ?: "" }, WIFI_ADB_PORT)
-            if (host.isBlank()) return done("اكتب عنوان الهاتف على Wi-Fi")
+            if (host.isBlank()) return done("التابلت ليس على Wi-Fi: صِله بنقطة اتصال الهاتف أو اكتب عنوان الهاتف")
             open = { AdbTcp.open(host, port) }
             where = "Wi-Fi $host:$port"
         }
         val shown = when (command) { is Adb.Command.Tcpip -> "tcpip ${command.port}"; is Adb.Command.Shell -> "shell ${command.line}" }
         log.add("── ADB $where: ${shown.take(120)} ──")
-        worker.execute {
+        reply("ADB $where: جارٍ التنفيذ…")
+        adbWorker.execute {
             val text = try {
                 val io = open()
                 try {
@@ -225,15 +235,16 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
                 "لم ينجح ($where): ${e.message ?: e.javaClass.simpleName}"
             }
             for (line in text.lines().take(40)) log.add("ADB: $line")
-            main.post { done(text) }
+            main.post { reply(text) }
         }
     }
 
     fun enableWifiAdb(done: (String) -> Unit) = adb(null, "tcpip $WIFI_ADB_PORT", done)
 
     /** The phone as this tablet sees it on Wi-Fi: the address typed for CarLife, else the gateway (the phone's hotspot). */
-    fun phoneOnWifi(): String? {
-        wifiHost?.takeIf { it.isNotBlank() }?.let { return it }
+    fun phoneOnWifi(): String? = wifiHost?.takeIf { it.isNotBlank() } ?: gateway()
+
+    private fun gateway(): String? {
         @Suppress("DEPRECATION")
         val g = (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager)
             ?.dhcpInfo?.gateway ?: 0
@@ -273,6 +284,7 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
         audio.release()
         mic.stop()
         worker.shutdownNow()
+        adbWorker.shutdownNow()
     }
 
     // ---------------- USB ----------------
