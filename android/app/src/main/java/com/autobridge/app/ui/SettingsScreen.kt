@@ -40,7 +40,6 @@ import com.autobridge.app.R
 import com.autobridge.app.aa.AaDensity
 import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.aa.CAR_MAKES
-import com.autobridge.app.aa.CallStateSource
 import com.autobridge.app.aa.CarPreset
 import com.autobridge.app.aa.CustomVideoMode
 import com.autobridge.app.aa.EQ_BAND_MAX
@@ -52,12 +51,9 @@ import com.autobridge.app.aa.EqPreset
 import com.autobridge.app.aa.EqSettings
 import com.autobridge.app.aa.FpsSetting
 import com.autobridge.app.aa.MicMode
-import com.autobridge.app.aa.MusicRate
-import com.autobridge.app.aa.NavChannel
 import com.autobridge.app.aa.VideoMode
 import com.autobridge.app.desktop.DesktopAppCatalog
 import com.autobridge.app.dex.DelegatedDesktopAccess
-import com.autobridge.app.dex.DesktopAudioAccess
 import com.autobridge.app.dex.DexPrefs
 import com.autobridge.app.dex.VdmHostRestart
 import com.autobridge.app.dex.VideoRangeMode
@@ -150,7 +146,7 @@ private val THEMES = listOf(
     AppTheme.DARK to R.string.theme_dark,
 )
 
-private val MICS = listOf(
+internal val MICS = listOf(
     Triple(MicMode.CAR, R.string.mic_car_title, R.string.mic_car_sub),
     Triple(MicMode.PHONE, R.string.mic_phone_title, R.string.mic_phone_sub),
     Triple(MicMode.AUTO, R.string.mic_auto_title, R.string.mic_auto_sub),
@@ -174,7 +170,7 @@ private fun Context.desktopActivation(): Pair<String, Int> = when (DelegatedDesk
     DelegatedDesktopAccess.Status.INACTIVE -> getString(R.string.bm_act_off) to R.color.warn
 }
 
-private fun Context.micMissing(aa: AaPrefs): Boolean =
+internal fun Context.micMissing(aa: AaPrefs): Boolean =
     aa.micMode != MicMode.CAR && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
 
 /** Строка состояния обновлений и её цвет: одна и та же на главном экране и в разделе «Обновления». */
@@ -406,9 +402,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private val aa = AaPrefs(ctx)
     private val langRows = LinkedHashMap<String, RadioRow>()
     private val themeRows = LinkedHashMap<String, RadioRow>()
-    private val micRows = HashMap<MicMode, RadioRow>()
-    private var musicPick: PickField? = null
-    private val navChannelRows = LinkedHashMap<NavChannel, RadioRow>()
     private var makePick: PickField? = null
     private var actHost: LinearLayout? = null
     /** Приложения для просмотра видео: видны в режиме Android Auto. */
@@ -441,20 +434,18 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var densityPlus: View? = null
     private var densityAuto: TextView? = null
     private var fpsNote: TextView? = null
-    private var micNote: TextView? = null
-    private var eqEntrySub: TextView? = null
-    private var eqEntryRow: View? = null
     /** Карточка приложений для видео: пересобирается при каждом возврате на экран (после браузера и установщика). */
     private var appsHost: LinearLayout? = null
     private var updStatus: TextView? = null
     private var updButton: TextView? = null
-    private var callsRow: ToggleRow? = null
-    private var callsAwaitingPermission = false
     /** Раздел «По воздуху» (этап 3 плана, ADR 0104): только у SettingsSection.WIRELESS. */
     private val wireless: WirelessSettings? = if (section == SettingsSection.WIRELESS) WirelessSettings(host) else null
     private val body: LinearLayout = ctx.vbox(6).apply { pad(ctx, 16, 4, 16, 16) }
     /** Эквалайзер (этап 3 плана, ADR 0104): только у SettingsSection.EQ. */
     private val eq: EqualizerSection? = if (section == SettingsSection.EQ) EqualizerSection(ctx, aa, body) else null
+    /** Звук (этап 3 плана, ADR 0104): только у SettingsSection.SOUND. */
+    private val sound: SoundSection? = if (section == SettingsSection.SOUND)
+        SoundSection(host, aa, body, { t, c -> note(t, c) }, { d, l, s, p -> PickField(d, l, s, p) }) else null
     override val view: View
 
     init {
@@ -463,7 +454,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             SettingsSection.CAR_APPS -> buildCarApps()
             SettingsSection.APPEARANCE -> buildAppearance()
             SettingsSection.VIDEO -> buildVideo()
-            SettingsSection.SOUND -> buildSound()
+            SettingsSection.SOUND -> sound!!.build()
             SettingsSection.EQ -> eq!!.build()
             SettingsSection.UPDATES -> body.addView(updateCard(), lp(MATCH, WRAP).margins(ctx, 0, 8, 0, 0))
             SettingsSection.WIRELESS -> body.addView(wireless!!.card(), lp(MATCH, WRAP).margins(ctx, 0, 8, 0, 0))
@@ -474,9 +465,9 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     override fun onShow() {
         if (section == SettingsSection.MODE) refreshMode()      // активацию могли выполнить, пока экран был закрыт
         if (section == SettingsSection.VIDEO) refreshVideoMode()      // своё разрешение могли поменять в разделе для разработчиков
-        refreshMic()
+        sound?.refreshMic()
         eq?.refresh()
-        refreshEqEntry()
+        sound?.refreshEqEntry()
         refreshApps()
         refreshUpdate()
         wireless?.refresh()
@@ -485,7 +476,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
 
     override fun onHide() {
         resPopup?.dismiss()
-        musicPick?.dismiss()
+        sound?.dismiss()
         makePick?.dismiss()
         wireless?.onHide()
     }
@@ -497,10 +488,10 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     }
 
     override fun onPermissionResult() {
-        refreshMic()
+        sound?.refreshMic()
         refreshPhoneCardPermissions()
         phoneActivation?.onPermissionResult()
-        onCallsPermissionResult()
+        sound?.onPermissionResult()
         wireless?.onPermissionResult()
     }
 
@@ -509,8 +500,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     /** Раздел «По воздуху»: перестраивается, только когда меняется то, что на нём нарисовано ([WlView]), иначе поля ввода теряют фокус. */
 
     private companion object {
-        /** READ_PHONE_STATE при включении «Сообщать ГУ о звонках»; тот же код, что MainActivity.REQ_PHONE_STATE (лог результата). */
-        const val REQ_PHONE_STATE = 40
         /** Разрешения карточки «Телефон» лаунчера AutoBridge Desktop. */
         const val REQ_PHONE_CARD = 41
         val PHONE_CARD_PERMISSIONS = listOf(
@@ -552,7 +541,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
 
     private fun refreshMode() {
         val c = ctx
-        refreshUsbAudio()
+        sound?.refreshUsbAudio()
         val box = actHost ?: return
         box.visibility = View.VISIBLE
         if (box.childCount == 0) buildActivation(box)      // токен создаётся только когда блок впервые понадобился
@@ -1167,122 +1156,12 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         fpsNote?.text = ctx.getString(if (direct) R.string.set_fps_direct else aa.fpsSetting.subRes)
     }
 
-    // --- звук и микрофон ---
-
-    private fun buildSound() {
-        val c = ctx
-        body.addView(c.sectionTitle(c.getString(R.string.set_sound)))
-        usbAudioRow = ToggleRow(c, c.getString(R.string.set_usb_audio_title), c.getString(R.string.set_usb_audio_sub), aa.usbAudio) {
-            aa.usbAudio = it
-            refreshEqEntry()
-            refreshUsbAudio()
-        }
-        body.addView(usbAudioRow!!.view)
-        refreshUsbAudio()
-        body.addView(eqEntry(), lp(MATCH, WRAP).margins(c, 0, 6, 0, 0))
-
-        body.addView(c.sectionTitle(c.getString(R.string.set_nav_prompts)))
-        for (m in NavChannel.values()) {
-            val row = RadioRow(c, c.getString(m.titleRes), c.getString(m.subRes)) { setNavChannel(m) }
-            navChannelRows[m] = row
-            body.addView(row.view, lp(MATCH, WRAP))
-        }
-        refreshNavChannel()
-
-        body.addView(c.sectionTitle(c.getString(R.string.set_music_rate)))
-        body.addView(musicRateField().view, lp(MATCH, WRAP))
-        note(c.getString(R.string.set_music_rate_note))
-        refreshMusicRate()
-
-        body.addView(c.sectionTitle(c.getString(R.string.set_mic)))
-        for ((m, titleRes, subRes) in MICS) {
-            val row = RadioRow(c, c.getString(titleRes), c.getString(subRes)) { setMic(m) }
-            micRows[m] = row
-            body.addView(row.view, lp(MATCH, WRAP))
-        }
-        micNote = note("", R.color.warn)
-        refreshMic()
-
-        callsRow = ToggleRow(c, c.getString(R.string.set_calls_title), c.getString(R.string.set_calls_sub), aa.callsToHu) { onCallsToggle(it) }
-        body.addView(callsRow!!.view, lp(MATCH, WRAP).margins(c, 0, 12, 0, 0))
-    }
-
-    private var usbAudioRow: ToggleRow? = null
-
-    /**
-     * ADR 0025: один переключатель на оба режима. На рабочем столе захват звука даёт только активация с ним включённым -
-     * если активировали при выключенном (или в бете 7, где звук был только по Bluetooth), подсказываем повторить.
-     */
-    private fun refreshUsbAudio() {
-        val row = usbAudioRow ?: return
-        row.setChecked(aa.usbAudio)
-        val reactivate = aa.usbAudio && DelegatedDesktopAccess.isReady(ctx) && !DesktopAudioAccess.hasPermission(ctx)
-        row.subView?.text = ctx.getString(if (reactivate) R.string.set_usb_audio_desktop else R.string.set_usb_audio_sub)
-    }
-
-    /** Включение просит READ_PHONE_STATE (API 31+); результат - в onPermissionResult. */
-    private fun onCallsToggle(on: Boolean) {
-        aa.callsToHu = on
-        if (!on || callsPermissionGranted()) return
-        callsAwaitingPermission = true
-        host.requestPermissions(arrayOf(Manifest.permission.READ_PHONE_STATE), REQ_PHONE_STATE)
-    }
-
-    private fun callsPermissionGranted() =
-        Build.VERSION.SDK_INT < CallStateSource.PERMISSION_SDK ||
-            ctx.checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-
-    /** Отказ в «Телефон»: флажок возвращаем в выкл. */
-    private fun onCallsPermissionResult() {
-        if (!callsAwaitingPermission) return
-        callsAwaitingPermission = false
-        if (callsPermissionGranted()) return
-        AppLog.i("звонки: READ_PHONE_STATE отказано, флажок «Сообщать ГУ о звонках» выключен")
-        aa.callsToHu = false
-        callsRow?.setChecked(false)
-    }
-
-    /** Строка «Эквалайзер · пресет ›» под «Звук по USB»: открывает экран EQ; без звука по USB затемнена. */
-    private fun eqEntry(): View {
-        val c = ctx
-        val sub = c.text("", 14f, 400, c.clr(R.color.on2))
-        eqEntrySub = sub
-        return c.hbox(12).apply {
-            minimumHeight = c.dp(72)
-            pad(c, 16, 12, 12, 12)
-            background = c.rippleBg(c.shape(c.clr(R.color.surf), 20), 20)
-            isClickable = true
-            setOnClickListener { host.showSettingsSection(SettingsSection.EQ) }
-            addView(c.vbox(2).apply {
-                addView(c.text(c.getString(R.string.eq_title), 17f, 500))
-                addView(sub)
-            }, lp(0, WRAP, 1f))
-            addView(c.icon(R.drawable.ic_chevron, 20, c.clr(R.color.on2)))
-            eqEntryRow = this
-        }.also { refreshEqEntry() }
-    }
-
-    private fun refreshEqEntry() {
-        val sub = eqEntrySub ?: return
-        val usb = aa.usbAudio
-        sub.text = if (usb) ctx.eqPresetName(aa.eqPreset) else ctx.getString(R.string.eq_sum_usb_only)
-        eqEntryRow?.alpha = if (usb) 1f else 0.45f
-    }
-
-    private fun setMusicRate(r: MusicRate) {
-        aa.musicRate = r
-        refreshMusicRate()
-    }
-
-    private fun refreshMusicRate() {
-        musicPick?.value?.text = ctx.getString(aa.musicRate.titleRes)
-    }
 
     /**
      * Поле-выпадашка: значение и шеврон, по нажатию список под полем шириной поля (выбранная строка отмечена, как у
      * разрешения видео). Общее для «Частоты музыки» и «Марки автомобиля».
      */
-    private inner class PickField(
+    internal inner class PickField(
         desc: String,
         private val labels: () -> List<String>,
         private val selected: () -> Int,
@@ -1335,40 +1214,6 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         }
     }
 
-    /** Поле «Частота музыки». */
-    private fun musicRateField(): PickField {
-        val rates = MusicRate.values()
-        return PickField(ctx.getString(R.string.set_music_rate), { rates.map { ctx.getString(it.titleRes) } }, { rates.indexOf(aa.musicRate) }) {
-            setMusicRate(rates[it])
-        }.also { musicPick = it }
-    }
-
-    private fun setNavChannel(m: NavChannel) {
-        aa.navChannel = m
-        refreshNavChannel()
-    }
-
-    private fun refreshNavChannel() {
-        for ((m, row) in navChannelRows) row.setSelected(aa.navChannel == m)
-    }
-
-    private fun setMic(m: MicMode) {
-        aa.micMode = m
-        if (m != MicMode.CAR && ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            host.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
-        }
-        refreshMic()
-    }
-
-    private fun refreshMic() {
-        val note = micNote ?: return
-        for ((m, row) in micRows) row.setSelected(aa.micMode == m)
-        val missing = ctx.micMissing(aa)
-        note.text = if (missing) ctx.getString(R.string.mic_no_permission) else ""
-        note.visibility = if (missing) View.VISIBLE else View.GONE
-    }
-
-    // --- марка автомобиля (на экране «Режим», в режиме Android Auto) ---
 
     /** Заголовок, поле-выпадашка «Марка автомобиля» и короткая подпись под ним. */
     private fun carMakeBlock(): View {
