@@ -72,6 +72,9 @@ class AoaLink(
     private val outEp: UsbEndpoint,
 ) : LinkIo {
     @Volatile private var closed = false
+    /** The phone has sent at least one byte: its app has the accessory open and reads. */
+    @Volatile private var heard = false
+    private val openedAt = android.os.SystemClock.elapsedRealtime()
     private val writeLock = Any()
 
     override fun read(buf: ByteArray): Int {
@@ -82,7 +85,7 @@ class AoaLink(
                 if (closed) return -1
                 throw EOFException("انقطع اتصال USB بالهاتف")
             }
-            if (n > 0) return n
+            if (n > 0) { heard = true; return n }
             if (++empty > 10_000) throw EOFException("الهاتف لا يرسل بيانات عبر USB")
         }
         return -1
@@ -95,7 +98,15 @@ class AoaLink(
             while (left > 0) {
                 if (closed) throw IOException("closed")
                 val n = conn.bulkTransfer(outEp, b, o, minOf(CHUNK, left), WRITE_TIMEOUT_MS)
-                if (n <= 0) throw IOException("فشلت الكتابة إلى USB (الهاتف لا يقرأ)")
+                if (n <= 0) {
+                    // cold cable: the phone is an accessory before its app opens it (start + permission take seconds).
+                    // A real head unit waits; failing at 3 s made five reconnects before the session (audit P2).
+                    if (WritePatience.retry(heard, android.os.SystemClock.elapsedRealtime() - openedAt)) {
+                        Thread.sleep(WritePatience.PAUSE_MS)
+                        continue
+                    }
+                    throw IOException("فشلت الكتابة إلى USB (الهاتف لا يقرأ)")
+                }
                 o += n
                 left -= n
             }
@@ -116,4 +127,14 @@ class AoaLink(
         const val CHUNK = 16384
         const val WRITE_TIMEOUT_MS = 3000
     }
+}
+
+/** When a timed-out write is retried instead of dropping the link (ADR 0120). */
+object WritePatience {
+    /** How long a phone that has not answered yet may take to open the accessory. */
+    const val FIRST_OPEN_MS = 30_000L
+    const val PAUSE_MS = 250L
+
+    /** Retry only before the phone's first byte and within [FIRST_OPEN_MS]; afterwards a timeout is a real stall. */
+    fun retry(heard: Boolean, sinceOpenMs: Long): Boolean = !heard && sinceOpenMs < FIRST_OPEN_MS
 }
