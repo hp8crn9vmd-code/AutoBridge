@@ -9,14 +9,14 @@ import android.view.Surface
 import com.autobridge.app.AppLog
 
 /**
- * Этап B (h782, h768, Android 17): дисплей рабочего стола внутри VirtualDevice. На Android 17 обычный виртуальный
- * дисплей попадает в группу 0 (флаг separate_timeouts вшит в сборку и перекрывает OWN_DISPLAY_GROUP) и засыпает
- * вместе с экраном телефона. Дисплей VirtualDevice получает свою группу. VirtualDevice создаёт только настоящий
- * uid 2000 от имени com.android.shell (привязка на наш пакет на 17 не создаётся, vdm1), поэтому его держит
- * отдельный shell-процесс [VdmHostMain], а сюда он отдаёт свой binder через [VdmHostProvider].
+ * Stage B (h782, h768, Android 17): the desktop display inside a VirtualDevice. On Android 17 a regular virtual
+ * display lands in group 0 (the separate_timeouts flag is baked into the build and overrides OWN_DISPLAY_GROUP) and sleeps
+ * together with the phone screen. A VirtualDevice display gets its own group. Only a real
+ * uid 2000 on behalf of com.android.shell can create a VirtualDevice (an association for our package is not created on 17, vdm1), so it is held by
+ * a separate shell process [VdmHostMain], which hands its binder here via [VdmHostProvider].
  */
 internal object VdmDesktop {
-    /** Android 17 (separate_timeouts) везде; на 16 по ручному тумблеру (h1091 Samsung, h1541 vivo), остальным старый путь с OWN_DISPLAY_GROUP. */
+    /** Android 17 (separate_timeouts) everywhere; on 16 by a manual toggle (h1091 Samsung, h1541 vivo), others take the old path with OWN_DISPLAY_GROUP. */
     const val MIN_SDK = VdmHostPolicy.MIN_SDK
     const val METHOD = "vdm_host"
     const val METHOD_REPORT = "vdm_report"
@@ -32,31 +32,31 @@ internal object VdmDesktop {
     const val FLAG_DEVICE_DISPLAY_GROUP = 1 shl 15
 
     /**
-     * Ручной тумблер «Хост VirtualDevice на Android 16». Из префов выставляется в Application.onCreate каждого процесса
-     * приложения (main, :delegated) и при переключении; другой процесс увидит смену после перезапуска (активация его перезапускает).
+     * Manual toggle "VirtualDevice host on Android 16". Set from prefs in Application.onCreate of every app process
+     * (main, :delegated) and on switching; the other process sees the change after a restart (activation restarts it).
      */
     @Volatile var hostOnAndroid16 = false
 
     val supported: Boolean get() = VdmHostPolicy.supported(Build.VERSION.SDK_INT, hostOnAndroid16)
 
-    /** Читает тумблер из префов; на устройствах без возможности включить не трогает диск. */
+    /** Reads the toggle from prefs; on devices where it cannot be enabled the disk is not touched. */
     fun loadOptIn(context: android.content.Context) { hostOnAndroid16 = activationFlag(context) }
 
-    /** Флаг `--vdm` для активации: shell-процесс префы не читает. */
+    /** The `--vdm` flag for activation: the shell process does not read prefs. */
     fun activationFlag(context: android.content.Context): Boolean =
         VdmHostPolicy.optInAvailable(Build.VERSION.SDK_INT) && DexPrefs(context).vdmHostOnAndroid16
 
     /**
-     * Отладка по USB выключена: без неё Samsung при подключении ГУ кабелем останавливает adbd, а с ним shell-хост
-     * (h768, h821, SM-S942B; с галочкой SM-S942B не гаснет). Активация и главный экран на 17 её требуют - только на Samsung
-     * и vivo (h1454, h1598, тот же обрыв хоста): Pixel 7 Pro (h966) с включённой галочкой получал «выключено», и активация не
-     * начиналась вовсе.
+     * USB debugging is off: without it Samsung stops adbd when the HU connects via cable, and the shell host with it
+     * (h768, h821, SM-S942B; with the checkbox SM-S942B stays on). Activation and the home screen on 17 require it - only on Samsung
+     * and vivo (h1454, h1598, the same host drop): Pixel 7 Pro (h966) with the checkbox on got "off", and activation did not
+     * start at all.
      */
     fun usbDebugMissing(context: android.content.Context): Boolean = supported &&
         VdmHostRestart.restartsAdbdOnUsb(Build.MANUFACTURER) &&
         android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.ADB_ENABLED, 0) == 0
 
-    /** Сырые значения для лога активации: на Pixel проверка ошибалась, видно ли там 0 или null (h966). */
+    /** Raw values for the activation log: on Pixel the check was wrong about whether 0 or null is seen there (h966). */
     fun debugSettingsRaw(context: android.content.Context): String {
         val cr = context.contentResolver
         fun raw(key: String) = runCatching { android.provider.Settings.Global.getString(cr, key) }.getOrElse { "err:" + it.javaClass.simpleName }
@@ -64,10 +64,10 @@ internal object VdmDesktop {
             "maker=${Build.MANUFACTURER} sdk=${Build.VERSION.SDK_INT}"
     }
 
-    /** Флаги для дисплея VirtualDevice: своя группа устройства вместо OWN_DISPLAY_GROUP, блокировку снимает устройство. */
+    /** Flags for a VirtualDevice display: the device's own group instead of OWN_DISPLAY_GROUP, the device lifts the lock. */
     fun hostFlags(flags: Int): Int = flags and (FLAG_OWN_DISPLAY_GROUP or FLAG_ALWAYS_UNLOCKED).inv() or FLAG_DEVICE_DISPLAY_GROUP
 
-    /** Группа дисплея из скрытого DisplayInfo (главный процесс под --no-hidden-api-checks); null - не прочитали. */
+    /** Display group from the hidden DisplayInfo (main process under --no-hidden-api-checks); null - not read. */
     fun groupId(display: Display): Int? = runCatching {
         val infoClass = Class.forName("android.view.DisplayInfo")
         val info = infoClass.getConstructor().newInstance()
@@ -77,19 +77,19 @@ internal object VdmDesktop {
 }
 
 /**
- * Связь главного процесса с shell-хостом. Хост один на активацию: он умирает вместе с этим процессом
- * (держит [client]), а смерть хоста просто возвращает рабочий стол на обычный дисплей.
+ * Link from the main process to the shell host. One host per activation: it dies together with this process
+ * (holds [client]), and the host's death simply returns the desktop to a regular display.
  */
 internal object VdmHostLink {
     private val client = Binder()
     @Volatile private var host: IVdmHost? = null
     private val owned = HashMap<Int, Pair<IBinder, IBinder.DeathRecipient>>()
-    /** Дисплеи, потерянные со смертью хоста (h1598, vivo гасит adbd на каждом SCREEN_ON/OFF); до [release]/[releaseAll]. */
+    /** Displays lost with the host's death (h1598, vivo kills adbd on every SCREEN_ON/OFF); until [release]/[releaseAll]. */
     private val lost = HashSet<Int>()
 
     /**
-     * Текст ошибки для обращений к потерянному дисплею. Binder сохраняет только тип и сообщение, поэтому
-     * [DelegatedDexConnector] опознаёт её по этому тексту и ведёт стол на восстановление ([DesktopFailure.HELPER_UNAVAILABLE]).
+     * Error text for calls on a lost display. Binder keeps only the type and message, so
+     * [DelegatedDexConnector] recognizes it by this text and sends the desktop to recovery ([DesktopFailure.HELPER_UNAVAILABLE]).
      */
     const val HOST_RESTARTING = "Хост виртуального устройства перезапускается"
 
@@ -97,7 +97,7 @@ internal object VdmHostLink {
 
     val connected: Boolean get() = host?.asBinder()?.isBinderAlive == true
 
-    /** Из [VdmHostProvider.call]; вызывающий уже проверен как uid 2000. */
+    /** From [VdmHostProvider.call]; the caller is already verified as uid 2000. */
     fun accept(context: android.content.Context, extras: Bundle?): Bundle {
         val binder = extras?.getBinder(VdmDesktop.EXTRA_HOST)
         val status = extras?.getString(VdmDesktop.EXTRA_STATUS) ?: "?"
@@ -125,8 +125,8 @@ internal object VdmHostLink {
     }
 
     /**
-     * Ждёт хост, пока идёт [VdmHostRestart] (до [timeoutMs]); вызывать вне мониторов: [accept] берёт монитор этого
-     * объекта. true - хост на месте.
+     * Waits for the host while [VdmHostRestart] is running (up to [timeoutMs]); call outside monitors: [accept] takes this
+     * object's monitor. true - the host is there.
      */
     fun awaitHost(timeoutMs: Long): Boolean {
         if (connected || !VdmDesktop.supported) return connected
@@ -142,12 +142,12 @@ internal object VdmHostLink {
 
     @Volatile private var appContext: android.content.Context? = null
 
-    /** Отчёт хоста перед смертью (vdm3, h768): сигнал, падение, смена adbd. */
+    /** Host report before death (vdm3, h768): signal, crash, adbd change. */
     fun report(extras: Bundle?) {
         AppLog.i("VDMHOST| отчёт: ${extras?.getString(VdmDesktop.EXTRA_STATUS)?.take(300)}; ${debugState()}", false)
     }
 
-    /** Отладка по USB / беспроводная и экран: хост - потомок adbd, его судьба может зависеть от отладки. */
+    /** USB / wireless debugging and screen: the host is a child of adbd, its fate may depend on debugging. */
     private fun debugState(): String {
         val ctx = appContext ?: return "состояние отладки неизвестно"
         fun global(name: String) = runCatching { android.provider.Settings.Global.getString(ctx.contentResolver, name) }.getOrNull()
@@ -155,7 +155,7 @@ internal object VdmHostLink {
         return "adb_enabled=${global("adb_enabled")} adb_wifi_enabled=${global("adb_wifi_enabled")} экран=${if (interactive == true) "вкл" else "выкл"}"
     }
 
-    /** id дисплея VirtualDevice или -1 (хоста нет / отказ - причина в логе, рабочий стол идёт обычным путём). */
+    /** VirtualDevice display id or -1 (no host / refusal - the reason is in the log, the desktop takes the regular path). */
     @Synchronized fun create(surface: Surface, name: String, width: Int, height: Int, density: Int, flags: Int, owner: IBinder): Int {
         if (!VdmDesktop.supported) return -1
         val h = host?.takeIf { it.asBinder().isBinderAlive } ?: run {
@@ -191,7 +191,7 @@ internal object VdmHostLink {
         AppLog.i("VDM дисплей $id закрыт", false)
     }
 
-    /** Журнал хоста в лог приложения; хоста нет - так и пишем (не запустился или умер). */
+    /** Host log into the app log; no host - say so (did not start or died). */
     fun logStatus() {
         val h = host?.takeIf { it.asBinder().isBinderAlive }
         if (h == null) { AppLog.i("VDMHOST| не подключён: хост не запустился или завершился", false); return }

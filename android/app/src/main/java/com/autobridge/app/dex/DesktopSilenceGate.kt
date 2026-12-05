@@ -1,10 +1,10 @@
 package com.autobridge.app.dex
 
 /**
- * Захват звука рабочего стола идёт непрерывно, даже когда телефон молчит. Тишину на ГУ не шлём (h913):
- * первый MEDIA_DATA даёт MEDIA INIT + MODULE_STATUS MUSIC=1, и VW BT 3816 при подключении уходит с радио
- * на источник CarLife. Канал MEDIA открываем по первому слышимому буферу и закрываем (MEDIA PAUSE + MUSIC=0)
- * после [holdMs] тишины; паузы между треками короче и канал не роняют.
+ * Desktop audio capture runs continuously, even when the phone is silent. Silence is not sent to the HU (h913):
+ * the first MEDIA_DATA yields MEDIA INIT + MODULE_STATUS MUSIC=1, and VW BT 3816 switches from the radio
+ * to the CarLife source on connect. The MEDIA channel is opened on the first audible buffer and closed (MEDIA PAUSE + MUSIC=0)
+ * after [holdMs] of silence; pauses between tracks are shorter and do not drop the channel.
  */
 internal class DesktopSilenceGate(private val holdMs: Long = HOLD_MS) {
     enum class Step { DROP, START, SEND, STOP }
@@ -30,10 +30,10 @@ internal class DesktopSilenceGate(private val holdMs: Long = HOLD_MS) {
 
     companion object {
         const val HOLD_MS = 5_000L
-        /** Порог слышимости, около -66 дБFS: нули и дизеринг тишиной считаем. */
+        /** Audibility threshold, about -66 dBFS: zeros and dither count as silence. */
         const val AUDIBLE_LEVEL = 16
 
-        /** Есть ли в PCM 16 бит little-endian хоть один сэмпл громче [AUDIBLE_LEVEL]. */
+        /** Whether 16-bit little-endian PCM has at least one sample louder than [AUDIBLE_LEVEL]. */
         fun audible(pcm: ByteArray): Boolean {
             var i = 0
             while (i + 1 < pcm.size) {

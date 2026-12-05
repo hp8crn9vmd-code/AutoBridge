@@ -8,8 +8,8 @@ import android.os.Binder
 import android.os.Bundle
 
 /**
- * Точка, через которую shell-хост [VdmHostMain] отдаёт свой binder главному процессу (как ShizukuProvider).
- * Принимает только uid 2000; сам хост запускает лаунчер активации, проверивший наш процесс через /proc.
+ * The point through which the shell host [VdmHostMain] hands its binder to the main process (like ShizukuProvider).
+ * Accepts only uid 2000; the host itself is started by the activation launcher, which verified our process via /proc.
  */
 class VdmHostProvider : ContentProvider() {
     override fun onCreate() = true

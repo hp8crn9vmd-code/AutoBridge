@@ -81,12 +81,12 @@ class DelegatedDesktopInstrumentation : Instrumentation() {
             if (requestAudio) permissions.add(DesktopAudioPolicy.PERMISSION)
             // Optional (not part of hasPermissions): shells that lack it simply do not pass it on.
             permissions.add(DelegatedDesktopAccess.ADD_ALWAYS_UNLOCKED_DISPLAY)
-            permissions.add(DisplayIme.PERMISSION) // клавиатура на экране ГУ, без него - на телефоне
-            permissions.add(PhoneAssistant.MANAGE_ACTIVITY_TASKS) // задача Алисы с телефона в панель рабочего стола
-            permissions.add(PhoneAssistant.REMOVE_TASKS) // Навигатор, открытый Алисой в панели, закрываем: маршрут уходит в плитку
+            permissions.add(DisplayIme.PERMISSION) // keyboard on the HU screen, without it - on the phone
+            permissions.add(PhoneAssistant.MANAGE_ACTIVITY_TASKS) // Alice's task from the phone into the desktop panel
+            permissions.add(PhoneAssistant.REMOVE_TASKS) // A navigator opened by Alice in the panel is closed: the route goes to the tile
             if (requestAudio) permissions.add(DesktopAudioPolicy.ROUTING_PERMISSION)
-            permissions.add(SleepDiagProbe.PERMISSION) // диагностика sleep: дампы сервисов без живого shell
-            // Этап B: дисплей принадлежит shell-хосту, запуск лаунчера на нём Android 17 считает фоновым (BAL).
+            permissions.add(SleepDiagProbe.PERMISSION) // sleep diagnostics: service dumps without a live shell
+            // Stage B: the display belongs to the shell host, Android 17 treats launching the launcher on it as background (BAL).
             if (VdmDesktop.supported) permissions.add(VdmDesktop.START_FROM_BACKGROUND)
             automation.adoptShellPermissionIdentity(*permissions.toTypedArray())
             adoptedHere = true
@@ -94,7 +94,7 @@ class DelegatedDesktopInstrumentation : Instrumentation() {
             check(!requestAudio || DesktopAudioAccess.hasPermission(context)) { "Android не разрешил захват звука приложений" }
             lease = DelegatedDesktopAccess.begin { stop.countDown() }
             ready = true
-            // nonce есть только у активации с телефона; onAccessReady его стирает. С ПК adbd не перезапускаем.
+            // only activation from the phone has a nonce; onAccessReady erases it. From the PC adbd is not restarted.
             val fromPhone = runCatching { PhoneActivationState(context).nonce != null }.getOrDefault(false)
             runCatching { PhoneActivationService.onAccessReady(context) }
             if (fromPhone) runCatching { VdmHostRestart.pinAfterActivation(context) }
@@ -114,7 +114,7 @@ class DelegatedDesktopInstrumentation : Instrumentation() {
             while (!stop.await(5, TimeUnit.SECONDS)) {
                 check(DelegatedDesktopAccess.hasPermissions(context)) { "Desktop permissions were revoked" }
                 runCatching { DelegatedInputGateway.refreshImeRoutes() }
-                // Журнал shell-хоста через его binder: файл в /data/local/tmp юзер не пришлёт.
+                // The shell host log via its binder: the user will not send a file from /data/local/tmp.
                 if (++ticks == 6 && VdmDesktop.supported) runCatching { VdmHostLink.logStatus() }
             }
         } catch (error: Throwable) {

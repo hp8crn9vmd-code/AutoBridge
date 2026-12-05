@@ -5,10 +5,10 @@ import android.os.PowerManager
 import com.autobridge.app.AppLog
 
 /**
- * Дисплей в собственной DisplayGroup (OWN_DISPLAY_GROUP, нужен для ALWAYS_UNLOCKED) гаснет по своему таймауту экрана,
- * как у виртуального устройства. Держим его включённым wake lock'ом, привязанным к displayId (скрытый
- * PowerManager.newWakeLock(level, tag, displayId), работает в главном процессе под --no-hidden-api-checks).
- * Лучшее усилие: не получилось - строка в логе, дисплей работает как раньше.
+ * A display in its own DisplayGroup (OWN_DISPLAY_GROUP, needed for ALWAYS_UNLOCKED) turns off on its own screen timeout,
+ * like a virtual device. Keep it on with a wake lock bound to the displayId (hidden
+ * PowerManager.newWakeLock(level, tag, displayId), works in the main process under --no-hidden-api-checks).
+ * Best effort: if it fails - a log line, the display works as before.
  */
 internal class DisplayWakeLocks(context: Context) {
     private val power = context.getSystemService(PowerManager::class.java)
@@ -31,14 +31,14 @@ internal class DisplayWakeLocks(context: Context) {
     }
 
     companion object {
-        /** Display.FLAG_OWN_DISPLAY_GROUP / FLAG_ALWAYS_UNLOCKED (android-16 Display.java, не DisplayManager.VIRTUAL_DISPLAY_FLAG_*). */
+        /** Display.FLAG_OWN_DISPLAY_GROUP / FLAG_ALWAYS_UNLOCKED (android-16 Display.java, not DisplayManager.VIRTUAL_DISPLAY_FLAG_*). */
         const val FLAG_OWN_DISPLAY_GROUP = 1 shl 8
         const val FLAG_ALWAYS_UNLOCKED = 1 shl 9
 
         /**
-         * Замок по дисплею держим только у дисплея в своей группе: в общей он держал бы включённым экран самого телефона.
-         * Смотрим на настоящую группу: Android 17 кладёт дисплей с OWN_DISPLAY_GROUP в группу 0 (h782), а дисплей
-         * VirtualDevice в своей группе флага не несёт. Группа не прочиталась - по флагу, как раньше.
+         * The per-display lock is held only for a display in its own group: in the default group it would keep the phone's own screen on.
+         * Look at the real group: Android 17 puts a display with OWN_DISPLAY_GROUP into group 0 (h782), while a
+         * VirtualDevice display in its own group does not carry the flag. Group not read - by the flag, as before.
          */
         fun shouldHold(displayFlags: Int, groupId: Int? = null): Boolean =
             if (groupId != null) groupId != 0 else displayFlags and FLAG_OWN_DISPLAY_GROUP != 0
@@ -53,7 +53,7 @@ internal class DisplayWakeLocks(context: Context) {
         runCatching { if (lock.isHeld) lock.release() }
     }
 
-    /** Отпускает замки дисплеев, которых уже нет среди [alive] (закрытый родитель уносит и дочерние). */
+    /** Releases locks of displays no longer among [alive] (a closed parent takes its children with it). */
     fun retain(alive: Set<Int>) {
         for (id in locks.keys.toList()) if (id !in alive) release(id)
     }

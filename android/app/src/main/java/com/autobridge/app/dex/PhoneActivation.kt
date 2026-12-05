@@ -29,14 +29,14 @@ object PhoneActivation {
     }
 
     /**
-     * Из MainActivity.onResume (на переднем плане: из фона startForegroundService запрещён). Активация слетела,
-     * а пара сохранена - тихо активироваться заново, без кода и уведомления с полем ответа (issue #285).
+     * From MainActivity.onResume (in the foreground: startForegroundService is forbidden from the background). Activation was lost
+     * but the pairing is saved - silently reactivate, without a code and a notification with a reply field (issue #285).
      */
     fun maybeAutoReactivate(context: Context) {
         val state = PhoneActivationState(context)
         val ready = DelegatedDesktopAccess.isReady(context)
         val now = System.currentTimeMillis()
-        // пауза нужна только против петли неудач: удачная активация её снимает, иначе второй слёт за 5 мин молчит
+        // the pause is needed only against a failure loop: a successful activation clears it, otherwise a second loss within 5 min stays silent
         if (ready && state.autoTriedMs != 0L) state.autoTriedMs = 0
         val go = PhoneActivationPolicy.shouldAutoReactivate(DexPrefs(context).autoReactivate,
             AaPrefs(context).bridgeMode == BridgeMode.DESKTOP, ready, state.paired && PhoneAdb.hasIdentity(context),

@@ -21,10 +21,10 @@ import com.autobridge.app.launcher.MusicLogic
 import java.io.ByteArrayOutputStream
 
 /**
- * Трек плеера телефона на приборку в режиме рабочего стола (h1054, VW CNS3): в AA его отдаёт ch9, а рабочий стол
- * MEDIA_INFO не слал вовсе. Раз в секунду читает активную MediaSession и кормит ею штатный MetaRelay ядра
- * (MEDIA_INFO + MEDIA_PROGRESS_BAR, пауза = трек не показываем). Нужен MEDIA_CONTENT_CONTROL (делегированный доступ),
- * без него молчит. Только главный поток.
+ * Phone player track to the cluster in desktop mode (h1054, VW CNS3): in AA it comes from ch9, while the desktop
+ * did not send MEDIA_INFO at all. Once a second reads the active MediaSession and feeds the core's regular MetaRelay with it
+ * (MEDIA_INFO + MEDIA_PROGRESS_BAR, pause = track not shown). Needs MEDIA_CONTENT_CONTROL (delegated access),
+ * silent without it. Main thread only.
  */
 internal object DesktopMediaMeta {
     private const val TICK_MS = 1000L
@@ -82,13 +82,13 @@ internal object DesktopMediaMeta {
             if (c?.packageName != lastPkg) {
                 lastPkg = c?.packageName
                 AppLog.i("DESKTOP META: плеер ${c?.packageName ?: "нет"}", false)
-                // источник до метаданных: MetaRelay кладёт его в source трека
+                // source before metadata: MetaRelay puts it into the track's source
                 if (c != null) target.onDesktopMediaStatus(status(c.packageName, null, null))
             }
             if (c == null) { target.onDesktopMediaStatus(status(null, AaMeta.STATE_STOPPED, null)); return }
             val ps = c.playbackState
             val playing = ps?.state == PlaybackState.STATE_PLAYING
-            // метаданные раньше статуса: на «заиграл» MetaRelay сразу шлёт отложенный MEDIA_INFO
+            // metadata before status: on "started playing" MetaRelay sends the deferred MEDIA_INFO right away
             meta(c)?.let { target.onMediaMetadata(it) }
             val pos = ps?.let {
                 DesktopMediaMetaLogic.positionSeconds(it.position, it.lastPositionUpdateTime, it.playbackSpeed, playing, SystemClock.elapsedRealtime())
@@ -102,9 +102,9 @@ internal object DesktopMediaMeta {
     private fun status(pkg: String?, state: Int?, pos: Int?) = AaMediaStatus(state, pkg, pos, null, null, null)
 
     /**
-     * Новые метаданные или null, если трек тот же. Ключ только из текста: getMetadata() идёт через Binder и каждый раз
-     * отдаёт новый Bitmap, по ссылке не сравнить. Обложку кодируем на смене трека; не было - дозапрашиваем ART_RETRIES тиков
-     * (плееры часто отдают её позже названия).
+     * New metadata or null if the track is the same. Key from text only: getMetadata() goes through Binder and returns
+     * a new Bitmap every time, cannot compare by reference. Artwork is encoded on track change; if missing - re-requested for ART_RETRIES ticks
+     * (players often provide it later than the title).
      */
     private fun meta(c: MediaController): AaMediaMetadata? {
         val md = c.metadata ?: return null
@@ -142,19 +142,19 @@ internal object DesktopMediaMeta {
     }
 }
 
-/** Чистая логика DesktopMediaMeta (тестируется без Android). */
+/** Pure logic of DesktopMediaMeta (tested without Android). */
 internal object DesktopMediaMetaLogic {
-    /** Позиция сейчас: PlaybackState отдаёт позицию на момент [updateMs], пока играет - досчитываем по скорости. */
+    /** Current position: PlaybackState gives the position at [updateMs]; while playing - extrapolate by speed. */
     fun positionSeconds(positionMs: Long, updateMs: Long, speed: Float, playing: Boolean, nowMs: Long): Int? {
         if (positionMs < 0) return null
         val elapsed = if (playing && updateMs > 0 && nowMs > updateMs) ((nowMs - updateMs) * speed).toLong() else 0L
         return ((positionMs + elapsed) / 1000).toInt()
     }
 
-    /** Ключ трека без обложки: одинаковый ключ = тот же трек, MEDIA_INFO повторно не шлём. */
+    /** Track key without artwork: the same key = the same track, MEDIA_INFO is not resent. */
     fun trackKey(pkg: String, song: String?, artist: String?, album: String?, duration: Int?): String =
         listOf(pkg, song, artist, album, duration).joinToString("\u0000")
 
-    /** METADATA_KEY_DURATION в мс; 0 и меньше (радио, нет поля) - null. */
+    /** METADATA_KEY_DURATION in ms; 0 or less (radio, no field) - null. */
     fun durationSeconds(durationMs: Long): Int? = if (durationMs > 0) (durationMs / 1000).toInt() else null
 }

@@ -13,14 +13,14 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /**
- * h1007 (Android 13–15): процесс uid 2000 (app_process, запускает лаунчер активации) с тачскрином /dev/uinput на
- * каждый дисплей ГУ. Пока экран телефона погашен, Android 14 выбрасывает программный ввод (injectInputEvent), а ввод
- * от настоящего устройства на включённый не основной дисплей пропускает (PhoneWindowManager
- * shouldDispatchInputWhenNonInteractive). /dev/uinput открыт только для uid 2000 (группа uhid), поэтому отдельный хост.
+ * h1007 (Android 13–15): a uid 2000 process (app_process, started by the activation launcher) with a /dev/uinput touchscreen for
+ * each HU display. While the phone screen is off, Android 14 drops software input (injectInputEvent), but lets through input
+ * from a real device to an enabled non-default display (PhoneWindowManager
+ * shouldDispatchInputWhenNonInteractive). /dev/uinput is open only to uid 2000 (uhid group), hence a separate host.
  *
- * Тачскрин делает класс Device системной команды uinput (/system/framework/uinput.jar в CLASSPATH): его JSON
- * разрешает только usb/bluetooth, а такие устройства Android считает внешними, и первое касание будит телефон.
- * Конструктор принимает bus числом - ставим BUS_VIRTUAL, устройство внутреннее и телефон не будит.
+ * The touchscreen is made by the Device class of the system uinput command (/system/framework/uinput.jar in CLASSPATH): its JSON
+ * allows only usb/bluetooth, and Android treats such devices as external, so the first touch wakes the phone.
+ * The constructor takes bus as a number - set BUS_VIRTUAL, the device is internal and does not wake the phone.
  */
 @Keep
 class UinputHostMain private constructor(private val args: VdmHostPolicy.Args) {
@@ -44,12 +44,12 @@ class UinputHostMain private constructor(private val args: VdmHostPolicy.Args) {
         Looper.loop()
     }
 
-    // --- тачскрин ---
+    // --- touchscreen ---
 
     /**
-     * h1007test1: uinput.jar в общем CLASSPATH с нашим apk из /data получил изолированный namespace, и
-     * libuinputcommand_jni не загрузилась (libdl_android.so not accessible). Отдельный загрузчик только с системным
-     * jar и общим (shared) namespace, как у системного загрузчика команды uinput.
+     * h1007test1: uinput.jar in a shared CLASSPATH with our apk from /data got an isolated namespace, and
+     * libuinputcommand_jni failed to load (libdl_android.so not accessible). A separate loader with only the system
+     * jar and the shared namespace, like the system loader of the uinput command.
      */
     private val uinputLoader: ClassLoader by lazy {
         val factory = Class.forName("com.android.internal.os.ClassLoaderFactory")
@@ -66,7 +66,7 @@ class UinputHostMain private constructor(private val args: VdmHostPolicy.Args) {
         deviceClass.constructors.firstOrNull { it.parameterTypes.size == 9 || it.parameterTypes.size == 10 }
             ?: error("нет известного конструктора Device: ${deviceClass.constructors.joinToString { it.parameterTypes.size.toString() }}")
     }
-    /** A14: injectEvent(int[]); A15+: injectEvent(int[], long offsetMicros) - смещение от сейчас, нам 0. */
+    /** A14: injectEvent(int[]); A15+: injectEvent(int[], long offsetMicros) - offset from now, 0 for us. */
     private val injectMethod by lazy {
         deviceClass.methods.firstOrNull { it.name == "injectEvent" && it.parameterTypes.firstOrNull() == IntArray::class.java }
             ?: error("нет Device.injectEvent")
@@ -88,7 +88,7 @@ class UinputHostMain private constructor(private val args: VdmHostPolicy.Args) {
         val unique = displayUniqueId(displayId)
         val port = "headswap-touch-$displayId"
         val name = "AutoBridge Touch $displayId"
-        associate(port, unique) // до создания устройства: InputReader сразу видит его на дисплее ГУ
+        associate(port, unique) // before creating the device: InputReader sees it on the HU display right away
         val config = SparseArray<IntArray>().apply {
             put(UI_SET_EVBIT, intArrayOf(EV_SYN, EV_KEY, EV_ABS))
             put(UI_SET_KEYBIT, intArrayOf(BTN_TOUCH))
@@ -186,7 +186,7 @@ class UinputHostMain private constructor(private val args: VdmHostPolicy.Args) {
         }
     }
 
-    // --- передача binder приложению: как в VdmHostMain (getContentProviderExternal -> call -> remove) ---
+    // --- handing the binder to the app: as in VdmHostMain (getContentProviderExternal -> call -> remove) ---
 
     private fun deliver(): Boolean {
         if (!appAlive()) { note("процесс приложения ${args.appPid} уже завершён"); return false }
@@ -251,10 +251,10 @@ class UinputHostMain private constructor(private val args: VdmHostPolicy.Args) {
     companion object {
         private const val SHELL_PACKAGE = "com.android.shell"
         private const val DEV_UINPUT = "/dev/uinput"
-        /** pid.codes: открытый vendor id, IDC-файла с таким именем в системе нет. */
+        /** pid.codes: an open vendor id, the system has no IDC file with this name. */
         private const val VID = 0x1209
         private const val PID = 0x4853
-        /** linux/input.h: BUS_VIRTUAL - не USB/Bluetooth, значит устройство внутреннее и касание не будит телефон. */
+        /** linux/input.h: BUS_VIRTUAL - not USB/Bluetooth, so the device is internal and a touch does not wake the phone. */
         private const val BUS_VIRTUAL = 0x06
         private const val UI_SET_EVBIT = 100
         private const val UI_SET_KEYBIT = 101
@@ -278,7 +278,7 @@ class UinputHostMain private constructor(private val args: VdmHostPolicy.Args) {
             catch (e: Throwable) { println("UINPUTHOST ошибка:${e.javaClass.simpleName}: ${e.message}"); exitProcess(1) }
         }
 
-        /** Проверка из adb shell без приложения: тачскрин на дисплей, описание, тап в центр, закрытие. */
+        /** Check from adb shell without the app: touchscreen on a display, description, tap in the center, close. */
         private fun selftest(displayId: Int) {
             val host = UinputHostMain(VdmHostPolicy.Args.parse(arrayOf("--package", "com.android.shell", "--pid", "2")))
             try {

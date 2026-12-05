@@ -7,14 +7,14 @@ import android.content.Intent
 import com.autobridge.app.AppLog
 
 /**
- * Кнопка голоса на руле в режиме рабочего стола: Алиса на дисплее рабочего стола.
+ * Voice button on the wheel in desktop mode: Alice on the desktop display.
  *
- * Яндекс отдаёт Алису обычной activity по ASSIST (AssistantActivityAlias), её можно сразу открыть на нашем
- * дисплее (setLaunchDisplayId) - стенд 05.11: «Привет, я Алиса» на ГУ, без переноса задач.
- * Gemini так не открыть: окно только на экране телефона и закрывается, когда тот гаснет (ADR 0026).
+ * Yandex exposes Alice as a regular activity via ASSIST (AssistantActivityAlias), it can be opened right on our
+ * display (setLaunchDisplayId) - stand 05.11: "Hi, I'm Alice" on the HU, without moving tasks.
+ * Gemini cannot be opened this way: the window is only on the phone screen and closes when it turns off (ADR 0026).
  */
 object PhoneAssistant {
-    /** «Яндекс — с Алисой», потом «Яндекс Старт» (старое имя пакета). */
+    /** "Yandex with Alice", then "Yandex Start" (old package name). */
     private val ALICE_PACKAGES = listOf("com.yandex.searchapp", "ru.yandex.searchplugin")
 
     const val MANAGE_ACTIVITY_TASKS = "android.permission.MANAGE_ACTIVITY_TASKS"
@@ -25,17 +25,17 @@ object PhoneAssistant {
     @Volatile private var watchGen = 0
 
     /**
-     * Пока панель Алисы открыта ([stopWatch] или [WATCH_MS]):
-     * - первые [PULL_MS]: Яндекс, выбранный помощником по умолчанию, открывает себя цепочкой AssistantActivityAlias ->
-     *   MainActivity -> YandexBrowserMainActivity, и последняя уходит на экран телефона (стенд 05.11). Задачу [pkg]
-     *   на телефоне переносим на [displayId] (панель рабочего стола);
-     * - всё время: задача другого приложения на [displayId] (Алиса открыла Навигатор с маршрутом) - в [onForeign],
-     *   один раз на задачу, с поточного потока.
-     * Главный процесс: MANAGE_ACTIVITY_TASKS из активации, скрытый API (--no-hidden-api-checks).
+     * While the Alice panel is open ([stopWatch] or [WATCH_MS]):
+     * - the first [PULL_MS]: Yandex, selected as the default assistant, opens itself via the chain AssistantActivityAlias ->
+     *   MainActivity -> YandexBrowserMainActivity, and the last one goes to the phone screen (stand 05.11). Task [pkg]
+     *   on the phone is moved to [displayId] (the desktop panel);
+     * - all the time: another app's task on [displayId] (Alice opened Navigator with a route) - to [onForeign],
+     *   once per task, on the worker thread.
+     * Main process: MANAGE_ACTIVITY_TASKS from activation, hidden API (--no-hidden-api-checks).
      */
     fun watch(ctx: Context, displayId: Int, pkg: String, onForeign: (android.app.ActivityManager.RunningTaskInfo) -> Unit) {
-        // Gemini не переносим: при погашенном экране телефона он ищет встроенный второй экран, наш не считает и
-        // закрывает сессию без ответа (лог Google «Main display is OFF», стенд 07.11). Его плашка остаётся на телефоне.
+        // Gemini is not moved: with the phone screen off it looks for a built-in second screen, does not count ours and
+        // closes the session without an answer (Google log "Main display is OFF", stand 07.11). Its pill stays on the phone.
         val gemini = pkg == EmbeddedDisplayPolicy.GEMINI_PACKAGE
         val pullMs = if (gemini) 0L else PULL_MS
         if (displayId <= 0) { AppLog.i("ASSIST дочерний дисплей Алисы неизвестен"); return }
@@ -61,8 +61,8 @@ object PhoneAssistant {
                         runCatching { onForeign(t) }.onFailure { AppLog.i("ASSIST разбор $top: ${it.javaClass.simpleName}: ${it.message}") }
                     }
                 }
-                // не только с телефона: старая задача Яндекса после закрытия панели жила под лаунчером на дисплее
-                // рабочего стола, и Алиса уходила в неё (поездка 05.11, wm_task_moved на 491)
+                // not only from the phone: an old Yandex task after the panel closed lived under the launcher on the desktop
+                // display, and Alice went into it (trip 05.11, wm_task_moved at 491)
                 if (pulling) pull(tasks, pkg, displayId, null, moved, start, "ASSIST")
                 android.os.SystemClock.sleep(if (pulling) 40 else 250)
             }
@@ -73,11 +73,11 @@ object PhoneAssistant {
     @Volatile private var appGen = 0
 
     /**
-     * Слот app: приложение с заставкой на vivo A16 поднимает главную activity на дисплее стола поверх лаунчера, лаунчер
-     * встаёт на паузу и рейку не вернуть (h1635, ADR 0084). [APP_PULL_MS] после запуска переносим задачи [pkg] с дисплея
-     * стола [desktop] в окно ([child] - его дисплей, -1 - окно закрыто). С телефона и других дисплеев не тянем.
-     * Пока [state] (taskState слота) не 2, трижды пишем задачи пакета: новая от заставки или старая на столе.
-     * Следующий запуск слота заменяет прежний ловец. Главный процесс, свой поток, как [watch].
+     * App slot: an app with a splash on vivo A16 brings its main activity up on the desktop display over the launcher, the launcher
+     * pauses and the rail cannot be restored (h1635, ADR 0084). For [APP_PULL_MS] after launch we move [pkg] tasks from the desktop
+     * display [desktop] into the window ([child] - its display, -1 - window closed). Nothing is pulled from the phone or other displays.
+     * While [state] (the slot's taskState) is not 2, the package tasks are logged three times: a new one from the splash or an old one on the desktop.
+     * The next slot launch replaces the previous catcher. Main process, its own thread, like [watch].
      */
     fun pullBackApp(ctx: Context, desktop: Int, pkg: String, child: () -> Int, state: () -> Int) {
         if (desktop <= 0 || pkg == ctx.packageName) return
@@ -103,7 +103,7 @@ object PhoneAssistant {
         }, "app-pullback").apply { isDaemon = true; start() }
     }
 
-    /** Задачи [pkg] (по верхней или базовой activity) со всех дисплеев: по ним видно, откуда взялось окно на столе. */
+    /** Tasks of [pkg] (by top or base activity) from all displays: they show where the window on the desktop came from. */
     private fun logPkgTasks(tasks: List<android.app.ActivityManager.RunningTaskInfo>, pkg: String, ms: Long) {
         val own = tasks.filter { it.topActivity?.packageName == pkg || it.baseActivity?.packageName == pkg }
         if (own.isEmpty()) { AppLog.i("EMBED app: задач $pkg нет (+$ms мс, всего задач ${tasks.size})"); return }
@@ -113,7 +113,7 @@ object PhoneAssistant {
         }
     }
 
-    /** Перенос задач [pkg] из [from] (null - откуда угодно) на [target], с логом каждого: [tag] - префикс строк. */
+    /** Move tasks of [pkg] from [from] (null - from anywhere) to [target], logging each: [tag] - line prefix. */
     private fun pull(tasks: List<android.app.ActivityManager.RunningTaskInfo>, pkg: String, target: Int, from: Int?,
         moved: HashMap<Int, Int>, start: Long, tag: String) {
         val cands = tasks.map { TaskPullback.Cand(it.taskId, it.topActivity?.packageName, FrameworkTaskIdentityReader.read(it)?.displayId, it.topActivity?.shortClassName) }
@@ -127,8 +127,8 @@ object PhoneAssistant {
     }
 
     /**
-     * Закрыть все задачи на дисплее панели перед тем, как его отпустить: иначе Android переносит их на родительский
-     * дисплей рабочего стола под лаунчер, и следующий вызов Алисы уходит в эту старую задачу (поездка 05.11).
+     * Close all tasks on the panel display before releasing it: otherwise Android moves them to the parent
+     * desktop display under the launcher, and the next Alice call goes into that old task (trip 05.11).
      */
     fun clearDisplay(ctx: Context, displayId: Int) {
         if (displayId <= 0) return
@@ -146,8 +146,8 @@ object PhoneAssistant {
     }
 
     /**
-     * Gemini: перед запуском закрыть все задачи Google app. Живое главное окно Gemini (MainActivity) Google считает
-     * открытым, и ответ уходит в него текстом - без плашки, голоса и Карт (стенд 07.11).
+     * Gemini: close all Google app tasks before launching. Google considers a live Gemini main window (MainActivity)
+     * open, and the answer goes into it as text - without the pill, voice and Maps (stand 07.11).
      */
     fun clearPackage(ctx: Context, pkg: String) {
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
@@ -158,8 +158,8 @@ object PhoneAssistant {
     }
 
     /**
-     * Gemini: закрыть [pkg] на экране телефона (дисплей 0) до вопроса. Ссылку маршрута Gemini отдаёт Картам в живую
-     * задачу (START_DELIVERED_TO_TOP), а [watchPhone] видит только новые задачи (стенд 07.11).
+     * Gemini: close [pkg] on the phone screen (display 0) before the question. Gemini hands the route link to Maps into the live
+     * task (START_DELIVERED_TO_TOP), while [watchPhone] sees only new tasks (stand 07.11).
      */
     fun closePhonePackage(ctx: Context, pkg: String) {
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
@@ -169,7 +169,7 @@ object PhoneAssistant {
             .forEach { removeTask(it.taskId) }
     }
 
-    /** Панель Алисы закрыта: слежение [watch] кончается на следующем шаге. */
+    /** The Alice panel is closed: [watch] tracking ends on the next step. */
     fun stopWatch() { watchGen++ }
 
     private fun atm(): Pair<Any, Class<*>> {
@@ -187,7 +187,7 @@ object PhoneAssistant {
         m.invoke(atm, taskId, displayId)
     }
 
-    /** Закрыть задачу (Навигатор, которого Алиса открыла в панели: маршрут уже ушёл в плитку). Не вышло - на экран телефона. */
+    /** Close the task (Navigator that Alice opened in the panel: the route has already gone to the tile). On failure - to the phone screen. */
     fun removeTask(taskId: Int) {
         val ok = runCatching {
             val (atm, type) = atm()
@@ -198,9 +198,9 @@ object PhoneAssistant {
     }
 
     /**
-     * Алиса открывает Навигатор трамплином LaunchActivity, а тот поднимает MapActivity с маршрутом в старой задаче
-     * Навигатора на экране телефона (стенд 05.11: маршрут висел на телефоне). [ms] закрываем задачу [pkg], если она
-     * стала верхней на экране телефона: маршрут уже ушёл в плитку.
+     * Alice opens Navigator via the LaunchActivity trampoline, and it brings up MapActivity with the route in Navigator's old task
+     * on the phone screen (stand 05.11: the route hung on the phone). For [ms] we close the [pkg] task if it
+     * became the top one on the phone screen: the route has already gone to the tile.
      */
     fun closePhoneTasks(ctx: Context, pkg: String, ms: Long = 3000L) {
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
@@ -218,7 +218,7 @@ object PhoneAssistant {
         }
     }
 
-    /** Маршрут до [geo] (geo:lat,lon) навигатору [pkg], открытому окном на [displayId]: Google Картам - сразу ведение. */
+    /** Route to [geo] (geo:lat,lon) for navigator [pkg] opened as a window on [displayId]: for Google Maps - guidance right away. */
     fun openRoute(ctx: Context, pkg: String, geo: String, displayId: Int) {
         if (displayId <= 0) { AppLog.i("ASSIST окно навигатора не готово, маршрут не отдан"); return }
         val point = geo.removePrefix("geo:")
@@ -232,9 +232,9 @@ object PhoneAssistant {
     @Volatile private var phoneGen = 0
 
     /**
-     * Ловец маршрутов, пока жив лаунчер рабочего стола: новая задача на экране телефона (дисплей 0), в чьём baseIntent
-     * маршрут ([geoFor] не null, например yandexnavi://build_route_on_map от Алисы на телефоне) - в [onRoute], один раз
-     * на задачу. Задачи, что были до старта, не трогаем. Следующий вызов заменяет прежний ловец. Поточный поток.
+     * Route catcher while the desktop launcher is alive: a new task on the phone screen (display 0) whose baseIntent has
+     * a route ([geoFor] not null, e.g. yandexnavi://build_route_on_map from Alice on the phone) - to [onRoute], once
+     * per task. Tasks that existed before the start are left alone. The next call replaces the previous catcher. Worker thread.
      */
     fun watchPhone(ctx: Context, geoFor: (String?) -> String?, onRoute: (android.app.ActivityManager.RunningTaskInfo, String) -> Unit,
         onMusic: ((android.app.ActivityManager.RunningTaskInfo) -> Unit)? = null) {
@@ -258,7 +258,7 @@ object PhoneAssistant {
                     }
                     val geo = geoFor(t.baseIntent.dataString)
                     if (geo == null) {
-                        // разбор маршрутов Gemini: что Карты получили на самом деле
+                        // parsing Gemini routes: what Maps actually received
                         if (t.topActivity?.packageName == "com.google.android.apps.maps") {
                             AppLog.i("ASSIST Карты на телефоне без маршрута: ${t.baseIntent.action} ${t.baseIntent.dataString}")
                         }
@@ -276,7 +276,7 @@ object PhoneAssistant {
 
     const val YOUTUBE_MUSIC = "com.google.android.apps.youtube.music"
 
-    /** Gemini на «включи музыку» открывает YouTube Music ссылкой music.youtube.com (стенд 07.11). */
+    /** Gemini opens YouTube Music on "play music" with a music.youtube.com link (stand 07.11). */
     private fun youtubeMusicLink(t: android.app.ActivityManager.RunningTaskInfo): Boolean {
         val pkg = t.baseIntent.component?.packageName ?: t.topActivity?.packageName
         return pkg == YOUTUBE_MUSIC && t.baseIntent.dataString?.startsWith("https://music.youtube.com") == true
@@ -286,7 +286,7 @@ object PhoneAssistant {
         if (displayId <= 0) { AppLog.i("ASSIST дисплей рабочего стола не готов"); return }
         val opts = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
         for (pkg in ALICE_PACKAGES) {
-            // без resolveActivity: на Android 11+ он не видит чужие activity без <queries> в манифесте
+            // without resolveActivity: on Android 11+ it does not see other apps' activities without <queries> in the manifest
             val intent = Intent(Intent.ACTION_ASSIST).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 ctx.startActivity(intent, opts)

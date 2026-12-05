@@ -32,19 +32,19 @@ internal object DelegatedDesktopPolicy {
     }
 
     /**
-     * [visible]: задача на экране (TaskInfo.isVisible, API 32+); после moveTaskToBack она остаётся первой в списке, но не видна.
-     * [displayId]/[userId] = [UNKNOWN], если Android не отдал их приложению (скрытые поля TaskInfo).
+     * [visible]: the task is on screen (TaskInfo.isVisible, API 32+); after moveTaskToBack it stays first in the list but is not visible.
+     * [displayId]/[userId] = [UNKNOWN] if Android did not give them to the app (hidden TaskInfo fields).
      */
     data class Task(val displayId: Int, val userId: Int, val basePackage: String?, val topPackage: String?, val visible: Boolean = true,
         val visibleTypes: Int? = null)
 
     const val UNKNOWN = -1
-    /** WindowInsets.Type.statusBars(): бит строки состояния в requestedVisibleTypes. */
+    /** WindowInsets.Type.statusBars(): the status bar bit in requestedVisibleTypes. */
     const val STATUS_BARS = 1
 
     /**
-     * Верхнее окно экрана [id] - видимая задача [packageName], и она прячет строку состояния (полноэкранное видео):
-     * 1 да, 0 нет, -1 не удалось узнать. Только по своему экрану: задача с неизвестным экраном могла бы быть на телефоне.
+     * The top window of screen [id] is a visible task [packageName], and it hides the status bar (full-screen video):
+     * 1 yes, 0 no, -1 unknown. Only for its own screen: a task with an unknown screen could be on the phone.
      */
     fun fullscreen(id: Int, userId: Int, packageName: String, permitted: Boolean, tasks: List<Task>?): Int {
         require(id > 0) { "Проверка основного экрана запрещена" }
@@ -59,8 +59,8 @@ internal object DelegatedDesktopPolicy {
 
     /**
      * null means unavailable/filtered, not an empty display. Never examine another display or user.
-     * Задача с неизвестным дисплеем учитывается только по пакету: на практике у приложения одна задача (повторный запуск
-     * переиспользует её), так что оценка верна, пока то же приложение не открыто и на экране телефона.
+     * A task with an unknown display counts only by package: in practice an app has one task (a relaunch
+     * reuses it), so the estimate holds as long as the same app is not also open on the phone screen.
      */
     fun taskState(id: Int, userId: Int, packageName: String, permitted: Boolean, tasks: List<Task>?): Int {
         require(id > 0) { "Проверка основного экрана запрещена" }
@@ -79,8 +79,8 @@ internal object DelegatedDesktopPolicy {
     }
 
     /**
-     * Пакеты задач экрана [id] для «Недавних», свежие первыми, без повторов. null, если права или список недоступны либо
-     * хоть у одной задачи не опознан экран или пользователь: иначе в список попали бы пакеты экрана телефона.
+     * Task packages of screen [id] for "Recents", newest first, without duplicates. null if permissions or the list are unavailable, or
+     * if at least one task's screen or user was not recognized: otherwise phone screen packages would get into the list.
      */
     fun childPackages(id: Int, userId: Int, permitted: Boolean, tasks: List<Task>?): List<String>? {
         require(id > 0) { "Проверка основного экрана запрещена" }

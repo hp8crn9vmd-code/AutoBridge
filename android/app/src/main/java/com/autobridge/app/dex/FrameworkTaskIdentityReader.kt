@@ -27,7 +27,7 @@ internal object FrameworkTaskIdentityReader {
 
     private val visibleTypesField = runCatching { android.app.TaskInfo::class.java.getField("requestedVisibleTypes") }.getOrNull()
 
-    /** Запрошенные видимыми системные панели верхнего окна задачи; null - Android их не отдал. */
+    /** System bars requested visible by the task's top window; null - Android did not provide them. */
     fun requestedVisibleTypes(task: ActivityManager.RunningTaskInfo): Int? {
         if (task.javaClass != taskClass) return null
         return runCatching { visibleTypesField?.getInt(task) }.getOrNull()
@@ -36,7 +36,7 @@ internal object FrameworkTaskIdentityReader {
 
     private val visibleField = runCatching { android.app.TaskInfo::class.java.getField("isVisible") }.getOrNull()
 
-    /** Видна ли задача (скрытое поле TaskInfo.isVisible); null - Android его не отдал. Для диагностики. */
+    /** Whether the task is visible (hidden field TaskInfo.isVisible); null - Android did not provide it. For diagnostics. */
     fun isVisible(task: ActivityManager.RunningTaskInfo): Boolean? {
         if (task.javaClass != taskClass) return null
         return runCatching { visibleField?.getBoolean(task) }.getOrNull()

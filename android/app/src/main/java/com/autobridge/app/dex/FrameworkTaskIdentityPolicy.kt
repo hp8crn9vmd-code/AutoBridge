@@ -35,8 +35,8 @@ internal object FrameworkTaskIdentityPolicy {
     private val visibleTypes = Regex(" requestedVisibleTypes=(-?[0-9]{1,10})(?=[ }]|$)")
 
     /**
-     * TaskInfo.requestedVisibleTypes (Android 15+, скрытое поле): какие системные панели просит видимыми верхнее окно задачи.
-     * Берётся последнее вхождение: поле пишет система после текста интента. Нет поля (Android 14 и ниже, OEM) - null.
+     * TaskInfo.requestedVisibleTypes (Android 15+, hidden field): which system bars the task's top window asks to be visible.
+     * The last occurrence is taken: the system writes the field after the intent text. No field (Android 14 and below, OEM) - null.
      */
     fun requestedVisibleTypes(text: String): Int? =
         visibleTypes.findAll(text).lastOrNull()?.groupValues?.get(1)?.toIntOrNull()

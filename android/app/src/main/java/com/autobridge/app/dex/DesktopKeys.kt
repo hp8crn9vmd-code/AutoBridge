@@ -1,44 +1,44 @@
 package com.autobridge.app.dex
 
 /**
- * Шайба и кнопки ГУ в режиме рабочего стола. Свой лаунчер живёт в процессе приложения и забирает их напрямую,
- * без инжекта в дисплей (ADR 0024): поворот шайбы в Android аналога без мета-клавиш не имеет, а NAVI/MUSIC/HOME
- * означают действия лаунчера, а не клавиши. Нет приёмника (чужой лаунчер, активность не на экране) - старый путь.
+ * Knob and HU buttons in desktop mode. Our launcher lives in the app process and takes them directly,
+ * without injecting into the display (ADR 0024): knob rotation has no Android equivalent without meta keys, and NAVI/MUSIC/HOME
+ * mean launcher actions, not keys. No receiver (third-party launcher, activity not on screen) - the old path.
  */
 object DesktopKeys {
     interface Sink {
-        /** Поворот шайбы: delta > 0 по часовой. false - не взял, вызывающий решает сам. Любой поток. */
+        /** Knob rotation: delta > 0 clockwise. false - not taken, the caller decides. Any thread. */
         fun rotate(delta: Int): Boolean
-        /** Android keycode от моста (AaBridge.HARD_KEY_TO_ANDROID). false - не взял. Любой поток. */
+        /** Android keycode from the bridge (AaBridge.HARD_KEY_TO_ANDROID). false - not taken. Any thread. */
         fun key(keycode: Int): Boolean
-        /** Кнопка голоса: панель Алисы в лаунчере. false - не взял (чужой лаунчер, активность не на экране). Любой поток. */
+        /** Voice button: Alice panel in the launcher. false - not taken (third-party launcher, activity not on screen). Any thread. */
         fun voice(): Boolean
     }
 
     @Volatile var sink: Sink? = null
 
-    /** Левая рейка лаунчера для свайпа по экрану ГУ ([com.autobridge.app.aa.RailSwipe], ADR 0062). */
+    /** The launcher's left rail for swiping on the HU screen ([com.autobridge.app.aa.RailSwipe], ADR 0062). */
     interface Rail {
-        /** true - рейка скрыта, false - видна, null - прятать нечего (чужой лаунчер, активность не на экране, портрет). Любой поток. */
+        /** true - rail hidden, false - visible, null - nothing to hide (third-party launcher, activity not on screen, portrait). Any thread. */
         fun hidden(): Boolean?
-        /** Скрыть или вернуть рейку. Любой поток. */
+        /** Hide or restore the rail. Any thread. */
         fun setHidden(hide: Boolean)
     }
 
     @Volatile var rail: Rail? = null
 
     /**
-     * Нажатие клавиши в дисплей рабочего стола процессом активации (у shell на Xiaomi INJECT_EVENTS нет). Нужен Gemini:
-     * KEYCODE_VOICE_ASSIST открывает помощника по умолчанию штатно, как долгое нажатие питания. null - сессии нет.
+     * Key press into the desktop display by the activation process (shell on Xiaomi lacks INJECT_EVENTS). Needed for Gemini:
+     * KEYCODE_VOICE_ASSIST opens the default assistant natively, like a long power press. null - no session.
      */
     @Volatile var injectKey: ((Int) -> Unit)? = null
 
     /**
-     * Кнопки «−»/«+» громкости нижней рейки портретного лаунчера: тот же шаг STREAM_MUSIC, что у жеста двумя пальцами
-     * ([DesktopMediaControl.adjustVolume]). steps: +1 громче, -1 тише. null - сессии нет. Любой поток.
+     * "−"/"+" volume buttons of the portrait launcher's bottom rail: the same STREAM_MUSIC step as the two-finger gesture
+     * ([DesktopMediaControl.adjustVolume]). steps: +1 louder, -1 quieter. null - no session. Any thread.
      */
     @Volatile var adjustVolume: ((Int) -> Unit)? = null
 
-    /** Панель Алисы открылась (true) / закрылась: мост шлёт ГУ MODULE_STATUS VR. null - сессии нет. Любой поток. */
+    /** Alice panel opened (true) / closed: the bridge sends MODULE_STATUS VR to the HU. null - no session. Any thread. */
     @Volatile var voiceStatus: ((Boolean) -> Unit)? = null
 }

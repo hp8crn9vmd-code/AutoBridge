@@ -10,17 +10,17 @@ import com.autobridge.app.launcher.NavigatorPick
 import java.lang.reflect.InvocationTargetException
 
 /**
- * Loopback AudioMix для медиа: системный AudioPolicy (SystemApi, через reflection - главный процесс запущен
- * `am instrument --no-hidden-api-checks`), право MODIFY_AUDIO_ROUTING из активации --audio.
- * Голый REMOTE_SUBMIX проигрывает маршрутизации по устройствам: при A2DP (Vezel «Honda HFT») медиа уходит
- * в Bluetooth, а захват читает нули. Микс же перехватывает поток раньше выбора устройства, телефон и BT молчат.
- * Политику система снимает сама, если процесс умрёт, - звук телефона не застрянет в мёртвом submix.
+ * Loopback AudioMix for media: system AudioPolicy (SystemApi, via reflection - the main process is started with
+ * `am instrument --no-hidden-api-checks`), the MODIFY_AUDIO_ROUTING permission from activation --audio.
+ * Plain REMOTE_SUBMIX loses to per-device routing: with A2DP (Vezel "Honda HFT") media goes
+ * to Bluetooth, and capture reads zeros. The mix intercepts the stream before device selection, phone and BT stay silent.
+ * The system drops the policy itself if the process dies - phone audio will not get stuck in a dead submix.
  *
- * h1318: голос навигатора - отдельный микс в той же политике, [navRecord]: его читает DesktopAudioCapture и отдаёт
- * в канал SPEECH (CarLife VR/TTS), крутилка ГУ получает отдельную громкость подсказок. Отбор по uid приложений-
- * навигаторов, а не по usage: Яндекс Навигатор (стенд 20.11, Redmi Note 15 Pro+) говорит подсказки как USAGE_MEDIA/
- * CONTENT_TYPE_SPEECH, NAVIGATION_GUIDANCE не ставит. Основной микс те же uid исключает (RULE_EXCLUDE_UID).
- * Не создался навигационный микс или навигаторов нет - один микс как раньше, голос внутри медиа, [navRecord] = null.
+ * h1318: navigator voice is a separate mix in the same policy, [navRecord]: DesktopAudioCapture reads it and passes it
+ * to the SPEECH channel (CarLife VR/TTS), the HU knob gets a separate prompt volume. Selection by uid of the navigator
+ * apps, not by usage: Yandex Navigator (stand 20.11, Redmi Note 15 Pro+) speaks prompts as USAGE_MEDIA/
+ * CONTENT_TYPE_SPEECH and does not set NAVIGATION_GUIDANCE. The main mix excludes the same uids (RULE_EXCLUDE_UID).
+ * The navigation mix was not created or there are no navigators - one mix as before, voice inside media, [navRecord] = null.
  */
 internal class DesktopAudioLoopback private constructor(
     private val audio: AudioManager, private val policy: Any, val record: AudioRecord, val navRecord: AudioRecord?,
@@ -34,21 +34,21 @@ internal class DesktopAudioLoopback private constructor(
     companion object {
         private const val RULE_MATCH_ATTRIBUTE_USAGE = 1 // AudioMixingRule.RULE_MATCH_ATTRIBUTE_USAGE
         private const val RULE_MATCH_UID = 4              // AudioMixingRule.RULE_MATCH_UID
-        private const val ROUTE_FLAG_LOOP_BACK = 2       // AudioMix.ROUTE_FLAG_LOOP_BACK, без RENDER: на телефоне тишина
-        // Всё, что берём с телефона. SONIFICATION (щелчки, звуки системы) не берём.
-        // NAVIGATION_GUIDANCE (Google Карты и др.) без микса уходит в BT A2DP, и ГУ его не играет.
+        private const val ROUTE_FLAG_LOOP_BACK = 2       // AudioMix.ROUTE_FLAG_LOOP_BACK, without RENDER: silence on the phone
+        // Everything we take from the phone. SONIFICATION (clicks, system sounds) is not taken.
+        // NAVIGATION_GUIDANCE (Google Maps etc.) without the mix goes to BT A2DP, and the HU does not play it.
         private val MEDIA_USAGES = intArrayOf(AudioAttributes.USAGE_MEDIA, AudioAttributes.USAGE_GAME, AudioAttributes.USAGE_UNKNOWN,
             AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE,
-            // голос Gemini (стенд 07.11): обычный захват ASSISTANT не видит, системный AudioMix видит
+            // Gemini voice (stand 07.11): regular capture does not see ASSISTANT, the system AudioMix does
             AudioAttributes.USAGE_ASSISTANT)
-        /** Навигаторы, чей звук идёт в канал подсказок: всё из выбора навигатора лаунчера. */
+        /** Navigators whose audio goes to the prompt channel: everything from the launcher's navigator choice. */
         private val NAV_PACKAGES = (NavigatorPick.KNOWN + NavigatorPick.KNOWN_ZH).distinct()
 
         private fun navUids(context: Context): List<Int> = NAV_PACKAGES.mapNotNull { pkg ->
             runCatching { context.packageManager.getApplicationInfo(pkg, 0).uid }.getOrNull()
         }.distinct()
 
-        /** Канальная маска выходная: createAudioRecordSink сам переводит её во входную. */
+        /** Output channel mask: createAudioRecordSink converts it to an input mask itself. */
         fun open(context: Context, sampleRate: Int, withNav: Boolean = true): DesktopAudioLoopback {
             if (withNav) try {
                 return unwrap { openWith(context, sampleRate, nav = true) }
@@ -103,7 +103,7 @@ internal class DesktopAudioLoopback private constructor(
             val addRule = ruleBuilderClass.getMethod("addRule", AudioAttributes::class.java, Int::class.javaPrimitiveType)
             for (usage in usages) addRule.invoke(ruleBuilder, AudioAttributes.Builder().setUsage(usage).build(), RULE_MATCH_ATTRIBUTE_USAGE)
             if (matchUids.isNotEmpty() || excludeUids.isNotEmpty()) {
-                // исключение - отдельный метод excludeMixRule с базовым правилом (addMixRule 0x8004 не принимает)
+                // exclusion is a separate excludeMixRule method with a base rule (addMixRule does not accept 0x8004)
                 val addMixRule = ruleBuilderClass.getMethod("addMixRule", Int::class.javaPrimitiveType, Any::class.java)
                 val excludeMixRule = ruleBuilderClass.getMethod("excludeMixRule", Int::class.javaPrimitiveType, Any::class.java)
                 for (uid in matchUids) addMixRule.invoke(ruleBuilder, RULE_MATCH_UID, uid)

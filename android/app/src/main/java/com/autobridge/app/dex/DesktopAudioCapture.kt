@@ -30,7 +30,7 @@ object DesktopAudioState {
     @Volatile var error: String? = null
     @Volatile var pcmBytes = 0L
     @Volatile var nonSilentBuffers = 0L
-    /** Пик последнего буфера захвата, 0..1: волны плашки «Говорю» по голосу Алисы. */
+    /** Peak of the last capture buffer, 0..1: waves of the "Speaking" pill from Alice's voice. */
     @Volatile var level = 0f
 }
 
@@ -47,7 +47,7 @@ class DesktopAudioCapture(context: Context) {
     private val sessions = DesktopAudioSessionGate()
     private var generation = 0L
     private val audioManager = this.context.getSystemService(AudioManager::class.java)
-    /** Множитель PCM из STREAM_MUSIC (DesktopVolumeGain); 1 - без изменений. Пишет главный поток в reconcile. */
+    /** PCM multiplier from STREAM_MUSIC (DesktopVolumeGain); 1 - unchanged. Written by the main thread in reconcile. */
     @Volatile private var gain = 1f
     private class Capture(val core: AaBridgeCore, val generation: Long) {
         val cancelled = AtomicBoolean()
@@ -130,7 +130,7 @@ class DesktopAudioCapture(context: Context) {
         }
     }
 
-    /** Жест громкости меняет STREAM_MUSIC, а захват его не видит: громкость накладываем сами. Без жеста звук как раньше. */
+    /** The volume gesture changes STREAM_MUSIC, but capture does not see it: we apply the volume ourselves. Without the gesture audio is as before. */
     private fun updateGain(current: AaBridgeCore) {
         val next = if (!current.volumeGainEnabled) 1f else runCatching {
             DesktopVolumeGain.forIndex(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC),
@@ -160,7 +160,7 @@ class DesktopAudioCapture(context: Context) {
         }
     }
 
-    /** Пик PCM 16 бит little-endian (каждый 4-й сэмпл - хватает для волн), 0..1. */
+    /** Peak of 16-bit little-endian PCM (every 4th sample - enough for the waves), 0..1. */
     private fun peak(pcm: ByteArray): Float {
         var max = 0
         var i = 0
@@ -191,7 +191,7 @@ class DesktopAudioCapture(context: Context) {
                     record = loopback.record
                     navRecord = loopback.navRecord
                     if (navRecord != null && !startNav(navRecord)) {
-                        // навигационный микс без читателя глушил бы подсказки: возвращаем старую схему, голос в MEDIA
+                        // a navigation mix without a reader would silence prompts: fall back to the old scheme, voice in MEDIA
                         AppLog.i("DESKTOP h1318: микс навигации не стартовал, голос в MEDIA", false)
                         val broken = loopback
                         loopback = null; record = null; navRecord = null
@@ -215,8 +215,8 @@ class DesktopAudioCapture(context: Context) {
             audio.startRecording()
             check(audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Android не запустил передачу звука" }
             started = true
-            // Один START на захват: повторный снял бы huPausedAa, и подсказка уводила бы ГУ с радио.
-            // MEDIA INIT/MUSIC=1 уходят с первым MEDIA_DATA, его пускает DesktopSilenceGate (h913).
+            // One START per capture: a second one would clear huPausedAa, and a prompt would pull the HU off the radio.
+            // MEDIA INIT/MUSIC=1 go out with the first MEDIA_DATA, which DesktopSilenceGate lets through (h913).
             sessions.runIfCurrent(capture.generation) {
                 if (!capture.cancelled.get()) capture.core.onAudioStart(DesktopAudioPolicy.MEDIA_CHANNEL)
             }
@@ -226,7 +226,7 @@ class DesktopAudioCapture(context: Context) {
             } }
             AppLog.i("DESKTOP AUDIO: ${if (loopback != null) "AudioMix loopback (media/game/unknown)" else "REMOTE_SUBMIX"} PCM 48000 Hz stereo16 started (memory only)")
             navRecord?.let { nav ->
-                // отдельная нить: подпор CarLife на MEDIA не должен задерживать подсказки, а подсказки - музыку
+                // a separate thread: CarLife backpressure on MEDIA must not delay prompts, nor prompts the music
                 navThread = Thread({ runNav(capture, nav, navStop, navFailure) }, "headswap-nav-audio").also { it.start() }
             }
             val input = ByteArray(DesktopAudioPolicy.READ_BYTES)
@@ -234,7 +234,7 @@ class DesktopAudioCapture(context: Context) {
             val gate = DesktopSilenceGate()
             var statsAt = SystemClock.elapsedRealtime()
             while (!capture.cancelled.get()) {
-                navFailure.get()?.let { throw it }   // читатель навигации умер: микс без него глушит подсказки, закрываем захват целиком
+                navFailure.get()?.let { throw it }   // the navigation reader died: the mix without it silences prompts, close the capture entirely
                 val now = SystemClock.elapsedRealtime()
                 if (now - statsAt >= STATS_MS) {
                     statsAt = now
@@ -247,8 +247,8 @@ class DesktopAudioCapture(context: Context) {
                 if (pcm.isEmpty() || capture.cancelled.get()) continue
                 DesktopAudioState.pcmBytes += pcm.size
                 if (pcm.any { it != 0.toByte() }) DesktopAudioState.nonSilentBuffers++
-                DesktopAudioState.level = peak(pcm) // до громкости: волны «Говорю» не гаснут на тихой
-                // Слышимость по сырому PCM, до громкости: ползунок не должен открывать MEDIA на тишине (h913).
+                DesktopAudioState.level = peak(pcm) // before volume: the "Speaking" waves do not fade at low volume
+                // Audibility from raw PCM, before volume: the slider must not open MEDIA on silence (h913).
                 val step = gate.step(DesktopSilenceGate.audible(pcm), SystemClock.elapsedRealtime())
                 if (step == DesktopSilenceGate.Step.DROP) continue
                 if (step == DesktopSilenceGate.Step.START) AppLog.i("DESKTOP AUDIO: звук пошёл, открываю MEDIA на ГУ", false)
@@ -272,7 +272,7 @@ class DesktopAudioCapture(context: Context) {
         } finally {
             // Stop rerouting output before notifying CarLife; never retain capture during USB grace.
             navStop.set(true)
-            runCatching { navThread?.join(NAV_JOIN_MS) }   // нить сама шлёт SPEECH STOP, если поток был открыт; запись закрываем после неё
+            runCatching { navThread?.join(NAV_JOIN_MS) }   // the thread sends SPEECH STOP itself if the stream was open; the recording is closed after it
             runCatching { navRecord?.stop() }
             if (started) runCatching { record?.stop() }
             if (loopback != null) loopback.release() else runCatching { record?.release() }
@@ -301,9 +301,9 @@ class DesktopAudioCapture(context: Context) {
     }.getOrDefault(false)
 
     /**
-     * h1318: голос навигатора из отдельного микса -> SPEECH ядра (CarLife VR/TTS по navChannelProvider). Моно 16 кГц,
-     * без громкости STREAM_MUSIC (подсказки крутит ГУ) и без DesktopAudioState.level. Гейт тишины с коротким удержанием:
-     * пауза между фразами закрывает поток, первая слышимая порция открывает его сразу и не теряется.
+     * h1318: navigator voice from a separate mix -> core SPEECH (CarLife VR/TTS via navChannelProvider). Mono 16 kHz,
+     * without STREAM_MUSIC volume (prompts are adjusted on the HU) and without DesktopAudioState.level. Silence gate with a short hold:
+     * a pause between phrases closes the stream, the first audible chunk opens it right away and is not lost.
      */
     private fun runNav(capture: Capture, nav: AudioRecord, stop: AtomicBoolean, failure: AtomicReference<Throwable?>) {
         val input = ByteArray(DesktopAudioPolicy.READ_BYTES)

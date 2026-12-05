@@ -15,9 +15,9 @@ import com.autobridge.app.AppLog
 import java.io.File
 
 /**
- * Диагностика (h699/h768, Android 17): при гашении экрана телефона наши активности на виртуальном дисплее уходят в паузу,
- * хотя дисплей в своей группе и под wake lock. Снимаем dumpsys от shell (UiAutomation активации) до и после SCREEN_OFF,
- * чтобы понять, кто усыпляет: sleep token WM или питание группы дисплеев. Только отфильтрованные строки, в лог с SLEEPDIAG.
+ * Diagnostics (h699/h768, Android 17): when the phone screen turns off, our activities on the virtual display pause,
+ * even though the display is in its own group and under a wake lock. Take dumpsys from shell (activation UiAutomation) before and after SCREEN_OFF
+ * to find out who puts it to sleep: a WM sleep token or display group power. Only filtered lines, logged with SLEEPDIAG.
  */
 internal class SleepDiagProbe(private val context: Context, private val automation: UiAutomation) {
     private val thread = HandlerThread("headswap-sleepdiag").apply { start() }
@@ -25,7 +25,7 @@ internal class SleepDiagProbe(private val context: Context, private val automati
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             val what = intent.action?.substringAfterLast('.') ?: return
-            // Сразу и с задержкой: токены сна и состояние группы выставляются не мгновенно.
+            // Right away and with a delay: sleep tokens and group state are not set instantly.
             for (delay in longArrayOf(300, 2500)) handler.postDelayed({ snapshot("$what+${delay}ms") }, delay)
         }
     }
@@ -37,7 +37,7 @@ internal class SleepDiagProbe(private val context: Context, private val automati
             addAction(Intent.ACTION_USER_PRESENT)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         handler.postDelayed({ snapshot("READY") }, 3000)
-        AppLog.init(context) // активация может прийти раньше MainActivity, которая открывает лог
+        AppLog.init(context) // activation may come before MainActivity, which opens the log
         AppLog.i("SLEEPDIAG пробник включён, DUMP=${context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED}", false)
     }
 
@@ -59,8 +59,8 @@ internal class SleepDiagProbe(private val context: Context, private val automati
     }
 
     /**
-     * Не executeShellCommand: его shell-процесс (am instrument) умирает, когда юзер отключает ПК после активации, и вызов
-     * молча отдаёт пустой поток (h782 sleep1: 0/0 строк). Дамп сервиса напрямую через Binder.dump под принятым DUMP.
+     * Not executeShellCommand: its shell process (am instrument) dies when the user disconnects the PC after activation, and the call
+     * silently returns an empty stream (h782 sleep1: 0/0 lines). Dump the service directly via Binder.dump under the granted DUMP.
      */
     private fun run(command: String): List<String> {
         val parts = command.split(' ')
@@ -88,7 +88,7 @@ internal class SleepDiagProbe(private val context: Context, private val automati
                 Regex("""(?i)headswap|displaygroup|mState=|state=|mScreenState|powerstate|mDisplayOffloadSession|group"""), 80),
             Probe("window", "window displays",
                 Regex("""(?i)display: mDisplayId|mDisplayId=|sleep|keyguard|mAwake|mScreenOn|headswap"""), 60),
-            // h1007: тачскрин uinput - включён ли, к какому дисплею привязан, есть ли viewport дисплея ГУ.
+            // h1007: uinput touchscreen - whether it is enabled, which display it is bound to, whether there is a viewport for the HU display.
             Probe("input", "input",
                 Regex("""(?i)headswap|interactive|AssociatedDisplay|UniqueIdAssociation|Viewport|displayId="""), 60),
         )

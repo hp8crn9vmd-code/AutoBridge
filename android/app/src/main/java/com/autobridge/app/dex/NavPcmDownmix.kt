@@ -1,16 +1,16 @@
 package com.autobridge.app.dex
 
 /**
- * h1318: голос навигатора лаунчера из отдельного AudioMix (48 кГц стерео PCM16 LE) -> моно 16 кГц PCM16 LE,
- * как у канала SPEECH (CarLife VR_INIT 16000/1/16). Стерео усредняется, 48 -> 16 кГц - децимация 3:1 после
- * треугольного ФНЧ [1 2 3 3 2 1]/12 (ноль на 16 кГц гасит зеркальные частоты речи, усиление на постоянной 1).
- * Состояние окна и фаза децимации переходят между вызовами: границы буферов шва не дают.
+ * h1318: launcher navigator voice from a separate AudioMix (48 kHz stereo PCM16 LE) -> mono 16 kHz PCM16 LE,
+ * like the SPEECH channel (CarLife VR_INIT 16000/1/16). Stereo is averaged, 48 -> 16 kHz - 3:1 decimation after
+ * a triangular LPF [1 2 3 3 2 1]/12 (a zero at 16 kHz kills speech mirror frequencies, DC gain 1).
+ * Window state and decimation phase carry over between calls: buffer boundaries produce no seam.
  */
 internal class NavPcmDownmix {
     private val window = IntArray(TAPS.size)
     private var phase = 0
 
-    /** [stereo] - целое число стерео-кадров (кратно 4 байтам); на выходе 2 байта на каждые 3 кадра, остаток фазы копится. */
+    /** [stereo] - a whole number of stereo frames (multiple of 4 bytes); output is 2 bytes per every 3 frames, the phase remainder accumulates. */
     fun process(stereo: ByteArray, length: Int = stereo.size): ByteArray {
         require(length in 0..stereo.size && length % 4 == 0) { "нужны целые стерео-кадры PCM16" }
         val frames = length / 4

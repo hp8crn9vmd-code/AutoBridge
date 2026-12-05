@@ -1,17 +1,17 @@
 package com.autobridge.app.dex;
 
-/** Чистые правила запуска shell-хоста VirtualDevice (этап B): команда и разбор аргументов, без shell-ввода извне. */
+/** Pure rules for starting the VirtualDevice shell host (stage B): command and argument parsing, no external shell input. */
 public final class VdmHostPolicy {
     public static final int MIN_SDK = 37;
-    /** Android 16 у разных вендоров усыпляет дисплей рабочего стола вместе с экраном телефона (h1091 Samsung, h1541 vivo). */
+    /** Android 16 on various vendors puts the desktop display to sleep together with the phone screen (h1091 Samsung, h1541 vivo). */
     public static final int OPT_IN_SDK = 36;
 
-    /** Можно ли включить хост вручную («Для разработчиков»): любой телефон на Android 16. */
+    /** Whether the host can be enabled manually ("For developers"): any phone on Android 16. */
     public static boolean optInAvailable(int sdk) {
         return sdk == OPT_IN_SDK;
     }
 
-    /** Нужен ли shell-хост VirtualDevice: Android 17 везде, Android 16 только по ручному тумблеру. */
+    /** Whether the VirtualDevice shell host is needed: Android 17 everywhere, Android 16 only by the manual toggle. */
     public static boolean supported(int sdk, boolean enabled) {
         return sdk >= MIN_SDK || (enabled && optInAvailable(sdk));
     }
@@ -29,14 +29,14 @@ public final class VdmHostPolicy {
     }
 
     /**
-     * h1007: на Android 13–15 программный ввод (injectInputEvent) режется, пока экран телефона погашен; ввод от
-     * настоящего устройства на включённый дисплей ГУ проходит. Хост-тачскрин через /dev/uinput, он доступен только uid 2000.
+     * h1007: on Android 13–15 software input (injectInputEvent) is blocked while the phone screen is off; input from
+     * a real device to an enabled HU display passes. A host touchscreen via /dev/uinput, which is available only to uid 2000.
      */
     public static final int UINPUT_MIN_SDK = 33;
     public static final int UINPUT_MAX_SDK = 35;
     public static final String UINPUT_ENTRY = ManualAccessPolicy.DEX_CLASS_PACKAGE + ".UinputHostMain";
     public static final String UINPUT_LOG = "/data/local/tmp/headswap-uinput-host.log";
-    /** Системная команда uinput: её класс Device открывает /dev/uinput с любым bus (JSON разрешает только usb/bluetooth). */
+    /** The system uinput command: its Device class opens /dev/uinput with any bus (the JSON allows only usb/bluetooth). */
     public static final String UINPUT_JAR = "/system/framework/uinput.jar";
 
     public static boolean uinputSdk(int sdk) { return sdk >= UINPUT_MIN_SDK && sdk <= UINPUT_MAX_SDK; }

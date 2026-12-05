@@ -6,25 +6,25 @@ import com.autobridge.app.AppLog
 import com.autobridge.app.desktop.DesktopAppCatalog
 import com.autobridge.app.launcher.AppRef
 
-/** Сторонний лаунчер вместо нашего на весь экран ГУ: что предложить в настройках телефона и как разобрать сохранённый выбор. */
+/** A third-party launcher instead of ours full screen on the HU: what to offer in phone settings and how to parse the saved choice. */
 internal object DesktopPick {
     /**
-     * Лаунчеры для выбора: exported вход под LAUNCHER (каталог, наш пакет там уже отфильтрован), который сам же стоит под
-     * HOME ([homeKeys] - «пакет/класс»). HOME-заглушки с отдельным LAUNCHER-входом (FallbackHome «Настроек») - не лаунчеры.
+     * Launchers to choose from: an exported LAUNCHER entry (catalog, our package is already filtered out) that itself is under
+     * HOME ([homeKeys] - "package/class"). HOME stubs with a separate LAUNCHER entry (Settings' FallbackHome) are not launchers.
      */
     fun options(catalog: List<DesktopAppCatalog.Entry>, homeKeys: Set<String>): List<DesktopAppCatalog.Entry> =
         catalog.filter { it.key in homeKeys }.distinctBy { it.packageName }
 
-    /** Строка вида «пакет/класс» с обеими частями. */
+    /** A "package/class" string with both parts. */
     fun isComponent(value: String?): Boolean = value != null && value.indexOf('/').let { it > 0 && it < value.length - 1 }
 
-    /** Выбранный компонент «пакет/класс», пока его пакет есть среди вариантов (активность могла смениться); иначе null - AutoBridge. */
+    /** The selected "package/class" component while its package is among the options (the activity may have changed); otherwise null - AutoBridge. */
     fun selected(component: String?, options: List<DesktopAppCatalog.Entry>): DesktopAppCatalog.Entry? {
         val pkg = AppRef.parse(component ?: return null)?.pkg ?: return null
         return options.firstOrNull { it.packageName == pkg }
     }
 
-    /** Установленные лаунчеры, кроме нашего пакета (у smoke-сборки он с суффиксом); запросы к PackageManager, не с главного потока. */
+    /** Installed launchers except our package (the smoke build has a suffix); PackageManager queries, not from the main thread. */
     fun installed(context: Context): List<DesktopAppCatalog.Entry> {
         val pm = context.packageManager
         val found = runCatching {
@@ -32,7 +32,7 @@ internal object DesktopPick {
                 val a = info.activityInfo ?: return@mapNotNull null
                 DesktopAppCatalog.Entry(a.packageName, a.name,
                     runCatching { info.loadLabel(pm).toString() }.getOrDefault(a.packageName),
-                    enabled = a.applicationInfo.enabled, exported = a.exported) // a.enabled - из манифеста, см. LauncherModel
+                    enabled = a.applicationInfo.enabled, exported = a.exported) // a.enabled - from the manifest, see LauncherModel
             }
         }.getOrElse { AppLog.i("DESKTOP лаунчеры: LAUNCHER ${it.javaClass.simpleName}", false); emptyList() }
         val homes = runCatching {

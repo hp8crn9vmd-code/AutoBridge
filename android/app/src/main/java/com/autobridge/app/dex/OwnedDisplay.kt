@@ -5,7 +5,7 @@ import android.hardware.display.VirtualDisplay
 import android.os.Binder
 import android.view.Display
 
-/** Дисплей рабочего стола: свой VirtualDisplay этого процесса или дисплей VirtualDevice в главном процессе (vdm1). */
+/** Desktop display: this process's own VirtualDisplay or a VirtualDevice display in the main process (vdm1). */
 internal interface OwnedDisplay {
     val display: Display
     fun resize(width: Int, height: Int, density: Int)
@@ -18,7 +18,7 @@ internal class LocalDisplay(private val virtual: VirtualDisplay) : OwnedDisplay 
     override fun release() = virtual.release()
 }
 
-/** [owner] держит главный процесс: смерть этого процесса закрывает дисплей и там. */
+/** [owner] is held by the main process: death of this process closes the display there too. */
 internal class GatewayDisplay(private val gateway: IDelegatedInputGateway, private val id: Int,
     private val owner: Binder, displays: DisplayManager) : OwnedDisplay {
     override val display: Display = checkNotNull(displays.getDisplay(id)) { "Экран виртуального устройства не найден" }

@@ -22,13 +22,13 @@ import java.util.concurrent.Executor
 import kotlin.system.exitProcess
 
 /**
- * Этап B: процесс uid 2000 (app_process, запускает лаунчер активации), который держит VirtualDevice от имени
- * com.android.shell. Дисплей VirtualDevice на Android 17 получает свою группу и не засыпает с экраном телефона.
- * Binder отдаёт главному процессу через [VdmHostProvider] один раз и живёт, пока жив ответный binder приложения.
- * Скрытые API здесь доступны: app_process не из zygote, ограничения не включены.
+ * Stage B: a uid 2000 process (app_process, started by the activation launcher) that holds a VirtualDevice on behalf of
+ * com.android.shell. A VirtualDevice display on Android 17 gets its own group and does not sleep with the phone screen.
+ * Hands the binder to the main process via [VdmHostProvider] once and lives while the app's reply binder is alive.
+ * Hidden APIs are available here: app_process is not from zygote, restrictions are not enabled.
  */
 @Keep
-// запускается только при VdmHostPolicy.supported (Android 16+); VirtualDisplayConfig - API 34
+// started only when VdmHostPolicy.supported (Android 16+); VirtualDisplayConfig - API 34
 @androidx.annotation.RequiresApi(34)
 class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
     private val user = Process.myUid() / 100000
@@ -57,7 +57,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
         Looper.loop()
     }
 
-    // --- контекст: системный контекст ActivityThread (как UserService Shizuku), снаружи - com.android.shell ---
+    // --- context: the ActivityThread system context (like Shizuku's UserService), seen from outside as com.android.shell ---
 
     private fun systemContext(): Context {
         val at = Class.forName("android.app.ActivityThread")
@@ -73,7 +73,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
             AttributionSource.Builder(Process.myUid()).setPackageName(SHELL_PACKAGE).build()
     }
 
-    // --- CDM-привязка на com.android.shell (на 35+ через restored-payload, как MoonClicker) ---
+    // --- CDM association for com.android.shell (on 35+ via restored-payload, like MoonClicker) ---
 
     private fun cdm(): Any {
         val stub = Class.forName("android.companion.ICompanionDeviceManager\$Stub")
@@ -124,7 +124,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
         "exit=${p.exitValue()} ${out.trim().replace(Regex("\\s+"), " ")}"
     }.getOrElse { it.describe() }
 
-    // --- VirtualDevice и дисплеи ---
+    // --- VirtualDevice and displays ---
 
     private fun newDevice(): Any {
         check(associationId > 0) { "нет CDM-привязки" }
@@ -204,7 +204,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
         }
     }
 
-    // --- передача binder приложению: getContentProviderExternal -> call -> remove (как Shizuku) ---
+    // --- handing the binder to the app: getContentProviderExternal -> call -> remove (like Shizuku) ---
 
     private fun deliver(): Boolean {
         if (!appAlive()) { note("процесс приложения ${args.appPid} уже завершён"); return false }
@@ -228,7 +228,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
         }
     }
 
-    /** Вызов нашего провайдера только у живого проверенного процесса (иначе AMS поднял бы приложение без активации). */
+    /** Call our provider only on a live verified process (otherwise AMS would start the app without activation). */
     private fun providerCall(method: String, extras: Bundle): Bundle? {
         check(appAlive()) { "процесс приложения ${args.appPid} завершён" }
         val authority = args.packageName + ".vdmhost"
@@ -254,7 +254,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
         }
     }
 
-    // --- vdm3: почему хост умирает на Samsung (h768) - отчёт в лог приложения до смерти, где это возможно ---
+    // --- vdm3: why the host dies on Samsung (h768) - a report into the app log before death, where possible ---
 
     private fun report(text: String) {
         println("VDMHOST отчёт: $text")
@@ -263,7 +263,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
 
     private fun watchForDeath() {
         Thread.setDefaultUncaughtExceptionHandler { t, e -> report("падение в ${t.name}: ${e.describe()}"); exitProcess(3) }
-        // Хук только на exit: от сигналов (init убивает cgroup adbd) отчёта не будет, их ловит слежка за adbd ниже.
+        // Hook only on exit: signals (init kills the adbd cgroup) produce no report, they are caught by the adbd watch below.
         Runtime.getRuntime().addShutdownHook(Thread { report("выход по сигналу/exit, adbd=${adbdPid() ?: "нет"}") })
         val adbd = adbdPid()
         Thread({
@@ -277,8 +277,8 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
     }
 
     /**
-     * h768: TCP-порт adbd ставит сам adbd по просьбе приложения ([VdmHostRestart] шлёт tcpip:5555);
-     * setprop из-под shell на Samsung A17 запрещён. Здесь только отчёт о состоянии в лог приложения.
+     * h768: the adbd TCP port is set by adbd itself at the app's request ([VdmHostRestart] sends tcpip:5555);
+     * setprop from shell on Samsung A17 is forbidden. Here only a state report into the app log.
      */
     private fun reportTcpPort() {
         val port = getprop("service.adb.tcp.port").ifEmpty { "нет" }
@@ -298,7 +298,7 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
         File("/proc/$pid/stat").readText().substringAfterLast(')').trim().split(' ')[1].toInt()
     }.getOrNull()
 
-    /** Провайдер ищем только у живого проверенного процесса: иначе AMS поднял бы приложение без активации. */
+    /** The provider is looked up only on a live verified process: otherwise AMS would start the app without activation. */
     private fun appAlive(): Boolean = runCatching {
         File("/proc/${args.appPid}/cmdline").readBytes().takeWhile { it != 0.toByte() }.toByteArray()
             .toString(Charsets.UTF_8) == args.packageName

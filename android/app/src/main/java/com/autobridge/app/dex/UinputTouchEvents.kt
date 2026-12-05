@@ -3,8 +3,8 @@ package com.autobridge.app.dex
 import android.view.MotionEvent
 
 /**
- * h1007: жест MotionEvent -> события evdev для тачскрина [UinputHostMain] (multitouch, протокол B: слот = id пальца).
- * Чистая логика без Android-вызовов, кроме констант действий; одна копия на дисплей.
+ * h1007: MotionEvent gesture -> evdev events for the [UinputHostMain] touchscreen (multitouch, protocol B: slot = finger id).
+ * Pure logic without Android calls except action constants; one copy per display.
  */
 internal class UinputTouchEvents {
     private var nextTracking = 1
@@ -28,7 +28,7 @@ internal class UinputTouchEvents {
         when (actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 if (actionMasked == MotionEvent.ACTION_DOWN && active.isNotEmpty()) {
-                    // Прошлый жест не закрыт (потерян UP): отпустить, иначе Android склеит жесты.
+                    // The previous gesture was not closed (UP lost): release, otherwise Android merges the gestures.
                     active.forEach(::release); active.clear()
                     ev(UinputHostMain.EV_KEY, UinputHostMain.BTN_TOUCH, 0)
                     ev(UinputHostMain.EV_SYN, SYN_REPORT, 0)

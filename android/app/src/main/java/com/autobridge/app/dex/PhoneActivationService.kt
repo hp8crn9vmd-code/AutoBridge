@@ -68,7 +68,7 @@ class PhoneActivationService : Service() {
             }
             ACTION_CODE -> {
                 val typed = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_CODE)?.toString().orEmpty()
-                // ответ принят: обновить уведомление, иначе шторка держит его с крутилкой и после cancel()
+                // reply accepted: update the notification, otherwise the shade keeps it with a spinner even after cancel()
                 codeReceived()
                 if (worker?.isAlive == true) codes.offer(typed.trim()) else { manager.cancel(ID_CODE); stopSelf() }
             }
@@ -142,8 +142,8 @@ class PhoneActivationService : Service() {
     }
 
     /**
-     * Тихая переактивация (issue #285): только сохранённая пара, никогда не pair() - иначе на каждое открытие
-     * всплывёт поле для кода. Без Wi-Fi живёт только loopback, поэтому сначала порты на loopback, mDNS - последним.
+     * Silent reactivation (issue #285): only a saved pairing, never pair() - otherwise on every open
+     * a code field would pop up. Without Wi-Fi only loopback lives, so loopback ports first, mDNS last.
      */
     private fun auto() {
         val state = PhoneActivationState(this)
@@ -154,7 +154,7 @@ class PhoneActivationService : Service() {
                     connectAndActivate(port, state)
                     return
                 } catch (e: AdbAccessException) {
-                    // NOT_PAIRED на 5555 или старом порту - не повод забывать пару: её сбросит ручной путь
+                    // NOT_PAIRED on 5555 or the old port is no reason to forget the pairing: the manual path will reset it
                     if (e.reason !in UNREACHABLE && e.reason != AdbReason.NOT_PAIRED) throw e
                     AppLog.i("PHONE авто: порт $port ${e.reason}")
                 }
@@ -170,7 +170,7 @@ class PhoneActivationService : Service() {
         } catch (e: Exception) {
             AppLog.e("PHONE авто-переактивация trace=${AdbDiagnostics.safeTrace(e)}")
         } finally {
-            // тихо: ошибку покажет сам блок активации («не активирован»), уведомлений не шлём
+            // silently: the activation block itself will show the error ("not activated"), no notifications are sent
             if (PhoneActivation.status.step == PhoneActivation.Step.FAILED) PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.IDLE)
             finishWork()
         }
@@ -360,9 +360,9 @@ class PhoneActivationService : Service() {
     }
 
     /**
-     * Код из поля ответа получен. Пока уведомление не обновлено, SystemUI крутит индикатор отправки и продлевает ему
-     * жизнь даже после cancel(): шторка показывала крутилку рядом с «AutoBridge Desktop активирован». Обновление без поля
-     * ответа индикатор снимает; при неверном коде showCodeNotification вернёт поле.
+     * The code from the reply field was received. Until the notification is updated, SystemUI spins the sending indicator and keeps it
+     * alive even after cancel(): the shade showed a spinner next to "AutoBridge Desktop activated". An update without the reply
+     * field removes the indicator; on a wrong code showCodeNotification brings the field back.
      */
     private fun codeReceived() {
         manager.notify(ID_CODE, Notification.Builder(this, CHANNEL_CODE)
@@ -410,7 +410,7 @@ class PhoneActivationService : Service() {
         private const val CONNECT_WAIT_MS = 15_000L
         private const val COLLECT_WAIT_MS = 10_000L
         private const val SURVIVE_MS = 25_000L
-        /** Порт не слушает или недоступен: до отправки, следующий порт пробовать безопасно. */
+        /** The port is not listening or unreachable: before sending, trying the next port is safe. */
         private val UNREACHABLE = setOf(AdbReason.REFUSED, AdbReason.TIMEOUT, AdbReason.NETWORK_UNREACHABLE)
         private val ASK_AGAIN =setOf(AdbReason.INVALID_CODE, AdbReason.PAIR_REJECTED, AdbReason.NO_PAIRING_PORT)
 

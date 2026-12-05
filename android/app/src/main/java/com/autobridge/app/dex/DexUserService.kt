@@ -569,7 +569,7 @@ class DexUserService private constructor(private val context: Context,
         serialized(STOP_TIMEOUT_MS, front = true, cancelOnTimeout = false) { releaseCurrent() }
     }
 
-    /** softTimeout: опрос только на чтение; таймаут бросает ошибку, стол не трогает (h1488: MIUI getRunningTasks 3,4 с). */
+    /** softTimeout: read-only polling; a timeout throws an error and does not touch the desktop (h1488: MIUI getRunningTasks 3.4 s). */
     private fun <T> serialized(timeout: Long, front: Boolean = false, cancelOnTimeout: Boolean = true,
         softTimeout: Boolean = false, block: () -> T): T {
         val task = FutureTask(block)
@@ -625,11 +625,11 @@ class DexUserService private constructor(private val context: Context,
         private const val START_TIMEOUT_MS = 20_000L
         private const val STOP_TIMEOUT_MS = 5_000L
         private const val INPUT_TIMEOUT_MS = 2_000L
-        /** Клавиши шайбы ГУ во встроенное окно: стрелки, центр, Enter, Tab, листание. HOME/BACK/питание сюда не входят. */
+        /** HU knob keys into the embedded window: arrows, center, Enter, Tab, paging. HOME/BACK/power are not included. */
         private val CHILD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_TAB,
             KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_PAGE_DOWN,
-            KeyEvent.KEYCODE_PASTE) // PASTE - голосовой ввод вместо клавиатуры (ADR 0096)
+            KeyEvent.KEYCODE_PASTE) // PASTE - voice input instead of the keyboard (ADR 0096)
         private fun unwrap(error: Throwable): Throwable = if (error is InvocationTargetException && error.cause != null) unwrap(error.cause!!) else error
     }
 }

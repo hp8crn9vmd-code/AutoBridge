@@ -37,7 +37,7 @@ public final class ManualAccessPolicy {
 
     public static final class Options {
         public final boolean audio, help;
-        /** Запустить shell-хост VirtualDevice на Android 16 (h1091): тумблер в приложении, shell-процесс префы не читает. */
+        /** Start the VirtualDevice shell host on Android 16 (h1091): a toggle in the app, the shell process does not read prefs. */
         public final boolean vdm;
         public final String packageName, token;
         public Options(boolean audio, boolean help, String packageName, String token) {

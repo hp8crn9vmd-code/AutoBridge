@@ -1,21 +1,21 @@
 package com.autobridge.app.dex
 
 /**
- * h1151: на Android 13–15 injectInputEvent выбрасывается, пока телефон спит, а тачскрин uinput есть не везде
- * (A13: нет ASSOCIATE_INPUT_DEVICE_TO_DISPLAY у shell, нет хоста активации). Тогда первое касание рабочего стола
- * будит телефон KEYCODE_WAKEUP (кнопки пробуждения система пропускает и во сне), жест ждёт пробуждения и идёт как раньше.
- * h1052: Samsung (S21U, A15) ввод во сне пропускает, а пробуждение на каждое касание раздражает - Samsung не будим.
- * Отличить по результату inject нельзя: выброшенный политикой ввод InputDispatcher отдаёт как SUCCEEDED.
- * На A16+ интерактивность по дисплеям, будить не нужно.
+ * h1151: on Android 13–15 injectInputEvent is dropped while the phone sleeps, and a uinput touchscreen is not available everywhere
+ * (A13: shell lacks ASSOCIATE_INPUT_DEVICE_TO_DISPLAY, no activation host). Then the first desktop touch
+ * wakes the phone with KEYCODE_WAKEUP (the system lets wake keys through even in sleep), the gesture waits for wake-up and goes as before.
+ * h1052: Samsung (S21U, A15) lets input through in sleep, and waking on every touch is annoying - Samsung is not woken.
+ * The inject result cannot tell them apart: InputDispatcher reports input dropped by policy as SUCCEEDED.
+ * On A16+ interactivity is per display, no need to wake.
  */
 internal object TouchWakePolicy {
     const val MAX_SDK = 35
-    /** Сколько ждать пробуждения, держа жест. */
+    /** How long to wait for wake-up while holding the gesture. */
     const val WAIT_MS = 800L
-    /** После isInteractive Android ещё раздаёт новое состояние вводу (Notifier -> InputManager.setInteractive). */
+    /** After isInteractive Android still propagates the new state to input (Notifier -> InputManager.setInteractive). */
     const val SETTLE_MS = 60L
 
-    /** Прошивки, которые пропускают inject на отдельный экран, пока телефон спит. */
+    /** Firmware that lets inject through to a separate screen while the phone sleeps. */
     fun passesInputAsleep(manufacturer: String?): Boolean = manufacturer.equals("samsung", ignoreCase = true)
 
     fun shouldWake(sdk: Int, isDown: Boolean, interactive: Boolean?, manufacturer: String?): Boolean =

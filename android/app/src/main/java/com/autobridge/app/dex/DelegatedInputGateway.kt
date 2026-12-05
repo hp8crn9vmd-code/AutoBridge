@@ -68,13 +68,13 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
         registry.registerChild(parentId, displayId, token, width, height)
         liveDisplayIds = registry.registeredDisplayIds()
         holdAwake(displayId)
-        // h1081: приложение на весь экран живёт на дочернем дисплее, рабочий стол пересылает туда касания.
-        // Без своего тачскрина пересылка шла через inject, и Android 13–15 при погашенном экране её выбрасывал.
+        // h1081: a full-screen app lives on a child display, the desktop forwards touches there.
+        // Without its own touchscreen forwarding went through inject, and Android 13–15 dropped it while the screen was off.
         UinputTouch.want(context, displayId, width, height)
         localIme(registry.requireDisplay(displayId, token))
     }
 
-    /** Клавиатура на этом же экране ГУ, а не на телефоне. Сразу после регистрации, до запуска приложений. */
+    /** Keyboard on this same HU screen, not on the phone. Right after registration, before apps are launched. */
     private fun localIme(entry: DelegatedInputRegistry.Entry) {
         if (!applyIme(entry)) imeRoutes.add(entry)
     }
@@ -118,8 +118,8 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
     }
 
     /**
-     * Фактические флаги дисплея в лог (видно, принял ли Android ALWAYS_UNLOCKED); дисплей в своей DisplayGroup не должен
-     * гаснуть по таймауту экрана, кнопка питания его не усыпляет (goToSleep трогает только общую группу).
+     * Actual display flags to the log (shows whether Android accepted ALWAYS_UNLOCKED); a display in its own DisplayGroup must not
+     * turn off on screen timeout, the power button does not put it to sleep (goToSleep touches only the default group).
      */
     private fun holdAwake(displayId: Int) {
         val display = displays.getDisplay(displayId) ?: return
@@ -130,7 +130,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
 
     override fun createDeviceDisplay(surface: android.view.Surface, name: String, width: Int, height: Int,
         density: Int, flags: Int, owner: IBinder): Int {
-        // Хост мог умереть при подключении ГУ (Samsung перезапускает adbd): ждём перезапуск вне монитора шлюза.
+        // The host may have died when the HU connected (Samsung restarts adbd): wait for the restart outside the gateway monitor.
         VdmHostLink.awaitHost(VdmHostRestart.WAIT_MS)
         return createDeviceDisplayLocked(surface, name, width, height, density, flags, owner)
     }
@@ -147,7 +147,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
     }
 
     @Synchronized override fun releaseDeviceDisplay(displayId: Int) {
-        requireCaller() // освобождение и после конца активации
+        requireCaller() // release also after activation ends
         VdmHostLink.release(displayId)
     }
 
@@ -172,9 +172,9 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
                             IntArray(event.pointerCount) { event.getPointerId(it) },
                             FloatArray(event.pointerCount) { event.getX(it) },
                             FloatArray(event.pointerCount) { event.getY(it) })
-                        // h1007: при погашенном экране телефона Android 13–15 выбрасывает inject - жест в тачскрин uinput.
+                        // h1007: with the phone screen off Android 13–15 drops inject - the gesture goes to the uinput touchscreen.
                         if (UinputTouch.route(displayId, event, owned.width, owned.height)) return
-                        // h1151: тачскрина uinput нет (A13) - будим телефон, иначе inject ниже выбросится.
+                        // h1151: no uinput touchscreen (A13) - wake the phone, otherwise the inject below is dropped.
                         wakeForTouch(displayId, event.actionMasked == MotionEvent.ACTION_DOWN)
                     }
                     require(actionButton == 0 || actionButton == MotionEvent.BUTTON_PRIMARY)
@@ -189,7 +189,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
         } finally { (event as? MotionEvent)?.recycle() }
     }
 
-    /** [TouchWakePolicy]: KEYCODE_WAKEUP на телефон и ожидание пробуждения; жест держим, следующие события ждут монитор. */
+    /** [TouchWakePolicy]: KEYCODE_WAKEUP to the phone and wait for wake-up; the gesture is held, following events wait on the monitor. */
     private fun wakeForTouch(displayId: Int, isDown: Boolean) {
         val power = context.getSystemService(PowerManager::class.java) ?: return
         val interactive = runCatching { power.isInteractive }.getOrNull()
@@ -220,7 +220,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
         return DelegatedDesktopPolicy.taskState(displayId, context.applicationInfo.uid / 100000, packageName, permitted, readTasks(permitted))
     }
 
-    /** Пакеты задач дочернего экрана для «Недавних»: только этот экран и этот пользователь, null - не удалось узнать. */
+    /** Task packages of the child screen for "Recents": only this screen and this user, null - unknown. */
     @Synchronized override fun childTaskPackages(displayId: Int, token: IBinder): Array<String>? {
         requireActive()
         check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
@@ -230,7 +230,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
             ?.toTypedArray()
     }
 
-    /** Приложение этого дочернего экрана в полноэкранном режиме: 1 да, 0 нет, -1 не удалось узнать. */
+    /** The app of this child screen is in full-screen mode: 1 yes, 0 no, -1 unknown. */
     @Synchronized override fun childFullscreen(displayId: Int, token: IBinder, packageName: String): Int {
         requireActive()
         check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
@@ -238,7 +238,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
         EmbeddedDisplayPolicy.requirePackage(packageName)
         val permitted = DelegatedDesktopAccess.hasPermissions(context)
         val tasks = readTasks(permitted)
-        // сырое значение в лог при смене: по первому прогону на ГУ видно, отдаёт ли Android поле
+        // raw value to the log on change: the first run on an HU shows whether Android provides the field
         val raw = tasks?.firstOrNull { it.displayId == displayId }?.let { "${it.topPackage}:${it.visibleTypes}" }
         if (raw != lastVisibleTypes) {
             lastVisibleTypes = raw
@@ -272,7 +272,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
         return tasks
     }
 
-    /** Причина, по которой состояние задач определяется плохо: в лог один раз на каждую смену причины. */
+    /** Reason why task state is detected poorly: logged once per reason change. */
     private var lastDiag: String? = null
     private fun diag(key: String, text: String) {
         if (key == lastDiag) return
@@ -286,7 +286,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
     private fun requireActive() { requireCaller(); check(DelegatedDesktopAccess.isReady(context)) { "Доступ завершён" } }
     private fun requireTrustedDisplay(id: Int) {
         require(id > 0) { "Ввод на основной экран телефона запрещён" }
-        check(!VdmHostLink.isLost(id)) { VdmHostLink.HOST_RESTARTING } // h1598: хост умер, стол пересоздадут на новом
+        check(!VdmHostLink.isLost(id)) { VdmHostLink.HOST_RESTARTING } // h1598: the host died, the desktop will be recreated on the new one
         val display = checkNotNull(displays.getDisplay(id)) { "Экран уже закрыт" }
         check(display.isValid && display.flags and 128 != 0) { "Ожидался доверенный отдельный экран" }
     }
@@ -294,7 +294,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
     companion object {
         const val EXTRA_BINDER = "headswap_delegated_input_gateway"
         private val activeGateway = java.util.concurrent.atomic.AtomicReference<DelegatedInputGateway?>()
-        /** Пульс активации: повторить LOCAL для дисплеев, где Android не применил его сразу. */
+        /** Activation pulse: retry LOCAL for displays where Android did not apply it right away. */
         fun refreshImeRoutes() { activeGateway.get()?.refreshIme() }
     }
 }

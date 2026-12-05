@@ -11,10 +11,10 @@ import com.autobridge.app.AppLog
 import java.util.concurrent.Executors
 
 /**
- * h1007 (Android 13–15): тач рабочего стола при погашенном экране телефона. Пока телефон interactive, тач идёт как
- * раньше (injectInputEvent); на касание при погашенном экране жест целиком уходит в тачскрин shell-хоста
- * [UinputHostMain]. Путь выбирается на ACTION_DOWN и не меняется до конца жеста. Нет хоста - всё как раньше.
- * Тачскрин есть у экрана рабочего стола и у каждого дочернего (h1081: приложение на весь экран).
+ * h1007 (Android 13–15): desktop touch with the phone screen off. While the phone is interactive, touch goes as
+ * before (injectInputEvent); for a touch with the screen off the whole gesture goes to the touchscreen of the shell host
+ * [UinputHostMain]. The path is chosen on ACTION_DOWN and does not change until the gesture ends. No host - everything as before.
+ * The desktop screen and every child screen have a touchscreen (h1081: full-screen app).
  */
 internal object UinputTouch {
     const val METHOD = "uinput_host"
@@ -26,13 +26,13 @@ internal object UinputTouch {
     @Volatile private var appContext: Context? = null
     private val wanted = HashMap<Int, Pair<Int, Int>>()
     private val opened = HashSet<Int>()
-    /** Путь текущего жеста по дисплею: true - uinput. */
+    /** Path of the current gesture per display: true - uinput. */
     private val gestures = HashMap<Int, Boolean>()
     private val converters = HashMap<Int, UinputTouchEvents>()
     private var describedDowns = 0
     @Volatile private var lastHostError = ""
 
-    /** Из [VdmHostProvider.call]; вызывающий уже проверен как uid 2000. */
+    /** From [VdmHostProvider.call]; the caller is already verified as uid 2000. */
     fun accept(context: Context, extras: Bundle?): Bundle {
         val binder = extras?.getBinder(VdmDesktop.EXTRA_HOST)
         val status = extras?.getString(VdmDesktop.EXTRA_STATUS) ?: "?"
@@ -58,7 +58,7 @@ internal object UinputTouch {
         log("хост завершился: тач при погашенном экране снова не работает (${screenState()})")
     }
 
-    /** Экран рабочего стола зарегистрирован или сменил размер. */
+    /** The desktop screen was registered or changed size. */
     fun want(context: Context, displayId: Int, width: Int, height: Int) {
         if (!supported) return
         appContext = context.applicationContext
@@ -93,7 +93,7 @@ internal object UinputTouch {
     }
 
     /**
-     * Тач рабочего стола (уже проверен шлюзом). true - событие ушло в uinput, false - вызывающий инжектит как раньше.
+     * Desktop touch (already checked by the gateway). true - the event went to uinput, false - the caller injects as before.
      */
     fun route(displayId: Int, event: MotionEvent, width: Int, height: Int): Boolean {
         if (!supported) return false
@@ -107,7 +107,7 @@ internal object UinputTouch {
             } else gestures[displayId] ?: false
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) gestures.remove(displayId)
             if (!use) return false
-            h = host ?: return true // хост умер посреди жеста: событие теряем, не инжектим половину жеста
+            h = host ?: return true // the host died mid-gesture: the event is lost, half a gesture is not injected
         }
         val n = event.pointerCount
         val triplets = synchronized(this) {
@@ -116,7 +116,7 @@ internal object UinputTouch {
         }
         if (triplets.isNotEmpty()) runCatching { h.events(displayId, triplets) }
             .onFailure { log("событие не отправлено: ${it.javaClass.simpleName}: ${it.message}") }
-        // events() oneway: ошибку записи в хосте видно только через lastError (h1025: test1 молча не писал на A15).
+        // events() is oneway: a write error in the host is visible only via lastError (h1025: test1 silently did not write on A15).
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) worker.execute {
             val error = runCatching { h.lastError() }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
             if (error.isNotEmpty() && error != lastHostError) { lastHostError = error; log("ошибка хоста: $error") }

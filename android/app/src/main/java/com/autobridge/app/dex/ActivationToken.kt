@@ -23,7 +23,7 @@ class ActivationToken(context: Context) {
     /** False when no token was ever issued, so a checking instrumentation never creates one itself. */
     fun matches(given: String?): Boolean = ManualAccessPolicy.tokensMatch(prefs.getString(KEY, null), given)
 
-    /** [vdm]: тумблер «Хост VirtualDevice на Android 16» (h1091), см. [VdmDesktop.activationFlag]. */
+    /** [vdm]: the "VirtualDevice host on Android 16" toggle (h1091), see [VdmDesktop.activationFlag]. */
     fun options(audio: Boolean, vdm: Boolean = false): ManualAccessPolicy.Options =
         ManualAccessPolicy.Options(audio, false, app.packageName, current(), vdm)
 

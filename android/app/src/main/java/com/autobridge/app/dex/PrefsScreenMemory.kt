@@ -9,8 +9,8 @@ import com.autobridge.app.aa.ScreenProfiles
 import com.autobridge.app.aa.ScreenSettings
 
 /**
- * Память экранов в prefs "screen_profiles" (ADR 0090): частота, плотность и цветовой диапазон рабочего стола
- * свои у каждого экрана ГУ. Общие настройки DexPrefs = настройки последнего экрана.
+ * Screen memory in prefs "screen_profiles" (ADR 0090): desktop frame rate, density and color range
+ * are per HU screen. The shared DexPrefs settings = the settings of the last screen.
  */
 class PrefsScreenMemory(context: Context) : ScreenMemory {
     private val app = context.applicationContext
@@ -30,7 +30,7 @@ class PrefsScreenMemory(context: Context) : ScreenMemory {
         val density = e.settings[DENSITY]?.toIntOrNull()?.takeIf { it == 0 || it in DENSITY_RANGE } ?: dex.desktopDensity
         val range = VideoRangeMode.entries.firstOrNull { it.name == e.settings[RANGE] } ?: dex.videoRangeMode
         if (e.changed) {
-            // экран настроек показывает настройки текущего экрана ГУ
+            // the settings screen shows the settings of the current HU screen
             dex.desktopFps = fps
             dex.desktopDensity = density
             dex.videoRangeMode = range

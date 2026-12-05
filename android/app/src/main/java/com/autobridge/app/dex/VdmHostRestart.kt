@@ -13,47 +13,47 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /**
- * vdm4 (h768, h821, Samsung): shell-хост живёт в cgroup adbd, а Samsung перезапускает adbd при смене USB-режима
- * (подключение ГУ) и иногда при гашении экрана. Init убивает всю группу сигналом KILL, выйти из неё shell не может
- * (cgroup.procs принадлежат system, проверено на AVD A17). Поэтому хост поднимаем заново через свою беспроводную
- * отладку ([PhoneAdb]), если активация была с телефона и отладка по Wi-Fi включена.
+ * vdm4 (h768, h821, Samsung): the shell host lives in the adbd cgroup, and Samsung restarts adbd on USB mode change
+ * (HU connection) and sometimes on screen-off. Init kills the whole group with KILL, shell cannot leave it
+ * (cgroup.procs belong to system, verified on AVD A17). So the host is restarted via our own wireless
+ * debugging ([PhoneAdb]) if activation was from the phone and Wi-Fi debugging is on.
  */
 internal object VdmHostRestart {
-    /** Сколько [VdmHostLink.awaitHost] держит создание экрана, пока хост поднимается. */
+    /** How long [VdmHostLink.awaitHost] holds screen creation while the host comes up. */
     const val WAIT_MS = 12_000L
     private const val PENDING_MS = 30_000L
     private const val DISCOVERY_WAIT_MS = 12_000L
     private const val CONNECT_WAIT_MS = 10_000L
     private const val WINDOW_MS = 10 * 60_000L
-    /** Считаем только неудачные перезапуски: удачный бывает на каждое переподключение USB (adbd перезапускается). */
+    /** Only failed restarts are counted: a successful one happens on every USB reconnect (adbd restarts). */
     private const val MAX_FAILED_IN_WINDOW = 3
     private val RETRY_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000)
     /**
-     * h768 (A55 без Wi-Fi в машине): порт беспроводной отладки после перезапуска adbd новый, а mDNS без Wi-Fi пуст.
-     * Пока Wi-Fi есть, [pinViaAdbd] просит adbd tcpip:5555 (как `adb tcpip`); adbd ставит service.adb.tcp.port и
-     * дальше слушает этот порт и на loopback - к нему ходим без Wi-Fi. Свойство живёт до перезагрузки телефона.
+     * h768 (A55 without Wi-Fi in the car): the wireless debugging port is new after an adbd restart, and mDNS is empty without Wi-Fi.
+     * While there is Wi-Fi, [pinViaAdbd] asks adbd for tcpip:5555 (like `adb tcpip`); adbd sets service.adb.tcp.port and
+     * then listens on that port on loopback too - we reach it without Wi-Fi. The property lives until the phone reboots.
      */
     const val FIXED_TCP_PORT = PhoneActivationPolicy.FIXED_TCP_PORT
     /**
-     * Закреплённый порт на Samsung (h768) и vivo (h1454, h1598: vivo перезапускает adbd на каждом включении и гашении
-     * экрана и гасит отладку по Wi-Fi, хост гибнет и без 5555 не поднимается); Pixel adbd при смене USB-режима не перезапускает.
+     * Pinned port on Samsung (h768) and vivo (h1454, h1598: vivo restarts adbd on every screen on and off
+     * and turns off Wi-Fi debugging, the host dies and cannot come back without 5555); Pixel does not restart adbd on USB mode change.
      */
     private val pinPort = restartsAdbdOnUsb(Build.MANUFACTURER)
 
-    /** Производители, у которых shell-хост теряется без закреплённого порта и отладки по USB. */
+    /** Manufacturers whose shell host is lost without a pinned port and USB debugging. */
     fun restartsAdbdOnUsb(maker: String?): Boolean =
         maker.equals("samsung", ignoreCase = true) || isVivo(maker)
 
-    /** vivo (h1598): хост умирает на каждом гашении экрана - стол пересоздаётся на перезапущенном хосте (ADR 0083). */
+    /** vivo (h1598): the host dies on every screen-off - the desktop is recreated on the restarted host (ADR 0083). */
     fun isVivo(maker: String?): Boolean = maker.equals("vivo", ignoreCase = true)
-    /** На остальных брендах - только по тумблеру «Восстанавливать активацию» (ADR 0073). */
+    /** On other brands - only by the "Restore activation" toggle (ADR 0073). */
     private fun pins(ctx: Context) = pinPort || DexPrefs(ctx).autoReactivate
-    /** Лаунчер активации живёт в cgroup adbd: tcpip до его выхода (READY + 6 с) убил бы активацию. */
+    /** The activation launcher lives in the adbd cgroup: tcpip before it exits (READY + 6 s) would kill activation. */
     private const val PIN_AFTER_READY_MS = 15_000L
 
     /**
-     * issue #285: после активации с телефона закрепить 5555, пока Wi-Fi есть, чтобы тихая переактивация дошла
-     * до adbd по loopback и без Wi-Fi. Только по тумблеру; adbd перезапустится, VDM-хост поднимется сам.
+     * issue #285: after activation from the phone pin 5555 while there is Wi-Fi, so that silent reactivation reaches
+     * adbd over loopback even without Wi-Fi. Only by the toggle; adbd restarts, the VDM host comes back by itself.
      */
     fun pinAfterActivation(context: Context) {
         val ctx = context.applicationContext
@@ -69,7 +69,7 @@ internal object VdmHostRestart {
     @Volatile private var pendingUntil = 0L
     private val failed = ArrayDeque<Long>()
 
-    /** Перезапуск идёт: новые экраны стоит подождать, а не сразу уводить в группу 0. */
+    /** A restart is in progress: new screens should wait rather than go straight to group 0. */
     val pending: Boolean get() = busy.get() && SystemClock.elapsedRealtime() < pendingUntil
 
     fun onHostDied(context: Context?) {
@@ -84,20 +84,20 @@ internal object VdmHostRestart {
         pendingUntil = now + PENDING_MS
         thread(name = "vdm-restart", isDaemon = true) {
             val ok = try { restart(ctx) } finally { busy.set(false); pendingUntil = 0 }
-            // После busy=false: tcpip перезапускает adbd, хост умрёт ещё раз и должен подняться обычным путём.
+            // After busy=false: tcpip restarts adbd, the host dies once more and must come back the regular way.
             if (ok) pinViaAdbd(ctx)
         }
     }
 
     /**
-     * h913 (S22 Ultra, A16, без Wi-Fi в машине): Samsung выключает беспроводную отладку, как только телефон уходит
-     * из Wi-Fi, и первый перезапуск по Wi-Fi, после которого [pinViaAdbd] закрепляет 5555, не случается ни разу.
-     * Поэтому закрепляем порт сразу при первом подключении хоста, пока Wi-Fi с активации ещё есть.
+     * h913 (S22 Ultra, A16, no Wi-Fi in the car): Samsung turns off wireless debugging as soon as the phone leaves
+     * Wi-Fi, and the first restart over Wi-Fi, after which [pinViaAdbd] pins 5555, never happens.
+     * So the port is pinned right at the first host connection, while the Wi-Fi from activation is still there.
      */
     fun onHostConnected(context: Context?) {
         val ctx = context?.applicationContext ?: return
         if (!pinPort || tcpipTried.get() || tcpPortProperty() == FIXED_TCP_PORT.toString()) return
-        if (busy.get()) return // удачный перезапуск сам вызовет pinViaAdbd
+        if (busy.get()) return // a successful restart will call pinViaAdbd itself
         if (!PhoneActivationState(ctx).paired || !PhoneAdb.hasIdentity(ctx)) return
         val wifiDebug = Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0)
         if (wifiDebug != 1) return log("tcpip при подключении: отладка по Wi-Fi уже выключена (adb_wifi=$wifiDebug)")
@@ -106,7 +106,7 @@ internal object VdmHostRestart {
         }
     }
 
-    /** null - можно перезапускать; иначе причина для лога. */
+    /** null - restart allowed; otherwise the reason for the log. */
     private fun blocker(ctx: Context): String? = when {
         !VdmDesktop.supported -> "VDM-хост выключен (Android ниже 17, на 16 — тумблер в «Для разработчиков»)"
         !DelegatedDesktopAccess.isReady(ctx) -> "активация закончилась"
@@ -119,7 +119,7 @@ internal object VdmHostRestart {
     private fun restart(ctx: Context): Boolean {
         val started = SystemClock.elapsedRealtime()
         for ((attempt, delay) in RETRY_DELAYS_MS.withIndex()) {
-            Thread.sleep(delay) // adbd поднимается заново после убийства группы
+            Thread.sleep(delay) // adbd comes back after the group is killed
             blocker(ctx)?.let { log("перезапуск хоста прерван: $it"); return false }
             if (VdmHostLink.connected) return true
             val outcome = runCatching { launch(ctx) }
@@ -140,9 +140,9 @@ internal object VdmHostRestart {
     private val tcpipTried = AtomicBoolean(false)
 
     /**
-     * h768test2: setprop service.adb.tcp.port из-под shell на Samsung A17 запрещён, поэтому просим сам adbd -
-     * сервис `tcpip:5555`, как `adb tcpip 5555`. adbd ставит свойство и перезапускается (хост умрёт, поднимется
-     * через Wi-Fi). Делаем только при Wi-Fi и один раз за процесс, чтобы не зациклиться, если свойство не держится.
+     * h768test2: setprop service.adb.tcp.port from shell on Samsung A17 is forbidden, so we ask adbd itself -
+     * the `tcpip:5555` service, like `adb tcpip 5555`. adbd sets the property and restarts (the host dies and comes back
+     * over Wi-Fi). Done only with Wi-Fi and once per process, so as not to loop if the property does not hold.
      */
     private fun pinViaAdbd(ctx: Context) {
         if (!pins(ctx)) return
@@ -165,9 +165,9 @@ internal object VdmHostRestart {
     }
 
     /**
-     * Порт: сначала порт активации (если adbd не перезапускался, он жив), потом закреплённый 5555, потом свойство
-     * adbd, потом mDNS.
-     * vdm4 у h821 и SM-S942B: свойство не прочиталось, mDNS за 12 с ничего не нашёл - всё пишем в лог.
+     * Port: first the activation port (if adbd did not restart, it is alive), then the pinned 5555, then the adbd
+     * property, then mDNS.
+     * vdm4 on h821 and SM-S942B: the property was not read, mDNS found nothing in 12 s - everything is logged.
      */
     private fun launch(ctx: Context) {
         val saved = PhoneActivationState(ctx).connectPort
@@ -209,11 +209,11 @@ internal object VdmHostRestart {
         throw last ?: IllegalStateException("нет адреса")
     }
 
-    /** service.adb.tls.port: главный процесс без проверок hidden API; SELinux может не пустить - тогда mDNS. */
+    /** service.adb.tls.port: the main process without hidden API checks; SELinux may refuse - then mDNS. */
     private fun propertyEndpoint(): AdbEndpoint? =
         tlsPort().takeIf { it in 1..65535 }?.let { AdbEndpoint(LocalAddressPolicy.LOOPBACK, it) }
 
-    /** Текущий порт беспроводной отладки или 0. */
+    /** Current wireless debugging port or 0. */
     fun tlsPort(): Int = runCatching {
         val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
         (get.invoke(null, "service.adb.tls.port") as? String)?.trim()?.toIntOrNull()
@@ -229,7 +229,7 @@ internal object VdmHostRestart {
 
     private fun discover(ctx: Context): AdbEndpoint? {
         val found = AtomicReference<AdbEndpoint?>(null)
-        var discovery: AdbDiscovery? = null // только на main
+        var discovery: AdbDiscovery? = null // only on main
         val main = Handler(Looper.getMainLooper())
         main.post { discovery = runCatching { AdbDiscovery(ctx) { _, c -> if (c != null) found.set(c) }.also { it.start() } }.getOrNull() }
         try {

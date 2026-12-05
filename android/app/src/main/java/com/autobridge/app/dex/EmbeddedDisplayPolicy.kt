@@ -44,50 +44,50 @@ internal object EmbeddedDisplayPolicy {
 
     const val GEMINI_PACKAGE = "com.google.android.googlequicksearchbox"
     const val GEMINI_CLASS = "com.google.android.voicesearch.handsfree.HandsFreeActivity"
-    /** RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE: Google app открывает плашку Gemini сразу с микрофоном (стенд 07.11). */
+    /** RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE: the Google app opens the Gemini pill right away with the microphone (stand 07.11). */
     const val ACTION_HANDS_FREE = "android.speech.action.VOICE_SEARCH_HANDS_FREE"
 
     fun gemini(packageName: String, className: String): Boolean = packageName == GEMINI_PACKAGE && className == GEMINI_CLASS
 
     /**
-     * Помощник, а не список запуска: Алиса Яндекса по ASSIST, Gemini по [ACTION_HANDS_FREE] (ASSIST у Google app открывает
-     * старый голосовой поиск). Только эти компоненты идут без CATEGORY_LAUNCHER.
+     * The assistant, not the launch list: Yandex Alice via ASSIST, Gemini via [ACTION_HANDS_FREE] (ASSIST in the Google app opens
+     * the old voice search). Only these components go without CATEGORY_LAUNCHER.
      */
     fun assistLaunch(packageName: String, className: String): Boolean =
         (packageName == "com.yandex.searchapp" || packageName == "ru.yandex.searchplugin") &&
             className == "ru.yandex.searchplugin.AssistantActivityAlias" || gemini(packageName, className)
 
-    /** Действие запуска помощника из [assistLaunch]. */
+    /** The assistant launch action from [assistLaunch]. */
     fun assistAction(packageName: String, className: String): String =
         if (gemini(packageName, className)) ACTION_HANDS_FREE else "android.intent.action.ASSIST"
 
     /** WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW. */
     const val WINDOWING_MULTI_WINDOW = 6
-    /** ActivityOptions.KEY_LAUNCH_WINDOWING_MODE (скрытая константа; Bundle читает system_server, не hidden API). */
+    /** ActivityOptions.KEY_LAUNCH_WINDOWING_MODE (hidden constant; the Bundle is read by system_server, not a hidden API). */
     const val KEY_LAUNCH_WINDOWING_MODE = "android.activity.windowingMode"
     private val multiWindowPackages = setOf("org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.messenger.beta")
 
     /**
-     * Telegram в полноэкранном режиме берёт высоту строки состояния телефона (152 px при 520 dpi), если уже открывался
-     * на телефоне, и игнорирует нулевой инсет плитки: сверху пустая полоса. В многооконном режиме он верит инсету (ADR 0031).
-     * Портретные по манифесту (Звук и т.п.) в полноэкранном режиме система рисует узким столбиком с полями
-     * (letterbox); в многооконном она игнорирует запрос ориентации и растягивает окно на плитку.
-     * Запуск часто идёт через заставку без ориентации (Звук: SplashAliasDefault), а портрет просят остальные экраны,
-     * поэтому при UNSPECIFIED у запускаемого смотрим на весь пакет: портретных больше половины - тоже портретное.
-     * Остальным не включаем: YouTube в многооконном режиме не уходит на весь экран.
+     * Telegram in full-screen mode takes the phone's status bar height (152 px at 520 dpi) if it has already been opened
+     * on the phone, and ignores the tile's zero inset: an empty strip at the top. In multi-window mode it trusts the inset (ADR 0031).
+     * Portrait-by-manifest apps (Sound etc.) are drawn by the system in full-screen mode as a narrow column with margins
+     * (letterbox); in multi-window it ignores the orientation request and stretches the window over the tile.
+     * Launch often goes through a splash without orientation (Sound: SplashAliasDefault), while the other screens ask for portrait,
+     * so with UNSPECIFIED on the launched one we look at the whole package: more than half portrait - also portrait.
+     * Not enabled for others: YouTube in multi-window mode does not go full screen.
      */
     fun multiWindowLaunch(packageName: String, screenOrientation: Int = -1, packageOrientations: List<Int> = emptyList()): Boolean =
         packageName in multiWindowPackages || screenOrientation in portraitOrientations ||
             screenOrientation == -1 && packageOrientations.count { it in portraitOrientations } * 2 > packageOrientations.size
 
-    /** Ориентации всех activity пакета для [multiWindowLaunch]; пусто, если пакет не виден. */
+    /** Orientations of all activities of the package for [multiWindowLaunch]; empty if the package is not visible. */
     fun packageOrientations(pm: android.content.pm.PackageManager, packageName: String): List<Int> = runCatching {
         @Suppress("DEPRECATION")
         pm.getPackageInfo(packageName, android.content.pm.PackageManager.GET_ACTIVITIES).activities.orEmpty()
             .map { it.screenOrientation }
     }.getOrDefault(emptyList())
 
-    /** Строка для лога: решение и из чего оно. */
+    /** Log line: the decision and what it is based on. */
     fun describeLaunch(packageName: String, screenOrientation: Int, packageOrientations: List<Int>): String =
         "multiWindow=${multiWindowLaunch(packageName, screenOrientation, packageOrientations)} orientation=$screenOrientation " +
             "portrait=${packageOrientations.count { it in portraitOrientations }}/${packageOrientations.size}"

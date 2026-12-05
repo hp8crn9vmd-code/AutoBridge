@@ -6,7 +6,7 @@ import com.autobridge.app.aa.CarPreset
 import com.autobridge.app.aa.DesktopGeometryPolicy
 import com.autobridge.app.aa.FpsSetting
 
-/** AUTO = по пресету машины; LIMITED/FULL - ручной выбор, работает на любой машине. */
+/** AUTO = per car preset; LIMITED/FULL - manual choice, works on any car. */
 enum class VideoRangeMode { AUTO, LIMITED, FULL }
 
 /** Desktop preferences are separate from the AA / bridge settings. */
@@ -14,8 +14,8 @@ class DexPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("headswap_dex", Context.MODE_PRIVATE)
     private val aaPrefs = context.getSharedPreferences("aa", Context.MODE_PRIVATE)
     /**
-     * Звук рабочего стола по USB/Wi-Fi (ADR 0025): тот же переключатель «Звук через AutoBridge», что в режиме AA
-     * (ключ usbAudio в prefs "aa"). Выключен - звук по Bluetooth. Старый ключ desktop_usb_playback_audio не читаем.
+     * Desktop audio over USB/Wi-Fi (ADR 0025): the same "Audio through AutoBridge" toggle as in AA mode
+     * (usbAudio key in prefs "aa"). Off - audio over Bluetooth. The old key desktop_usb_playback_audio is not read.
      */
     var usbPlaybackAudio: Boolean
         get() = aaPrefs.getBoolean("usbAudio", true)
@@ -29,29 +29,29 @@ class DexPrefs(context: Context) {
             DesktopModePolicy.requireMode(value)
             prefs.edit().putInt("desktop_mode", value).apply()
         }
-    /** Zero selects proportional DPI (DesktopGeometryPolicy.density: клавиатура не делится пополам). */
+    /** Zero selects proportional DPI (DesktopGeometryPolicy.density: the keyboard is not split in half). */
     var desktopDensity: Int
         get() = prefs.getInt("desktop_density", 0).let {
             if (it == 0) 0 else it.coerceIn(DesktopGeometryPolicy.MIN_DENSITY, DesktopGeometryPolicy.MAX_DENSITY)
         }
         set(value) { if (value != 0) DesktopGeometryPolicy.requireDensity(value); prefs.edit().putInt("desktop_density", value).apply() }
     /**
-     * Сторонний лаунчер в окне над нашей панелью. В AutoBridge чужих лаунчеров нет (Smart Launcher убран): всегда null -
-     * свой рабочий стол; старый выбор из прошлых версий не действует, запись его стирает.
+     * A third-party launcher in a window above our panel. AutoBridge has no third-party launchers (Smart Launcher removed): always null -
+     * our own desktop; an old choice from previous versions has no effect, writing erases it.
      */
     @Suppress("UNUSED_PARAMETER")
     var desktopComponent: String?
         get() = null
         set(value) { prefs.edit().remove("desktop_component").apply() }
-    /** «Скрыть AutoBridge из Недавних» (issue #285): HyperOS убивает процесс со смахнутой карточкой, а с ним активацию. */
+    /** "Hide AutoBridge from Recents" (issue #285): HyperOS kills the process when its card is swiped away, and activation with it. */
     var hideFromRecents: Boolean
         get() = prefs.getBoolean("hide_from_recents", false)
         set(value) { prefs.edit().putBoolean("hide_from_recents", value).apply() }
-    /** «Восстанавливать активацию» (issue #285, ADR 0073): тихая переактивация при открытии и закреплённый порт 5555. */
+    /** "Restore activation" (issue #285, ADR 0073): silent reactivation on open and the pinned port 5555. */
     var autoReactivate: Boolean
         get() = prefs.getBoolean("auto_reactivate", false)
         set(value) { prefs.edit().putBoolean("auto_reactivate", value).apply() }
-    /** «Хост VirtualDevice на Android 16» (Для разработчиков, h1091, h1541): любой телефон на 16, по умолчанию выключен. */
+    /** "VirtualDevice host on Android 16" (For developers, h1091, h1541): any phone on 16, off by default. */
     var vdmHostOnAndroid16: Boolean
         get() = prefs.getBoolean("vdm_host_android16", false)
         set(value) { prefs.edit().putBoolean("vdm_host_android16", value).apply() }
@@ -83,6 +83,6 @@ object DexState {
     @Volatile var error: String? = null
     @Volatile var running: Boolean = false
     @Volatile var displayId: Int = -1
-    /** Сервис моста сейчас работает в режиме AutoBridge Desktop: уведомление показывает статус рабочего стола, а не AA. */
+    /** The bridge service is currently running in AutoBridge Desktop mode: the notification shows the desktop status, not AA. */
     @Volatile var desktopSession: Boolean = false
 }

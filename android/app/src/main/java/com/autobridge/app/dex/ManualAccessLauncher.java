@@ -153,10 +153,10 @@ public final class ManualAccessLauncher {
     }
 
     /**
-     * Этап B (Android 17): отдельный shell-процесс держит VirtualDevice для дисплея рабочего стола. Отвязан от этого
-     * запуска (setsid/nohup), живёт, пока жив проверенный выше процесс приложения. Не вышло - рабочий стол на обычном дисплее.
+     * Stage B (Android 17): a separate shell process holds the VirtualDevice for the desktop display. Detached from this
+     * launch (setsid/nohup), lives while the app process verified above is alive. On failure - desktop on a regular display.
      */
-    /** h1007: Android 13–15, тач на ГУ при погашенном экране телефона через shell-тачскрин uinput. */
+    /** h1007: Android 13–15, touch on the HU with the phone screen off via the shell uinput touchscreen. */
     private static void startUinputHost(ManualAccessPolicy.Options options, int appPid) {
         if (!VdmHostPolicy.uinputSdk(Build.VERSION.SDK_INT)) return;
         try {

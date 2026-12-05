@@ -75,20 +75,20 @@ public final class PhoneActivationPolicy {
     /** `id -u` of an adb shell session. Anything else (root, an app uid) is not the adb shell we rely on. */
     public static boolean isShellUid(String output) { return output != null && output.trim().equals("2000"); }
 
-    /** Порт, который adbd слушает после `tcpip:5555` (и на loopback, без Wi-Fi) до перезагрузки телефона. */
+    /** The port adbd listens on after `tcpip:5555` (also on loopback, without Wi-Fi) until the phone reboots. */
     public static final int FIXED_TCP_PORT = 5555;
-    /** Активация перезапускает приложение: без паузы стабильно падающая попытка зациклит «открыл - рестарт». */
+    /** Activation restarts the app: without a pause a consistently failing attempt would loop "opened - restart". */
     public static final long AUTO_COOLDOWN_MS = 5 * 60_000;
 
-    /** Тихая переактивация при открытии (issue #285): только по тумблеру, в режиме рабочего стола, с сохранённой парой. */
+    /** Silent reactivation on open (issue #285): only by the toggle, in desktop mode, with a saved pairing. */
     public static boolean shouldAutoReactivate(boolean enabled, boolean desktop, boolean ready, boolean paired,
                                                boolean busy, boolean pending, long lastAutoMs, long nowMs) {
         if (!enabled || !desktop || ready || !paired || busy || pending) return false;
-        // часы ушли назад - не ждём лишние минуты
+        // the clock went back - do not wait extra minutes
         return lastAutoMs <= 0 || nowMs < lastAutoMs || nowMs - lastAutoMs >= AUTO_COOLDOWN_MS;
     }
 
-    /** Порты на loopback по очереди: порт прошлой активации, закреплённый 5555, текущий порт беспроводной отладки. */
+    /** Ports on loopback in turn: the last activation port, the pinned 5555, the current wireless debugging port. */
     public static int[] autoPorts(int saved, int tlsProperty) {
         int[] all = { saved, FIXED_TCP_PORT, tlsProperty };
         int[] out = new int[all.length];

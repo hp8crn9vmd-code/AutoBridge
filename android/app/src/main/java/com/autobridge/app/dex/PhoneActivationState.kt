@@ -14,12 +14,12 @@ class PhoneActivationState(context: Context) {
         get() = prefs.getBoolean("paired", false)
         set(value) { prefs.edit().putBoolean("paired", value).apply() }
 
-    /** Порт беспроводной отладки последней активации: перезапуск хоста пробует его первым (vdm5). */
+    /** Wireless debugging port of the last activation: a host restart tries it first (vdm5). */
     var connectPort: Int
         get() = prefs.getInt("connect_port", 0)
         set(value) { prefs.edit().putInt("connect_port", value).commit() }
 
-    /** Последняя тихая переактивация (issue #285); commit(): приложение перезапустится сразу после неё. */
+    /** The last silent reactivation (issue #285); commit(): the app restarts right after it. */
     var autoTriedMs: Long
         get() = prefs.getLong("auto_tried", 0)
         set(value) { prefs.edit().putLong("auto_tried", value).commit() }

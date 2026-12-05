@@ -37,8 +37,8 @@ internal class DelegatedDesktopRuntime(private val context: Context, private val
     }
 
     /**
-     * Этап B: дисплей внутри VirtualDevice shell-хоста (своя группа на Android 17). Блокировку снимает
-     * LOCK_STATE_ALWAYS_UNLOCKED устройства, OWN_DISPLAY_GROUP / ALWAYS_UNLOCKED хост снимает сам. null - обычный путь.
+     * Stage B: the display inside the shell host's VirtualDevice (its own group on Android 17). Lock is lifted by
+     * the device's LOCK_STATE_ALWAYS_UNLOCKED, the host drops OWN_DISPLAY_GROUP / ALWAYS_UNLOCKED itself. null - the regular path.
      */
     private fun deviceDisplay(surface: Surface, name: String, width: Int, height: Int, density: Int, flags: Int): OwnedDisplay? {
         if (!VdmDesktop.supported) return null
@@ -104,7 +104,7 @@ internal class DelegatedDesktopRuntime(private val context: Context, private val
         // Reuse explicit component validation without executing the resulting shell arguments.
         EmbeddedDisplayPolicy.launchCommand(id, parentId, context.applicationInfo.uid / 100000, packageName, className)
         val fullClassName = if (className.startsWith('.')) packageName + className else className
-        // Алиса - не LAUNCHER-activity: открывается по ASSIST, список запуска её не знает
+        // Alice is not a LAUNCHER activity: it opens via ASSIST, the launch list does not know it
         val assist = EmbeddedDisplayPolicy.assistLaunch(packageName, fullClassName)
         launch(id, ComponentName(packageName, fullClassName), ownActivity = false, requireLauncher = !assist, assist = assist)
     }
@@ -112,8 +112,8 @@ internal class DelegatedDesktopRuntime(private val context: Context, private val
     private fun launch(id: Int, component: ComponentName, ownActivity: Boolean, requireLauncher: Boolean, assist: Boolean = false) {
         require(id > 0) { "Запуск на основном экране запрещён" }
         val pm = context.packageManager
-        // выключенный компонент getActivityInfo без MATCH_DISABLED_COMPONENTS не найдёт; info.enabled - значение из манифеста,
-        // у activity-alias, включённого на ходу (сменённая иконка Телеграма), там false
+        // getActivityInfo without MATCH_DISABLED_COMPONENTS will not find a disabled component; info.enabled is the manifest value,
+        // false for an activity-alias enabled at runtime (changed Telegram icon)
         val info = pm.getActivityInfo(component, 0)
         check(info.applicationInfo.enabled && (info.exported || ownActivity &&
             info.applicationInfo.uid == context.applicationInfo.uid && component.packageName == context.packageName)) {
@@ -136,7 +136,7 @@ internal class DelegatedDesktopRuntime(private val context: Context, private val
         }
         val pkgOrientations = if (ownActivity) emptyList() else EmbeddedDisplayPolicy.packageOrientations(pm, component.packageName)
         val options = if (!ownActivity && EmbeddedDisplayPolicy.multiWindowLaunch(component.packageName, info.screenOrientation, pkgOrientations)) {
-            // Без границ запуска: в многооконном режиме система держит их буквально, и окно не следует за размером плитки.
+            // No launch bounds: in multi-window mode the system takes them literally, and the window does not follow the tile size.
             ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle()
                 .apply { putInt(EmbeddedDisplayPolicy.KEY_LAUNCH_WINDOWING_MODE, EmbeddedDisplayPolicy.WINDOWING_MULTI_WINDOW) }
         } else fullscreenOptions(id).toBundle()
@@ -144,9 +144,9 @@ internal class DelegatedDesktopRuntime(private val context: Context, private val
     }
 
     /**
-     * h658: с включёнными «окнами произвольной формы» / режимом рабочего стола (Sony, Android 14) система кладёт
-     * лаунчер на наш дисплей портретным окном размером с телефон. Явно просим полноэкранный режим (hidden API,
-     * WINDOWING_MODE_FULLSCREEN = 1) и, на случай отказа, границы на весь дисплей.
+     * h658: with "freeform windows" / desktop mode enabled (Sony, Android 14) the system puts
+     * the launcher on our display as a phone-sized portrait window. Explicitly ask for full-screen mode (hidden API,
+     * WINDOWING_MODE_FULLSCREEN = 1) and, in case of refusal, bounds covering the whole display.
      */
     private fun fullscreenOptions(id: Int): ActivityOptions {
         val opts = ActivityOptions.makeBasic().setLaunchDisplayId(id)

@@ -12,9 +12,9 @@ internal interface DesktopRuntimeAccess {
     fun createChildDisplay(surface: Surface, width: Int, height: Int, density: Int): OwnedDisplay
     fun inject(event: InputEvent, id: Int, actionButton: Int = 0)
     fun childTaskState(id: Int, packageName: String): Int
-    /** Пакеты задач дочернего экрана, свежие первыми; null - Android не отдал или экран не опознан. */
+    /** Task packages of the child screen, newest first; null - Android did not provide them or the screen was not recognized. */
     fun childTaskPackages(id: Int): List<String>?
-    /** Приложение дочернего экрана прячет строку состояния: 1 да, 0 нет, -1 не удалось узнать. */
+    /** The child screen app hides the status bar: 1 yes, 0 no, -1 unknown. */
     fun childFullscreen(id: Int, packageName: String): Int
     fun registerParentDisplay(id: Int, token: IBinder, width: Int, height: Int) {}
     fun registerChildDisplay(parentId: Int, id: Int, token: IBinder, width: Int, height: Int) {}

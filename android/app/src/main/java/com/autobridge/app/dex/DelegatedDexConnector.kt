@@ -257,7 +257,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         }
     }
 
-    /** Кнопка ГУ: сначала свой лаунчер (DesktopKeys), иначе нажатие в дисплей рабочего стола. */
+    /** HU button: first our own launcher (DesktopKeys), otherwise a key press into the desktop display. */
     override fun sendKey(keycode: Int) {
         if (DesktopKeys.sink?.key(keycode) == true) return
         if (keycode !in 0..1000) {
@@ -267,7 +267,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         inject(keycode)
     }
 
-    /** Шайба: свой лаунчер двигает фокус сам; без него - стрелки вниз/вверх в окно (чужой лаунчер, списки). */
+    /** Knob: our launcher moves focus itself; without it - down/up arrows into the window (third-party launcher, lists). */
     override fun sendRotary(delta: Int) {
         if (DesktopKeys.sink?.rotate(delta) == true) return
         val key = if (delta > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
@@ -322,7 +322,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
 
     private fun failureKind(error: Throwable): DesktopFailure = when {
         error is DeadObjectException || error.cause is DeadObjectException -> DesktopFailure.HELPER_UNAVAILABLE
-        // h1598: хост VirtualDevice умер вместе с adbd; тип исключения через Binder не доходит, ищем текст
+        // h1598: the VirtualDevice host died together with adbd; the exception type does not pass through Binder, search the text
         VdmHostRestart.isVivo(android.os.Build.MANUFACTURER) &&
             (error.message?.contains(VdmHostLink.HOST_RESTARTING) == true ||
                 error.cause?.message?.contains(VdmHostLink.HOST_RESTARTING) == true) -> {
@@ -391,7 +391,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         }
     }
 
-    /** Текст заглушки на языке интерфейса (на Android 10-12 язык из prefs, см. AppLocale.wrap). */
+    /** Placeholder text in the UI language (on Android 10-12 the language comes from prefs, see AppLocale.wrap). */
     private fun text(id: Int, vararg args: Any): String = AppLocale.wrap(context).getString(id, *args)
 
     private fun status(text: String, placeholder: Boolean = true) {
