@@ -29,7 +29,7 @@
   Java 17 (CI собирает на JDK 21).
 - Телефонные экраны — без Compose: `MainActivity : android.app.Activity`, экраны кодом (`ui/Kit.kt`, `ui/Screen.kt`).
   Экран ГУ (лаунчер, `launcher/`) — Compose. Из AndroidX только annotation, Compose, activity-compose и car.app.
-  Строки: `res/values` (en), `values-ru`, `values-ar`, `values-fr`, `values-zh-rCN` — правятся вместе. Тексты, которые видит
+  Строки: только `res/values` (en) и `values-ar` — правятся вместе (других языков в репозитории нет). Тексты, которые видит
   ГУ (заглушка моста, ошибки рабочего стола), тоже из ресурсов, не литералами в коде.
 - Варианты: `debug`, `release`, `smoke` (buildType: debug с суффиксом `.smoke`, ставится рядом с release).
   Flavors нет. `-Pwlbeta=false` выключает воздух.

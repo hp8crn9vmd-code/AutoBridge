@@ -68,7 +68,7 @@ def test_strings_all_langs():
     for lang in LANGS:
         R = Strings(lang)
         assert R.l_sec_look and R.l_settings and R("l_music_idle")
-    assert Strings("ru").l_sec_look == "Вид" and Strings("en").l_sec_look == "Look"
+    assert Strings("ar").l_sec_look == "المظهر" and Strings("en").l_sec_look == "Look"
 
 
 def test_find_order_top_to_bottom():

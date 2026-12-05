@@ -31,7 +31,7 @@ def pytest_addoption(parser):
     g.addoption("--size", default="", help="WxH экрана ГУ (по умолчанию как в stand.ps1)")
     g.addoption("--stand-out", default="", help="каталог отчёта (по умолчанию out/autotest-<время>)")
     g.addoption("--animations", action="store_true", help="не выключать анимации Android на время прогона")
-    g.addoption("--lang", default="ru", help=f"языки через запятую ({','.join(LANGS)}) или all")
+    g.addoption("--lang", default="en", help=f"языки через запятую ({','.join(LANGS)}) или all")
 
 
 def pytest_generate_tests(metafunc):

@@ -8,10 +8,10 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * Язык интерфейса приложения: «system» (по умолчанию), «en», «ru», «ar», «fr» или «zh-CN».
+ * App UI language: "system" (default), "en" or "ar" (the APK ships only these, `localeFilters`).
  * Арабский применяется с расширением «-u-nu-latn» (западные цифры 0–9, как в остальном интерфейсе и на ГУ);
  * [get] возвращает «ar» (сравнение по language).
- * Китайский упрощённый: тег «zh-CN» (ресурсы values-zh-rCN); [get] сводит любой китайский language «zh» к нему.
+ * A Chinese system language still selects the Chinese app catalog ([usesChineseApps]); the UI falls back to English.
  * Android 13+: системный per-app язык (LocaleManager, виден и в системных настройках, см. res/xml/locales_config.xml).
  * Android 10–12: выбор хранится в prefs, контексты activity/сервисов оборачиваются через [wrap] в attachBaseContext.
  */

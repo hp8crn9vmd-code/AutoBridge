@@ -46,11 +46,11 @@ class StandError(AssertionError):
 class Stand:
     def __init__(self, out: Path, size: tuple[int, int] = (1280, 720), hu: str = "honda", mode: str = "desktop",
                  prepare: bool = True, update_refs: bool = False, refs: Path = REFS, echo: bool = False,
-                 animations: bool = False, quiet: float = 0.3, change_wait: float = 0.6, lang: str = "ru"):
+                 animations: bool = False, quiet: float = 0.3, change_wait: float = 0.6, lang: str = "en"):
         """animations=False: на время прогона масштаб анимаций Android 0 (как в Espresso), после stop() прежний.
         quiet - сколько секунд экран не меняется, чтобы считаться готовым; change_wait - сколько после тапа ждать
         первый изменившийся кадр (отклик ~0,1 с; тап, который экран не меняет, стоит столько).
-        lang - язык приложения (en ru ar fr zh-CN): ставится через per-app locale, строки сценария - self.R."""
+        lang - app language (en, ar): ставится через per-app locale, строки сценария - self.R."""
         self.lang = lang
         self.R = Strings(lang)
         self.out = Path(out)
