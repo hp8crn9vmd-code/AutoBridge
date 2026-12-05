@@ -12,7 +12,7 @@
         android:allowBackup="false"
         android:label="AutoBridge Dongle">
 
-        <!-- На 4.1 USB_ACCESSORY_ATTACHED доставляется только активити; она сразу передаёт аксессуар сервису -->
+        <!-- On 4.1 USB_ACCESSORY_ATTACHED is delivered only to an activity; it passes the accessory to the service right away -->
         <activity
             android:name=".AttachActivity"
             android:excludeFromRecents="true"
