@@ -101,4 +101,6 @@
     <string name="dev_volume_swipe_sub">سطح المكتب: إصبعان عند الحافة اليمنى، للأعلى رفع الصوت وللأسفل خفضه. مفعّل دائمًا في Honda Vezel.</string>
     <string name="dev_section_dup_down">لمسة مزدوجة من شاشة السيارة</string>
     <string name="dev_dup_down_note">بعض شاشات السيارات (Honda) ترسل كل لمسة مرتين: تعمل أزرار المشغّل مرتين، وتُفتح «الإعدادات» ثم تُغلق فورًا. يتجاهل المرشّح أمر DOWN الثاني في النقطة نفسها دون UP.</string>
+    <string name="dev_vdm_host_title">مضيف VirtualDevice على Android 16</string>
+    <string name="dev_vdm_host_sub">إذا انطفأت شاشة السيارة أو تجمّدت مع شاشة الهاتف. يحتاج Samsung إلى تصحيح USB. بعد التبديل فعّل سطح المكتب من جديد.</string>
 </resources>
