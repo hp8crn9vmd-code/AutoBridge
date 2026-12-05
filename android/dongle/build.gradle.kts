@@ -4,7 +4,7 @@ plugins {
     id("com.android.application")
 }
 
-// Тот же ключ, что у Headswap (см. app/build.gradle.kts), если он есть на машине
+// The same key as Headswap (see app/build.gradle.kts), if it is present on the machine
 val releaseProps = Properties().apply {
     val f = file("${System.getProperty("user.home")}/.android-keys/autobridge-release.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "com.autobridge.app.dongle"
-        // Стики RK3066 (UG007, MK808) живут на Android 4.1
+        // RK3066 sticks (UG007, MK808) run Android 4.1
         minSdk = 16
         targetSdk = 22
         versionCode = 1
@@ -47,7 +47,7 @@ android {
     }
 
     lint {
-        // targetSdk 22 намеренно: на 4.1 и без runtime-разрешений
+        // targetSdk 22 on purpose: on 4.1 and without runtime permissions
         disable += setOf("ExpiredTargetSdkVersion", "OldTargetApi")
         abortOnError = false
     }

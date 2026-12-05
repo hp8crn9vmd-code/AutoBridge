@@ -204,7 +204,7 @@
     <string name="l_nav_amap">Amap</string>
     <string name="l_nav_amap_auto">Amap Auto</string>
     <string name="l_nav_waze" translatable="false">Waze</string>
-    <!-- навигатор на своём хосте Car App -->
+    <!-- a navigator on our own Car App host -->
     <string name="l_u_m">m</string>
     <string name="l_u_km">km</string>
     <string name="l_u_ft">ft</string>

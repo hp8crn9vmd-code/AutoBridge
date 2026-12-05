@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Панель бокса smartBox отвечает только по http (BoxFlasher); остальной трафик - по умолчанию, без cleartext. -->
+<!-- The smartBox panel answers only over http (BoxFlasher); other traffic as default, no cleartext. -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">192.168.1.101</domain>

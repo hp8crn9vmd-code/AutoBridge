@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
 
-# сборка и тесты - только чтение; право записи - у одного шага публикации (job release)
+# build and tests are read-only; write permission belongs to the single publish step (job release)
 permissions:
   contents: read
 
@@ -50,7 +50,7 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest :emulator:testDebugUnitTest --continue
 
-      # ADR 0119: lint. Пока базовой линии нет - CI создаёт её и печатает в лог (gz+base64), файл коммитится
+      # ADR 0119: lint. While there is no baseline, CI creates it and prints it to the log (gz+base64), the file gets committed
       - name: Lint
         run: |
           if [ -f app/lint-baseline.xml ]; then
@@ -69,12 +69,12 @@ jobs:
           path: android/app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
 
-      # ADR 0103: замеры сквозного теста в лог; файла нет - тест не запускался, это ошибка
+      # ADR 0103: end-to-end test measurements to the log; no file means the test did not run, which is an error
       - name: End-to-end metrics
         run: cat app/build/reports/e2e/e2e-metrics.txt
 
-      # этап 6 (ADR 0091): релиз подписан своим ключом из Secrets; lab = smoke (отдельный пакет .smoke, debug-ключ,
-      # exported BridgeService для запуска по ADB с планшета). Без секрета release собирается неподписанным.
+      # stage 6 (ADR 0091): the release is signed with our own key from Secrets; lab = smoke (a separate .smoke package, debug key,
+      # exported BridgeService for starting over ADB from a tablet). Without the secret the release is built unsigned.
       - name: Build release + lab APKs
         env:
           KS_B64: ${{ secrets.AUTOBRIDGE_KEYSTORE_B64 }}
@@ -96,15 +96,15 @@ jobs:
           rel=app/build/outputs/apk/release/app-release.apk
           if [ ! -f "$rel" ]; then echo "unsigned release only"; exit 0; fi
           "$APKSIGNER" verify --print-certs "$rel" | tee certs.txt
-          # публичный отпечаток сертификата: релиз подписан именно им, а не debug-ключом
+          # public certificate fingerprint: the release is signed with exactly this one, not the debug key
           grep -qi "SHA-256 digest: 633f6697fa598f158f457bbba484a9e49956ed312f1c7b85e5155ec8d6ab6be7" certs.txt
           if unzip -p "$rel" AndroidManifest.xml | grep -qa debuggable; then echo "::warning::release manifest mentions debuggable"; fi
-          # эмулятор ГУ CarLife (ADR 0093) подписан тем же ключом
+          # the CarLife HU emulator (ADR 0093) is signed with the same key
           emu=emulator/build/outputs/apk/release/emulator-release.apk
           "$APKSIGNER" verify --print-certs "$emu" | grep -qi "SHA-256 digest: 633f6697fa598f158f457bbba484a9e49956ed312f1c7b85e5155ec8d6ab6be7"
 
-      # этап 2 плана (ADR 0103): пока нет gradle/verification-metadata.xml, CI генерирует его тем же набором задач и
-      # выкладывает артефактом; файл коммитится, и дальше Gradle сверяет SHA-256 каждой зависимости сам
+      # plan stage 2 (ADR 0103): while there is no gradle/verification-metadata.xml, CI generates it with the same task set and
+      # uploads it as an artifact; the file gets committed, and from then on Gradle verifies the SHA-256 of every dependency itself
       - name: Generate dependency verification metadata (only while absent)
         if: hashFiles('android/gradle/verification-metadata.xml') == ''
         run: |
@@ -161,7 +161,7 @@ jobs:
           if-no-files-found: ignore
 
   simulator:
-    # симулятор ГУ CarLife (pc-headunit): протокол, tcp6, маяк, сценарии - без телефона и машины
+    # CarLife HU simulator (pc-headunit): protocol, tcp6, beacon, scenarios - without a phone or a car
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -178,7 +178,7 @@ jobs:
         run: python -m pytest -q tests
 
   release:
-    # только main и только после зелёных сборки, тестов и симулятора
+    # main only and only after green build, tests and simulator
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, simulator]
     runs-on: ubuntu-latest
@@ -205,21 +205,21 @@ jobs:
           lab="autobridge-lab-$ver.apk"
           rel=$(find apk -name app-release.apk | head -1)
           smoke=$(find apk -name app-smoke.apk | head -1)
-          # без подписанного релиза не публикуем: debug-сборку под именем релиза больше не выкладываем (ADR 0091)
+          # no publishing without a signed release: a debug build is no longer uploaded under a release name (ADR 0091)
           if [ -z "$rel" ]; then echo "::error::no signed app-release.apk - add AUTOBRIDGE_KEYSTORE_B64 and AUTOBRIDGE_KEYSTORE_PASSWORD secrets"; exit 1; fi
           if [ -z "$smoke" ]; then echo "::error::no lab (smoke) APK"; exit 1; fi
           cp "$rel" "$out"
           cp "$smoke" "$lab"
           sha256sum "$out" > "$out.sha256"
           sha256sum "$lab" > "$lab.sha256"
-          # опубликованный релиз не переписываем: новая сборка приложения = новая версия. Коммит, не менявший версию
-          # приложения (например, только эмулятор, ADR 0093), релиз приложения пропускает.
+          # a published release is never rewritten: a new app build = a new version. A commit that did not change the app
+          # version (e.g. emulator only, ADR 0093) skips the app release.
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::notice::release $tag already exists - app release skipped (bump versionName/versionCode to publish the app)"
           else
             notes="docs/release-notes/$ver.md"
             if [ -f "$notes" ]; then
-              # «что нового» из репозитория: обновлятор показывает это описание перед установкой
+              # "what's new" from the repository: the updater shows this description before installing
               { cat "$notes"; echo; echo "---"; echo "Commit $GITHUB_SHA. Phone: $out (SHA-256 in $out.sha256). Lab: $lab."; } > "$RUNNER_TEMP/notes.md"
             else
               echo "AutoBridge $ver (commit $GITHUB_SHA). Phone: $out (release key; SHA-256 in $out.sha256). STREAM tablet / ADB lab: $lab (package com.autobridge.app.smoke, installs next to the release)." > "$RUNNER_TEMP/notes.md"
@@ -232,7 +232,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # эмулятор ГУ - свой тег emulator-vX.Y.Z, никогда не "latest": обновлятор AutoBridge берёт последний релиз (ADR 0093)
+          # the HU emulator has its own tag emulator-vX.Y.Z, never "latest": the AutoBridge updater takes the latest release (ADR 0093)
           ver=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/emulator/build.gradle.kts | head -1)
           tag="emulator-v$ver"
           out="carlife-emulator-$ver.apk"

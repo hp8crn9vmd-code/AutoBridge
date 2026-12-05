@@ -11,7 +11,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // Kadb берёт для сопряжения SPAKE2 с JitPack
+        // Kadb takes SPAKE2 for pairing from JitPack
         maven("https://jitpack.io") {
             content { includeGroup("com.github.Flyfish233") }
         }
@@ -20,7 +20,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "autobridge"
 include(":app")
-// Свисток: Android-стик в USB ГУ, гонит AOA-поток по Wi-Fi на телефон с Headswap
+// Dongle: an Android stick in the HU's USB, pushes the AOA stream over Wi-Fi to the phone with Headswap
 include(":dongle")
-// Эмулятор ГУ CarLife для планшета: телефон с AutoBridge по USB (AOA), ADR 0093
+// CarLife HU emulator for a tablet: a phone with AutoBridge over USB (AOA), ADR 0093
 include(":emulator")

@@ -11,5 +11,5 @@ local.properties
 *.p12
 captures/
 
-# ключи и сертификат head unit AA не публикуем: кладутся локально (см. README)
+# AA head unit keys and certificate are not published: they are placed locally (see README)
 app/src/main/assets/aa/

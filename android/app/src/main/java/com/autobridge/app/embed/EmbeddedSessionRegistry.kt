@@ -24,7 +24,7 @@ internal object EmbeddedSessionRegistry {
     private class Lease(val handle: Int, val uid: Int, val parent: Parent, val token: IBinder) {
         lateinit var death: IBinder.DeathRecipient
         @Volatile var linked = false
-        @Volatile var childDisplay = -1   // id дочернего дисплея от createChildDisplay
+        @Volatile var childDisplay = -1   // child display id from createChildDisplay
         @Volatile var packageName: String? = null
         var closing: CompletableFuture<Unit>? = null // Guarded by lock.
     }
@@ -88,7 +88,7 @@ internal object EmbeddedSessionRegistry {
         }
     }
 
-    /** id дочернего дисплея окна; -1, если окно закрыто. */
+    /** The window's child display id; -1 if the window is closed. */
     fun childDisplayId(uid: Int, handle: Int): Int = runCatching { active(uid, handle).childDisplay }.getOrDefault(-1)
 
     private fun active(uid: Int, handle: Int): Lease = synchronized(lock) {
@@ -137,12 +137,12 @@ internal object EmbeddedSessionRegistry {
         if (lease.packageName != packageName) return 0 // Only the app explicitly launched into this lease is tracked.
         return activeCall(lease) { it.childTaskState(lease.token, packageName) }
     }
-    /** Пакеты задач этого окна (свежие первыми) для «Недавних»; null - Android не отдал список. */
+    /** Task packages of this window (newest first) for "Recents"; null - Android did not return the list. */
     fun taskPackages(uid: Int, handle: Int): List<String>? {
         val lease = active(uid, handle)
         return activeCall(lease) { it.childTaskPackages(lease.token)?.toList() }
     }
-    /** 1 запущенное в окно приложение в полноэкранном режиме, 0 нет, -1 не удалось узнать. */
+    /** 1 the app launched into the window is in full-screen mode, 0 not, -1 could not tell. */
     fun fullscreen(uid: Int, handle: Int, packageName: String): Int {
         val lease = active(uid, handle)
         if (lease.packageName != packageName) return 0

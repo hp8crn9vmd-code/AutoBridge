@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ползунок: рамка 32x32, внутри круг 24 (вкл) или 16 (выкл) -->
+<!-- Thumb: a 32x32 frame with a circle of 24 (on) or 16 (off) inside -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true">
         <layer-list>

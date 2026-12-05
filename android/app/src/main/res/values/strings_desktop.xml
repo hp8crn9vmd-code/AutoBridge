@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- BridgeService, режим AutoBridge Desktop -->
+    <!-- BridgeService, AutoBridge Desktop mode -->
     <string name="desk_notif_title" translatable="false">AutoBridge Desktop</string>
     <string name="desk_not_activated">AutoBridge Desktop is not activated: open Settings > Mode and tap Activate</string>
     <string name="desk_cert_na">not required (desktop)</string>
@@ -10,7 +10,7 @@
     <string name="desk_recovering">Restoring the desktop (%1$d/3)…</string>
     <string name="desk_recovery_stopped">Restore stopped. Check USB, desktop access and unlock the phone</string>
     <string name="desk_recovery_screen_busy">The previous screen is not released yet; automatic restore cancelled</string>
-    <!-- заглушка моста на ГУ (DelegatedDexConnector, AaBridgeCore в режиме AA) -->
+    <!-- the bridge placeholder on the HU (DelegatedDexConnector, AaBridgeCore in AA mode) -->
     <string name="desk_ph_starting">Starting the desktop…</string>
     <string name="desk_ph_ready">Desktop %1$d×%2$d is ready, waiting for video…</string>
     <string name="desk_ph_wait_usb">Waiting for USB CarLife to reconnect…</string>
@@ -19,7 +19,7 @@
     <string name="aa_ph_start_server">Start the head unit server in Android Auto</string>
     <string name="aa_ph_wait_frame">Android Auto: waiting for a frame…</string>
     <string name="aa_ph_lost">Android Auto disconnected, reconnecting…</string>
-    <!-- ошибки рабочего стола: на заглушке ГУ и в статусе на телефоне (DelegatedDexConnector) -->
+    <!-- desktop errors: on the HU placeholder and in the status on the phone (DelegatedDexConnector) -->
     <string name="desk_err_open_service">Could not open the desktop service: %1$s</string>
     <string name="desk_err_service_null">The desktop service is unavailable. Activate access from a computer</string>
     <string name="desk_err_prepare">Could not prepare the desktop</string>

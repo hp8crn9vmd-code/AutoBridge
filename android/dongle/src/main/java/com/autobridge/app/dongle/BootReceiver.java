@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/** После загрузки поднимаем сервис: он держит Wi-Fi без энергосбережения и подхватит уже воткнутый аксессуар. */
+/** After boot the service is started: it keeps Wi-Fi without power saving and picks up an already plugged-in accessory. */
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {

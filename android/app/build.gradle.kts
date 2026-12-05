@@ -27,12 +27,12 @@ android {
 
     defaultConfig {
         applicationId = "com.autobridge.app"
-        minSdk = 33 // AutoBridge: только режим рабочего стола, он требует Android 13+
+        minSdk = 33 // AutoBridge: desktop mode only, it requires Android 13+
         targetSdk = 37
         versionCode = 125
         versionName = "6.0.0"
-        // «По воздуху» (беспровод): с 2.0.0 включён во всех сборках; выключить для проверки: gradlew assembleRelease -Pwlbeta=false
-        // интерфейс только на английском и арабском: остальные переводы в APK не попадают
+        // "Wireless": enabled in all builds since 2.0.0; to turn it off for testing: gradlew assembleRelease -Pwlbeta=false
+        // UI in English and Arabic only: other translations do not go into the APK
         androidResources { localeFilters += listOf("en", "ar") }
         buildConfigField("boolean", "WIRELESS_BETA", (project.findProperty("wlbeta") != "false").toString())
     }
@@ -44,8 +44,8 @@ android {
     }
 
     signingConfigs {
-        // Постоянный debug-ключ в репозитории: сборки CI подписаны одинаково, новая версия ставится поверх старой
-        // и обновляется из GitHub Releases. Ничего не защищает, только сохраняет подпись между сборками.
+        // A permanent debug key in the repository: CI builds are signed the same way, a new version installs over the old one
+        // and updates from GitHub Releases. It protects nothing, it only keeps the signature stable between builds.
         getByName("debug") {
             storeFile = file("autobridge-debug.keystore")
             storePassword = "android"
@@ -70,7 +70,7 @@ android {
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
         }
-        // smoke-тест перед релизом: debug-сборка с другим applicationId, ставится на телефон рядом с release (настройки release не трогаем)
+        // smoke test before a release: a debug build with a different applicationId, installed on the phone next to the release (release settings are untouched)
         create("smoke") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".smoke"
@@ -80,7 +80,7 @@ android {
     }
 
     sourceSets {
-        // debug-транспорт для эмулятора ГУ (DebugTransport); манифест свой: exported BridgeService как в debug и без <permission> TEMPLATE_RENDERER
+        // debug transport for the HU emulator (DebugTransport); its own manifest: exported BridgeService as in debug and without the TEMPLATE_RENDERER <permission>
         getByName("smoke") {
             kotlin.srcDir("src/debug/java")
         }
@@ -92,14 +92,14 @@ android {
     }
 
     packaging {
-        // Bouncy Castle из Kadb кладёт одинаковые уведомления в несколько модулей; сохраняем их, а не падаем на дубликатах.
+        // Bouncy Castle from Kadb puts identical notices into several modules; keep them instead of failing on duplicates.
         resources.merges += setOf("META-INF/LICENSE.md", "META-INF/NOTICE.md")
     }
 
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
-    // Lint в CI (ADR 0119): старые замечания - в базовой линии, новая ошибка валит сборку
+    // Lint in CI (ADR 0119): old findings are in the baseline, a new error fails the build
     lint {
         baseline = file("lint-baseline.xml")
         abortOnError = true
@@ -107,7 +107,7 @@ android {
     }
 }
 
-// Правила диагностики подключения общие с tools/logdiag.py: лежат в tools/, в APK копируются как assets/logdiag_rules.json
+// Connection diagnostics rules are shared with tools/logdiag.py: they live in tools/ and are copied into the APK as assets/logdiag_rules.json
 abstract class CopyLogdiagRules : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -137,20 +137,20 @@ androidComponents {
 
 dependencies {
     implementation("androidx.annotation:annotation:1.8.1")
-    // активация Headswap Desktop с самого телефона: пейринг и подключение к своему adbd по беспроводной отладке
+    // Headswap Desktop activation from the phone itself: pairing and connecting to its own adbd via wireless debugging
     implementation("com.flyfishxu:kadb:2.1.5")
-    // Kadb.pair - suspend; зовём из рабочего потока через runBlocking
+    // Kadb.pair is suspend; called from a worker thread via runBlocking
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    // лаунчер Headswap Desktop: без material3 и иконок, свой дизайн на foundation
+    // Headswap Desktop launcher: no material3 or icons, our own design on foundation
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.runtime:runtime")
     implementation("androidx.activity:activity-compose:1.11.0")
-    // свой хост Car App Library для навигаторов рабочего стола (AIDL ICarApp/ICarHost, модели Trip/Template), см. carapp/
+    // our own Car App Library host for desktop navigators (AIDL ICarApp/ICarHost, Trip/Template models), see carapp/
     implementation("androidx.car.app:app:1.7.0")
     testImplementation("junit:junit:4.13.2")
-    // В unit-тестах android.jar — заглушки (isReturnDefaultValues), настоящий org.json нужен LogDiag
+    // In unit tests android.jar is stubs (isReturnDefaultValues), LogDiag needs the real org.json
     testImplementation("org.json:json:20240303")
 }
 

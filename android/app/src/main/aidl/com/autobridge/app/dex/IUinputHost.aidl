@@ -1,18 +1,18 @@
 package com.autobridge.app.dex;
 
 /**
- * h1007: shell-процесс (uid 2000) с тачскрином /dev/uinput, привязанным к дисплею ГУ (Android 13–15).
- * Вызывать может только uid приложения, которому хост отдал этот binder.
+ * h1007: a shell process (uid 2000) with a /dev/uinput touchscreen bound to the HU display (Android 13–15).
+ * Only the uid of the app the host gave this binder to may call it.
  */
 interface IUinputHost {
-    /** Сводка старта хоста одной строкой. */
+    /** One-line summary of the host start. */
     String status();
-    /** Создать (пересоздать) тачскрин для дисплея с осями 0..width-1, 0..height-1; false - причина в lastError(). */
+    /** Create (recreate) a touchscreen for the display with axes 0..width-1, 0..height-1; false - the reason is in lastError(). */
     boolean open(int displayId, int width, int height);
-    /** Сырые события evdev тройками type, code, value. */
+    /** Raw evdev events in triples type, code, value. */
     oneway void events(int displayId, in int[] triplets);
     void close(int displayId);
-    /** Описание тачскрина глазами InputManager: id, включён ли, дисплей; пусто - устройства нет. */
+    /** The touchscreen as InputManager sees it: id, enabled or not, display; empty - no device. */
     String describe(int displayId);
     String lastError();
 }

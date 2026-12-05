@@ -4,49 +4,49 @@
     <uses-feature
         android:name="android.hardware.usb.accessory"
         android:required="true" />
-    <!-- выбор машины (автостарт беспровода по Bluetooth); без CDM приложение работает, только без привязки -->
+    <!-- car selection (wireless autostart over Bluetooth); without CDM the app works, just without pairing -->
     <uses-feature
         android:name="android.software.companion_device_setup"
         android:required="false" />
 
-    <!-- звонки и журнал вызовов для карточки «Телефон» лаунчера; без телефонии (планшет) приложение ставится, карточка пустая -->
+    <!-- calls and call log for the launcher's "Phone" card; without telephony (tablet) the app installs, the card is empty -->
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <!-- AA-режим: TCP на loopback к серверу ГУ Android Auto (127.0.0.1:5277) -->
+    <!-- AA mode: TCP on loopback to the Android Auto HU server (127.0.0.1:5277) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- одно из условий для foreground-сервиса connectedDevice; обычное разрешение, выдаётся при установке -->
+    <!-- one of the conditions for a connectedDevice foreground service; a normal permission, granted at install -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
-    <!-- Wi-Fi машины (WifiNetworkSpecifier) и признак STA+STA; обычные разрешения, выдаются при установке -->
+    <!-- car Wi-Fi (WifiNetworkSpecifier) and the STA+STA flag; normal permissions, granted at install -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- какие интерфейсы Wi-Fi заняты телефоном-клиентом, а какие хотспотом (h420); обычное разрешение -->
+    <!-- which Wi-Fi interfaces are used by the phone as a client and which by the hotspot (h420); a normal permission -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <!-- Android 17 (targetSdk 37): локальная сеть (входящий TCP беспроводного CarLife, UDP-маяк 7999/8999, mDNS-поиск портов
          отладки по Wi-Fi при активации с телефона). Loopback (AA 5277, debug, adbd своего телефона) не требует. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- беспровод, ветка A (диагностика): RFCOMM-сервер carlife, ГУ подключается сама; старые разрешения до Android 11 -->
+    <!-- wireless, branch A (diagnostics): carlife RFCOMM server, the HU connects by itself; old permissions before Android 11 -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <!-- беспровод, ветка A: вход в Wi-Fi Direct-группу ГУ (WifiP2pManager.connect); до Android 13 вместо него геолокация -->
+    <!-- wireless, branch A: joining the HU's Wi-Fi Direct group (WifiP2pManager.connect); before Android 13 location instead -->
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
-    <!-- Android 12: запрос одной FINE без COARSE система молча отклоняет -->
+    <!-- Android 12: the system silently rejects a request for FINE alone without COARSE -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
-    <!-- привязка машины через CompanionDeviceManager: исключения на запуск foreground-сервиса и работу в фоне; обычные разрешения -->
+    <!-- car pairing via CompanionDeviceManager: exemptions for starting a foreground service and running in the background; normal permissions -->
     <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
     <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
-    <!-- микрофон телефона как запасной источник звука для AA (режим «авто»/«телефон») -->
+    <!-- the phone microphone as a fallback audio source for AA ("auto"/"phone" mode) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- h428: состояние звонка для ГУ (MODULE_STATUS PHONE / TELE_STATE), как Baidu -->
+    <!-- h428: call state for the HU (MODULE_STATUS PHONE / TELE_STATE), as in Baidu -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- карточка «Телефон» лаунчера AutoBridge Desktop: журнал вызовов, контакты, звонок и ответ с экрана ГУ; обычные runtime-разрешения,
          запрашиваются кнопкой в разделе Режим/Рабочий стол -->
@@ -55,9 +55,9 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <!-- онбординг: запрос исключения из оптимизации батареи (HyperOS убивает фон) -->
+    <!-- onboarding: request for exemption from battery optimization (HyperOS kills the background) -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- обновление из приложения: установка скачанного с GitHub APK через PackageInstaller -->
+    <!-- in-app update: installing the APK downloaded from GitHub via PackageInstaller -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- свой хост Car App (ADR 0022): HostValidator из Car App Library пускает хост с выданным TEMPLATE_RENDERER.
@@ -67,18 +67,18 @@
     <permission android:name="android.car.permission.TEMPLATE_RENDERER" android:protectionLevel="normal" />
     <uses-permission android:name="android.car.permission.TEMPLATE_RENDERER" />
 
-    <!-- без queries на API 30+ пакет Android Auto не виден (проверка установки, запуск настроек) -->
+    <!-- without queries on API 30+ the Android Auto package is not visible (install check, opening settings) -->
     <queries>
         <package android:name="com.google.android.projection.gearhead" />
-        <!-- свой хост Car App Library: навигаторы рабочего стола (carapp/CarAppCatalog.kt) -->
+        <!-- our own Car App Library host: desktop navigators (carapp/CarAppCatalog.kt) -->
         <intent>
             <action android:name="androidx.car.app.CarAppService" />
         </intent>
-        <!-- «Режим» › Android Auto, блок «Приложения для просмотра видео»: статус установки и запуск каталога (Fermata Auto, ParkedTube, AABrowser) -->
+        <!-- "Mode" › Android Auto, "Video apps" block: install status and opening the catalog (Fermata Auto, ParkedTube, AABrowser) -->
         <package android:name="me.aap.fermata.auto.dear.google.why" />
         <package android:name="dev.codex.aaparkedyoutube" />
         <package android:name="com.kododake.aabrowser" />
-        <!-- поиск любых приложений для Android Auto: плееры (сервис) и полноэкранные (activity) -->
+        <!-- finding any Android Auto apps: players (service) and full-screen ones (activity) -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION" />
@@ -87,17 +87,17 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.CAR_LAUNCHER" />
         </intent>
-        <!-- рабочий стол с компьютерной активацией: список и проверка запускаемых приложений для встроенных окон -->
+        <!-- desktop with PC activation: listing and checking launchable apps for embedded windows -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
-        <!-- лаунчер AutoBridge Desktop: выбор стороннего рабочего стола (DriveDeck, CarDash) - входы под HOME; LAUNCHER выше -->
+        <!-- AutoBridge Desktop launcher: choosing a third-party desktop (DriveDeck, CarDash) - entries under HOME; LAUNCHER above -->
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
         </intent>
-        <!-- лаунчер AutoBridge Desktop: список музыкальных плееров (MediaBrowserService) для переключателя на карточке музыки -->
+        <!-- AutoBridge Desktop launcher: list of music players (MediaBrowserService) for the switcher on the music card -->
         <intent>
             <action android:name="android.media.browse.MediaBrowserService" />
         </intent>
@@ -136,7 +136,7 @@
             </intent-filter>
         </activity>
 
-        <!-- ADR 0117: машина подключилась по USB - мост стартует в фоне, окно телефона не открывается -->
+        <!-- ADR 0117: the car connected over USB - the bridge starts in the background, the phone window does not open -->
         <activity
             android:name=".UsbAttachActivity"
             android:exported="true"
@@ -152,7 +152,7 @@
                 android:resource="@xml/accessory_filter" />
         </activity>
 
-        <!-- раздача логов и отчётов через «Поделиться» (только чтение, без AndroidX FileProvider) -->
+        <!-- sharing logs and reports via "Share" (read-only, without AndroidX FileProvider) -->
         <!-- Этап B (Android 17): shell-хост VirtualDevice отдаёт сюда свой binder. Право есть у shell, не у приложений;
              в call() ещё и проверка uid 2000. -->
         <provider
@@ -177,12 +177,12 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.Headswap.Desktop" />
 
-        <!-- кнопка «Стоп» в уведомлении -->
+        <!-- the "Stop" button in the notification -->
         <receiver
             android:name=".ui.StopReceiver"
             android:exported="false" />
 
-        <!-- автостарт беспровода: ACL выбранной машины; выключен, пока машина не выбрана (CarProfile.enableTrigger) -->
+        <!-- wireless autostart: ACL of the chosen car; disabled until a car is chosen (CarProfile.enableTrigger) -->
         <receiver
             android:name=".link.car.CarAclReceiver"
             android:enabled="false"
@@ -193,18 +193,18 @@
             </intent-filter>
         </receiver>
 
-        <!-- статус установки обновления (PackageInstaller) -->
+        <!-- update install status (PackageInstaller) -->
         <receiver
             android:name=".update.InstallReceiver"
             android:exported="false" />
 
-        <!-- microphone: только на время захвата микрофона телефона (fallback AA-микрофона); тип в runtime выбирает сервис -->
+        <!-- microphone: only while capturing the phone microphone (AA microphone fallback); the service picks the type at runtime -->
         <service
             android:name=".BridgeService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|microphone" />
 
-        <!-- активация AutoBridge Desktop с самого телефона: сопряжение с отладкой по Wi-Fi, код вводится в уведомлении -->
+        <!-- AutoBridge Desktop activation from the phone itself: pairing with Wi-Fi debugging, the code is entered in a notification -->
         <service
             android:name=".dex.PhoneActivationService"
             android:exported="false"
@@ -222,7 +222,7 @@
             </intent-filter>
         </service>
 
-        <!-- производитель рабочего стола (виртуальный экран) в отдельном процессе: его гибель не обрывает активацию в главном -->
+        <!-- the desktop producer (virtual display) in a separate process: its death does not break activation in the main one -->
         <service
             android:name=".dex.DelegatedDesktopService"
             android:exported="false"

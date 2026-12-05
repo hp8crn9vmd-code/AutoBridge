@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- version намеренно не указана: не зависеть от строки версии ГУ -->
+    <!-- version is intentionally not given: do not depend on the HU version string -->
     <usb-accessory
         manufacturer="Baidu"
         model="CarLife" />

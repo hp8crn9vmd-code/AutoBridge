@@ -169,7 +169,7 @@
     <string name="l_nav_google_maps">Google Maps</string>
     <string name="l_nav_amap">Amap</string>
     <string name="l_nav_amap_auto">Amap Auto</string>
-    <!-- навигатор на своём хосте Car App -->
+    <!-- a navigator on our own Car App host -->
     <string name="l_u_m">م</string>
     <string name="l_u_km">كم</string>
     <string name="l_u_ft">قدم</string>

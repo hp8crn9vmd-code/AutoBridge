@@ -11,8 +11,8 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Лог в logcat и во внутреннюю память приложения (/data/data/…/files/dongle.log): карта в машине бывает
- * не смонтирована, и в поездке 13.11 на неё не записалось ни строки. Забирать root-adb: adb pull …/files/dongle.log.
+ * Log to logcat and to the app's internal storage (/data/data/…/files/dongle.log): the SD card in the car is sometimes
+ * not mounted, and on the 13.11 trip not a single line was written to it. Fetch with root adb: adb pull …/files/dongle.log.
  */
 final class Log {
     private static final String TAG = "HsDongle";
@@ -36,7 +36,7 @@ final class Log {
             w.write(new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(new Date()) + " " + msg + "\n");
             w.close();
         } catch (IOException ignored) {
-            // карта может быть отдана ПК как накопитель
+            // the card may be exposed to a PC as a storage device
         }
     }
 
