@@ -157,6 +157,16 @@ class DesktopVideoSelectionTest {
         assertEquals(960 to 1280, chosen.outW to chosen.outH)
     }
 
+    @Test fun squareModeFillsTheENs1Window() {
+        // Honda e:NS1 (ADR 0105): ГУ просит горизонтальный кадр, окно почти квадратное - стол 1080×1080
+        val mode = DesktopVideoSelection.forAaVideo(VideoMode.SQUARE_1080, 0).resolve(1280, 720)
+        assertEquals(1080 to 1080, mode.outW to mode.outH)
+        assertTrue(DesktopVideoGeometry.matchesNative(mode))
+        // если ГУ сама попросит портрет, берём её размер
+        val asked = DesktopVideoSelection.forAaVideo(VideoMode.SQUARE_1080, 0).resolve(1080, 1440)
+        assertEquals(1080 to 1440, asked.outW to asked.outH)
+    }
+
     @Test fun fitPortraitRejectsLandscapeAndTinySizes() {
         assertNull(DesktopGeometryPolicy.fitPortrait(1280, 720))
         assertNull(DesktopGeometryPolicy.fitPortrait(0, 0))

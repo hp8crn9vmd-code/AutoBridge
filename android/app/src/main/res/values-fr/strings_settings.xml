@@ -153,6 +153,8 @@
     <string name="video_portrait_960_sub">960×1280 : tout l\'écran portrait</string>
     <string name="video_portrait_1152_title">Portrait 5:6 (Hyundai Tucson NX4c)</string>
     <string name="video_portrait_1152_sub">960×1152 : un écran 960×1280 sans la barre de climatisation en bas, sans étirement</string>
+    <string name="video_square_1080_title">Carré 1:1 (Honda e:NS1)</string>
+    <string name="video_square_1080_sub">1080×1080 : la fenêtre CarLife d’un écran vertical entre la barre d’état et la climatisation, en entier</string>
 
     <!-- Music sample rate (MusicRate) -->
     <string name="mrate_auto">Auto</string>
@@ -236,6 +238,7 @@
     <string name="car_honda_crv_6">Honda CR-V, 6e génération, avant restylage</string>
     <string name="car_honda_crv_2026">Honda CR-V 2026 1.5T</string>
     <string name="car_honda_crv_2026_hybrid">Honda CR-V 2026 hybride</string>
+    <string name="car_honda_ens1">Honda e:NS1</string>
     <string name="car_honda_vezel_2022">Honda Vezel 2022–2024 (GAC Honda)</string>
     <string name="car_hyundai_elantra_7">Hyundai Elantra, 7e génération, avant restylage</string>
     <string name="car_hyundai_ix35_2021">Hyundai ix35 2021</string>

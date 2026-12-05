@@ -162,7 +162,7 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 6. Тест в `aa/AaBridgeTest.kt`.
 7. По желанию пресет `CarPreset` и строки en/ru.
 
-Пресеты разрешений — enum `VideoMode` (R720 по умолчанию, R800, R1024, R1080, WIDE*, WIDE_2_1, WIDE_640, WIDE_976).
+Пресеты разрешений — enum `VideoMode` (R720 по умолчанию, R800, R1024, R1080, WIDE*, WIDE_2_1, WIDE_640, WIDE_976, PORTRAIT_960/1152, SQUARE_1080 для окна Honda e:NS1 — ADR 0105).
 Машины — enum `CarPreset`: выбор разом пишет transcode/videoMode/DPI/fps/musicRate. **Enum хранятся в prefs по имени —
 не переименовывать.**
 

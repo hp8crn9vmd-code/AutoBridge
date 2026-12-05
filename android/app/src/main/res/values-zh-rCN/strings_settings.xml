@@ -151,6 +151,8 @@
     <string name="video_portrait_960_sub">960×1280：整块竖屏</string>
     <string name="video_portrait_1152_title">竖屏 5:6（现代 途胜 NX4c）</string>
     <string name="video_portrait_1152_sub">960×1152：去掉底部空调栏的 960×1280 屏幕，不拉伸</string>
+    <string name="video_square_1080_title">方形 1:1（本田 e:NS1）</string>
+    <string name="video_square_1080_sub">1080×1080：竖屏上状态栏与空调栏之间的 CarLife 窗口，全区域显示</string>
 
     <!-- 音乐采样率（MusicRate） -->
     <string name="mrate_auto">自动</string>
@@ -287,6 +289,7 @@
     <string name="car_honda_crv_6">本田 CR-V，第六代，改款前</string>
     <string name="car_honda_crv_2026">本田 CR-V 2026款 1.5T</string>
     <string name="car_honda_crv_2026_hybrid">本田 CR-V 2026款 混动</string>
+    <string name="car_honda_ens1">本田 e:NS1</string>
     <string name="car_honda_vezel_2022">本田 缤智（Vezel）2022–2024款（广汽本田）</string>
     <string name="car_hyundai_elantra_7">现代 伊兰特，第七代，改款前</string>
     <string name="car_hyundai_ix35_2021">现代 ix35 2021款</string>

@@ -153,6 +153,8 @@
     <string name="video_portrait_960_sub">⁦960×1280⁩: الشاشة العمودية كاملة</string>
     <string name="video_portrait_1152_title">عمودي 5:6 (Hyundai Tucson NX4c)</string>
     <string name="video_portrait_1152_sub">⁦960×1152⁩: شاشة ⁦960×1280⁩ دون شريط التكييف في الأسفل، دون تمديد</string>
+    <string name="video_square_1080_title">مربع 1:1 (Honda e:NS1)</string>
+    <string name="video_square_1080_sub">⁦1080×1080⁩: نافذة CarLife في شاشة عمودية بين شريط الحالة وشريط التكييف، بالمساحة كاملة</string>
 
     <!-- Music sample rate (MusicRate) -->
     <string name="mrate_auto">تلقائي</string>
@@ -231,6 +233,7 @@
     <string name="car_honda_crv_6">Honda CR-V، الجيل السادس، قبل التحديث</string>
     <string name="car_honda_crv_2026">Honda CR-V 2026 1.5T</string>
     <string name="car_honda_crv_2026_hybrid">Honda CR-V 2026 هجينة</string>
+    <string name="car_honda_ens1">Honda e:NS1</string>
     <string name="car_honda_vezel_2022">Honda Vezel 2022–2024 (GAC Honda)</string>
     <string name="car_hyundai_elantra_7">Hyundai Elantra، الجيل السابع، قبل التحديث</string>
     <string name="car_hyundai_ix35_2021">Hyundai ix35 2021</string>

@@ -48,6 +48,11 @@ enum class CarPreset(val titleRes: Int, val settings: CarSettings = CarSettings(
     HONDA_CRV_2026_HYBRID(R.string.car_honda_crv_2026_hybrid, CarSettings(
         transcode = true, videoMode = VideoMode.WIDE_HD, fps = FpsSetting.FPS30, desktopFps = FpsSetting.FPS30,
         limitedRange = true, crvDesktopPacing = true)),
+    /**
+     * Вертикальный экран, окно CarLife между полосой статуса и климатом почти квадратное: кадр 1080×1080 вместо 16:9,
+     * который занимал половину окна (ADR 0105). Размер выбран по фото, не по логу машины.
+     */
+    HONDA_ENS1(R.string.car_honda_ens1, CarSettings(videoMode = VideoMode.SQUARE_1080)),
     /** Машина Егора: 1280×720. */
     HONDA_VEZEL_2022(R.string.car_honda_vezel_2022, CarSettings(videoMode = VideoMode.R720)),
     /** ГУ CN7: прямой проброс моргает и гаснет (h638), канал слабый - перекодирование 1280×480 на 15 кадрах. */

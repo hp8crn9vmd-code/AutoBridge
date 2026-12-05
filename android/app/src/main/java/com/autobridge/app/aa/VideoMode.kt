@@ -130,7 +130,13 @@ enum class VideoMode(
     /** 960×1280 - вертикальный экран 3:4 целиком (Hyundai Tucson NX4c с климатом поверх, h670): из вертикального кадра AA 1080×1920 вырезается центр 960×1280, 1:1. */
     PORTRAIT_960(R.string.video_portrait_960_title, R.string.video_portrait_960_sub, "1080x1920", 120, 640, 160, 960, 1280, 6_000_000),
     /** 960×1152 - экран Tucson NX4c без полосы климата (1280 - 130, округлено до кратного 16; h670 - без растяжения): центр 960×1152 из 1080×1920, 1:1. */
-    PORTRAIT_1152(R.string.video_portrait_1152_title, R.string.video_portrait_1152_sub, "1080x1920", 120, 768, 160, 960, 1152, 6_000_000);
+    PORTRAIT_1152(R.string.video_portrait_1152_title, R.string.video_portrait_1152_sub, "1080x1920", 120, 768, 160, 960, 1152, 6_000_000),
+    /**
+     * 1080×1080 - окно CarLife Honda e:NS1 (ГУ Alpine 31AA/31BA, вертикальный экран: сверху полоса статуса, снизу BACK/HOME и
+     * климат; область между ними почти квадратная по фото). Кадр 16:9 занимал в ней только верхнюю полосу (ADR 0105).
+     * Центр 1080×1080 из кадра AA 1920×1080, 1:1, годится для SPS-кропа: работает и без перекодирования.
+     */
+    SQUARE_1080(R.string.video_square_1080_title, R.string.video_square_1080_sub, "1920x1080", 840, 0, 160, 1080, 1080, 6_000_000);
 
     override val aaW: Int = aaResolution.substringBefore('x').toInt()
     override val aaH: Int = aaResolution.substringAfter('x').toInt()

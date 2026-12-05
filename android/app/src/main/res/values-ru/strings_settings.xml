@@ -156,6 +156,8 @@
     <string name="video_portrait_960_sub">960×1280: вертикальный экран целиком</string>
     <string name="video_portrait_1152_title">Вертикальный 5:6 (Hyundai Tucson NX4c)</string>
     <string name="video_portrait_1152_sub">960×1152: экран 960×1280 без полосы климата внизу, без растяжения</string>
+    <string name="video_square_1080_title">Квадрат 1:1 (Honda e:NS1)</string>
+    <string name="video_square_1080_sub">1080×1080: окно CarLife вертикального экрана между полосой статуса и климатом, на всю площадь</string>
 
     <!-- Частота музыки (MusicRate) -->
     <string name="mrate_auto">Авто</string>
@@ -296,6 +298,7 @@
     <string name="car_honda_crv_6">Honda CR-V, 6 поколение, дорестайл</string>
     <string name="car_honda_crv_2026">Honda CR-V 2026 1.5T</string>
     <string name="car_honda_crv_2026_hybrid">Honda CR-V 2026 гибрид</string>
+    <string name="car_honda_ens1">Honda e:NS1</string>
     <string name="car_honda_vezel_2022">Honda Vezel 2022–2024 (GAC Honda)</string>
     <string name="car_hyundai_elantra_7">Hyundai Elantra, 7 поколение, дорестайл</string>
     <string name="car_hyundai_ix35_2021">Hyundai ix35 2021</string>

@@ -26,6 +26,7 @@ class VideoModeTest {
             VideoMode.WIDE_836 to Row("1920x1080", 0, 244, 160, 1920, 836, 6_000_000),
             VideoMode.PORTRAIT_960 to Row("1080x1920", 120, 640, 160, 960, 1280, 6_000_000),
             VideoMode.PORTRAIT_1152 to Row("1080x1920", 120, 768, 160, 960, 1152, 6_000_000),
+            VideoMode.SQUARE_1080 to Row("1920x1080", 840, 0, 160, 1080, 1080, 6_000_000),
         )
         assertEquals(expected.keys, VideoMode.values().toSet())
         for ((m, r) in expected) {
@@ -167,6 +168,22 @@ class VideoModeTest {
         assertTrue(sdr, sdr.contains("0807100218782080052" + "8a001"))
         assertEquals(VideoMode.PORTRAIT_1152, VideoMode.parse("PORTRAIT_1152"))
         assertEquals("960×1152", VideoMode.PORTRAIT_1152.outLabel)
+    }
+
+    @Test
+    fun square1080() {
+        // Honda e:NS1 (ADR 0105): центр 1080×1080 из 1920×1080 один к одному - SPS-кроп, без перекодирования
+        val s = VideoMode.SQUARE_1080
+        assertTrue(s.spsCropable)
+        assertEquals(s, s.effective(false))
+        assertEquals(s, s.effective(true))
+        assertEquals("1080×1080", s.outLabel)
+        assertEquals(1079 to 1079, s.mapTouch(2000, 2000))
+        assertEquals(540 to 540, s.mapTouch(540, 540))
+        val c = CustomVideoMode(1080, 1080)
+        assertEquals(c.aaResolution, s.aaResolution)
+        assertEquals(c.marginW to c.marginH, s.marginW to s.marginH)
+        assertEquals(VideoMode.SQUARE_1080, VideoMode.parse("SQUARE_1080"))
     }
 
     @Test

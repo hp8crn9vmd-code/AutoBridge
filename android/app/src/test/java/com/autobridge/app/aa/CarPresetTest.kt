@@ -76,6 +76,7 @@ class CarPresetTest {
         assertEquals(VideoMode.WIDE_2_1, CarPreset.SKODA_OCTAVIA_PRO.settings.videoMode)
         assertEquals(VideoMode.WIDE_2_1, CarPreset.VW_DISCOVER_PRO_9_2.settings.videoMode)
         assertEquals(VideoMode.R1024, CarPreset.DONGFENG_DF6_2023.settings.videoMode)
+        assertEquals(CarSettings(videoMode = VideoMode.SQUARE_1080), CarPreset.HONDA_ENS1.settings)
     }
 
     @Test
