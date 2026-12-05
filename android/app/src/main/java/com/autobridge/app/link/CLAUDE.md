@@ -1,11 +1,12 @@
-# link/ — транспорт к ГУ
+# link/ — transport to the head unit
 
-Карта всего приложения — `docs/ARCHITECTURE.md`, решения — `docs/adr/` (воздух — ADR 0014).
+App map — `docs/ARCHITECTURE.md`, decisions — `docs/adr/` (wireless — ADR 0014).
 
-- `StreamTransport` — USB AOA и debug-TCP: один поток с внешним заголовком, запись телом ≤ 16 КиБ (`Wire.CHUNK`).
-  Mobis CCNC пишет тело одним write (ADR 0009). EIO в логе — текст IOException отсюда.
-- `MultiSocketTransport` — воздух: телефон слушает 6 портов, ГУ — клиент, на каждый канал свой сокет.
-- Три пути в общую сеть с ГУ: `bt/` (RFCOMM `carlife` + вход в P2P-группу ГУ), `wifi/HotspotBeacon` (хотспот телефона,
-  UDP 7999), `car/CarNetwork` («Wi-Fi машины»). Хотспот мост сам не поднимает.
-- Кабель побеждает воздух (`BridgeService`). Логика выбора режима — чистая, в `car/CarLogic`, покрыта тестами.
-- В `WLog` не писать пароли, SSID, ключи.
+- `StreamTransport` — USB AOA and debug TCP: one stream with an outer header, writes of ≤ 16 KiB bodies (`Wire.CHUNK`).
+  Mobis CCNC writes the body in one write (ADR 0009). EIO in the log is the IOException text from here.
+- `MultiSocketTransport` — wireless: the phone listens on 6 ports, the head unit is the client, one socket per channel.
+- Three ways into a shared network with the head unit: `bt/` (RFCOMM `carlife` + joining the head unit's P2P group),
+  `wifi/HotspotBeacon` (phone hotspot, UDP 7999), `car/CarNetwork` ("car Wi-Fi"). The bridge never starts the hotspot itself.
+- The cable beats wireless (`BridgeService`). Mode selection is pure logic in `car/CarLogic`, covered by tests.
+- `UsbReopenPolicy` — reopening the accessory after a USB session drop with the cable still in (ADR 0121).
+- Never write passwords, SSIDs or keys to `WLog`.

@@ -1,13 +1,15 @@
-# aa/ — сторона Android Auto и ядро моста
+# aa/ — the bridge core (historically the Android Auto side)
 
-Карта всего приложения — `docs/ARCHITECTURE.md`, решения — `docs/adr/`.
+App map — `docs/ARCHITECTURE.md`, decisions — `docs/adr/`. The "AA" in names is historical: the Android Auto protocol
+was removed; this package is the desktop video/audio/touch layer and the bridge core (ADR 0122).
 
-- `AaBridge.kt` (~2800 строк) читать по функции, не целиком: `onFrame`/`aaFrame` (видео), `onAudio*`, `onCarlifeTouch`,
-  `onHuInfo`/`onHuStatistic` (определение ГУ), `attach()` (сброс состояния).
-- Новый флаг ГУ `hu*`: поле в `HuQuirks` (сброс — `HuQuirks.reset()` из `attach()`, тест `HuQuirksTest` ловит забытый),
-  в ядре — `var huX by quirks::huX` с `private set`, установка в `onHuInfo`/`onHuStatistic`, тест в `AaBridgeTest`. Включать только на своём ГУ (ADR 0006).
-- `huVw20082120` по смыслу значит «heartbeat на PAUSE», не только VW 20082120.
-- Сервер 5277 одноразовый: закрытие только через `AapSession.shutdown` (ByeBye → EOF), живую AA не рвать (ADR 0003).
-- `VideoMode` и `CarPreset` хранятся в prefs по имени enum — не переименовывать значения.
-- Проброс или перекодирование решается в четырёх местах (список в ARCHITECTURE.md, раздел «Видео»). Меняешь одно — проверь остальные.
-- Тесты пакета — `android/app/src/test/java/.../aa/`, эталоны в `src/test/resources/aa/` (golden.txt генерирует `pc-headunit`).
+- Read `AaBridge.kt` (~2900 lines) by function, not as a whole: `onFrame`/`aaFrame` (video), `onAudio*`,
+  `onCarlifeTouch`, `onHuInfo`/`onHuStatistic` (head-unit detection), `attach()` (state reset).
+- A new head-unit flag `hu*`: a field in `HuQuirks` (reset by `HuQuirks.reset()` from `attach()`; `HuQuirksTest` catches
+  a forgotten one), in the core `var huX by quirks::huX` with `private set`, set in `onHuInfo`/`onHuStatistic`, a test in
+  `AaBridgeTest`. Enable it only for its own head unit (ADR 0006).
+- `huVw20082120` means "heartbeat during PAUSE", not only VW 20082120.
+- `VideoMode` and `CarPreset` are stored in prefs by enum name — never rename the values.
+- Passthrough vs transcoding is decided in four places (listed in ARCHITECTURE.md, "Video"). Change one — check the others.
+- Package tests — `android/app/src/test/java/.../aa/`, golden files in `src/test/resources/aa/` (`pc-headunit`
+  generates golden.txt).
