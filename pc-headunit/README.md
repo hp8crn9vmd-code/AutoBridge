@@ -1,85 +1,85 @@
 # pc-headunit
 
-Минимальный эмулятор головного устройства Android Auto для ПК. Нужен для отладки: подключается к «серверу головного устройства» AA на телефоне (TCP 5277), проходит Version -> TLS -> Auth -> Service Discovery, принимает H.264-видео в `out/video.h264` и пишет весь обмен в консоль и `out/session.log`. Работает без телефона-ГУ и без CarLife, поэтому удобен, чтобы проверить сторону AA отдельно от приложения Headswap.
+A minimal Android Auto head-unit emulator for the PC. Used for debugging: it connects to the AA "head unit server" on the phone (TCP 5277), goes through Version -> TLS -> Auth -> Service Discovery, receives H.264 video into `out/video.h264` and writes the whole exchange to the console and `out/session.log`. It works without a head-unit phone and without CarLife, so it is handy for checking the AA side separately from the Headswap app. (The app's AA stack was removed in ADR 0107; `hu.py` is kept for research.)
 
-Протокол описан в [../docs/aa-headunit.md](../docs/aa-headunit.md).
+The protocol is described in [../docs/aa-headunit.md](../docs/aa-headunit.md).
 
-## Зависимости
+## Dependencies
 
 - Python 3.10+
-- `pip install -r requirements.txt` (пакет `protobuf` 5.x; сгенерированные `proto/*_pb2.py` требуют runtime >= 5.27.2)
-- для тестов: `pytest`; тест с проверкой потока через `ffprobe` пропускается, если `ffmpeg`/`ffprobe` нет в PATH
-- для перегенерации `proto/*_pb2.py` (не нужно для запуска): `pip install grpcio-tools==1.67.1`, затем `python proto/gen.py`
+- `pip install -r requirements.txt` (the `protobuf` 5.x package; the generated `proto/*_pb2.py` need runtime >= 5.27.2)
+- for tests: `pytest`; the test that checks the stream with `ffprobe` is skipped if `ffmpeg`/`ffprobe` is not in PATH
+- to regenerate `proto/*_pb2.py` (not needed to run): `pip install grpcio-tools==1.67.1`, then `python proto/gen.py`
 
-## Сертификат
+## Certificate
 
-Эмулятор, как и настоящая ГУ, обязан предъявить телефону клиентский сертификат, подписанный Google Automotive Link. В репозиторий сертификаты не входят (`certs/` в `.gitignore`). Положите PEM-файлы в одну из папок:
+The emulator, like a real head unit, must present the phone a client certificate signed by Google Automotive Link. Certificates are not in the repository (`certs/` is in `.gitignore`). Put the PEM files into one of the folders:
 
 ```
-pc-headunit/certs/jvc/cert.pem   # JVC Kenwood, из aasdk: src/Messenger/Cryptor.cpp, cert/headunit.crt и headunit.key
+pc-headunit/certs/jvc/cert.pem   # JVC Kenwood, from aasdk: src/Messenger/Cryptor.cpp, cert/headunit.crt and headunit.key
 pc-headunit/certs/jvc/key.pem
-pc-headunit/certs/hur/cert.pem   # из headunit-revived: app/src/main/res/raw/cert и privkey
+pc-headunit/certs/hur/cert.pem   # from headunit-revived: app/src/main/res/raw/cert and privkey
 pc-headunit/certs/hur/key.pem
 ```
 
-Источники: [opencardev/aasdk](https://github.com/opencardev/aasdk) (продолжение [f1xpl/aasdk](https://github.com/f1xpl/aasdk)), [andreknieriem/headunit-revived](https://github.com/andreknieriem/headunit-revived). Набор выбирается флагом `--cert jvc|hur` (по умолчанию `jvc`). Для тестов нужны оба набора.
+Sources: [opencardev/aasdk](https://github.com/opencardev/aasdk) (continuation of [f1xpl/aasdk](https://github.com/f1xpl/aasdk)), [andreknieriem/headunit-revived](https://github.com/andreknieriem/headunit-revived). The set is chosen with `--cert jvc|hur` (default `jvc`). Tests need both sets.
 
-## Запуск
+## Running
 
 ```
 adb forward tcp:5277 tcp:5277
 python hu.py --duration 30 --cert jvc
 ```
 
-На телефоне перед этим: Android Auto -> Настройки -> 10 тапов по «Версия» -> меню «три точки» -> «Start head unit server». Сервер принимает одно соединение за запуск и зависает после грубого обрыва, поэтому останавливайте скрипт через Ctrl+C или `--duration`: он закроет сессию корректно.
+Before that, on the phone: Android Auto -> Settings -> tap "Version" 10 times -> the "three dots" menu -> "Start head unit server". The server accepts one connection per start and hangs after an abrupt drop, so stop the script with Ctrl+C or `--duration`: it closes the session properly.
 
-Полезные флаги: `--check` (локальная проверка сертификата и TLS без подключения), `--touch-test` (тап в центр через 10 с после первого кадра), `--resolution`, `--fps`, `--moto`, `--full-audio`, `--minimal`. Полный список: `python hu.py --help`.
+Useful flags: `--check` (local certificate and TLS check without connecting), `--touch-test` (a tap in the centre 10 s after the first frame), `--resolution`, `--fps`, `--moto`, `--full-audio`, `--minimal`. Full list: `python hu.py --help`.
 
-## Эмулятор ГУ CarLife (`carlife_hu.py`)
+## CarLife head-unit emulator (`carlife_hu.py`)
 
-Только стандартная библиотека. По умолчанию (`--transport stream`) это TCP-сервер: мост Headswap на телефоне подключается к нему одним соединением через `adb reverse tcp:7240 tcp:7240`, весь обмен идёт с внешним заголовком канала. Лог и видео пишутся в `out/carlife_hu.log` и `out/carlife_video.h264`.
+Standard library only. By default (`--transport stream`) it is a TCP server: the Headswap bridge on the phone connects to it with one connection via `adb reverse tcp:7240 tcp:7240`, and the whole exchange goes with the outer channel header. The log and video go to `out/carlife_hu.log` and `out/carlife_video.h264`.
 
 ```
 adb reverse tcp:7240 tcp:7240
 python carlife_hu.py --duration 120
 ```
 
-## Стенд одной командой (`stand.ps1`)
+## The stand in one command (`stand.ps1`)
 
-Телефон по USB с adb, на ПК окно ГУ:
+The phone on USB with adb, the head-unit window on the PC:
 
 ```
-.\stand.ps1 -Build              # собрать и поставить smoke, режим рабочего стола, активация, окно
-.\stand.ps1                     # без пересборки
+.\stand.ps1 -Build              # build and install smoke, desktop mode, activation, window
+.\stand.ps1                     # without rebuilding
 .\stand.ps1 -Mode aa -Size 1920x720 -HuArgs '--touch-test'
 ```
 
-Скрипт сам убирает из debug-манифеста на время сборки `TEMPLATE_RENDERER` (иначе smoke не встаёт рядом с release, ADR 0022), пишет `bridgeMode` в `aa.xml`, активирует мост с ПК (`ManualAccessLauncher`), делает `adb reverse`, запускает `carlife_hu.py --view` и сервис моста. Логи эмулятора и телефона кладёт в `out/stand-<время>/`.
+For the build the script removes `TEMPLATE_RENDERER` from the debug manifest (otherwise smoke cannot sit next to release, ADR 0022), writes `bridgeMode` to `aa.xml`, activates the bridge from the PC (`ManualAccessLauncher`), runs `adb reverse`, starts `carlife_hu.py --view` and the bridge service. Emulator and phone logs go to `out/stand-<time>/`.
 
-## Живое окно
+## Live window
 
-`--view` открывает окно с видео от моста в реальном времени; клики мышью уходят мосту как касания ГУ. Нужны tkinter (идёт с Python для Windows) и `ffmpeg` в PATH. Эмулятор слушает порт, поэтому запускается первым, потом мост:
+`--view` opens a window with the bridge video in real time; mouse clicks go to the bridge as head-unit touches. Needs tkinter (ships with Python for Windows) and `ffmpeg` in PATH. The emulator listens on a port, so it starts first, then the bridge:
 
 ```
 adb reverse tcp:7240 tcp:7240
 python carlife_hu.py --view --size 1920x720
-# в другом терминале, пока окно ждёт мост:
+# in another terminal, while the window waits for the bridge:
 adb shell am start-foreground-service -n com.autobridge.app.smoke/com.autobridge.app.BridgeService --ei debug_tcp 7240
 ```
 
-Пакет smoke (`applicationId` с суффиксом `.smoke`) собирается задачей `assembleSmoke`; в нём включён `debug_tcp`. Имя класса сервиса полное: он лежит в `namespace` `com.autobridge.app`, а сокращение `.BridgeService` `am` развернёт в пакет `...smoke`. У debug-сборки пакет `com.autobridge.app`, а `--ei debug_tcp 7240` тот же.
+The smoke package (`applicationId` with the `.smoke` suffix) is built by the `assembleSmoke` task; it has `debug_tcp` enabled. The service class name is full: it lives in the `com.autobridge.app` `namespace`, while `am` would expand the short `.BridgeService` into the `...smoke` package. The debug build's package is `com.autobridge.app`, and `--ei debug_tcp 7240` is the same.
 
-- `--size WxH` (по умолчанию `1920x720`) — экран ГУ, который эмулятор просит в `VIDEO_ENCODER_INIT`. Мост отвечает своим размером в `INIT_DONE`; в логе обе цифры (`video size from INIT_DONE: 1920x720 (same as asked)`), окно подстраивается под ответ моста.
-- `--view-scale K` — масштаб окна. По умолчанию подбирается под экран ПК (не больше 1.0); координаты кликов пересчитываются обратно в пиксели видео.
-- `--duration` с `--view` по умолчанию без ограничения; закрытие окна и Ctrl+C завершают сессию так же, как истечение времени (итог в логе).
-- Левая кнопка: нажатие = DOWN, перетаскивание = MOVE (не чаще 60 раз в секунду), отпускание = UP. Правая кнопка, Esc, Backspace — хард-кнопка BACK (`TOUCH_CAR_HARD_KEY_CODE`, код 0x0E); средняя кнопка и Home — HOME (0x01; мост транслирует его в Android HOME только в режиме Headswap Desktop).
-- Работает и с `--transport tcp6`.
+- `--size WxH` (default `1920x720`): the head-unit screen the emulator asks for in `VIDEO_ENCODER_INIT`. The bridge answers with its size in `INIT_DONE`; the log has both numbers (`video size from INIT_DONE: 1920x720 (same as asked)`), and the window adapts to the bridge's answer.
+- `--view-scale K`: window scale. By default fitted to the PC screen (no more than 1.0); click coordinates are converted back to video pixels.
+- `--duration` with `--view` is unlimited by default; closing the window and Ctrl+C end the session the same way as the timeout (summary in the log).
+- Left button: press = DOWN, drag = MOVE (at most 60 times a second), release = UP. Right button, Esc, Backspace: the BACK hard key (`TOUCH_CAR_HARD_KEY_CODE`, code 0x0E); middle button and Home: HOME (0x01; the bridge translates it to Android HOME only in Headswap Desktop mode).
+- Works with `--transport tcp6` too.
 
-Конвейер: видео пишется в `out/carlife_video.h264` и параллельно уходит в `ffmpeg` (`-f h264 -i pipe:0 -f rawvideo -pix_fmt rgb24`), кадры показываются через tkinter без Pillow. Сетевой цикл эмулятора окном не блокируется: ffmpeg кормится отдельной нитью, в окно идёт только последний кадр. Задержка картинки около 70 мс. Проверка конвейера без телефона: `python carlife_view.py file.h264 1920x720 0.75`.
+Pipeline: video is written to `out/carlife_video.h264` and in parallel goes to `ffmpeg` (`-f h264 -i pipe:0 -f rawvideo -pix_fmt rgb24`); frames are shown through tkinter without Pillow. The emulator's network loop is not blocked by the window: ffmpeg is fed from a separate thread, and only the latest frame goes to the window. Picture latency is about 70 ms. Pipeline check without a phone: `python carlife_view.py file.h264 1920x720 0.75`.
 
-## Режим 6 сокетов (беспроводной формат)
+## 6-socket mode (wireless format)
 
-В беспроводном формате CarLife у каждого канала свой TCP-сокет и нет внешнего заголовка. Телефон слушает шесть портов, эмулятор подключается к ним как клиент (CMD 7240, VIDEO 8240, MEDIA 9240, TTS 9241, VR 9242, TOUCH 9340). Порты достаём с телефона через `adb forward`, поэтому хост по умолчанию 127.0.0.1:
+In the wireless CarLife format each channel has its own TCP socket and there is no outer header. The phone listens on six ports and the emulator connects to them as a client (CMD 7240, VIDEO 8240, MEDIA 9240, TTS 9241, VR 9242, TOUCH 9340). The ports are reached on the phone via `adb forward`, so the default host is 127.0.0.1:
 
 ```
 adb forward tcp:7240 tcp:7240
@@ -92,58 +92,58 @@ adb shell am start-foreground-service -n com.autobridge.app/.BridgeService --ez 
 python carlife_hu.py --transport tcp6 --touch-test
 ```
 
-Сначала запускается мост на телефоне (он открывает порты), потом эмулятор. Логика сессии та же: HU_PROTOCOL_VERSION, init burst после MD_INFO, авторизация, heartbeat раз в секунду, тап через 15 с после первого кадра, итог в конце. Для Data-канала (порт 9440, телефон его принимает и игнорирует) есть `--extra-data-socket`.
+The bridge on the phone starts first (it opens the ports), then the emulator. The session logic is the same: HU_PROTOCOL_VERSION, the init burst after MD_INFO, authentication, a heartbeat once a second, a tap 15 s after the first frame, a summary at the end. For the Data channel (port 9440, the phone accepts and ignores it) there is `--extra-data-socket`.
 
-Проверка реакции моста на потерю канала: эмулятор закрывает один сокет и ждёт, закроет ли мост остальные.
+Checking how the bridge reacts to losing a channel: the emulator closes one socket and waits to see whether the bridge closes the rest.
 
 ```
 python carlife_hu.py --transport tcp6 --kill-chan VIDEO --kill-after 10
 ```
 
-`--kill-chan` принимает CMD, VIDEO, MEDIA, TTS, VR, TOUCH; `--kill-after` считается от первого видеокадра. В итоге будет строка `kill: VIDEO at 12.3 s, bridge closed others after 0.4 s` или `bridge did NOT close others within 10 s` (последнее значит, что мост остался висеть с частью каналов).
+`--kill-chan` takes CMD, VIDEO, MEDIA, TTS, VR, TOUCH; `--kill-after` counts from the first video frame. The summary has the line `kill: VIDEO at 12.3 s, bridge closed others after 0.4 s` or `bridge did NOT close others within 10 s` (the latter means the bridge stayed hanging with part of the channels).
 
-## Циклы паузы
+## Pause cycles
 
-Сценарий «ГУ ставит видео на паузу и снова запускает» (на START мост сбрасывает декодер и ждёт новый IDR). Работает в обоих режимах:
+The "head unit pauses the video and starts it again" scenario (on START the bridge resets the decoder and waits for a new IDR). Works in both modes:
 
 ```
 python carlife_hu.py --pause-cycles 20 --pause-every 10 --pause-for 3 --duration 300
 ```
 
-`--pause-cycles N` (по умолчанию 0 = выключено), `--pause-every S` (по умолчанию 10: секунд от первого видеокадра до первого PAUSE, дальше от каждого START до следующего PAUSE), `--pause-for S` (по умолчанию 3: между PAUSE и START). `--duration` должен покрывать N * (every + for), иначе сессия кончится раньше. Эмулятор шлёт `VIDEO_ENCODER_PAUSE` (0x0001800A, пустое тело, как у START), ждёт, шлёт `VIDEO_ENCODER_START` и меряет от START: время до первого видеокадра и до первого ключевого кадра (в Annex-B буфере есть NAL типа 5). Кадры во время паузы считаются отдельно: мост на PAUSE слать их не должен, первый такой кадр попадает в лог с задержкой от PAUSE (несколько мс = кадр «в пути», десятки и сотни = мост не остановился). В итоге:
+`--pause-cycles N` (default 0 = off), `--pause-every S` (default 10: seconds from the first video frame to the first PAUSE, then from each START to the next PAUSE), `--pause-for S` (default 3: between PAUSE and START). `--duration` must cover N * (every + for), otherwise the session ends earlier. The emulator sends `VIDEO_ENCODER_PAUSE` (0x0001800A, empty body, like START), waits, sends `VIDEO_ENCODER_START` and measures from START: the time to the first video frame and to the first key frame (the Annex-B buffer has a NAL of type 5). Frames during the pause are counted separately: the bridge must not send them on PAUSE; the first such frame is logged with its delay from PAUSE (a few ms = a frame "in flight", tens or hundreds = the bridge did not stop). The summary:
 
 ```
 pause #1: paused_frames=0, start->first_frame=120 ms, start->idr=480 ms
 pause cycles: 20, worst start->idr 910 ms, frames during pause total 0
 ```
 
-`none` вместо времени значит, что кадра или IDR после START так и не пришло до следующего PAUSE или конца сессии; в сводной строке это отмечено как `(no IDR in K cycles)`. Если сессия кончилась посреди паузы, этот цикл в счёт не идёт, в логе будет строка `session ended during pause`.
+`none` instead of a time means no frame or IDR arrived after START before the next PAUSE or the end of the session; the summary line marks this as `(no IDR in K cycles)`. If the session ended mid-pause, that cycle does not count, and the log has the line `session ended during pause`.
 
-## Ветка B: хотспот телефона
+## Branch B: phone hotspot
 
-Телефон раздаёт хотспот, ПК подключается к нему как ГУ-клиент. Адрес телефона вручную не нужен: эмулятор слушает UDP-маяк (`CarlifeHost` раз в 2 с), берёт адрес отправителя первой датаграммы как host и дальше работает как в режиме 6 сокетов.
+The phone runs a hotspot and the PC joins it as a head-unit client. The phone address is not needed by hand: the emulator listens for the UDP beacon (`CarlifeHost` every 2 s), takes the sender address of the first datagram as the host and then works as in 6-socket mode.
 
-1. Включить хотспот на телефоне, подключить ПК к нему.
-2. На телефоне запустить ветку B:
+1. Turn on the hotspot on the phone, connect the PC to it.
+2. On the phone start branch B:
    ```
    adb shell am start-foreground-service -n com.autobridge.app/.BridgeService --ez debug_wifi_b true
    ```
-3. На ПК:
+3. On the PC:
    ```
    python carlife_hu.py --transport tcp6 --discover --probe-8999 --touch-test
    ```
 
-На Windows разрешите python входящий UDP 7999 в брандмауэре (частная сеть), иначе маяк не дойдёт. Если у ПК несколько сетевых карт, укажите карту хотспота: `--bind-ip <ip ПК в сети хотспота>`.
+On Windows allow python incoming UDP 7999 in the firewall (private network), otherwise the beacon will not get through. If the PC has several network cards, name the hotspot one: `--bind-ip <PC ip in the hotspot network>`.
 
-Флаги: `--discover` (только с `--transport tcp6`), `--beacon-port` (по умолчанию 7999), `--bind-ip` (по умолчанию 0.0.0.0), `--discover-timeout` (по умолчанию 60 с; без маяка сессия завершается с `no beacon within 60 s`), `--probe-8999` (после маяка одна UDP-датаграмма на порт 8999 телефона, ответ ждётся до 2 с и необязателен). В итоге выводятся `discovered_host`, число маяков и результат пробы.
+Flags: `--discover` (only with `--transport tcp6`), `--beacon-port` (default 7999), `--bind-ip` (default 0.0.0.0), `--discover-timeout` (default 60 s; without a beacon the session ends with `no beacon within 60 s`), `--probe-8999` (after the beacon, one UDP datagram to the phone's port 8999; the reply is awaited up to 2 s and is optional). The summary prints `discovered_host`, the number of beacons and the probe result.
 
-## Тесты
+## Tests
 
 ```
 python -m pytest tests -q
 ```
 
-Тесты автономные: «телефон» написан прямо в тесте и общается с сессией через `socket.socketpair()`. Порт 5277 и телефон не нужны.
+The tests are self-contained: the "phone" is written right in the test and talks to the session through `socket.socketpair()`. Neither port 5277 nor a phone is needed.
 
 ## Fault injection (faultproxy.py)
 

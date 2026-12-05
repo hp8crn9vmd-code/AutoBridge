@@ -1,46 +1,46 @@
-# BT-рукопожатие бокса (AA-wireless) — расшифровка живого захвата
+# The box's BT handshake (AA wireless): decoding a live capture
 
-Чтобы бокс ушёл в AA-режим (поднял USB-аксессуар и TCP-сервер :6733), телефон должен сыграть роль
-беспроводного Android Auto по Bluetooth. Захвачено 27.11 с живого бокса (Xiaomi, mac 70:21:7F:4D:37:DB),
-лог `sdDongle_4.log` пишет сырые RFCOMM-байты обеих сторон.
+For the box to enter AA mode (bring up the USB accessory and the TCP server :6733), the phone must play
+wireless Android Auto over Bluetooth. Captured on 27.11 from a live box (a Xiaomi phone);
+the `sdDongle_4.log` log writes raw RFCOMM bytes of both sides.
 
-## Транспорт
-- **Bluetooth RFCOMM**, бокс — сервер. UUID стандартного AA-wireless: `4de17a00-52cb-11e6-bdf4-0800200c9a66`
-  (в btsnoop не виден — SDP до снупа; но Google AA коннектится, значит бокс его объявляет).
-- Телефон — RFCOMM-**клиент** (`createRfcommSocketToServiceRecord`).
+## Transport
+- **Bluetooth RFCOMM**, the box is the server. The standard AA-wireless UUID: `4de17a00-52cb-11e6-bdf4-0800200c9a66`
+  (not visible in btsnoop — SDP happens before the snoop; but Google AA connects, so the box announces it).
+- The phone is the RFCOMM **client** (`createRfcommSocketToServiceRecord`).
 
-## Фрейминг
-`[uint16 len BE][uint16 type BE][protobuf payload]`, где len = длина payload.
+## Framing
+`[uint16 len BE][uint16 type BE][protobuf payload]`, where len = payload length.
 
-## Типы (номера — этого бокса, не Google) и поля
-| type | кто шлёт | смысл | payload (protobuf) |
+## Types (this box's numbers, not Google's) and fields
+| type | sender | meaning | payload (protobuf) |
 |------|----------|-------|--------------------|
-| 4 | бокс→тел | VersionRequest | `18 00 20 <freq varint>` (f3=0, f4=5180 для ch36) |
-| 5 | тел→бокс | StartRequest | `08 00 10 00 1A 08 <id 8 байт> 20 00` (f3=id-строка) |
-| 1 | бокс→тел | StartResponse | `0A <len><ip> 10 <port varint> 18 01` → ip `192.168.1.101`, port `6733`=0x34cd varint `cd 34` |
-| 2 | тел→бокс | InfoRequest | пусто (len 0) |
-| 3 | бокс→тел | InfoResponse | `0A<ssid> 12<psk> 1A<bssid> 20 <sec>` → ssid `WirelessDongle-54E2`, psk `12345678`, bssid `cc:c4:b2:a9:80:54`, sec 8 |
-| 7 | тел→бокс | статус | `18 00` |
-| 6 | тел→бокс | статус/connect | `08 00` |
+| 4 | box→phone | VersionRequest | `18 00 20 <freq varint>` (f3=0, f4=5180 for ch36) |
+| 5 | phone→box | StartRequest | `08 00 10 00 1A 08 <id 8 bytes> 20 00` (f3=id string) |
+| 1 | box→phone | StartResponse | `0A <len><ip> 10 <port varint> 18 01` → ip `192.168.1.101`, port `6733`=0x34cd varint `cd 34` |
+| 2 | phone→box | InfoRequest | empty (len 0) |
+| 3 | box→phone | InfoResponse | `0A<ssid> 12<psk> 1A<bssid> 20 <sec>` → ssid `WirelessDongle-54E2`, psk `12345678`, bssid `cc:c4:b2:a9:80:54`, sec 8 |
+| 7 | phone→box | status | `18 00` |
+| 6 | phone→box | status/connect | `08 00` |
 
-## Порядок (из захвата)
-1. BT connect (бокс: `btCarlinkConnectNotify auto start`, `start_auto_wrapper`, `dongle_start`).
-2. бокс→тел **VersionRequest** (type4).
-3. тел→бокс **StartRequest** (type5), id напр. ASCII `852f8b92` (похоже случайный токен — телефон генерит).
-4. бокс→тел **StartResponse** (type1): ip+port 6733.
-5. тел→бокс **InfoRequest** (type2, пусто).
-6. бокс→тел **InfoResponse** (type3): ssid/psk/bssid/sec.
-7. тел→бокс **статус** (type7 `1800`, type6 `0800`).
-8. Телефон коннектится к Wi-Fi бокса (WirelessDongle-54E2/12345678, ch36 5 ГГц), TCP на 192.168.1.101:6733.
-9. Бокс: `send_command AT#P0`, `receive usb connect msg` — USB-аксессуар поднят, AA-сессия пошла по :6733.
-   Там наши прозрачные насосы гонят байты как есть → Headswap говорит CarLife.
+## Order (from the capture)
+1. BT connect (box: `btCarlinkConnectNotify auto start`, `start_auto_wrapper`, `dongle_start`).
+2. box→phone **VersionRequest** (type4).
+3. phone→box **StartRequest** (type5), id e.g. ASCII `852f8b92` (looks like a random token the phone generates).
+4. box→phone **StartResponse** (type1): ip+port 6733.
+5. phone→box **InfoRequest** (type2, empty).
+6. box→phone **InfoResponse** (type3): ssid/psk/bssid/sec.
+7. phone→box **status** (type7 `1800`, type6 `0800`).
+8. The phone joins the box's Wi-Fi (WirelessDongle-54E2/12345678, ch36 5 GHz), TCP to 192.168.1.101:6733.
+9. Box: `send_command AT#P0`, `receive usb connect msg`: the USB accessory is up, the AA session runs over :6733.
+   There our transparent pumps pass bytes as is → Headswap speaks CarLife.
 
-## Для режима бокса в Headswap
-- ssid/psk/ip/port статичны на этом боксе — можно и прочитать из InfoResponse/StartResponse, и знать заранее.
-- Рукопожатие НУЖНО (без него бокс не откроет :6733): проиграть type5, type2, статусы, реагируя на бокс.
-- Данные после коннекта — тот же `StreamTransport(USB_TCP)`, что у свистка (бокс прозрачен нашим патчем).
+## For the box mode in Headswap
+- ssid/psk/ip/port are static on this box: they can be read from InfoResponse/StartResponse or known in advance.
+- The handshake IS NEEDED (without it the box will not open :6733): play type5, type2, the statuses, reacting to the box.
+- Data after connecting: the same `StreamTransport(USB_TCP)` as for the dongle (the box is transparent with our patch).
 
-## Открытые вопросы
-- Нужен ли боксу явный VersionResponse на его type4 (в захвате отдельного типа от телефона не видно — возможно
-  type7/6 закрывают; у бокса 20-с watchdog `mWlAutoWatchTimer`). Проверить на реальном коннекте.
-- id в StartRequest (`852f8b92`): любой или привязан к MAC телефона. Начать со случайного 8-символьного.
+## Open questions
+- Does the box need an explicit VersionResponse to its type4 (the capture shows no separate type from the phone — perhaps
+  type7/6 cover it; the box has a 20 s watchdog `mWlAutoWatchTimer`). Check on a real connection.
+- The id in StartRequest (`852f8b92`): any value or tied to the phone's MAC. Start with a random 8-character one.

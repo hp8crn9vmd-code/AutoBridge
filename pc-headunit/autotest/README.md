@@ -1,121 +1,119 @@
-# Автотесты UI на стенде ГУ
+# UI autotests on the head-unit stand
 
-Python прокликивает экран Headswap на эмуляторе ГУ CarLife (`carlife_hu.py`) и проверяет его без LLM:
-текст через OCR Windows, картинку через сравнение с эталоном. Телефон подключается по USB, как для `stand.ps1`.
+Python clicks through the Headswap screen on the CarLife head-unit emulator (`carlife_hu.py`) and checks it without an LLM:
+text through Windows OCR, the picture by comparison with a reference. The phone connects over USB, as for `stand.ps1`.
 
-## Что нужно
+## What you need
 
-- телефон по USB с отладкой; на Xiaomi ещё «Установка через USB» в настройках для разработчиков;
-- `ffmpeg` в PATH, `opencv-python`, `numpy`;
-- OCR: пакеты pywinrt и русский язык распознавания в Windows:
+- a phone on USB with debugging; on Xiaomi also "Install via USB" in the developer settings;
+- `ffmpeg` in PATH, `opencv-python`, `numpy`;
+- OCR: the pywinrt packages and the Windows recognition languages for the app languages (English, Arabic):
   `pip install winrt-runtime winrt-Windows.Media.Ocr winrt-Windows.Graphics.Imaging winrt-Windows.Storage.Streams winrt-Windows.Foundation winrt-Windows.Foundation.Collections winrt-Windows.Globalization`.
-  rapidocr не подходит: его модели читают кириллицу как латиницу («Настройки» → «HacTpoMK»).
+  rapidocr does not fit: its models misread non-Latin scripts.
 
-## Запуск
+## Running
 
-Из `pc-headunit`:
+From `pc-headunit`:
 
 ```
-python -m pytest autotest/scenarios -v                 # сценарии
-python -m pytest autotest/scenarios -v --update-refs   # переснять эталоны
-python -m autotest dump "text Настройки" dump back     # разведка экранов без pytest
+python -m pytest autotest/scenarios -v                 # scenarios
+python -m pytest autotest/scenarios -v --update-refs   # re-shoot the references
+python -m autotest dump "text Settings" dump back      # explore screens without pytest
 ```
 
-Подготовку телефона (сборка smoke, установка, `bridgeMode`, активация, `adb reverse`) делает
-`stand.ps1 -PrepareOnly`. Флаг `--no-prepare` её пропускает.
+Phone preparation (smoke build, install, `bridgeMode`, activation, `adb reverse`) is done by
+`stand.ps1 -PrepareOnly`. The `--no-prepare` flag skips it.
 
-Перед сценариями `stand.ps1 -PrepareOnly` сбрасывает настройки лаунчера на телефоне к умолчаниям (тема, цвета,
-размер и стиль панели, формат даты и часов, навигатор; `autoplay=false`): эталоны не должны зависеть от того, что
-стояло на телефоне. С `--no-prepare` сброса нет.
+Before the scenarios `stand.ps1 -PrepareOnly` resets the launcher settings on the phone to defaults (theme, colours,
+dock size and style, date and clock format, navigator; `autoplay=false`): the references must not depend on what
+was set on the phone. With `--no-prepare` there is no reset.
 
-Отчёт пишется в `out/autotest-<время>/`:
-- `steps/NN-*.png` — кадры по шагам;
-- `actions.log` — что нажималось;
-- `carlife_hu.log` — лог эмулятора;
-- лог телефона;
-- `fail/*-actual.png` и `*-diff.png` — кадр и разница при несовпадении с эталоном.
+The report goes to `out/autotest-<time>/`:
+- `steps/NN-*.png`: frames by step;
+- `actions.log`: what was pressed;
+- `carlife_hu.log`: the emulator log;
+- the phone log;
+- `fail/*-actual.png` and `*-diff.png`: the frame and the difference on a mismatch with the reference.
 
-## Сценарий
+## A scenario
 
 ```python
 def test_settings_opens(stand):
-    stand.tap_text("Настройки")
-    stand.wait_text("Вид")
+    stand.tap_text(stand.R.l_settings)
+    stand.wait_text(stand.R.l_sec_look)
     stand.check("settings", masks=[STATUS])
 ```
 
-| Метод | Что делает |
+| Method | What it does |
 |---|---|
-| `tap(x, y)`, `long_press`, `swipe(x1, y1, x2, y2)` | касания в пикселях видео: кадр 1:1, без пересчёта |
-| `back()`, `home()`, `voice()`, `key(code)` | кнопки ГУ |
-| `tap_text("фраза")` | тап по надписи |
-| `wait_text`, `wait_no_text`, `has_text`, `text()` | работа с текстом экрана |
-| `check("имя", masks=[...])` | сравнение с `refs/<hu>-<W>x<H>/имя.png` |
-| `tap_image("иконка")` | поиск картинки `refs/.../icons/иконка.png` |
-| `settle()` | ждёт, пока экран перестанет меняться |
-| `shot("имя")` | кадр в отчёт |
+| `tap(x, y)`, `long_press`, `swipe(x1, y1, x2, y2)` | touches in video pixels: the frame is 1:1, no conversion |
+| `back()`, `home()`, `voice()`, `key(code)` | head-unit keys |
+| `tap_text("phrase")` | tap on a label |
+| `wait_text`, `wait_no_text`, `has_text`, `text()` | working with screen text |
+| `check("name", masks=[...])` | comparison with `refs/<hu>-<W>x<H>/name.png` |
+| `tap_image("icon")` | finds the picture `refs/.../icons/icon.png` |
+| `settle()` | waits until the screen stops changing |
+| `shot("name")` | a frame for the report |
 
-Текст сравнивается без регистра, без диакритики (`ё` = `е`, `è` = `e`) и с кириллическими и латинскими
-буквами-двойниками как одной буквой. OCR иногда пишет «домой» со строчной, а в «1280х720» ставит кириллическую «х».
+Text is compared case-insensitively, without diacritics (`è` = `e`), and with look-alike letters of different scripts
+treated as one letter. OCR sometimes lower-cases the first letter or puts a look-alike letter into "1280x720".
 
-## Сценарии (`scenarios/test_desktop_smoke.py`)
+## Scenarios (`scenarios/test_desktop_smoke.py`)
 
-| Тест | Что проверяет |
+| Test | What it checks |
 |---|---|
-| `test_home`, `test_all_apps` | главный экран по эталону; «Все приложения» открываются и закрываются |
-| `test_settings_sections` | обход разделов, эталон «Вида» (`settings-look`: 6 рядов, сегменты, «Дата» и «12-часовой формат» в половинных рядах) |
-| `test_rail_style_glass` | «Стиль панели» → «Стекло», эталон главного `home-glass`, назад «Сплошная» и сверка с `home` |
-| `test_date_format` | «Дата» ДД.ММ ↔ ММ.ДД: порядок чисел в строке состояния читается OCR (дата телефона; при ДД = ММ пропуск) |
-| `test_clock12_in_look` | тумблер 12 ч в «Виде» меняет часы на рейке; в «Экране» его уже нет (в 10-12 ч текст часов не меняется, проверяется только отсутствие тумблера). Цифры часов читает английский OCR на любом языке: арабский «7:36» с «PM» не читает |
-| `test_navigator_button_toggles` | нажатие навигации открывает навигатор на весь экран, повторное возвращает главный |
+| `test_home`, `test_all_apps` | the home screen against the reference; "All apps" opens and closes |
+| `test_settings_sections` | walks the sections, the "Look" reference (`settings-look`: 6 rows, segments, "Date" and "12-hour format" in half rows) |
+| `test_rail_style_glass` | "Dock style" → "Glass", the home reference `home-glass`, back to "Solid" and compare with `home` |
+| `test_date_format` | "Date" DD.MM ↔ MM.DD: the order of numbers in the status bar is read by OCR (the phone date; skipped when DD = MM) |
+| `test_clock12_in_look` | the 12 h toggle in "Look" changes the clock on the rail; it is no longer in "Screen" (between 10 and 12 o'clock the clock text does not change, only the toggle's absence is checked). Clock digits are read by the English OCR in any language: the Arabic one does not read "7:36" with "PM" |
+| `test_navigator_button_toggles` | pressing navigation opens the navigator full screen, pressing again returns home |
 
-Тесты настроек возвращают всё как было (`try/finally`). Сегменты «Вида» нажимаются по надписи, а если OCR её не
-прочёл (иероглифы, «ДД.ММ»), по запасной точке 1280x720. Пока на телефоне играет музыка или приходит уведомление,
-плитки и верх закрыты масками; уведомление поверх плиток (Telegram и т. п.) всё равно может уронить `check`: перезапустить.
+Settings tests restore everything as it was (`try/finally`). "Look" segments are pressed by label, and if OCR did not
+read it, by a fallback point at 1280x720. While music plays on the phone or a notification arrives,
+the tiles and the top are masked; a notification over the tiles (Telegram etc.) can still fail `check`: rerun.
 
-## Языки
+## Languages
 
-Тексты в сценариях — ключи строк приложения: `stand.R.l_sec_look`, `stand.R("l_battery", 80)`. Их читает
-`strings.py` из `android/app/src/main/res/values*/strings*.xml`. Если в языке нет ключа, берётся английский, как в
-Android. Прогон по языкам:
+Texts in scenarios are app string keys: `stand.R.l_sec_look`, `stand.R("l_battery", 80)`. They are read by
+`strings.py` from `android/app/src/main/res/values*/strings*.xml`. If a language lacks a key, English is used, as in
+Android. The app has two languages, English and Arabic. A run over the languages:
 
 ```
-python -m pytest autotest/scenarios -v --lang ru,en,fr
-python -m pytest autotest/scenarios -v --lang all      # en ru ar fr zh-CN
+python -m pytest autotest/scenarios -v --lang en,ar
+python -m pytest autotest/scenarios -v --lang all      # en ar
 ```
 
-- Язык ставится командой `cmd locale set-app-locales`, а приложение перезапускается и активируется заново: от языка
-  зависят набор навигаторов и раскладка. На смену языка уходит ~20 с.
-- Эталоны лежат по языкам в `refs/<hu>-<W>x<H>/<язык>/`, иконки общие в `refs/<hu>-<W>x<H>/icons/`.
-- Если фразу не нашли, а на экране есть её начало с многоточием («Nothing is playi...»), тест падает с «обрезан
-  многоточием».
-- OCR Windows: свой язык нужен для каждого языка приложения (`python -c "from autotest.ocr import available_ocr;
-  print(available_ocr())"`). Французский без пакета читает английский движок: он путает буквы с акцентами, поэтому
-  допускается одна ошибка на фразу. Для арабского и китайского запасного движка нет. Пакеты ставятся в PowerShell
-  от администратора:
-  `Add-WindowsCapability -Online -Name "Language.OCR~~~ar-SA~0.0.1.0"` (и `zh-CN`, `fr-FR`).
-- Заглушка моста («Запускаю рабочий стол…») зашита по-русски на любом языке, `wait_ready` ищет её русским OCR.
+- The language is set with `cmd locale set-app-locales`, and the app is restarted and activated again: the set of
+  navigators and the layout depend on the language. A language change takes ~20 s.
+- References are stored per language in `refs/<hu>-<W>x<H>/<language>/`, icons are shared in `refs/<hu>-<W>x<H>/icons/`.
+- If a phrase is not found but the screen has its beginning with an ellipsis ("Nothing is playi..."), the test fails with
+  "truncated by ellipsis".
+- Windows OCR needs its own language for each app language (`python -c "from autotest.ocr import available_ocr;
+  print(available_ocr())"`). There is no fallback engine for Arabic. Packages are installed in PowerShell
+  as administrator:
+  `Add-WindowsCapability -Online -Name "Language.OCR~~~ar-SA~0.0.1.0"`.
 
-## Что надо знать о стенде
+## What to know about the stand
 
-- Первый кадр — заглушка моста «Запускаю рабочий стол…». Касания в это время мост не принимает, в логе телефона их нет
-  совсем. `start()` ждёт настоящий экран (`wait_ready`).
-- Лаунчер помнит экран прошлого запуска, а шестерёнка работает как переключатель: если стенд поднялся на «Настройках»,
-  тап по ней их закроет. Поэтому фикстура перед каждым сценарием жмёт HOME.
-- Кадр свежий: экран меняется через ~0,1 с после тапа, `settle()` после тапа совпадает с последним кадром потока.
-  Декодер ffmpeg запущен с `-threads 1`.
-- Скорость: после тапа стенд ждёт первый изменившийся кадр (до `change_wait` 0,6 с), потом `quiet` 0,3 с тишины.
-  Повторный `settle()` без новых кадров возвращается сразу. Шаг «тап + поиск текста» занимает ~0,7 с, тап, который
-  экран не меняет (HOME на главном), ~1 с. Пилот: 28 с → 16 с, из них ~6 с старт стенда.
-- Анимации Android на время прогона выключаются (`settings put global *_scale 0`), после `stop()` возвращаются;
-  `--animations` оставляет их. Xiaomi без пункта «Отладка по USB (настройки безопасности)» это запрещает: стенд пишет
-  в `actions.log` «animations stay on» и едет с анимациями.
-- Smoke и рабочий Headswap не активируются одновременно: shell делегирует права только одному приложению. Перед
-  стендом рабочий надо остановить (`adb shell am force-stop com.autobridge.app`).
+- The first frame is the bridge placeholder ("Starting the desktop…"). The bridge does not accept touches at that time; the phone log has none
+  at all. `start()` waits for the real screen (`wait_ready`, which looks for the placeholder string keys).
+- The launcher remembers the screen of the previous run, and the gear works as a toggle: if the stand came up on "Settings",
+  tapping it closes them. So the fixture presses HOME before each scenario.
+- The frame is fresh: the screen changes ~0.1 s after a tap; `settle()` after a tap matches the last frame of the stream.
+  The ffmpeg decoder runs with `-threads 1`.
+- Speed: after a tap the stand waits for the first changed frame (up to `change_wait` 0.6 s), then `quiet` 0.3 s of silence.
+  A repeated `settle()` without new frames returns at once. A "tap + text search" step takes ~0.7 s; a tap that does not
+  change the screen (HOME on home) ~1 s. Pilot: 28 s → 16 s, of which ~6 s is the stand start.
+- Android animations are turned off for the run (`settings put global *_scale 0`) and restored after `stop()`;
+  `--animations` keeps them. Xiaomi without the "USB debugging (security settings)" item forbids this: the stand writes
+  "animations stay on" to `actions.log` and runs with animations.
+- Smoke and the working Headswap cannot be activated at the same time: the shell delegates rights to one app only. Before
+  the stand, stop the working one (`adb shell am force-stop com.autobridge.app`).
 
-`check` считает пиксель изменившимся, если разница больше `tol` (24), а экран совпавшим, если таких пикселей не
-больше `max_ratio` (1 %). Часы и уведомления закрывать масками `(x, y, w, h)`.
+`check` counts a pixel as changed if the difference is above `tol` (24), and the screen as matching if there are no more
+than `max_ratio` (1 %) such pixels. Mask the clock and notifications with `(x, y, w, h)`.
 
-Если эталона нет, `check` его создаёт, а тест помечается skipped («эталон создан»). Новый эталон надо посмотреть
-глазами и закоммитить. Эталоны зависят от профиля ГУ, размера экрана, темы и цветов десктопа. Перед съёмкой
-эталонов тему и цвета фиксировать.
+If there is no reference, `check` creates it and the test is marked skipped ("reference created"). Look at the new reference
+with your own eyes and commit it. References depend on the head-unit profile, screen size, theme and desktop colours. Fix the
+theme and colours before shooting references.

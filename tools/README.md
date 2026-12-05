@@ -1,61 +1,63 @@
 # tools
 
-## logdiag.py — вероятная причина и что делать
+## logdiag.py — the likely cause and what to do
 
-На вход лог пользователя, на выход 1–3 вероятные причины с доказательством из лога, совет
-пользователю и вопрос, который стоит задать. Работает поверх `logdigest.py`. Только stdlib Python 3,
-запускается одинаково на Windows и Linux.
+Input: a user log; output: 1–3 likely causes with evidence from the log, advice
+for the user and a question worth asking. Works on top of `logdigest.py`. Python 3 stdlib only,
+runs the same on Windows and Linux.
 
 ```
-python -X utf8 tools/logdiag.py <архив.zip | папка | файл.log> [--json] [--all]
+python -X utf8 tools/logdiag.py <archive.zip | folder | file.log> [--json] [--all]
 ```
 
-- `--all` — все сработавшие правила, а не только 3 лучших; `--json` — факты и причины структурой.
-- Правила лежат данными в `logdiag_rules.json`: `markers` (regex по сырому логу, совпадения в
-  пределах 2 с считаются одним событием) и `rules` с условиями `all`/`any`/`none` вида
-  `[факт, оператор, значение]`. Операторы: `== != >= <= > < ~` (regex) и `<v`/`>=v` (версия).
-  Факты: `m.<маркер>` — число событий; сводные из дайджеста — `n_sessions`, `frames_max`,
-  `aa_video_max` (видео от AA, не кадры заглушки), `eio_sessions`, `eio_short` (оборваны по USB за ≤15 с),
-  `no_gms`, `pause_eio` (EIO через 3–10 с после VIDEO_ENCODER_PAUSE), `version`, `sdk`, `hu`, `channel`,
-  `requested`, `ep_<тип обрыва>`. Нет данных (`None`) не равно нулю.
-- `score` — уверенность правила; `boost` добавляет к нему; `suppresses` гасит более общие правила;
-  `fixed_in` — правило не срабатывает, если версия юзера не ниже, иначе к совету добавляется «обновитесь».
-  `category: note` — заметка под причинами (старая версия, «всё работало»).
-- Новая причина — новое правило в JSON и строка лога из реального кейса в `markers`. Проверка:
+- `--all`: all rules that fired, not only the best 3; `--json`: facts and causes as a structure.
+- Rules live as data in `logdiag_rules.json`: `markers` (regexes over the raw log; matches within
+  2 s count as one event) and `rules` with `all`/`any`/`none` conditions of the form
+  `[fact, operator, value]`. Operators: `== != >= <= > < ~` (regex) and `<v`/`>=v` (version).
+  Facts: `m.<marker>` is the number of events; summary facts from the digest: `n_sessions`, `frames_max`,
+  `aa_video_max` (video from AA, not placeholder frames), `eio_sessions`, `eio_short` (dropped over USB within ≤15 s),
+  `no_gms`, `pause_eio` (EIO 3–10 s after VIDEO_ENCODER_PAUSE), `version`, `sdk`, `hu`, `channel`,
+  `requested`, `ep_<drop type>`. No data (`None`) is not zero.
+- `score` is the rule's confidence; `boost` adds to it; `suppresses` mutes more general rules;
+  `fixed_in`: the rule does not fire if the user's version is not lower, otherwise "update" is added to the advice.
+  `category: note` is a note under the causes (old version, "everything worked").
+- A new cause = a new rule in the JSON and a log line from a real case in `markers`. Check:
   `python -X utf8 -m unittest tools/test_logdiag.py`.
 
-## logdigest.py — сводка по логам поездки
+The log line format is a contract (ADR 0016): markers match the app's log lines verbatim, including the
+non-English ones that have not been migrated yet.
 
-Сжимает архив логов Headswap в дайджест на 40–80 строк: окружение, таблица сессий,
-обрывы, fps, ошибки, AUTOSRV, звук и микрофон, навигация, тач. Только stdlib Python 3.
+## logdigest.py — a summary of a drive's logs
+
+Compresses a Headswap log archive into a 40–80 line digest: environment, session table,
+drops, fps, errors, AUTOSRV, audio and microphone, navigation, touch. Python 3 stdlib only.
 
 ```
-python -X utf8 tools/logdigest.py <архив.zip | папка | файл.log> [--json]
+python -X utf8 tools/logdigest.py <archive.zip | folder | file.log> [--json]
 ```
 
-Вход:
-- zip из приложения («Поделиться отчётом»/«Сохранить архив»): `device.txt` + `logs/headswap-*.log`
-  (в старых версиях `probe-*.log`), логи обрезаны до последних 4 МиБ;
-- папка с полными логами, снятыми через adb (ищется рекурсивно, `logcat-*.txt` тоже подхватывается);
-- отдельный `.log`.
+Input:
+- a zip from the app ("Share report"/"Save archive"): `device.txt` + `logs/headswap-*.log`
+  (`probe-*.log` in old versions), logs trimmed to the last 4 MiB;
+- a folder with full logs taken via adb (searched recursively; `logcat-*.txt` is picked up too);
+- a single `.log`.
 
-`--json` выдаёт те же данные структурой, текст строится из неё же.
+`--json` outputs the same data as a structure; the text is built from it.
 
-Что в разделах и откуда:
-1. **Окружение** — `device.txt`; ГУ только из `HU_INFO` (строка `аксессуар:` — всегда Baidu CarLife, это не ГУ).
-2. **Сессии** — от `== USB_ACCESSORY_ATTACHED` / `сессия: старт` до `== РЕЗЮМЕ СЕССИИ`; длительность и причина
-   из резюме. `~` у времени начала — сессия началась до обрезки лога (время оценено). «лог кончился» — резюме нет.
-   Колонка AA — главная AA-сессия (`AA итог`, наибольшее data), в скобках сколько их было (обычно вторая —
-   короткая заглушка «мост остановлен»).
-3. **Обрывы** — EOF, EIO/ENODEV, BYEBYE_REQUEST, USB_ACCESSORY_DETACHED, peer closed, POWER_DISCONNECTED
-   из logcat («зажигание»); события в пределах 15 с склеены в эпизод. Флаг «без GMS» — EOF за ≤5 с после
-   MEDIA_START (не MEDIA_PLAYBACK) при config=0 и 0 видеокадров.
-4. **Видео** — `BRIDGE видео[...]` и `видео: отправлено ... (+N за 5с)`; интервалы вне 3–15 с отброшены.
-5. **Ошибки** — `ERROR` и строки с `Exception`, цифры нормализованы.
-6–9. AUTOSRV, звук/микрофон (`MIC_REQUEST` на NAVIGATION(10) — не микрофон), навигация (0x18043/0x18045,
-   NAVI_NEXT_TURN_INFO), тач.
+What the sections contain and where from:
+1. **Environment**: `device.txt`; the head unit only from `HU_INFO` (the `аксессуар:` line is always Baidu CarLife, not the head unit).
+2. **Sessions**: from `== USB_ACCESSORY_ATTACHED` / `сессия: старт` to `== РЕЗЮМЕ СЕССИИ`; duration and cause
+   from the summary. `~` at the start time means the session began before the log was trimmed (time estimated). "log ended" means there is no summary.
+   The AA column is the main AA session (`AA итог`, the largest data), with the count in brackets (usually the second one is
+   a short "bridge stopped" placeholder).
+3. **Drops**: EOF, EIO/ENODEV, BYEBYE_REQUEST, USB_ACCESSORY_DETACHED, peer closed, POWER_DISCONNECTED
+   from logcat ("ignition"); events within 15 s are merged into one episode. The "no GMS" flag: EOF within ≤5 s after
+   MEDIA_START (not MEDIA_PLAYBACK) with config=0 and 0 video frames.
+4. **Video**: `BRIDGE видео[...]` and `видео: отправлено ... (+N за 5с)`; intervals outside 3–15 s are dropped.
+5. **Errors**: `ERROR` and lines with `Exception`, digits normalised.
+6–9. AUTOSRV, audio/microphone (`MIC_REQUEST` on NAVIGATION(10) is not the microphone), navigation (0x18043/0x18045,
+   NAVI_NEXT_TURN_INFO), touch.
 
-Дальше скаут грепает лог только в окнах вокруг времён из дайджеста.
+After that the scout greps the log only in windows around the times from the digest.
 
-Тест: `python -X utf8 -m unittest tools/test_logdigest.py`
-
+Test: `python -X utf8 -m unittest tools/test_logdigest.py`

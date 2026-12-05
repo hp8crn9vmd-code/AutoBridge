@@ -1,56 +1,56 @@
-# Реле бокса smartBox (AK3918)
+# smartBox (AK3918) relay
 
-Своя труба для прошивки дешёвого бокса smartBox (Anyka AK3918AN, Linux 4.4) — замена редкому UG007.
-Повторяет на C режим `runDirectLoop` из [`RelayService.java`](../../android/dongle/src/main/java/com/autobridge/app/dongle/RelayService.java).
+Our own pipe for the firmware of the cheap smartBox (Anyka AK3918AN, Linux 4.4), a replacement for the rare UG007.
+It repeats in C the `runDirectLoop` mode from [`RelayService.java`](../../android/dongle/src/main/java/com/autobridge/app/dongle/RelayService.java).
 
-Бокс стоит AOA-аксессуаром перед ГУ и Wi-Fi-клиентом точки телефона. Реле гоняет байты
+The box sits as an AOA accessory in front of the head unit and as a Wi-Fi client of the phone's hotspot. The relay moves bytes
 `/dev/usb_accessory ↔ phone:7250`:
 
-- **ГУ → телефон:** сырые байты, как пришли.
-- **телефон → ГУ:** кадрами `[chan u32][len u32] + тело`; заголовок отдельным `write`, тело кусками
-  ≤ 16384 — часть ГУ чувствительна к границам USB-передач, а TCP их стирает (ADR 0009).
+- **head unit → phone:** raw bytes, as they came.
+- **phone → head unit:** in frames `[chan u32][len u32] + body`; the header in a separate `write`, the body in chunks
+  ≤ 16384, because some head units are sensitive to USB transfer boundaries, and TCP erases them (ADR 0009).
 
-Приёмник на телефоне готов и не меняется: Headswap слушает `:7250` в режиме «Ждать свисток»
+The receiver on the phone is ready and does not change: Headswap listens on `:7250` in "Wait for the dongle" mode
 (`BridgeService`, `DongleListener`, `TransportCaps.USB_TCP`).
 
-Поднятие USB-гаджета и Wi-Fi-клиента — дело прошивки бокса (`start_accessory.sh`, `wpa_ctrl`).
-Реле — только труба: один fd на `/dev/usb_accessory` (драйвер пускает одно открытие, `open_excl`).
+Bringing up the USB gadget and the Wi-Fi client is the box firmware's job (`start_accessory.sh`, `wpa_ctrl`).
+The relay is only a pipe: one fd on `/dev/usb_accessory` (the driver allows one open, `open_excl`).
 
-## Сборка
+## Build
 
 ```sh
-make arm      # relay-arm: статика, ARM EABI5 soft-float — на бокс
-make native   # relay:     локальная сборка для теста (нужен gcc хоста)
+make arm      # relay-arm: static, ARM EABI5 soft-float, for the box
+make native   # relay:     local build for testing (needs the host gcc)
 ```
 
-ARM-бинарь: `ELF 32-bit LSB, ARM, EABI5, statically linked, soft-float ABI`.
+The ARM binary: `ELF 32-bit LSB, ARM, EABI5, statically linked, soft-float ABI`.
 
-## Запуск
+## Running
 
 ```sh
 relay [phone_host] [accessory_path]
 ```
 
-По умолчанию `phone_host` = шлюз из `/proc/net/route` (точка телефона), `accessory_path` = `/dev/usb_accessory`.
+By default `phone_host` = the gateway from `/proc/net/route` (the phone's hotspot), `accessory_path` = `/dev/usb_accessory`.
 
-## Тест без железа
+## Test without hardware
 
-`test_relay.py` подменяет `/dev/usb_accessory` на raw-pty, телефон — локальным TCP-сервером,
-и проверяет обе стороны трубы побайтово (вниз — рефрейминг кадра > 16 КБ, вверх — сырьё).
+`test_relay.py` replaces `/dev/usb_accessory` with a raw pty and the phone with a local TCP server,
+and checks both sides of the pipe byte by byte (down: reframing a frame > 16 KB, up: raw bytes).
 
 ```sh
-# ARM-бинарь под qemu (как на боксе):
+# the ARM binary under qemu (as on the box):
 Q=$(find ~/qemu-local -name qemu-arm-static)      # qemu-user-static
 RELAY_QEMU="$Q" python3 test_relay.py ./relay-arm
 
-# или локальная сборка:
+# or the local build:
 python3 test_relay.py ./relay
 ```
 
-Проверено 25.11.2026 под qemu-arm 8.2: обе стороны прошли (кадр 17169 Б и 5000 Б сырья побайтово).
-Границы USB-передач pty не сохраняет — это проверяется только на живом боксе.
+Checked on 25.11.2026 under qemu-arm 8.2: both sides passed (a 17169 B frame and 5000 B of raw bytes, byte by byte).
+A pty does not preserve USB transfer boundaries: that can only be checked on a live box.
 
-## Что не сделано (ждёт железо/дамп)
+## Not done (waits for hardware/a dump)
 
-- Нет сиквенса «телефон до включения гаджета» (на UG007 это sysfs `android_usb/enable`): на AK3918
-  гаджет поднимает прошивка, путь неизвестен до полного дампа SPI. Проверить порог ответа ГУ на боксе.
+- There is no "phone before the gadget is enabled" sequence (on the UG007 that is sysfs `android_usb/enable`): on the AK3918
+  the firmware brings up the gadget, and the path is unknown until a full SPI dump. Check the head unit's response threshold on the box.
