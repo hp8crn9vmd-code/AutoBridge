@@ -94,8 +94,8 @@ class CarLifeSession(
     // The source starts after this session is constructed. Select its independent policy
     // only when the direct Surface encoder is requested, never from an early source flag.
     private val bitratePolicy: BitratePolicy get() = if (encodingSurface) surfaceBitratePolicy else legacyBitratePolicy
-    @Volatile private var vwIdrCutMs = NEVER_MS
-    @Volatile private var hondaIdrCutMs = NEVER_MS
+    /** Потолки битрейта под ГУ (VW ID, Pioneer, Mazda, Bon-Auto, Honda 20772122) и страховки по размеру IDR. */
+    private val ceilings = HuBitrateCeilings(bridge) { bitratePolicy }
     /** Нагрев (ADR 0104): опрос и ступень; только нить cl-sched. */
     private val thermalMonitor = ThermalMonitor(thermal)
     private val thermalThrottle: ThermalThrottle get() = thermalMonitor.throttle
@@ -597,7 +597,7 @@ class CarLifeSession(
             return
         }
         val wanted = maxOf(fps, Handshake.MIN_APPLIED_FPS)
-        val applied = Handshake.capFps(wanted, huMaxFps())
+        val applied = Handshake.capFps(wanted, ceilings.maxFps())
         val old = targetFps
         targetFps = applied
         val capped = thermalThrottle.capFps(applied)
@@ -692,8 +692,8 @@ class CarLifeSession(
     }
 
     private fun chooseVideoFps(requested: Int): Int = if (cfg.desktopVideo != null)
-        DesktopVideoQuality.chooseFps(fpsSetting, requested, huMaxFps(), cap30 = bridge.crvDesktopPacing)
-        else Handshake.chooseFps(fpsSetting, requested, huMaxFps())
+        DesktopVideoQuality.chooseFps(fpsSetting, requested, ceilings.maxFps(), cap30 = bridge.crvDesktopPacing)
+        else Handshake.chooseFps(fpsSetting, requested, ceilings.maxFps())
 
     @Synchronized private fun onVideoInit(m: CmdMsg) {
         val f = PbReader.parse(m.body)
@@ -1024,7 +1024,7 @@ class CarLifeSession(
             if (qf > maxQueueFrames) maxQueueFrames = qf
             val real = VideoQueueLimit.backlogMs(transport.queuedVideoBytes, rate)
             val sinceOverflow = lastOverflowMs.let { if (it == NEVER_MS) -1L else now - it }
-            applyHuCeilings()
+            ceilings.applyAll()
             val old = bitratePolicy.current
             val bps = bitratePolicy.update(now, VideoQueueLimit.policyBacklogMs(real, sinceOverflow), rate) ?: return
             if (placeholder?.setBitrate(bps) ?: bridge.setEncoderBitrate(bps)) {
@@ -1038,133 +1038,13 @@ class CarLifeSession(
         }
     }
 
-    /**
-     * VW ID (h196): ГУ рвёт USB EIO на IDR > ~600 КиБ. Потолок перекодирования 2 Мбит/с под флагом ГУ (флаг мог прийти
-     * после старта энкодера - битрейт снижается на лету). С 4 Мбит/с сессия рвалась в первые 10-15 с, пока страховка
-     * опускала потолок; за поездку он сам сходился к 1,7 Мбит/с. Остальные ГУ не затрагиваются.
-     */
-    private fun applyVwCeiling() {
-        if (!bridge.huVw20082138) return
-        val old = bitratePolicy.current
-        if (!bitratePolicy.lowerCeiling(VW_20082138_CEILING_BPS)) return
-        AppLog.i("VW ID: потолок битрейта ${bitratePolicy.ceilingBps / 1000} кбит/с (лимит размера IDR)")
-        if (bitratePolicy.current != old) bridge.setEncoderBitrate(bitratePolicy.current)
-    }
-
-    /**
-     * Pioneer RM56E8B (h277): ГУ рвёт USB EIO за 25-30 с на 4-5 Мбит/с, на ~2 Мбит/с прожила 195 с, стабильно только на 800 кбит/с.
-     * Потолок 1 Мбит/с под флагом ГУ (HU_INFO приходит до INIT, но потолок применяется и на лету). Тепловой потолок
-     * ([BitratePolicy.thermalCapBps]) живёт отдельно и берётся через min в update(), поэтому с ним не конфликтует.
-     */
-    private fun applyPioneerCeiling() {
-        if (!bridge.huPioneerRm56) return
-        val old = bitratePolicy.current
-        if (!bitratePolicy.lowerCeiling(AaBridgeCore.PIONEER_RM56_CEILING_BPS)) return
-        AppLog.i("Pioneer RM56E8B: потолок битрейта ${bitratePolicy.ceilingBps / 1000} кбит/с")
-        if (bitratePolicy.current != old) bridge.setEncoderBitrate(bitratePolicy.current)
-    }
-
-    /** Mazda 20622111 (h238/h359): потолок 1,5 Мбит/с, чтобы IDR реже вылезали за лимит пакета ГУ. */
-    private fun applyMazda20622111Ceiling() {
-        if (!bridge.huMazda20622111) return
-        val old = bitratePolicy.current
-        if (!bitratePolicy.lowerCeiling(AaBridgeCore.MAZDA_20622111_CEILING_BPS)) return
-        AppLog.i("Mazda 20622111: потолок битрейта ${bitratePolicy.ceilingBps / 1000} кбит/с")
-        if (bitratePolicy.current != old) bridge.setEncoderBitrate(bitratePolicy.current)
-    }
-
-    /** Bon-Auto 20362105 (h1111): потолок 1 Мбит/с, чтобы кадры (особенно IDR) были поменьше. */
-    private fun applyBonAuto20362105Ceiling() {
-        if (!bridge.huBonAuto20362105) return
-        val old = bitratePolicy.current
-        if (!bitratePolicy.lowerCeiling(AaBridgeCore.BONAUTO_20362105_CEILING_BPS)) return
-        AppLog.i("Bon-Auto 20362105: потолок битрейта ${bitratePolicy.ceilingBps / 1000} кбит/с")
-        if (bitratePolicy.current != old) bridge.setEncoderBitrate(bitratePolicy.current)
-    }
-
-    private fun applyHuCeilings() {
-        applyVwCeiling()
-        applyPioneerCeiling()
-        applyMazda20622111Ceiling()
-        applyBonAuto20362105Ceiling()
-        applyHonda20772122Ceiling()
-    }
-
-    /**
-     * Honda XR-V 2022 (channel 20772122, h1235): ГУ сбрасывает USB (EIO, VBUS пропадает) в 4 с после IDR ≥ ~605 КиБ,
-     * IDR ≤ 597 КиБ живут. Навигатор на весь экран при 8 Мбит/с VBR даёт 600-700 КиБ, на 6 Мбит/с ~440. Стартуем с 6.
-     */
-    private fun applyHonda20772122Ceiling() {
-        if (!bridge.huHonda20772122) return
-        val old = bitratePolicy.current
-        if (!bitratePolicy.lowerCeiling(minOf(AaBridgeCore.HONDA_20772122_CEILING_BPS, AaBridgeCore.hondaLearnedCeilingBps))) return
-        AppLog.i("Honda 20772122: потолок битрейта ${bitratePolicy.ceilingBps / 1000} кбит/с (лимит размера IDR)")
-        if (bitratePolicy.current != old) bridge.setEncoderBitrate(bitratePolicy.current)
-    }
-
-    /** Honda 20772122: IDR > 450 КБ - потолок = min(потолок, текущий) ×0,75 (не ниже 3 Мбит/с), не чаще раза в секунду. */
-    private fun honda20772122KeyFrame(size: Int) {
-        if (size <= AaBridgeCore.HONDA_20772122_IDR_LIMIT) return
-        val now = SystemClock.elapsedRealtime()
-        if (hondaIdrCutMs != NEVER_MS && now - hondaIdrCutMs < VW_20082138_CUT_INTERVAL_MS) return
-        applyHonda20772122Ceiling()
-        val old = bitratePolicy.current
-        val target = maxOf(AaBridgeCore.HONDA_20772122_MIN_BPS, (minOf(bitratePolicy.ceilingBps, old) * 0.75).toInt())
-        if (!bitratePolicy.lowerCeiling(target)) return
-        AaBridgeCore.hondaLearnedCeilingBps = bitratePolicy.ceilingBps
-        hondaIdrCutMs = now
-        AppLog.i("Honda 20772122: IDR $size Б > ${AaBridgeCore.HONDA_20772122_IDR_LIMIT}, потолок битрейта -> ${bitratePolicy.ceilingBps}")
-        if (bitratePolicy.current != old) bridge.setEncoderBitrate(bitratePolicy.current)
-    }
-
-    /** Потолок fps под ГУ (Pioneer RM56E8B: 15), null = без ограничения. */
-    private fun huMaxFps(): Int? = if (bridge.huPioneerRm56) AaBridgeCore.PIONEER_RM56_MAX_FPS else null
-
-    /**
-     * Mobis CCNC (h242): ГУ уходит в цикл START -> EIO на IDR > ~600 КБ, а IDR qti VBR на движении растёт каждую
-     * секунду (200 -> 712 КБ при 3,84 Мбит/с). Каждый IDR > 300 КБ режет битрейт энкодера ×0,7 (пол 1 Мбит/с), несколько
-     * маленьких подряд возвращают его ×1,15 ([IdrBitrateCeiling]). [apply] применяет новый битрейт к энкодеру-источнику.
-     */
-    private fun mobisKeyFrame(size: Int, ceiling: IdrBitrateCeiling, who: String, apply: (Int) -> Unit) {
-        val old = ceiling.current
-        val bps = ceiling.onKeyFrame(size)
-        if (bps == null) {
-            if (ceiling.stuckAtFloor == 1) {
-                AppLog.i("Mobis: IDR ${size / 1024} КБ > ${IdrBitrateCeiling.LIMIT_BYTES / 1024}, битрейт $who ${old / 1000} кбит/с уже на полу")
-            }
-            return
-        }
-        try {
-            apply(bps)
-        } catch (e: Exception) {
-            AppLog.e("Mobis: битрейт $who", e)
-        }
-        if (bps < old) {
-            AppLog.i("Mobis: IDR ${size / 1024} КБ > ${IdrBitrateCeiling.LIMIT_BYTES / 1024}, битрейт $who ${old / 1000} -> ${bps / 1000} кбит/с")
-        } else {
-            AppLog.i("Mobis: ${IdrBitrateCeiling.CALM_COUNT} IDR подряд < ${IdrBitrateCeiling.CALM_BYTES / 1024} КБ, битрейт $who ${old / 1000} -> ${bps / 1000} кбит/с")
-        }
-    }
-
-    /** Страховка VW ID: IDR > 450 КБ - потолок ×0,75 (не ниже 1,5 Мбит/с), не чаще раза в секунду; кадр уже ушёл. */
+    /** Страховка VW ID / Honda 20772122 и Mobis: размер IDR правит битрейт ([HuBitrateCeilings]); кадр уже ушёл. */
     override fun onEncodedKeyFrame(size: Int) {
         if (bridge.huMobisNx4c) {
-            mobisKeyFrame(size, mobisAaCeiling, "энкодера") { bridge.setEncoderBitrate(it) }
+            ceilings.mobisKeyFrame(size, mobisAaCeiling, "энкодера") { bridge.setEncoderBitrate(it) }
             return
         }
-        if (bridge.huHonda20772122) {
-            honda20772122KeyFrame(size)
-            return
-        }
-        if (size <= VW_20082138_IDR_LIMIT) return
-        val now = SystemClock.elapsedRealtime()
-        if (vwIdrCutMs != NEVER_MS && now - vwIdrCutMs < VW_20082138_CUT_INTERVAL_MS) return
-        applyVwCeiling()
-        val old = bitratePolicy.current
-        if (!bitratePolicy.lowerCeiling(maxOf(VW_20082138_MIN_BPS, (bitratePolicy.ceilingBps * 0.75).toInt()))) return
-        vwIdrCutMs = now
-        AppLog.i("VW ID: IDR $size Б > $VW_20082138_IDR_LIMIT, потолок битрейта -> ${bitratePolicy.ceilingBps}")
-        if (bitratePolicy.current != old) bridge.setEncoderBitrate(bitratePolicy.current)
+        ceilings.onEncodedKeyFrame(size)
     }
 
     /** Аудио моста: канал MEDIA/TTS, заголовок 12 байт; time = millis & 0xFFFFFFFF в DATA, 0 в INIT/STOP (как Baidu). */
@@ -1362,7 +1242,7 @@ class CarLifeSession(
             require(DesktopVideoGeometry.matchesNative(mode)) { "Desktop encoder requires native ${DesktopVideoGeometry.outLabel} geometry" }
             encodingSurface = true
         }
-        applyHuCeilings()
+        ceilings.applyAll()
         val mobis = bridge.huMobisNx4c   // Baidu: 20 fps, VBR до 3,84 Мбит/с, битрейт ведёт только потолок IDR (mobisKeyFrame)
         if (directSurface) {
             // A thermal transition may have happened while the lower-bitrate placeholder
@@ -1505,7 +1385,7 @@ class CarLifeSession(
     }
 
     private fun onEncoderFrame(data: ByteArray, key: Boolean) {
-        if (key && bridge.huMobisNx4c) mobisKeyFrame(data.size, mobisStubCeiling, "заглушки") { source?.setBitrate(it) }
+        if (key && bridge.huMobisNx4c) ceilings.mobisKeyFrame(data.size, mobisStubCeiling, "заглушки") { source?.setBitrate(it) }
         if (!key && csdPending) {
             vDropped++
             return // до первого IDR ничего не шлём (первый пакет обязан начинаться с SPS)
@@ -1725,10 +1605,6 @@ class CarLifeSession(
         private const val BITRATE_POLL_MS = 100L
         /** Вторая копия MEDIA_INFO: ГУ обновляет иконку на приборке только при перечитывании медиасессии. */
         private const val MEDIA_INFO_REPEAT_MS = 700L
-        private const val VW_20082138_CEILING_BPS = 2_000_000
-        private const val VW_20082138_MIN_BPS = 1_500_000
-        private const val VW_20082138_IDR_LIMIT = 450_000
-        private const val VW_20082138_CUT_INTERVAL_MS = 1000L
         private const val NEVER_MS = Long.MIN_VALUE
 
         private const val SILENCE_MS = 10_000L
