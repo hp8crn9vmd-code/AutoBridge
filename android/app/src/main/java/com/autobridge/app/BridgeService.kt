@@ -47,7 +47,6 @@ import com.autobridge.app.dex.DexState
 import com.autobridge.app.dex.PhoneAssistant
 import com.autobridge.app.dex.UsbDetachPolicy
 import com.autobridge.app.link.CarTransport
-import com.autobridge.app.link.DongleListener
 import com.autobridge.app.link.LinkSetupException
 import com.autobridge.app.link.StreamTransport
 import com.autobridge.app.link.Tcp6Listener
@@ -117,8 +116,14 @@ class BridgeService : Service() {
     @Volatile private var pendingTcp6: Tcp6Listener? = null
     /** Идёт подъём tcp6/беспровода (от старта до 6/6 или отказа); сервис в это время не гасим. Только главная нить. */
     private var linkWaiting = false
-    /** Режим «свисток»: слушаем :7250, пока не Стоп; живёт и между сессиями, сервис в это время не гасим. Только главная нить. */
-    private var dongle: DongleListener? = null
+    private val dongle = DongleLink(
+        this, main,
+        stopRequested = { stopRequested },
+        clearStop = { stopRequested = false },
+        hasSession = { session != null },
+        failStart = { failStart() },
+        startSession = { startSession(it) },
+    )
     private val box = BoxLink(
         this, main,
         stopRequested = { stopRequested },
@@ -261,20 +266,20 @@ class BridgeService : Service() {
             val accepted = !stopRequested && s != null
             AppLog.i("DESKTOP «Домой» долгое: меню ГУ, accepted=$accepted", true)
             if (accepted) s!!.goToDesktop()
-            if (session == null && host == null && !linkWaiting && dongle == null && !box.on) stopSelfResult(startId)
+            if (session == null && host == null && !linkWaiting && !dongle.on && !box.on) stopSelfResult(startId)
             return stickiness()
         }
         if (intent?.action == ACTION_DESKTOP_HOME) {
             // команда относится только к живой desktop-сессии: опоздавший клик не должен поднимать сервис и новый рабочий стол
             val accepted = !stopRequested && session != null && host?.showDesktop() == true
             AppLog.i("DESKTOP home request accepted=$accepted", false)
-            if (session == null && host == null && !linkWaiting && dongle == null && !box.on) stopSelfResult(startId)
+            if (session == null && host == null && !linkWaiting && !dongle.on && !box.on) stopSelfResult(startId)
             return stickiness()
         }
         if (intent?.action == ACTION_LAUNCHER_DEBUG) {
             // стенд лаунчера: экран, раздел, тема и карта без тапов и без окна MainActivity поверх рабочего стола
             com.autobridge.app.launcher.LauncherDebug.apply(this, intent)
-            if (session == null && host == null && !linkWaiting && dongle == null && !box.on) stopSelfResult(startId)
+            if (session == null && host == null && !linkWaiting && !dongle.on && !box.on) stopSelfResult(startId)
             return stickiness()
         }
         DexState.desktopSession = foregroundMode() == BridgeMode.DESKTOP
@@ -345,7 +350,7 @@ class BridgeService : Service() {
             CarLifeState.wlStage = WlStage.OFF
             btProbe.stop("стоп")
             pendingTcp6?.abort()
-            stopDongle("стоп")
+            dongle.stop("стоп")
             box.cancelRearm()      // до следующего ACL_CONNECTED бокса или ACTION_BOX
             box.stop("стоп")
             val wl = WlModePrefs(this)
@@ -432,7 +437,7 @@ class BridgeService : Service() {
         }
         // свисток: стик в USB ГУ подключается к телефону по Wi-Fi и несёт поток аксессуара одним TCP-сокетом
         if (intent?.action == ACTION_DONGLE) {
-            startDongle()
+            dongle.start()
             return
         }
         // режим бокса: телефон сам идёт к боксу (BT-рукопожатие AA → Wi-Fi бокса → :6733)
@@ -485,73 +490,6 @@ class BridgeService : Service() {
             pendingTcp6?.abort()
         }
         startSession(StreamTransport.fromPfd(pfd, TransportCaps.USB_AOA, MainActivity.describe(acc)))
-    }
-
-    /**
-     * Свисток: слушаем :7250 на всех интерфейсах (точку доступа раздаёт телефон, стик подключается к её шлюзу).
-     * Слушатель живёт до Стопа и переживает сессии: после обрыва стик подключается заново.
-     */
-    private fun startDongle() {
-        if (dongle != null) {
-            AppLog.i("сервис: свисток: уже жду, повторный старт игнорирую")
-            return
-        }
-        stopRequested = false
-        val l = try {
-            lateinit var self: DongleListener
-            self = DongleListener { sock -> main.post { onDongleSocket(self, sock) } }
-            self.open()
-        } catch (e: Exception) {
-            AppLog.e("свисток: порт ${DongleListener.PORT} не открылся", e)
-            CarLifeState.status = getString(R.string.dongle_state_bind_failed, DongleListener.PORT)
-            CarLifeState.wireless = CarLifeState.status
-            failStart()
-            return
-        }
-        dongle = l
-        CarLifeState.dongle = true
-        CarLifeState.wireless = getString(R.string.dongle_state_waiting, DongleListener.PORT)
-        CarLifeState.status = CarLifeState.wireless!!
-        WLog.begin(TransportCaps.USB_TCP.kind, "port" to DongleListener.PORT, "ACCESS_LOCAL_NETWORK" to NetProbe.localNetworkGranted(this))
-        AppLog.i("сервис: свисток, слушаю :${DongleListener.PORT}")
-    }
-
-    /** Режим свистка выключен (Стоп, сервис гасится). Принятый сокет остаётся сессии. Только главная нить. */
-    private fun stopDongle(why: String) {
-        val l = dongle ?: return
-        dongle = null
-        l.close()
-        CarLifeState.dongle = false
-        if (session == null) CarLifeState.wireless = null
-        WLog.ev(WLog.TCP, "dongle-stop", "why" to why)
-    }
-
-    /** Стик подключился (нить main). Занято или режим уже выключен: сокет закрываем. */
-    private fun onDongleSocket(from: DongleListener, sock: java.net.Socket, attempt: Int = 0) {
-        val peer = sock.inetAddress?.hostAddress ?: "?"
-        // Слушатель только что закрыл старый сокет свистка: даём старой сессии до 3 с закрыться
-        if (session != null && dongle === from && !stopRequested && attempt < DONGLE_REPLACE_TRIES) {
-            main.postDelayed({ onDongleSocket(from, sock, attempt + 1) }, DONGLE_REPLACE_STEP_MS)
-            return
-        }
-        if (dongle !== from || stopRequested || session != null) {
-            AppLog.i("сервис: свисток $peer отклонён (сессия ${if (session != null) "идёт" else "не нужна"}, режим ${if (dongle === from) "включён" else "выключен"})")
-            WLog.ev(WLog.TCP, "dongle-reject", "peer" to peer, "why" to if (session != null) "session" else "off")
-            try {
-                sock.close()
-            } catch (_: Exception) {
-            }
-            return
-        }
-        val transport = try {
-            StreamTransport(sock.getInputStream(), sock.getOutputStream(), TransportCaps.USB_TCP, "Свисток $peer", closeFd = { sock.close() })
-        } catch (e: java.io.IOException) {      // стик успел отвалиться между accept и этим местом
-            AppLog.i("сервис: свисток $peer отвалился до старта сессии: ${e.message}")
-            sock.close()
-            return
-        }
-        CarLifeState.wireless = getString(R.string.dongle_state_connected, peer)
-        startSession(transport)
     }
 
     /** debug tcp6: слушать 6 портов на loopback, ждать ГУ (pc-headunit --transport tcp6), затем обычная сессия. */
@@ -767,7 +705,7 @@ class BridgeService : Service() {
 
     /** ACL_DISCONNECTED выбранной машины: гасим не сразу (всплески ACL у ГУ), а через [AUTO_OFF_DEBOUNCE_MS]. */
     private fun onCarAutoOff() {
-        if (session == null && host == null && !linkWaiting && !wifiBMode && dongle == null && !box.on) {
+        if (session == null && host == null && !linkWaiting && !wifiBMode && !dongle.on && !box.on) {
             // сервис поднят с нуля только ради отбоя (процесс убит, ресивер дошёл до пустого сервиса): гасить нечего
             autoMode = false
             finish()
@@ -816,12 +754,12 @@ class BridgeService : Service() {
     private fun usbToAir() {
         usbToAirPending = false
         if (session != null || wifiBMode || !autoMode || stopRequested) {
-            if (session == null && host == null && !linkWaiting && !wifiBMode && dongle == null && !box.on) finish()
+            if (session == null && host == null && !linkWaiting && !wifiBMode && !dongle.on && !box.on) finish()
             return
         }
         if (getSystemService(UsbManager::class.java).accessoryList?.isNotEmpty() == true) {
             WLog.ev(WLog.LINK, "usb-to-air", "skip" to "кабель на месте")
-            if (session == null && host == null && dongle == null && !box.on) finish()
+            if (session == null && host == null && !dongle.on && !box.on) finish()
             return
         }
         WLog.ev(WLog.LINK, "usb-to-air")
@@ -1242,7 +1180,7 @@ class BridgeService : Service() {
             DexState.status = getString(R.string.desk_recovering, recovery.attempt.number)
             main.postDelayed({ recoverDesktop(recovery) }, recovery.attempt.delayMs)
         }
-        if (session == null && host == null && !linkWaiting && !wifiBMode && !usbToAirPending && dongle == null && !box.on) finish()
+        if (session == null && host == null && !linkWaiting && !wifiBMode && !usbToAirPending && !dongle.on && !box.on) finish()
     }
 
     private fun recoverDesktop(recovery: Recovery) {
@@ -1322,7 +1260,7 @@ class BridgeService : Service() {
 
     /** Старт не удался: если жив AA-хост (идёт grace), сервис не гасим, иначе finish. */
     private fun failStart() {
-        if (linkWaiting || dongle != null || box.on) return      // идёт ожидание машины по воздуху, свистка или бокса: сервис нужен
+        if (linkWaiting || dongle.on || box.on) return      // идёт ожидание машины по воздуху, свистка или бокса: сервис нужен
         val h = host
         if (h != null && !h.isDead) return
         if (h == null) finish()
@@ -1335,12 +1273,7 @@ class BridgeService : Service() {
         session = null
         markCarSeen()
         CarLifeState.wirelessSession = false
-        if (dongle != null && !stopRequested) {
-            // свисток: ServerSocket живёт дальше, стик подключится заново; сервис не гасим
-            CarLifeState.wireless = getString(R.string.dongle_state_waiting, DongleListener.PORT)
-            CarLifeState.status = CarLifeState.wireless!!
-            WLog.ev(WLog.TCP, "dongle-rearm", "after" to reason)
-        }
+        dongle.onSessionClosed(reason)
         if (wifiBMode && autoStarted && !autoMode && !stopRequested) {
             // машина ушла по Bluetooth, пока шла беспроводная сессия (ГУ держала Wi-Fi): ожидание заново не начинаем
             wifiBMode = false
@@ -1366,7 +1299,7 @@ class BridgeService : Service() {
         else if (wasBox) CarLifeState.wlStage = WlStage.OFF
         val h = host
         if (h == null) {
-            if ((!wifiBMode && !usbToAirPending && dongle == null && !box.on) || stopRequested) finish()
+            if ((!wifiBMode && !usbToAirPending && !dongle.on && !box.on) || stopRequested) finish()
         } else {
             // обрыв USB: CarLife закрыт, AA держим graceMs (или закрываем сразу, если Стоп)
             h.onUsbSessionClosed(immediate = stopRequested)
@@ -1407,7 +1340,7 @@ class BridgeService : Service() {
     }
 
     private fun finish() {
-        stopDongle("finish")
+        dongle.stop("finish")
         box.cancelRearm()
         box.stop("finish")
         CarLifeState.wlStage = WlStage.OFF
@@ -1433,7 +1366,7 @@ class BridgeService : Service() {
         box.cancelRearm()
         CarLifeState.wlStage = WlStage.OFF
         pendingTcp6?.abort()
-        stopDongle("сервис уничтожен")
+        dongle.stop("сервис уничтожен")
         box.stop("сервис уничтожен")
         btProbe.stop("сервис уничтожен")
         audioDiag.stop()
@@ -1470,8 +1403,6 @@ class BridgeService : Service() {
         /** Режим BOX: Bluetooth бокса подключился (ACL_CONNECTED) - подключаться к нему, после обрыва переподключаться. */
         const val ACTION_BOX_AUTO = "com.autobridge.app.BOX_AUTO"
         /** Новый сокет свистка ждёт закрытия старой сессии: 15 × 200 мс. */
-        private const val DONGLE_REPLACE_TRIES = 15
-        private const val DONGLE_REPLACE_STEP_MS = 200L
         /** Выбранная машина подключилась по Bluetooth (ACL_CONNECTED): ждать по Wi-Fi, пока она рядом. */
         const val ACTION_WIFI_B_AUTO = "com.autobridge.app.WIFI_B_AUTO"
         /** Машина отключилась по Bluetooth (ACL_DISCONNECTED): через debounce снять ожидание. */
