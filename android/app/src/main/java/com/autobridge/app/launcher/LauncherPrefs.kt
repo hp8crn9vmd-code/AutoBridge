@@ -64,6 +64,11 @@ class LauncherPrefs(private val context: Context) {
         get() = prefs.getBoolean(SIDEBAR_RIGHT, false)
         set(value) { prefs.edit().putBoolean(SIDEBAR_RIGHT, value).apply() }
 
+    /** «Два окна» в доке: карта и приложение рядом (ADR 0101). */
+    var split: Boolean
+        get() = prefs.getBoolean("split", false)
+        set(value) { prefs.edit().putBoolean("split", value).apply() }
+
     var theme: ThemeChoice
         get() = ThemeChoice.restore(prefs.getString("theme", null))
         set(value) { prefs.edit().putString("theme", value.name).apply() }

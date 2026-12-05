@@ -60,12 +60,17 @@ object LauncherActions {
     /** «Развернуть» плашку-приложение: то же окно на весь экран (ключ тот же - только смена размера, без перезапуска). */
     fun openTileApp() { model.tileAppKey?.let { AppRef.parse(it) }?.let { openApp(it) } }
 
-    /** Плитка «Телефон» главного экрана: звонилка по умолчанию на всю область, как любое приложение. */
-    fun openPhone() {
+    /** Звонилка из каталога: по умолчанию в системе, иначе первая известная (ADR 0094). */
+    fun dialerRef(): AppRef? {
         val pick = GlassHomeLogic.pickDialer(GlassHomeLogic.dialerPackage(model.context)) { p -> model.catalog.any { it.packageName == p } }
-        val entry = pick?.let { p -> model.catalog.firstOrNull { it.packageName == p } }
-        if (entry == null) { AppLog.i("LAUNCHER «Телефон»: звонилка не найдена в каталоге", false); return }
-        openApp(AppRef(entry.packageName, entry.className))
+        return pick?.let { p -> model.catalog.firstOrNull { it.packageName == p } }?.let { AppRef(it.packageName, it.className) }
+    }
+
+    /** «Телефон» в доке: звонилка на всю область, как любое приложение. */
+    fun openPhone() {
+        val ref = dialerRef()
+        if (ref == null) { AppLog.i("LAUNCHER «Телефон»: звонилка не найдена в каталоге", false); return }
+        openApp(ref)
     }
 
     /**
@@ -186,12 +191,8 @@ object LauncherActions {
     /** Кнопка голоса: панель Алисы слева за рейкой; повторное нажатие закрывает. Главный поток. */
     fun toggleAssistant() {
         // Gemini убран совсем (ADR 0099): без Алисы кнопка голоса - голосовой ввод
-        if (gemini()) {
-            // ключ Gemini Live задан - помощник AutoBridge (ADR 0100), иначе голосовой ввод
-            if (com.autobridge.app.assistant.LiveAssistant.available(model.context)) com.autobridge.app.assistant.LiveAssistant.toggle()
-            else VoiceType.toggle()
-            return
-        }
+        // Gemini убран совсем (ADR 0099, 0101): без Алисы кнопка голоса - голосовой ввод
+        if (gemini()) { VoiceType.toggle(); return }
         if (VOICE_ONLY) { voiceOnly(); return }
         if (model.assistantOpen) closeAssistant("повторная кнопка голоса") else openAssistant()
     }

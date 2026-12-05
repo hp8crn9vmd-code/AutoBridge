@@ -72,12 +72,13 @@ fun EmbedLayers() {
     val areaRect = model.areaRect
     val navKey = keyFor(model.navigatorPkg)
 
-    // навигатор: размер карточки, на весь экран справа от рейки - в режиме «Навигатор»
-    // плашек главного больше нет (ADR 0086): навигатор только на всю область
-    val navTarget = areaRect
+    // навигатор на всю область; в «двух окнах» (ADR 0101) - карта слева, приложение справа
+    val split = EmbedSplit.active()
+    val halves = if (split && areaRect != null) AppDockLogic.split(areaRect, LocalMetrics.current.spec.g / 2f) else null
+    val navTarget = halves?.first ?: areaRect
     LaunchedEffect(navKey, navTarget?.width, navTarget?.height, areaRect?.width, areaRect?.height) {
         EmbedHost.want(EmbedHost.nav, navKey, navTarget?.width?.roundToInt() ?: 0, navTarget?.height?.roundToInt() ?: 0,
-            areaRect?.width?.roundToInt() ?: 0, areaRect?.height?.roundToInt() ?: 0)
+            navTarget?.width?.roundToInt() ?: 0, navTarget?.height?.roundToInt() ?: 0)
     }
     // свой хост Car App: поверхность на весь экран, в карточке - её центр 1:1, туда же видимая область навигатора
     val carNav = EmbedHost.nav.carHost
@@ -88,7 +89,7 @@ fun EmbedLayers() {
     // Плашка-приложение на главном (YouTube или любое из «Слоёв») занимает это же окно размером с плашку: открыть
     // другое приложение - вытеснить его, вернуться на главный - запустить снова (слотов всего два, второй - навигатор).
     val appKey = model.appKey
-    val appTarget = areaRect
+    val appTarget = halves?.second ?: areaRect
     LaunchedEffect(appKey, appTarget?.width, appTarget?.height) {
         EmbedHost.want(EmbedHost.app, appKey, appTarget?.width?.roundToInt() ?: 0, appTarget?.height?.roundToInt() ?: 0)
     }
@@ -100,17 +101,17 @@ fun EmbedLayers() {
         }
     }
 
-    val navShown = navKey != null && area == Area.Navigator
+    val navShown = navKey != null && (area == Area.Navigator || split)
     // без подписи приложения в углу: в 2:1/1:2 она закрывала кнопки навигатора (крестик Яндекс Карт)
     // плашка навигатора живая, как плашка-приложение: касания идут в карту, на весь экран - кнопкой навигации
     // на рейке или шайбой (Егор 11.11, h1045)
     EmbedLayer(EmbedHost.nav, navTarget, shown = navShown, interactive = true,
         rounded = area != Area.Navigator, background = LocalPalette.current.mapBg,
         starting = stringResource(R.string.l_nav_starting), onCardTap = null,
-        crop = navCrop, buffer = if (carNav && areaRect != null) areaRect.width.roundToInt() to areaRect.height.roundToInt() else null)
+        crop = navCrop, buffer = if (carNav && navTarget != null) navTarget.width.roundToInt() to navTarget.height.roundToInt() else null)
     if (appKey != null) {
         val label = model.starting ?: ""
-        EmbedLayer(EmbedHost.app, areaRect, shown = area is Area.App, interactive = true, rounded = false, background = LocalPalette.current.bgSolid,
+        EmbedLayer(EmbedHost.app, appTarget, shown = area is Area.App || split, interactive = true, rounded = false, background = LocalPalette.current.bgSolid,
             starting = stringResource(R.string.l_starting, label), onCardTap = null)
     }
 

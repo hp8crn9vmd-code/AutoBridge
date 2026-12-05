@@ -219,9 +219,6 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             addView(c.divider())
             addView(link(R.drawable.ic_check, c.getString(R.string.set_check_ready), null, false) { host.showOnboarding(checklist = true) })
             addView(c.divider())
-            addView(link(R.drawable.ic_mic, c.getString(R.string.set_live_title),
-                c.getString(if (com.autobridge.app.assistant.LiveKey.get(c) != null) R.string.set_live_on else R.string.set_live_off), false) { showLiveKeyDialog(c) })
-            addView(c.divider())
             addView(link(R.drawable.ic_terminal, c.getString(R.string.set_for_devs), null, true) { host.showDev() })
             addView(c.divider())
             addView(link(R.drawable.ic_logo, c.getString(R.string.about_title), c.getString(R.string.about_note), false) { host.showAbout() })
@@ -2528,35 +2525,4 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         if (button.text.toString() != label) button.text = label
         button.visibility = if (Updater.step != Updater.Step.IDLE) View.GONE else View.VISIBLE
     }
-}
-
-/** Ключ Gemini API для помощника Gemini Live (ADR 0100): хранится только на телефоне. */
-private fun showLiveKeyDialog(c: Context) {
-    val field = EditText(c).apply {
-        hint = c.getString(R.string.set_live_hint)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        setTextColor(c.clr(R.color.on))
-        setHintTextColor(c.clr(R.color.on2))
-        background = c.shape(c.clr(R.color.surf2), 14)
-        pad(c, 16, 0, 16, 0)
-        isSingleLine = true
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        typeface = c.sans(400)
-    }
-    val box = c.vbox(8).apply {
-        pad(c, 20, 8, 20, 0)
-        addView(c.text(c.getString(R.string.set_live_note), 14f, 400, c.clr(R.color.on2)))
-        addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, c.dp(52)))
-    }
-    AlertDialog.Builder(c, R.style.Theme_Headswap_Dialog)
-        .setTitle(R.string.set_live_title)
-        .setView(box)
-        .setPositiveButton(R.string.set_live_save) { _, _ ->
-            val k = field.text.toString().trim()
-            if (k.isNotEmpty()) com.autobridge.app.assistant.LiveKey.set(c, k)
-            android.widget.Toast.makeText(c, R.string.set_live_saved, android.widget.Toast.LENGTH_SHORT).show()
-        }
-        .setNeutralButton(R.string.set_live_delete) { _, _ -> com.autobridge.app.assistant.LiveKey.set(c, null) }
-        .setNegativeButton(android.R.string.cancel, null)
-        .show()
 }

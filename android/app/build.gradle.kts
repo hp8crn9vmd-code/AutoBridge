@@ -29,8 +29,8 @@ android {
         applicationId = "com.autobridge.app"
         minSdk = 33 // AutoBridge: только режим рабочего стола, он требует Android 13+
         targetSdk = 37
-        versionCode = 103
-        versionName = "4.19.0"
+        versionCode = 104
+        versionName = "5.0.0"
         // «По воздуху» (беспровод): с 2.0.0 включён во всех сборках; выключить для проверки: gradlew assembleRelease -Pwlbeta=false
         // интерфейс только на английском и арабском: остальные переводы в APK не попадают
         androidResources { localeFilters += listOf("en", "ar") }
@@ -143,8 +143,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     // свой хост Car App Library для навигаторов рабочего стола (AIDL ICarApp/ICarHost, модели Trip/Template), см. carapp/
     implementation("androidx.car.app:app:1.7.0")
-    // помощник Gemini Live: WebSocket к Live API (ADR 0100)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     testImplementation("junit:junit:4.13.2")
     // В unit-тестах android.jar — заглушки (isReturnDefaultValues), настоящий org.json нужен LogDiag
     testImplementation("org.json:json:20240303")

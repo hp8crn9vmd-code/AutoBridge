@@ -9,7 +9,7 @@ class GlassHomeLogicTest {
 
     @Test fun homeAppsSkipDialerAndNavigator() {
         val apps = listOf(r("nav"), r("a"), r("dial"), r("b"), r("c"), r("d"), r("e"))
-        assertEquals(listOf(r("a"), r("b"), r("c"), r("d"), r("e")), GlassHomeLogic.homeApps(apps, "nav", "dial"))
+        assertEquals(listOf(r("a"), r("b"), r("c"), r("d")), GlassHomeLogic.homeApps(apps, "nav", "dial"))
         assertEquals(listOf(r("a")), GlassHomeLogic.homeApps(listOf(r("a")), null, null))
     }
 

@@ -5,8 +5,8 @@ import android.telecom.TelecomManager
 
 /** Чистая логика главного экрана «стекло» (ADR 0094): какие приложения на плитках, чем звонить, темп движения. */
 object GlassHomeLogic {
-    /** Приложений в доке (ADR 0099). */
-    const val APPS = 6
+    /** Приложений на выбор в доке, кроме «Телефона» и «Карт» (ADR 0101). */
+    const val APPS = 4
     const val TURN_MS = 28_000
     const val HUE_MS = 20_000
     const val PHASE_MS = 48_000

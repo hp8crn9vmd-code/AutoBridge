@@ -295,7 +295,7 @@
     <string name="ca_side_title">موضع الشريط الجانبي</string>
     <string name="ca_side_left">يسار</string>
     <string name="ca_side_right">يمين</string>
-    <string name="ca_side_note">ستة تطبيقات في الشريط السفلي بمنتصف شاشة السيارة؛ داخل التطبيق اضغط الخط السفلي لإظهاره.</string>
+    <string name="ca_side_note">شريط السيارة: الهاتف والخرائط وهذه التطبيقات الأربعة، أيقونات فقط، دائمًا أسفل الشاشة في المنتصف.</string>
     <string name="ca_title">تطبيقات السيارة</string>
     <string name="ca_intro">اختر حتى %1$d تطبيقات لشاشة السيارة. Gemini موجود دائمًا ولا يُحسب منها.</string>
     <string name="ca_on_screen">على شاشة السيارة (%1$d/%2$d)</string>
@@ -303,12 +303,4 @@
     <string name="ca_empty">لم تختر تطبيقات بعد</string>
     <string name="ca_full">الحد %1$d تطبيقات. أزل واحدًا أولًا.</string>
     <string name="ca_sum">%1$d من %2$d تطبيقات</string>
-    <string name="set_live_title">مساعد Gemini Live</string>
-    <string name="set_live_on">المفتاح محفوظ: زر المساعد بجانب الشريط في السيارة</string>
-    <string name="set_live_off">أضف مفتاح Gemini API من Google AI Studio</string>
-    <string name="set_live_hint">مفتاح Gemini API</string>
-    <string name="set_live_note">يبقى المفتاح على هذا الهاتف فقط. يُرسل الصوت والأوامر إلى Google أثناء عمل المساعد، والاستخدام يُحتسب على مفتاحك.</string>
-    <string name="set_live_save">حفظ</string>
-    <string name="set_live_delete">حذف المفتاح</string>
-    <string name="set_live_saved">تم الحفظ</string>
 </resources>

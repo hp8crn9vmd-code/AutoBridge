@@ -402,7 +402,7 @@
     <string name="ca_side_title">Sidebar position</string>
     <string name="ca_side_left">Left</string>
     <string name="ca_side_right">Right</string>
-    <string name="ca_side_note">Six apps in the dock at the bottom centre of the car screen; inside an app, tap the bar at the bottom to show it.</string>
+    <string name="ca_side_note">The car dock: Phone, Maps and these four apps, icons only, always at the bottom centre.</string>
     <string name="ca_title">Car apps</string>
     <string name="ca_intro">Choose up to %1$d apps for the car screen. Gemini is always there and does not count.</string>
     <string name="ca_on_screen">On the car screen (%1$d/%2$d)</string>
@@ -410,12 +410,4 @@
     <string name="ca_empty">No apps chosen yet</string>
     <string name="ca_full">Up to %1$d apps. Remove one first.</string>
     <string name="ca_sum">%1$d of %2$d apps</string>
-    <string name="set_live_title">Gemini Live assistant</string>
-    <string name="set_live_on">Key saved: the assistant button is next to the dock in the car</string>
-    <string name="set_live_off">Add a Gemini API key from Google AI Studio</string>
-    <string name="set_live_hint">Gemini API key</string>
-    <string name="set_live_note">The key stays on this phone only. Voice and commands go to Google while the assistant is on; usage is billed to your key.</string>
-    <string name="set_live_save">Save</string>
-    <string name="set_live_delete">Delete key</string>
-    <string name="set_live_saved">Saved</string>
 </resources>

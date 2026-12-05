@@ -166,32 +166,32 @@ internal fun Modifier.glass(radiusPx: Float, time: GlassTime): Modifier = drawBe
 private fun lerpColor(a: Color, b: Color, f: Float): Color = Color(
     a.red + (b.red - a.red) * f, a.green + (b.green - a.green) * f, a.blue + (b.blue - a.blue) * f, a.alpha + (b.alpha - a.alpha) * f)
 
-/**
- * Главный экран (ADR 0099): небо по времени суток, часы с датой и только док по центру снизу - шесть приложений.
- */
+/** Небо по времени суток (ADR 0099): пересчёт раз в минуту вместе с часами. */
+@Composable
+internal fun rememberSky(): GlassHomeLogic.Sky {
+    val time = LauncherModel.status.time
+    return remember(time) {
+        val c = java.util.Calendar.getInstance()
+        GlassHomeLogic.sky(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE))
+    }
+}
+
+/** Фон всего экрана машины: небо и неподвижные световые ленты (ADR 0101: без движения - кодер и кабель свободны). */
+@Composable
+internal fun Modifier.skyBackground(): Modifier {
+    val sky = rememberSky()
+    val time = rememberGlassTime(live = false)
+    return drawBehind { glassBackdrop(time, sky) }
+}
+
+/** Главный экран (ADR 0101): только часы с датой; небо - фон корня, док - под областью. */
 @Composable
 internal fun GlassHome() {
     val m = LocalMetrics.current
     val s = m.spec
-    val time = rememberGlassTime()
-    val status = LauncherModel.status
-    // небо пересчитывается раз в минуту - вместе с часами
-    val sky = remember(status.time) {
-        val c = java.util.Calendar.getInstance()
-        GlassHomeLogic.sky(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE))
-    }
-    val g = AppDockLogic.geometry(s.w, s.h, s.t)
     val short = min(s.w, s.h)
-    Box(Modifier.fillMaxSize().drawBehind { glassBackdrop(time, sky) }) {
-        Box(Modifier.align(Alignment.TopCenter).padding(top = m.dp(s.h / if (s.portrait) 7 else 9))) {
-            ClockBlock(short * 16 / 100, max(14, short / 34), Alignment.CenterHorizontally)
-        }
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = m.dp(g.bottom * 2))) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.dp(g.gap * 2))) {
-                DockBar(g, Area.Home)
-                if (com.autobridge.app.assistant.LiveAssistant.available(LauncherModel.context)) AssistantCircle(g)
-            }
-        }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        ClockBlock(short * 18 / 100, max(14, short / 32), Alignment.CenterHorizontally)
     }
 }
 

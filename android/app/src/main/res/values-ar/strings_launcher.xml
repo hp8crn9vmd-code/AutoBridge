@@ -237,14 +237,8 @@
     <string name="l_sidebar_empty">اختر التطبيقات من إعدادات AutoBridge في الهاتف</string>
     <string name="l_home_phone">الهاتف</string>
     <string name="l_home_maps">الخرائط</string>
-    <string name="l_gemini_live_sub">اضغط وتحدّث</string>
-    <string name="l_gemini_live_on">أستمع…</string>
     <string name="l_voice_type">الإدخال الصوتي</string>
     <string name="l_voice_listening">تحدّث…</string>
     <string name="l_voice_failed">لم أسمع، حاول مرة أخرى</string>
-    <string name="l_dock_home">الرئيسية</string>
-    <string name="l_dock_show">إظهار التطبيقات</string>
-    <string name="l_live_title">مساعد Gemini Live</string>
-    <string name="l_live_connecting">جارٍ الاتصال بـ Gemini…</string>
-    <string name="l_live_listening">أستمع… قل أمرك</string>
+    <string name="l_dock_split">نافذتان: الخريطة والتطبيق جنبًا إلى جنب</string>
 </resources>

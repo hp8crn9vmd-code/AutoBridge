@@ -155,8 +155,8 @@ fun NavHostOverlay() {
     val slot = EmbedHost.nav
     // плашка навигатора на главном (режимы 2 и 4 окон): в ней только манёвр и прибытие (h1045)
     val tile = model.area == Area.Home && CardView.NAVIGATOR in listOf(model.tiles.big, model.tiles.small)
-    if ((model.area != Area.Navigator && !tile) || !slot.carHost || slot.status != EmbedStatus.READY) return
-    val r = (if (tile) model.navCardRect else model.areaRect) ?: return
+    if ((model.area != Area.Navigator && !tile && !EmbedSplit.active()) || !slot.carHost || slot.status != EmbedStatus.READY) return
+    val r = (if (tile) model.navCardRect else EmbedSplit.navRect(LocalMetrics.current.spec.g / 2f) ?: model.areaRect) ?: return
     var ui by remember { mutableStateOf(CarAppHost.ui) }
     var toast by remember { mutableStateOf<CharSequence?>(null) }
     DisposableEffect(Unit) {

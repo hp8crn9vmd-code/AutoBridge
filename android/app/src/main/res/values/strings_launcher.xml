@@ -234,14 +234,8 @@
     <string name="l_sidebar_empty">Choose apps in the AutoBridge settings on the phone</string>
     <string name="l_home_phone">Phone</string>
     <string name="l_home_maps">Maps</string>
-    <string name="l_gemini_live_sub">Tap and talk</string>
-    <string name="l_gemini_live_on">Listening…</string>
     <string name="l_voice_type">Voice input</string>
     <string name="l_voice_listening">Speak…</string>
     <string name="l_voice_failed">Could not hear, try again</string>
-    <string name="l_dock_home">Home</string>
-    <string name="l_dock_show">Show apps</string>
-    <string name="l_live_title">Gemini Live assistant</string>
-    <string name="l_live_connecting">Connecting to Gemini…</string>
-    <string name="l_live_listening">Listening… say a command</string>
+    <string name="l_dock_split">Two windows: map and app side by side</string>
 </resources>

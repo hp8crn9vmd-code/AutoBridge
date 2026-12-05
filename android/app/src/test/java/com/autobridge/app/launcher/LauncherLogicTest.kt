@@ -75,14 +75,14 @@ class LauncherLogicTest {
         assertEquals(listOf(a), AppList.quick(list, 1))
     }
 
-    @Test fun appListHoldsAtMostSixAndMoves() {
+    @Test fun appListHoldsAtMostFourAndMoves() {
         val apps = (1..8).map { AppRef("p$it", "p$it.Main") }
         var list = emptyList<AppRef>()
         for (a in apps) list = AppList.add(list, a)
-        assertEquals(apps.take(6), list)
+        assertEquals(apps.take(4), list)
         assertTrue(AppList.full(list))
-        assertEquals(apps.take(6), AppList.decode(AppList.encode(apps)))
-        assertEquals(listOf(apps[1], apps[0]) + apps.subList(2, 6), AppList.move(list, apps[1], -1))
+        assertEquals(apps.take(4), AppList.decode(AppList.encode(apps)))
+        assertEquals(listOf(apps[1], apps[0]) + apps.subList(2, 4), AppList.move(list, apps[1], -1))
         assertEquals(list, AppList.move(list, apps[0], -1))
         assertEquals(list, AppList.move(list, apps[7], 1))
     }
@@ -469,7 +469,7 @@ class LauncherLogicTest {
 
     @Test fun sidebarHoldsTheFirstSixAppsAndKnowsTheOpenOne() {
         val apps = (1..8).map { AppRef("p$it", "p$it.Main") }
-        assertEquals(apps.take(6), sidebarApps(apps))
+        assertEquals(apps.take(AppList.MAX), sidebarApps(apps))
         assertTrue(isOpen(apps[0], Area.App(apps[0]), null))
         assertFalse(isOpen(apps[1], Area.App(apps[0]), null))
         assertTrue(isOpen(apps[2], Area.Navigator, "p3"))

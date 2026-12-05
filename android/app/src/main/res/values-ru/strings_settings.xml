@@ -399,7 +399,7 @@
     <string name="ca_side_title">Сторона панели</string>
     <string name="ca_side_left">Слева</string>
     <string name="ca_side_right">Справа</string>
-    <string name="ca_side_note">Шесть приложений в доке внизу по центру экрана машины; в приложении - тап по полоске снизу.</string>
+    <string name="ca_side_note">Док машины: «Телефон», «Карты» и эти четыре приложения, только иконки, всегда внизу по центру.</string>
     <string name="ca_title">Приложения в машине</string>
     <string name="ca_intro">Выберите до %1$d приложений для экрана машины. Gemini есть всегда и не считается.</string>
     <string name="ca_on_screen">На экране машины (%1$d/%2$d)</string>
@@ -407,12 +407,4 @@
     <string name="ca_empty">Приложения не выбраны</string>
     <string name="ca_full">Не больше %1$d. Сначала уберите одно.</string>
     <string name="ca_sum">%1$d из %2$d</string>
-    <string name="set_live_title">Помощник Gemini Live</string>
-    <string name="set_live_on">Ключ сохранён: кнопка помощника рядом с доком в машине</string>
-    <string name="set_live_off">Добавьте ключ Gemini API из Google AI Studio</string>
-    <string name="set_live_hint">Ключ Gemini API</string>
-    <string name="set_live_note">Ключ хранится только на этом телефоне. Пока помощник включён, голос и команды уходят в Google; оплата по вашему ключу.</string>
-    <string name="set_live_save">Сохранить</string>
-    <string name="set_live_delete">Удалить ключ</string>
-    <string name="set_live_saved">Сохранено</string>
 </resources>

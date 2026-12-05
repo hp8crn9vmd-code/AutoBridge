@@ -118,9 +118,13 @@ fun LauncherRoot(connected: Boolean) {
                     LaunchedEffect(area) {
                         if (area != Area.Home && area != Area.Navigator && area !is Area.App) model.home()
                     }
-                    // главный - стекло на весь экран (ADR 0094); приложение - тоже на весь экран, док снизу по центру (ADR 0098)
-                    Box(Modifier.fillMaxSize().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
-                        if (area == Area.Home) GlassHome() else EmbedAreaBackdrop()
+                    // небо на весь экран, область сверху, док всегда снизу по центру и окно его не закрывает (ADR 0101)
+                    val dock = AppDockLogic.geometry(spec.w, spec.h, spec.t)
+                    Column(Modifier.fillMaxSize().skyBackground()) {
+                        Box(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
+                            if (area == Area.Home) GlassHome()
+                        }
+                        Box(Modifier.fillMaxWidth().height(metrics.dp(dock.stripH)), contentAlignment = Alignment.Center) { Dock(dock) }
                     }
                     // слои с пиксельными rect-ами (boundsInRoot + absoluteOffset) - физические, внутри Ltr
                     Ltr {
@@ -128,8 +132,6 @@ fun LauncherRoot(connected: Boolean) {
                             EmbedLayers()
                             NavHostOverlay() // шаблоны навигатора на своём хосте Car App - над его картой
                             VoiceTypePill() // голосовой ввод (ADR 0096)
-                            AppDock() // полоска и док как в iPhone (ADR 0098)
-                            LiveAssistantPill() // Gemini Live (ADR 0100)
                             AliceVoicePill() // Gemini/помощник: слушаю / думаю / говорю - снизу по центру
                             LocaleDir { CallCard() }
                         }
