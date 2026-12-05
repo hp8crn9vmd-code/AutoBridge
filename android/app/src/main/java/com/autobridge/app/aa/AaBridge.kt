@@ -117,10 +117,7 @@ class AaBridgeCore(
 
     @Volatile var peer: AaPeer? = null
         set(v) {
-            synchronized(touchLock) {
-                field = v
-                fingers.clear()
-            }
+            touch.reset { field = v }
             v?.sendNightMode(huTheme == THEME_DARK)
         }
     @Volatile private var link: CarlifeLink = NoLink
@@ -448,7 +445,7 @@ class AaBridgeCore(
     private var ttsPendingStop = false          // AA STOP пришёл, пока речь ждала INIT: повторить после выдачи
 
     /** h425: VW CNS2 Delphi копит MOVE ~190 мс и шлёт пачкой; раздаём пачку равномерно. Только при [huVwCns2Delphi]. */
-    private val touchPacer = TouchBurstPacer(clockMs, audioSched) { a, x, y, px, py -> dispatchTouch(a, x, y, px, py) }
+    private val touchPacer = TouchBurstPacer(clockMs, audioSched) { a, x, y, px, py -> touch.dispatch(a, x, y, px, py) }
     @Volatile private var touchPacerLogged = false
 
     /** Прореживание MOVE ([TouchDecimation]) стоит перед пейсером и прямой отправкой. */
@@ -466,7 +463,7 @@ class AaBridgeCore(
             log("BRIDGE тач: два пальца у правого края - жест громкости, касание отменяю", true)
             touchDecimator.reset()
             touchPacer.reset()
-            dispatchTouch(3, 0, 0, 0, 0)
+            touch.dispatch(3, 0, 0, 0, 0)
         },
         onStep = { steps ->
             val media = desktopMedia
@@ -484,7 +481,7 @@ class AaBridgeCore(
             log("BRIDGE тач: свайп рейки, касание отменяю", true)
             touchDecimator.reset()
             touchPacer.reset()
-            dispatchTouch(3, 0, 0, 0, 0)
+            touch.dispatch(3, 0, 0, 0, 0)
         },
         onToggle = { hide ->
             log("BRIDGE рейка лаунчера: ${if (hide) "скрываю" else "показываю"}", true)
@@ -1238,28 +1235,16 @@ class AaBridgeCore(
             volumeSwipe.reset()
             railSwipe.reset()
         }
-        synchronized(touchLock) {
-            if (desktopInputEnabled && fingers.isNotEmpty()) peer?.let { sendFingers(it, 3, 0, "CANCEL") }
-            fingers.clear()
-        }
+        touch.cancelOnClose()
         log("BRIDGE CarLife закрыт (AA ${if (aaVideoSeen) "жива" else "без видео"}, держим)", true)
         return true
     }
 
-    /** Палец CarLife-тача: id для AA и последние координаты кадра ГУ. */
-    private class Finger(val id: Int, var x: Int, var y: Int) {
-        fun set(nx: Int, ny: Int) {
-            x = nx
-            y = ny
-        }
-    }
-
-    private val touchLock = Any()
-    private var lastDownMs = NEVER          // под touchLock: время последнего DOWN, для дубля Vezel
-    private var dupDowns = 0
-
-    /** Активные пальцы в порядке индекса MotionEvent ГУ: x,y TOUCH_ACTION - индекс 0, pointerx/pointery - индекс 1. */
-    private val fingers = ArrayList<Finger>(2)
+    /** Пальцы CarLife-тача и их отправка в AA ([TouchFingers]). */
+    private val touch = TouchFingers(
+        log = log, clockMs = clockMs, peer = { peer }, geometry = { videoMode },
+        desktopInput = { desktopInputEnabled }, hondaVezel = { huHondaVezel }, onUserInput = { lastUserInputMs = it },
+    )
 
     /**
      * TOUCH_ACTION ГУ -> AA. action как у MotionEvent: action&255 = 0 DOWN, 1 UP, 2 MOVE, 5 POINTER_DOWN, 6 POINTER_UP,
@@ -1278,7 +1263,7 @@ class AaBridgeCore(
             // Discard delayed MOVE events instead of replaying them into an already cancelled gesture.
             touchDecimator.reset()
             touchPacer.reset()
-            dispatchTouch(action, x, y, px, py)
+            touch.dispatch(action, x, y, px, py)
             return
         }
         val every = touchDecimationProvider().every
@@ -1298,7 +1283,7 @@ class AaBridgeCore(
                 log("BRIDGE тач: ГУ шлёт MOVE пачками, раздаю равномерно между пачками (h425)", true)
             }
         } else {
-            dispatchTouch(action, x, y, px, py)
+            touch.dispatch(action, x, y, px, py)
         }
     }
 
@@ -1372,104 +1357,6 @@ class AaBridgeCore(
             stubCropDst = cropSps(sps, " заглушки")
         }
         stubCropDst ?: sps
-    }
-
-    private fun dispatchTouch(action: Int, x: Int, y: Int, px: Int, py: Int) = synchronized(touchLock) {
-        val act = action and 0xFF
-        val idx = action ushr 8
-        if (act == AapMessages.TOUCH_DOWN || act == AapMessages.TOUCH_POINTER_DOWN) lastUserInputMs = clockMs()
-        val name = if (desktopInputEnabled && act == 3) "CANCEL" else TOUCH_NAMES[act]
-        if (name == null) {
-            log("BRIDGE тач action=$action x=$x y=$y не передаю (нет аналога в AA)", false)
-            return@synchronized
-        }
-        val p = peer
-        if (p == null) {
-            log("BRIDGE тач $name $x,$y проигнорирован: AA не подключён", false)
-            fingers.clear()
-            return@synchronized
-        }
-        val second = px != 0 || py != 0
-        when (act) {
-            3 -> {
-                if (fingers.isNotEmpty()) sendFingers(p, act, 0, name)
-                fingers.clear()
-            }
-            AapMessages.TOUCH_DOWN -> {
-                // Vezel шлёт каждый DOWN дважды через 1-25 мс; в Desktop дубль становится CANCEL+DOWN = двойной тап
-                val now = clockMs()
-                if (huHondaVezel && desktopInputEnabled && isDuplicateDown(fingers.singleOrNull()?.let { it.x to it.y },
-                        now - lastDownMs, x, y)) {
-                    dupDowns++
-                    log("BRIDGE тач DOWN $x,$y: дубль через ${now - lastDownMs} мс, подавлен (всего $dupDowns)", false)
-                    return@synchronized
-                }
-                lastDownMs = now
-                fingers.clear()
-                fingers.add(Finger(0, x, y))
-                sendFingers(p, act, 0, name)
-            }
-            AapMessages.TOUCH_MOVE -> {
-                if (fingers.isEmpty()) fingers.add(Finger(0, x, y))   // DOWN потерян: как раньше, один палец id 0
-                fingers[0].set(x, y)
-                if (fingers.size > 1 && second) fingers[1].set(px, py)
-                sendFingers(p, act, 0, name)
-            }
-            AapMessages.TOUCH_POINTER_DOWN -> {
-                if (fingers.size >= 2 || idx > 1) {
-                    log("BRIDGE тач $name action=$action: больше двух пальцев не передаю", false)
-                    return@synchronized
-                }
-                if (fingers.isEmpty()) fingers.add(Finger(0, x, y))
-                val pos = idx.coerceAtMost(fingers.size)
-                val fresh = Finger(if (fingers[0].id == 0) 1 else 0, x, y)
-                fingers.add(pos, fresh)
-                fingers[0].set(x, y)
-                if (second) fingers[1].set(px, py) else if (fingers[1] === fresh) fresh.set(x, y)
-                sendFingers(p, act, pos, name)
-            }
-            AapMessages.TOUCH_POINTER_UP -> {
-                if (fingers.size < 2 || idx > 1) {
-                    log("BRIDGE тач $name action=$action: пальцев ${fingers.size}, не передаю", false)
-                    return@synchronized
-                }
-                fingers[0].set(x, y)
-                if (second) fingers[1].set(px, py)
-                sendFingers(p, act, idx, name)
-                fingers.removeAt(idx)
-            }
-            else -> {                                              // UP последнего пальца
-                if (fingers.size > 1) {                            // POINTER_UP потерян: сначала снимаем второй палец
-                    sendFingers(p, AapMessages.TOUCH_POINTER_UP, 1, "POINTER_UP")
-                    fingers.removeAt(1)
-                }
-                if (fingers.isEmpty()) fingers.add(Finger(0, x, y))
-                fingers[0].set(x, y)
-                sendFingers(p, act, 0, name)
-                fingers.clear()
-            }
-        }
-    }
-
-    /** Все активные пальцы -> AA одним событием; лог как до мультитача для одного пальца. */
-    private fun sendFingers(p: AaPeer, act: Int, index: Int, name: String) {
-        val mode = videoMode
-        val points = fingers.map { f ->
-            val (ax, ay) = mode.mapTouch(f.x, f.y)
-            TouchPoint(f.id, ax, ay)
-        }
-        val ui = act != AapMessages.TOUCH_MOVE
-        if (points.size == 1) {
-            val f = fingers[0]
-            val a = points[0]
-            if (a.x == f.x && a.y == f.y) log("BRIDGE тач $name ${f.x},${f.y} -> AA", ui)
-            else log("BRIDGE тач $name ГУ ${f.x},${f.y} -> AA ${a.x},${a.y} (${mode.label})", ui)
-        } else {
-            val gu = fingers.joinToString(" ") { "#${it.id} ${it.x},${it.y}" }
-            val aa = points.joinToString(" ") { "#${it.id} ${it.x},${it.y}" }
-            log("BRIDGE тач $name[$index] пальцев ${points.size}: ГУ $gu -> AA $aa (${mode.label})", ui)
-        }
-        p.sendTouch(act, index, points)
     }
 
     /**
@@ -2908,12 +2795,6 @@ class AaBridgeCore(
         fun themeName(mode: Int) = when (mode) {
             THEME_LIGHT -> "светлая"; THEME_DARK -> "тёмная"; THEME_AUTO -> "авто"; else -> "?"
         }
-
-        /** action&255 TOUCH_ACTION, которые уходят в AA (у AA те же коды PointerAction). */
-        private val TOUCH_NAMES = mapOf(
-            AapMessages.TOUCH_DOWN to "DOWN", AapMessages.TOUCH_UP to "UP", AapMessages.TOUCH_MOVE to "MOVE",
-            AapMessages.TOUCH_POINTER_DOWN to "POINTER_DOWN", AapMessages.TOUCH_POINTER_UP to "POINTER_UP",
-        )
 
         /** Сколько отвечать MUSIC=1 на пачку MUSIC=1 после нашего play, пока MEDIA INIT ещё не пришёл. */
         const val HU_RESUME_ANSWER_MS = 3_000L

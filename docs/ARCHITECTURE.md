@@ -108,7 +108,7 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 **7. Микрофон.** ГУ шлёт VR_MIC_DATA (PCM16 16 кГц) → `AaMicRouter` → `AapSession.sendMicPcm`.
 Режим car/phone/auto (auto: при тишине от ГУ 2 с — микрофон телефона).
 
-**8. Тач.** `CarLifeTouchInput.onTouch` → `AaBridgeCore.onCarlifeTouch` → `TouchDecimator` → `dispatchTouch` →
+**8. Тач.** `CarLifeTouchInput.onTouch` → `AaBridgeCore.onCarlifeTouch` → `TouchDecimator` → `TouchFingers.dispatch` →
 `VideoGeometry.mapTouch` → `AapSession.sendTouch`. Кнопки руля — `onCarlifeHardKey`.
 На рабочем столе перед прореживателем стоит `VolumeSwipe`: два пальца у правого края двигают громкость медиа
 телефона (`DesktopMedia.adjustVolume`), на Vezel всегда, иначе по `AaPrefs.volumeSwipe` (ADR 0038).
