@@ -604,8 +604,10 @@ internal object EmbedHost {
             }
             if (slot === alice) AppLog.i("ASSIST помощник -> дочерний дисплей, окно ${slot.geomW}x${slot.geomH}", false)
             if (slot === alice && pkg == com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE) {
-                appContext?.let { com.autobridge.app.dex.PhoneAssistant.clearPackage(it, pkg) }
+                appContext?.let { com.autobridge.app.dex.PhoneAssistant.clearPackage(it, pkg, setOf(display, EmbeddedSessionRegistry.childDisplayId(uid, slot.handle))) }
             }
+            // tasks before the assistant's launch: only its new ones may be moved off the phone (ADR 0127)
+            val before = if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.snapshot(it) } else null
             // vivo A16: the app splash goes to the desktop display over the launcher (h1635): return it to the window for 8 s,
             // the catcher starts before the launch - launch is blocking, the task manages to leave earlier
             if (slot === app) {
@@ -618,7 +620,7 @@ internal object EmbedHost {
             // the default Yandex assistant relaunches itself via MainActivity on the phone screen: catch and move it
             // another app in the panel (Alice opened Navigator with a route) - to the launcher
             if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.watch(it,
-                EmbeddedSessionRegistry.childDisplayId(uid, slot.handle), pkg) { t -> main.post { onAssistantOpened?.invoke(t) } } }
+                EmbeddedSessionRegistry.childDisplayId(uid, slot.handle), pkg, display, before) { t -> main.post { onAssistantOpened?.invoke(t) } } }
             slot.launchedKey = key
             slot.launchedAt = SystemClock.uptimeMillis()
             slot.stale = false
@@ -642,6 +644,8 @@ internal object EmbedHost {
         val state = queryState(slot, "start")
         if (state == 2 || elapsed >= PressLogic.COLD_START_MS || (state < 0 && elapsed >= 1500)) {
             if (state != 2) AppLog.i("EMBED ${slot.name}: готовым считаю без подтверждения (state=$state, ${elapsed} мс после запуска)", false)
+            // app open time for tools/carmetrics.py (format is a contract, ADR 0016)
+            else AppLog.i("EMBED ${slot.name}: приложение на экране через $elapsed мс ($key)", false)
             slot.status = EmbedStatus.READY
             startWatch(slot)
             return

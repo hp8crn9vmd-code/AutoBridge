@@ -33,7 +33,8 @@ object PhoneAssistant {
      *   once per task, on the worker thread.
      * Main process: MANAGE_ACTIVITY_TASKS from activation, hidden API (--no-hidden-api-checks).
      */
-    fun watch(ctx: Context, displayId: Int, pkg: String, onForeign: (android.app.ActivityManager.RunningTaskInfo) -> Unit) {
+    fun watch(ctx: Context, displayId: Int, pkg: String, desktop: Int = -1, before: Set<Int>? = null,
+        onForeign: (android.app.ActivityManager.RunningTaskInfo) -> Unit) {
         // Gemini is not moved: with the phone screen off it looks for a built-in second screen, does not count ours and
         // closes the session without an answer (Google log "Main display is OFF", stand 07.11). Its pill stays on the phone.
         val gemini = pkg == EmbeddedDisplayPolicy.GEMINI_PACKAGE
@@ -48,6 +49,8 @@ object PhoneAssistant {
             val start = android.os.SystemClock.elapsedRealtime()
             val moved = HashMap<Int, Int>()
             val reported = HashSet<Int>()
+            val own = setOf(displayId, desktop).filter { it > 0 }.toSet()
+            val skipped = HashSet<Int>()
             while (gen == watchGen && android.os.SystemClock.elapsedRealtime() - start < WATCH_MS) {
                 val elapsed = android.os.SystemClock.elapsedRealtime() - start
                 val pulling = elapsed < pullMs
@@ -56,6 +59,10 @@ object PhoneAssistant {
                 for (t in tasks) {
                     val top = t.topActivity?.packageName ?: continue
                     val display = FrameworkTaskIdentityReader.read(t)?.displayId
+                    // the assistant's own new task (wherever it went): AutoBridge's, may be closed or moved later
+                    if (top == pkg && before != null && t.taskId !in before) TaskOwnership.claim(t.taskId)
+                    if (pulling && top == pkg && display == TaskOwnership.PHONE && !TaskOwnership.mayTouch(t.taskId, display, own, before) &&
+                        skipped.add(t.taskId)) AppLog.i("ASSIST задача ${t.taskId} $pkg на телефоне открыта пользователем: не переношу (ADR 0127)")
                     if (display == displayId && top != pkg && reported.add(t.taskId)) {
                         AppLog.i("ASSIST на панели Алисы открылось $top (задача ${t.taskId}): ${t.baseIntent.action} ${t.baseIntent.dataString}")
                         runCatching { onForeign(t) }.onFailure { AppLog.i("ASSIST разбор $top: ${it.javaClass.simpleName}: ${it.message}") }
@@ -63,7 +70,7 @@ object PhoneAssistant {
                 }
                 // not only from the phone: an old Yandex task after the panel closed lived under the launcher on the desktop
                 // display, and Alice went into it (trip 05.11, wm_task_moved at 491)
-                if (pulling) pull(tasks, pkg, displayId, null, moved, start, "ASSIST")
+                if (pulling) pull(tasks, pkg, displayId, null, moved, start, "ASSIST") { TaskOwnership.mayTouch(it.taskId, it.display, own, before) }
                 android.os.SystemClock.sleep(if (pulling) 40 else 250)
             }
         }, "assist-watch").apply { isDaemon = true; start() }
@@ -97,7 +104,9 @@ object PhoneAssistant {
                     diag.removeFirst()
                     if (state() != 2) logPkgTasks(tasks, pkg, elapsed)
                 }
-                pull(tasks, pkg, target, desktop, moved, start, "EMBED app: возврат $pkg")
+                pull(tasks, pkg, target, desktop, moved, start, "EMBED app: возврат $pkg") {
+                    TaskOwnership.mayTouch(it.taskId, it.display, setOf(desktop, target))
+                }
                 android.os.SystemClock.sleep(40)
             }
         }, "app-pullback").apply { isDaemon = true; start() }
@@ -115,9 +124,9 @@ object PhoneAssistant {
 
     /** Move tasks of [pkg] from [from] (null - from anywhere) to [target], logging each: [tag] - line prefix. */
     private fun pull(tasks: List<android.app.ActivityManager.RunningTaskInfo>, pkg: String, target: Int, from: Int?,
-        moved: HashMap<Int, Int>, start: Long, tag: String) {
+        moved: HashMap<Int, Int>, start: Long, tag: String, may: (TaskPullback.Cand) -> Boolean) {
         val cands = tasks.map { TaskPullback.Cand(it.taskId, it.topActivity?.packageName, FrameworkTaskIdentityReader.read(it)?.displayId, it.topActivity?.shortClassName) }
-        for (c in TaskPullback.select(cands, pkg, target, from, moved)) {
+        for (c in TaskPullback.select(cands, pkg, target, from, moved, may)) {
             moved[c.taskId] = (moved[c.taskId] ?: 0) + 1
             val ms = android.os.SystemClock.elapsedRealtime() - start
             runCatching { moveTask(c.taskId, target) }
@@ -145,28 +154,43 @@ object PhoneAssistant {
         }
     }
 
+    /** Task ids now: the "before" of an action, see [TaskOwnership]. */
+    fun snapshot(ctx: Context): Set<Int> {
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        @Suppress("DEPRECATION")
+        return runCatching { am.getRunningTasks(30) }.getOrDefault(emptyList()).map { it.taskId }.toSet()
+    }
+
     /**
-     * Gemini: close all Google app tasks before launching. Google considers a live Gemini main window (MainActivity)
+     * Gemini: close Google app tasks before launching. Google considers a live Gemini main window (MainActivity)
      * open, and the answer goes into it as text - without the pill, voice and Maps (stand 07.11).
+     * Only AutoBridge's tasks ([own] displays, or claimed on the phone): Gemini the user opened on the phone stays (ADR 0127).
      */
-    fun clearPackage(ctx: Context, pkg: String) {
+    fun clearPackage(ctx: Context, pkg: String, own: Set<Int>) {
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
         @Suppress("DEPRECATION")
         val tasks = runCatching { am.getRunningTasks(30) }.getOrDefault(emptyList())
             .filter { it.topActivity?.packageName == pkg || it.baseIntent.component?.packageName == pkg }
-        for (t in tasks) removeTask(t.taskId)
+        for (t in tasks) {
+            if (TaskOwnership.mayTouch(t.taskId, FrameworkTaskIdentityReader.read(t)?.displayId, own)) removeTask(t.taskId)
+            else AppLog.i("ASSIST задача ${t.taskId} $pkg открыта пользователем: не закрываю (ADR 0127)")
+        }
     }
 
     /**
      * Gemini: close [pkg] on the phone screen (display 0) before the question. Gemini hands the route link to Maps into the live
      * task (START_DELIVERED_TO_TOP), while [watchPhone] sees only new tasks (stand 07.11).
+     * Only tasks AutoBridge's earlier answers opened (claimed): the user's Maps or music on the phone stay (ADR 0127).
      */
     fun closePhonePackage(ctx: Context, pkg: String) {
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
         @Suppress("DEPRECATION")
         runCatching { am.getRunningTasks(30) }.getOrDefault(emptyList())
             .filter { FrameworkTaskIdentityReader.read(it)?.displayId == 0 && it.topActivity?.packageName == pkg }
-            .forEach { removeTask(it.taskId) }
+            .forEach {
+                if (TaskOwnership.mayTouch(it.taskId, TaskOwnership.PHONE, emptySet())) removeTask(it.taskId)
+                else AppLog.i("ASSIST задача ${it.taskId} $pkg на телефоне открыта пользователем: не закрываю (ADR 0127)")
+            }
     }
 
     /** The Alice panel is closed: [watch] tracking ends on the next step. */
@@ -202,7 +226,7 @@ object PhoneAssistant {
      * on the phone screen (stand 05.11: the route hung on the phone). For [ms] we close the [pkg] task if it
      * became the top one on the phone screen: the route has already gone to the tile.
      */
-    fun closePhoneTasks(ctx: Context, pkg: String, ms: Long = 3000L) {
+    fun closePhoneTasks(ctx: Context, pkg: String, ms: Long = 3000L, before: Set<Int> = snapshot(ctx)) {
         val am = ctx.getSystemService(android.app.ActivityManager::class.java)
         val start = android.os.SystemClock.elapsedRealtime()
         val closed = HashSet<Int>()
@@ -212,7 +236,9 @@ object PhoneAssistant {
                 .firstOrNull { FrameworkTaskIdentityReader.read(it)?.displayId == 0 }
             if (top != null && top.topActivity?.packageName == pkg && closed.add(top.taskId)) {
                 AppLog.i("ASSIST $pkg с маршрутом на экране телефона (задача ${top.taskId}, ${top.topActivity?.shortClassName})")
-                removeTask(top.taskId)
+                // the user's own navigator task got the route: it stays on the phone, the route is already in the car (ADR 0127)
+                if (TaskOwnership.mayTouch(top.taskId, TaskOwnership.PHONE, emptySet(), before)) removeTask(top.taskId)
+                else AppLog.i("ASSIST задача ${top.taskId} открыта пользователем: не закрываю (ADR 0127)")
             }
             android.os.SystemClock.sleep(100)
         }
@@ -234,10 +260,11 @@ object PhoneAssistant {
     /**
      * Route catcher while the desktop launcher is alive: a new task on the phone screen (display 0) whose baseIntent has
      * a route ([geoFor] not null, e.g. yandexnavi://build_route_on_map from Alice on the phone) - to [onRoute], once
-     * per task. Tasks that existed before the start are left alone. The next call replaces the previous catcher. Worker thread.
+     * per task. Tasks that existed before the start are left alone. [claimNew] true: AutoBridge has just called the assistant,
+     * so a new phone task is its answer and is claimed ([TaskOwnership]). The next call replaces the previous catcher. Worker thread.
      */
     fun watchPhone(ctx: Context, geoFor: (String?) -> String?, onRoute: (android.app.ActivityManager.RunningTaskInfo, String) -> Unit,
-        onMusic: ((android.app.ActivityManager.RunningTaskInfo) -> Unit)? = null) {
+        onMusic: ((android.app.ActivityManager.RunningTaskInfo) -> Unit)? = null, claimNew: () -> Boolean = { false }) {
         val gen = ++phoneGen
         val known = HashSet<Int>()
         Thread({
@@ -251,6 +278,8 @@ object PhoneAssistant {
                 for (t in tasks) {
                     if (!known.add(t.taskId)) continue
                     if (FrameworkTaskIdentityReader.read(t)?.displayId != 0) continue
+                    // a new phone task right after AutoBridge called the assistant is its answer: AutoBridge's (ADR 0127)
+                    if (claimNew()) TaskOwnership.claim(t.taskId)
                     if (onMusic != null && youtubeMusicLink(t)) {
                         AppLog.i("ASSIST YouTube Music на телефоне: задача ${t.taskId} ${t.baseIntent.dataString}")
                         runCatching { onMusic(t) }.onFailure { AppLog.i("ASSIST музыка: ${it.javaClass.simpleName}: ${it.message}") }

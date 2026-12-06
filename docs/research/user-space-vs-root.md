@@ -60,6 +60,10 @@ python tools/scorecard.py --cars report1.zip report2.zip …   # the scorecard w
 - **Recovery:** from a session drop (`сессия: закрытие, причина: …`, except a user stop, the service ending or the car
   leaving) to the next `сессия: старт`. No restart within 120 s counts as "not recovered".
 - **Cable problems:** the verdicts of `USB КАБЕЛЬ: … вывод=` lines (`NO_DATA`, `DATA_NO_ACCESSORY`, …).
+- **App open:** `EMBED <slot>: приложение на экране через N мс`, a cold start in a car-screen window until it is on top.
+- **New video size mid-session:** `== ГУ ПРОСИТ НОВЫЙ РАЗМЕР: …` (a repeated `VIDEO_ENCODER_INIT` with another size). One
+  such log from the Honda e:NS1 decides whether full screen is a renegotiation problem (the app answers the old size) or a
+  limit of the head unit's window manager.
 
 The tool prints only numbers, never device names, addresses or log text. The numbers go into this page per car (head
 unit, channel), never the logs themselves: the repository is public. No tester reports have been measured yet.

@@ -181,7 +181,8 @@ object LauncherActions {
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         com.autobridge.app.dex.PhoneAssistant.watchPhone(ctx, com.autobridge.app.carapp.RouteIntent::geoFor,
             onRoute = { t, geo -> main.post { if (VOICE_ONLY) routeFromAlice(t, geo) } },
-            onMusic = { t -> main.post { musicFromGemini(t) } })
+            onMusic = { t -> main.post { musicFromGemini(t) } },
+            claimNew = { android.os.SystemClock.uptimeMillis() - geminiAt <= GEMINI_MUSIC_MS || model.assistantOpen })
     }
 
     /** When Gemini was last called: YouTube Music is intercepted only right after a question. */

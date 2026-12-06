@@ -18,6 +18,8 @@ DRIVE = """09:00:00.000 WL trigger acl-connected dev=XX:XX:XX:XX:AB:CD cmd=START
 09:05:02.000 == USB_ACCESSORY_ATTACHED, в intent: manufacturer="Baidu" model="CarLife"
 09:05:04.000 сессия: старт
 09:05:07.000 BRIDGE источник -> AA (первый IDR 50000 Б, nal=7,8,5)
+09:05:30.000 EMBED app: приложение на экране через 1240 мс (com.example.music/.Main)
+09:06:00.000 == ГУ ПРОСИТ НОВЫЙ РАЗМЕР: 1080x1920 fps=30, было 1080x1080, отвечаю прежним 1080x1080
 09:30:00.000 сессия: закрытие, причина: остановлено пользователем
 """
 
@@ -48,6 +50,8 @@ class CarMetricsTest(unittest.TestCase):
         self.assertEqual(r["drops"], 1)                               # the user stop is not a drop
         self.assertEqual(r["not_recovered"], 0)
         self.assertEqual(r["cable_verdicts"], {"DATA_NO_ACCESSORY": 1})
+        self.assertEqual(r["app_open_s"], {"n": 1, "median": 1.2, "p95": 1.2, "max": 1.2})
+        self.assertEqual(r["new_size_requests"], {"1080x1080->1080x1920": 1})
 
     def test_bad_drive_across_midnight_and_pooling(self):
         with tempfile.TemporaryDirectory() as d:
@@ -77,8 +81,10 @@ class CarMetricsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = carmetrics.render(carmetrics.measure([self.write(d, "x.log", DRIVE)]))
         self.assertIn("car on -> picture: median 8.8 s", out)
+        self.assertIn("new video size mid-session: 1080x1080->1080x1920 x1", out)
         self.assertNotIn("AB:CD", out)
         self.assertNotIn("Baidu", out)
+        self.assertNotIn("com.example", out)
 
     def test_empty(self):
         with tempfile.TemporaryDirectory() as d:

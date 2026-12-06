@@ -12,11 +12,15 @@ Three metrics, each read from log lines that already exist (the log format is a 
 - recovery: from a session drop (`сессия: закрытие, причина: …`, not a user stop or the car leaving) to the
   next `сессия: старт`. No restart within RECOVERY_MAX_S counts as "not recovered".
 - cable: the verdicts of `USB КАБЕЛЬ: … вывод=<VERDICT>` lines (link/UsbCable.kt).
+- new size: `== ГУ ПРОСИТ НОВЫЙ РАЗМЕР: WxH …, было AxB` (a repeated VIDEO_ENCODER_INIT with another size, e.g. a
+  head unit switching CarLife to full screen); counted as "AxB->WxH".
+- app open: `EMBED <slot>: приложение на экране через N мс` (a cold start in a car-screen window until it is on top).
 
 Only numbers leave this tool: no device names, addresses or log text. Python 3 stdlib only.
 """
 import json
 import os
+import re
 import statistics
 import sys
 from collections import Counter
@@ -40,6 +44,8 @@ SESSION_CLOSE = "сессия: закрытие, причина: "
 DELIBERATE = ("остановлено пользователем", "сервис уничтожен", "машина ушла", "стоп")
 CABLE = "USB КАБЕЛЬ: "
 CABLE_VERDICT = "вывод="
+APP_OPEN_RE = re.compile(r"^EMBED (\w+): приложение на экране через (\d+) мс")
+NEW_SIZE_RE = re.compile(r"^== ГУ ПРОСИТ НОВЫЙ РАЗМЕР: (\d+x\d+) .*было (\d+x\d+)")
 
 
 def events(text, stamp):
@@ -63,6 +69,8 @@ class Metrics:
         self.not_recovered = 0
         self.drop_reasons = Counter()
         self.cable = Counter()
+        self.new_size = Counter()
+        self.app_open = []          # seconds
         self.reports = 0
 
     def feed(self, evs):
@@ -103,6 +111,14 @@ class Metrics:
                     self.drop_reasons[reason] += 1
                     drop = t
                 continue
+            ao = APP_OPEN_RE.match(body)
+            if ao:
+                self.app_open.append(round(int(ao.group(2)) / 1000, 1))
+                continue
+            ns = NEW_SIZE_RE.match(body)
+            if ns:
+                self.new_size[f"{ns.group(2)}->{ns.group(1)}"] += 1
+                continue
             if body.startswith(CABLE) and CABLE_VERDICT in body:
                 self.cable[body.rsplit(CABLE_VERDICT, 1)[1].split()[0]] += 1
         if pending:
@@ -120,6 +136,8 @@ class Metrics:
             "not_recovered": self.not_recovered,
             "drops": sum(self.drop_reasons.values()),
             "cable_verdicts": dict(self.cable),
+            "new_size_requests": dict(self.new_size),
+            "app_open_s": stats(self.app_open),
         }
 
 
@@ -150,12 +168,15 @@ def fmt(st):
 def render(r):
     trig = ", ".join(f"{k} {v}" for k, v in sorted(r["picture_by_trigger"].items())) or "—"
     cable = ", ".join(f"{k} {v}" for k, v in sorted(r["cable_verdicts"].items())) or "no data"
+    sizes = ", ".join(f"{k} x{v}" for k, v in sorted(r["new_size_requests"].items())) or "none"
     return "\n".join([
         f"**Testers' cars ({r['reports']} reports):**",
         "",
         f"- car on -> picture: {fmt(r['car_on_to_picture_s'])}; by trigger: {trig}; no picture: {r['no_picture']}",
         f"- recovery after a drop: {fmt(r['recovery_s'])}; drops {r['drops']}, not recovered: {r['not_recovered']}",
+        f"- app open in a car-screen window (cold): {fmt(r['app_open_s'])}",
         f"- cable checks: {cable}",
+        f"- head unit asked for a new video size mid-session: {sizes}",
     ])
 
 

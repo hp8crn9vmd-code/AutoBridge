@@ -155,3 +155,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0124 | [Emulator: no CarLife while ADB owns the USB link, no heartbeat before the phone speaks](0124-emulator-adb-and-first-message.md) | accepted |
 | 0125 | [Phone UI: navy glass palette with a blue accent](0125-phone-ui-navy-glass.md) | accepted |
 | 0126 | [User space only: what root projects get from Magisk and boot services, AutoBridge gets from Android APIs](0126-user-space-only.md) | accepted |
+| 0127 | [AutoBridge touches only its own tasks: never close or move the user's phone tasks by package name](0127-task-ownership.md) | accepted |

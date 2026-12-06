@@ -642,6 +642,10 @@ class CarLifeSession(
         DesktopVideoQuality.chooseFps(fpsSetting, requested, ceilings.maxFps(), cap30 = bridge.crvDesktopPacing)
         else Handshake.chooseFps(fpsSetting, requested, ceilings.maxFps())
 
+    /** The size the HU asked for in the first INIT of this session (the one INIT_DONE answered). */
+    private var firstReqW = 0
+    private var firstReqH = 0
+
     @Synchronized private fun onVideoInit(m: CmdMsg) {
         val f = PbReader.parse(m.body)
         val rw = f?.let { PbReader.int(it, 1) } ?: 0
@@ -652,11 +656,18 @@ class CarLifeSession(
         AppLog.i("== ГУ ПРОСИТ РАЗРЕШЕНИЕ: ${rw}x$rh fps=$rf")
         WLog.ev(WLog.HS, "VIDEO_ENCODER_INIT", "size" to "${rw}x$rh", "fps" to rf)
         if (videoInited && pendingW > 0) {
+            // A new size in a repeated INIT is the evidence for renegotiation (e:NS1 full screen, H02): log it, do not act yet.
+            // tools/carmetrics.py counts this line; the format is a contract (ADR 0016).
+            if (rw > 0 && rh > 0 && (rw != firstReqW || rh != firstReqH)) {
+                AppLog.i("== ГУ ПРОСИТ НОВЫЙ РАЗМЕР: ${rw}x$rh fps=$rf, было ${firstReqW}x$firstReqH, отвечаю прежним ${pendingW}x$pendingH")
+            }
             // like VideoMsgHandler (:84-88): a repeated INIT -> only INIT_DONE with the previous size
             AppLog.i("== повторный INIT, отвечаю INIT_DONE ${pendingW}x$pendingH fps=$pendingFps")
             sendCmd(Msg.VIDEO_ENCODER_INIT_DONE, Msgs.videoEncoderInfo(pendingW, pendingH, pendingFps))
             return
         }
+        firstReqW = rw
+        firstReqH = rh
         applyScreenProfile(rw, rh)
         resolveDesktopGeometry(rw, rh)
         // Mobis CCNC (h242): INIT_DONE with the fps the HU asked for, while the Baidu encoder runs at 20 fps
