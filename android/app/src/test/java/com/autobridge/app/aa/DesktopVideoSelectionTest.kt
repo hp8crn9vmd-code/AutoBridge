@@ -27,7 +27,7 @@ class DesktopVideoSelectionTest {
         assertEquals(1280 to 720, DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(1280, 720, crvWired = true).let { it.outW to it.outH })
         assertEquals(1280 to 720, DesktopVideoSelection(DesktopResolution.CUSTOM, 0, 1280, 720).resolve(1024, 768, crvWired = true)
             .let { it.outW to it.outH })
-        val noWide = DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(1024, 768, { w, _ -> w < 1920 }, crvWired = true)
+        val noWide = DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(1024, 768, crvWired = true) { w, _ -> w < 1920 }
         assertEquals(1024 to 768, noWide.outW to noWide.outH)
     }
     @Test fun invalidOrMissingInitLocksSafe720FallbackEvenIfValidInitArrivesLater() {
@@ -196,7 +196,7 @@ class DesktopVideoSelectionTest {
         val tall = { _: Int, h: Int -> h <= 1088 }
         val fit = DesktopGeometryPolicy.fitPortrait(1200, 1920, tall)!!
         assertTrue(fit.second <= 1088 && fit.first >= DesktopGeometryPolicy.PORTRAIT_MIN_WIDTH)
-        val mode = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920, tall)
+        val mode = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920, encoderSupports = tall)
         assertEquals(fit, mode.outW to mode.outH)
         // the encoder takes no portrait at all - the desktop is landscape, as in the setting
         val none = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920) { _, _ -> false }

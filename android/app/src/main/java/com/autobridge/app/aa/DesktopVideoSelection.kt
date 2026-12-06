@@ -145,8 +145,8 @@ class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: 
     private var selected: NativeDesktopGeometry? = null
     fun initialGeometry() = if (resolution == DesktopResolution.CUSTOM) NativeDesktopGeometry(customWidth, customHeight, bitrate)
         else NativeDesktopGeometry(resolution.width, resolution.height, bitrate)
-    @Synchronized fun resolve(width: Int = 0, height: Int = 0,
-        encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }, crvWired: Boolean = false): NativeDesktopGeometry = selected ?: run {
+    @Synchronized fun resolve(width: Int = 0, height: Int = 0, crvWired: Boolean = false,
+        encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): NativeDesktopGeometry = selected ?: run {
         // ADR 0143: the CR-V 2026 head unit on the cable asks for 1024×768 (or nothing) although its screen is 1920×720
         if (resolution == DesktopResolution.AUTO && crvWired && isCrvWiredRequest(width, height) &&
             encoderSupports(CRV_WIDE_W, CRV_WIDE_H)) {
