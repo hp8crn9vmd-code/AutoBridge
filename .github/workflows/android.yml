@@ -187,6 +187,37 @@ jobs:
         working-directory: tools
         run: python -m pytest -q
 
+  prerelease:
+    # a test build by hand (Run workflow on a claude/* branch): a GitHub pre-release the app never offers as an update
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/claude/')
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: autobridge-release-apk
+          path: apk
+      - name: Publish GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          ver=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -1)
+          name=$(echo "${BRANCH#claude/}" | tr -c 'a-zA-Z0-9\n' '-')
+          tag="v$ver-$name.$GITHUB_RUN_NUMBER"
+          out="autobridge-$ver-$name.$GITHUB_RUN_NUMBER.apk"
+          rel=$(find apk -name app-release.apk | head -1)
+          if [ -z "$rel" ]; then echo "::error::no signed app-release.apk"; exit 1; fi
+          cp "$rel" "$out"
+          sha256sum "$out" > "$out.sha256"
+          gh release create "$tag" "$out" "$out.sha256" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "AutoBridge $ver test build ($name)" \
+            --notes "Test build from branch $BRANCH, commit $GITHUB_SHA. Not offered as an update: install by hand over $ver (same version code). Release key; SHA-256 in $out.sha256."
+
   release:
     # main only and only after green build, tests and simulator
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
