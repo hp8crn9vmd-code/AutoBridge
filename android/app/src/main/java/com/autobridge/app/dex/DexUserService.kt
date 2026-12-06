@@ -74,7 +74,7 @@ class DexUserService private constructor(private val context: Context,
 
     override fun protocolVersion(): Int {
         enforceClient()
-        return 6
+        return 7
     }
 
     override fun start(surface: Surface, lifetimeToken: IBinder, density: Int): Int =
@@ -353,11 +353,21 @@ class DexUserService private constructor(private val context: Context,
         }
     }
 
-    private fun parkChild(parent: Session, child: ChildSession) {
-        val display = child.display ?: return
+    /** The window moves to a new Surface within the session (screen change): the display waits for the next create in its slot. */
+    override fun parkChild(childToken: IBinder): Boolean {
+        enforceClient(requirePrivileges = false)
+        return serialized(STOP_TIMEOUT_MS, front = true, cancelOnTimeout = false) {
+            val parent = session ?: return@serialized false
+            val child = parent.children[childToken] ?: return@serialized false
+            parkChild(parent, child)
+        }
+    }
+
+    private fun parkChild(parent: Session, child: ChildSession): Boolean {
+        val display = child.display ?: return false
         val slot = child.slot
         val pkg = child.launchedPackage
-        if (!ChildParkPolicy.eligible(slot, pkg)) return
+        if (!ChildParkPolicy.eligible(slot, pkg)) return false
         runCatching { cancelChildTouch(child) }
         val id = display.display.displayId
         try {
@@ -365,7 +375,7 @@ class DexUserService private constructor(private val context: Context,
         } catch (error: Throwable) {
             // Not detached: the ordinary release keeps the producer-before-Surface order.
             Log.w(TAG, "child park failed display=$id; releasing", error)
-            return
+            return false
         }
         unregisterInputDisplay(id, child.token)
         parent.children.remove(child.token)
@@ -374,6 +384,7 @@ class DexUserService private constructor(private val context: Context,
         finally { if (child.linked) runCatching { child.token.unlinkToDeath(child.death, 0) } }
         ChildParking.put(ChildParking.Parked(checkNotNull(slot), display, child.width, child.height, child.density,
             checkNotNull(pkg), SystemClock.elapsedRealtime()))
+        return true
     }
 
     override fun launchChildApp(childToken: IBinder, packageName: String, className: String) {

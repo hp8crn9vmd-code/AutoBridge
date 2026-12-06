@@ -171,7 +171,16 @@ internal object EmbeddedSessionRegistry {
         if (lease.uid != uid) throw SecurityException("Чужое встроенное окно")
         close(lease)
     }
-    private fun close(lease: Lease) {
+    /**
+     * Like [release], but the child display is parked for its slot (ADR 0144) when eligible: the window is re-created on
+     * a new Surface in the same session and gets the display, and the app's task, back. Not eligible - an ordinary release.
+     */
+    fun park(uid: Int, handle: Int) {
+        val lease = synchronized(lock) { leases[handle] } ?: return
+        if (lease.uid != uid) throw SecurityException("Чужое встроенное окно")
+        close(lease, park = true)
+    }
+    private fun close(lease: Lease, park: Boolean = false) {
         var leader = false
         val done = synchronized(lock) {
             if (leases[lease.handle] !== lease) { unlink(lease); return }
@@ -181,7 +190,11 @@ internal object EmbeddedSessionRegistry {
         try {
             if (lease.parent.remote.asBinder().isBinderAlive) {
                 val stop: (IDexUserService) -> Unit = { remote ->
-                    if (synchronized(lock) { leases[lease.handle] === lease }) remote.closeChildDisplay(lease.token)
+                    if (synchronized(lock) { leases[lease.handle] === lease }) {
+                        // a parked child is no longer the session's: closeChildDisplay then finds nothing to close
+                        if (park) runCatching { remote.parkChild(lease.token) }
+                        remote.closeChildDisplay(lease.token)
+                    }
                 }
                 try {
                     try { call(lease.parent, stop) }

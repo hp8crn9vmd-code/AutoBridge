@@ -47,6 +47,8 @@ interface IDexUserService {
     String childParkInfo(IBinder childToken) = 25;
     /** Before the desktop stops: detach eligible children from their Surfaces and keep them for the next session. */
     void parkChildren() = 26;
+    /** Protocol 7: park this one child now (its window moves to a new Surface in the same session); false - not eligible, nothing changed. */
+    boolean parkChild(IBinder childToken) = 27;
     // Terminal shutdown. The delegated backend releases its producers and keeps its process.
     void destroy() = 16777114;
 }

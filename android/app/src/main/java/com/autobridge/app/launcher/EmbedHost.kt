@@ -280,8 +280,9 @@ internal object EmbedHost {
             }
             if (old != null) {
                 if (slot === nav) unproject()
-                // the window lived on the previous surface: release it for real, reconcile will create a new one on this one
-                if (slot.handle > 0) releaseLease(slot) else dropSurface(slot)
+                // the window lived on the previous surface: park its display (ADR 0144), reconcile creates a window on this
+                // surface and gets the display and the app's task back; not eligible - released for real as before
+                if (slot.handle > 0) releaseLease(slot, park = slot !== alice) else dropSurface(slot)
                 runCatching { old.release() }
             }
             reconcile(slot)
@@ -506,6 +507,8 @@ internal object EmbedHost {
         if (slot.wantKey == null || slot.handle <= 0 || slot.status != EmbedStatus.READY) return
         if (slot.interactive && !slot.touchBlocked && slot.backAt == 0L) { // checks after Back run on their own
             val state = queryState(slot, "watch")
+            // the registry lost the window (the car session ended), not the app its task: reconcile handles the window
+            if (slot.handle <= 0) return
             if (TaskCheck.vanished(state, slot.seenTop)) { gone(slot, "watch"); return }
         }
         worker.postAtTime({ watchTick(slot) }, slot.watchToken, SystemClock.uptimeMillis() + WATCH_MS)
@@ -887,12 +890,14 @@ internal object EmbedHost {
     /** The helper process pid seen at the last window creation: a new one means the helper was restarted. Worker thread. */
     private var lastHelperPid: String? = null
 
-    private fun releaseLease(slot: EmbedSlot) {
+    private fun releaseLease(slot: EmbedSlot, park: Boolean = false) {
         val handle = slot.handle
         if (handle > 0) {
             cancelTouch(slot)
-            AppLog.i("EMBED ${slot.name}: release handle=$handle", false)
-            runCatching { timed(slot, "release") { EmbeddedSessionRegistry.release(uid, handle) } }
+            AppLog.i("EMBED ${slot.name}: release handle=$handle${if (park) " (парковка)" else ""}", false)
+            runCatching { timed(slot, "release") {
+                if (park) EmbeddedSessionRegistry.park(uid, handle) else EmbeddedSessionRegistry.release(uid, handle)
+            } }
                 .onFailure { AppLog.i("EMBED ${slot.name}: release не удался: ${it.javaClass.simpleName}", false) }
         }
         lostLease(slot)

@@ -157,7 +157,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
                 inputGateway.beginGeneration(generation, lifetime)
             }
             val id = bounded(25) {
-                check(remote.protocolVersion() == 6) { text(R.string.desk_err_version) }
+                check(remote.protocolVersion() == 7) { text(R.string.desk_err_version) }
                 remote.startDesktopSized(input.surface, lifetime, input.width, input.height, density, desktopMode)
             }
             check(id > 0) { text(R.string.desk_err_display) }

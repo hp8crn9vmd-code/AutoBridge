@@ -22,6 +22,10 @@ The behaviour was studied in the dump and written again independently.
   still closes it.
 - **The next session asks by slot name** (`createChildDisplayInSlot`, protocol 6). A parked display goes onto the new
   Surface, is resized if needed, and keeps its tasks. The usual launch then brings the app forward (ADR 0140).
+- **The same applies within a session** (protocol 7, `parkChild`). When the launcher moves a window to a new Surface
+  (a screen change gives the TextureView a new texture), the window used to be released and the app's task with it, so
+  the app restarted cold in the same session. `EmbeddedSessionRegistry.park` now parks the display, and the window
+  created on the new Surface takes it back at once.
 - **A parked display is closed after 10 minutes** (`ChildParkPolicy.PARK_MS`, the user agreed to 10 minutes).
 - **Measured:** `M app park result=adopted|none|lost|failed helper=same|new` and the summary fields `parkAdopts` and
   `parkMisses`.
@@ -31,6 +35,13 @@ The behaviour was studied in the dump and written again independently.
 - Does Android keep the tasks on a display with no Surface (Android 16 local display, Android 17 VirtualDevice display)?
 - Does the `:delegated` process survive while unbound (`helper=same`)? If not, the next step is to keep it bound during
   the parking time.
+
+## First test result
+
+On Android 15 (Xiaomi, local display path) every reconnect adopted both windows, the helper process survived
+(`helper=same`), and YouTube came back on the same task in 12 ms. The test also showed the in-session release on a
+screen change (fixed above, protocol 7), and a false `M app gone why=watch` at disconnect: the watch tick read the
+lost window as a missing task. A window the registry lost is now left to reconcile.
 
 ## Consequences
 
