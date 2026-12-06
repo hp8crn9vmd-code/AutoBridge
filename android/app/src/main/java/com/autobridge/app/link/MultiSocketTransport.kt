@@ -105,6 +105,7 @@ class Tcp6Listener(
     /** Whom to let in when bound to 0.0.0.0: branch B lets in only addresses from the subnets the beacon goes to. */
     private val peerOk: (InetAddress) -> Boolean = { true },
 ) {
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") // java.lang.Object for wait/notifyAll
     private val lock = Object()
     private val servers = LinkedHashMap<Int, ServerSocket>()   // channel -> server; DATA_CHAN = the Data port
     private val accepted = LinkedHashMap<Int, Socket>()

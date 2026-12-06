@@ -19,7 +19,7 @@ class DongleListener(
     /** The accepted socket is already configured. Called from the accept thread; the receiver must close the socket if it refuses. */
     private val onSocket: (Socket) -> Unit,
 ) {
-    private val lock = Object()
+    private val lock = Any()
     private var server: ServerSocket? = null
     private var current: Socket? = null
     private var closed = false

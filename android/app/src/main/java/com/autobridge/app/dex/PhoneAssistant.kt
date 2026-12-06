@@ -175,8 +175,8 @@ object PhoneAssistant {
     private fun atm(): Pair<Any, Class<*>> {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java)
             .invoke(null, "activity_task") as android.os.IBinder
-        val atm = Class.forName("android.app.IActivityTaskManager\$Stub")
-            .getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)
+        val atm = checkNotNull(Class.forName("android.app.IActivityTaskManager\$Stub")
+            .getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)) { "IActivityTaskManager is null" }
         return atm to Class.forName("android.app.IActivityTaskManager")
     }
 

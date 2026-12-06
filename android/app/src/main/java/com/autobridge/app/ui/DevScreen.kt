@@ -44,10 +44,10 @@ import com.autobridge.app.dex.VdmHostPolicy
 /** "For developers" (Dev.dc.html): debug flags, buttons, status and a live log (the last ~200 lines). */
 class DevScreen(host: MainActivity) : Screen(host) {
     private val aa = AaPrefs(ctx)
-    private lateinit var statusView: TextView
-    private lateinit var logView: TextView
-    private lateinit var logScroll: ScrollView
-    private lateinit var logMeta: TextView
+    private var statusView: TextView
+    private var logView: TextView
+    private var logScroll: ScrollView
+    private var logMeta: TextView
     private var lastLog = ""
     private var customDetail: View? = null
     private var customDivider: View? = null

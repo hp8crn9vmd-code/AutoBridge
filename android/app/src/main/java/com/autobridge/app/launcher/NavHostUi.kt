@@ -248,7 +248,7 @@ private fun NavTileOverlay(ui: CarUi?, look: NavLook, k: Float, wide: Boolean, f
         val right = if (buttons) d.gap + d.btn + d.gap else 0
         when {
             !cards -> CarAppHost.setCropAreas(0, 0, right)
-            narrow -> CarAppHost.setCropAreas(0, if (n?.maneuver != null) d.gap + d.manIc + 2 * d.cardPadV else 0, right)
+            narrow -> CarAppHost.setCropAreas(0, if (n.maneuver != null) d.gap + d.manIc + 2 * d.cardPadV else 0, right)
             else -> CarAppHost.setCropAreas(d.gap + maxOf(d.card, d.eta) + d.gap, 0, right)
         }
     }

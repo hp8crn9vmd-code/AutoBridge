@@ -5,6 +5,7 @@ import android.os.SystemClock
 
 /** Main-looper retry budget for one CarLife connection, independent of Activity recreation. */
 internal class DesktopRecoveryPolicy {
+    @ConsistentCopyVisibility
     data class Attempt internal constructor(val token: Long, val number: Int, val delayMs: Long)
     private var serial = 0L
     private var attempts = 0
