@@ -32,6 +32,14 @@ class SessionSummary(
     private var thermalMax = "-"
     private val opens = LinkedHashMap<String, MutableList<Long>>()
     private val gone = LinkedHashMap<String, Int>()
+    private val relaunched = LinkedHashMap<String, Int>()
+    private var batteryFirst = -1
+    private var batteryFirstS = 0L
+    private var batteryLast = -1
+    private var batteryLastS = 0L
+    private var batteryTempMax = -1.0
+    private var batterySamples = 0
+    private var chargingSamples = 0
     private val screens = LinkedHashMap<String, Int>()
     private var resumes = 0
     private var voiceTries = 0
@@ -63,7 +71,28 @@ class SessionSummary(
         if (THERMAL.indexOf(thermal) > THERMAL.indexOf(thermalMax)) thermalMax = thermal
     }
 
-    @Synchronized fun appOpen(pkg: String, ms: Long) { opens.getOrPut(pkg) { ArrayList() }.add(ms) }
+    /** A confirmed open: [ms] from the first launch to "on screen", [launches] - launches it took (2+ - the app needed a relaunch). */
+    @Synchronized fun appOpen(pkg: String, ms: Long, launches: Int = 1) {
+        opens.getOrPut(pkg) { ArrayList() }.add(ms)
+        if (launches > 1) relaunched[pkg] = (relaunched[pkg] ?: 0) + 1
+    }
+
+    /** A battery sample: level %, temperature °C, charging. */
+    @Synchronized fun battery(level: Int, tempC: Double, charging: Boolean, atS: Long) {
+        if (level < 0) return
+        if (batteryFirst < 0) { batteryFirst = level; batteryFirstS = atS }
+        batteryLast = level; batteryLastS = atS
+        if (tempC > batteryTempMax) batteryTempMax = tempC
+        if (charging) chargingSamples++
+        batterySamples++
+    }
+
+    /** Battery percent lost per hour while not charging most of the time; null - too short or charging. */
+    private fun drainPerHour(): Double? {
+        val dt = batteryLastS - batteryFirstS
+        if (batteryFirst < 0 || dt < 600 || chargingSamples * 2 > batterySamples) return null
+        return (batteryFirst - batteryLast) * 3600.0 / dt
+    }
     @Synchronized fun appGone(pkg: String) { gone[pkg] = (gone[pkg] ?: 0) + 1 }
     @Synchronized fun screen(name: String) { screens[name] = (screens[name] ?: 0) + 1 }
     @Synchronized fun resumed() { resumes++ }
@@ -82,7 +111,8 @@ class SessionSummary(
         "dropped" to dropped, "backlogMaxMs" to maxBacklogMs, "writeMaxMs" to maxWriteMs,
         "touchP50" to touchP50, "touchP95" to touchP95, "cpuMax" to cpuMax, "heapMaxMb" to heapMaxMb, "thermalMax" to thermalMax,
         "appOpens" to opens.values.sumOf { it.size }, "appOpenP50" to pct(opens.values.flatten().map { it.toDouble() }, 50),
-        "appGone" to gone.values.sum(), "resumes" to resumes, "voice" to "$voiceOk/$voiceTries",
+        "appGone" to gone.values.sum(), "appRelaunched" to relaunched.values.sum(), "resumes" to resumes, "voice" to "$voiceOk/$voiceTries",
+        "battStart" to batteryFirst, "battEnd" to batteryLast, "battTempMax" to batteryTempMax.takeIf { it >= 0 }, "drainPerH" to drainPerHour(),
     ))
 
     @Synchronized fun json(): String {
@@ -103,8 +133,11 @@ class SessionSummary(
             "touchToFrameP50Ms" to touchP50, "touchToFrameP95Ms" to touchP95, "thermalMax" to thermalMax))
         field("apps", opens.keys.union(gone.keys).associateWith { pkg ->
             val t = opens[pkg].orEmpty().map { it.toDouble() }
-            linkedMapOf("opens" to t.size, "openP50Ms" to pct(t, 50), "openMaxMs" to t.maxOrNull(), "gone" to (gone[pkg] ?: 0))
+            linkedMapOf("opens" to t.size, "openP50Ms" to pct(t, 50), "openMaxMs" to t.maxOrNull(), "gone" to (gone[pkg] ?: 0),
+                "relaunched" to (relaunched[pkg] ?: 0))
         })
+        field("battery", linkedMapOf("startPct" to batteryFirst, "endPct" to batteryLast, "tempMaxC" to batteryTempMax.takeIf { it >= 0 },
+            "chargingShare" to if (batterySamples == 0) null else chargingSamples.toDouble() / batterySamples, "drainPctPerHour" to drainPerHour()))
         field("screens", screens)
         field("resumes", resumes)
         field("voice", linkedMapOf("tries" to voiceTries, "ok" to voiceOk, "errors" to voiceErrors.mapKeys { it.key.toString() }), last = true)

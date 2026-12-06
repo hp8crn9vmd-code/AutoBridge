@@ -27,6 +27,18 @@ python -X utf8 tools/logdiag.py <archive.zip | folder | file.log> [--json] [--al
 The log line format is a contract (ADR 0016): markers match the app's log lines verbatim, including the
 non-English ones that have not been migrated yet.
 
+## metrics.py — session numbers per version, release comparison
+
+Reads `sessions/session-*.json` from the app's report zips (6.4.7+; older zips: the `M session` log lines) and prints a
+per-version table (median and worst per session). `--baseline X --candidate Y` gives each metric a verdict (better /
+same / worse / not enough data, fewer than 3 sessions per side) and exits with 1 when any metric is worse. Metrics,
+directions and thresholds are in `METRICS` at the top of the file. ADR 0135.
+
+```
+python -X utf8 tools/metrics.py <reports…> [--json]
+python -X utf8 tools/metrics.py <reports…> --baseline 6.4.6 --candidate 6.4.7
+```
+
 ## carmetrics.py — car numbers from testers' reports
 
 Car on → picture, recovery after a drop and cable verdicts, pooled over any number of reports (zip, folder or log).

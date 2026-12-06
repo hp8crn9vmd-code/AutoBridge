@@ -28,9 +28,16 @@ structured line format plus a summary file (chosen).
 - Never measured: typed or dictated text (only its length), names, phone numbers, contacts, addresses, Wi-Fi names,
   song or video titles, keys. Package names are allowed, as in the rest of the log.
 
+- Phase M2: the 30 s resource sample also carries the battery (level, temperature, charging; the service reads the
+  sticky broadcast) and the thermal headroom; the summary has battery start/end, maximum temperature and drain per hour
+  (only when not charging most of the time and the session is 10+ minutes). An app open is measured as the user sees
+  it: from the first launch to "on screen" across relaunches, with the number of launches and the previous app.
+- Phase M3: `tools/metrics.py` reads the session files (or the M lines of older logs), prints per-version tables and
+  compares a baseline with a candidate. A metric is "worse" only when the median moves past both a relative and an
+  absolute threshold with at least 3 sessions per side; any "worse" makes the exit code 1 for a release check.
+
 ## Consequences
 
-- Later phases: M2 adds a 30 s health sample outside the video path (battery level and temperature, charge), per-app
-  switch and relaunch details; M3 adds `tools/metrics.py` (per-version tables and a baseline/candidate comparison with
-  regression thresholds) and emits the CI emulator results in the same format.
+- Not yet: the CI emulator e2e test still writes its own `e2e-metrics.txt`; bringing it to the session format is a
+  later step.
 - A few more log lines per 30 s; the summary file is a few KB per session.

@@ -24,6 +24,8 @@ internal class SessionThermal(
     private var passthroughLogged = false
     /** The status for the session summary. */
     val statusName: String get() = ThermalMonitor.name(monitor.status)
+    /** getThermalHeadroom forecast (1.0 = SEVERE); null - unknown. */
+    fun headroomOrNull(): Double? = monitor.headroom.takeIf { !it.isNaN() }?.toDouble()
 
     /**
      * Once a second: the thermal status (headroom forecast every 10 s, more often PowerManager gives NaN) -> ThermalThrottle.

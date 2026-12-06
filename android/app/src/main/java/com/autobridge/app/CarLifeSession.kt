@@ -902,10 +902,14 @@ class CarLifeSession(
             ?: "касание->кадр замеров нет"
         AppLog.i("ресурсы: CPU $cpu% ядра, heap $heapMb МБ, native $nativeMb МБ, потоков ${Thread.activeCount()}; $touch")
         val tf = touchToFrame.stats()
+        val batt = runCatching { com.autobridge.app.metrics.Metrics.battery() }.getOrNull()
+        if (batt != null) com.autobridge.app.metrics.Metrics.summary?.battery(batt.level, batt.tempC, batt.charging,
+            com.autobridge.app.metrics.Metrics.sinceStart() / 1000)
         com.autobridge.app.metrics.Metrics.summary?.resources(cpu, heapMb, nativeMb, tf?.medianMs ?: -1, tf?.p95Ms ?: -1, sessionThermal.statusName)
         com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.RES, "sample", "cpu" to cpu, "heapMb" to heapMb,
             "nativeMb" to nativeMb, "threads" to Thread.activeCount(), "touchP50" to tf?.medianMs, "touchP95" to tf?.p95Ms,
-            "touchN" to tf?.count, "thermal" to sessionThermal.statusName, "throttle" to thermalThrottle.level.name)
+            "touchN" to tf?.count, "thermal" to sessionThermal.statusName, "throttle" to thermalThrottle.level.name,
+            "headroom" to sessionThermal.headroomOrNull(), "batt" to batt?.level, "battTemp" to batt?.tempC, "charging" to batt?.charging)
     }
 
     private fun sendVideoData(data: ByteArray) {

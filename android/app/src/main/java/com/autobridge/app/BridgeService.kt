@@ -250,10 +250,21 @@ class BridgeService : Service() {
         return true
     }
 
+    /** The sticky battery broadcast, no receiver kept (ADR 0135). */
+    private fun readBattery(): com.autobridge.app.metrics.Metrics.Battery? {
+        val i = registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED), Context.RECEIVER_NOT_EXPORTED) ?: return null
+        val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        val temp = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1)
+        val plugged = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return com.autobridge.app.metrics.Metrics.Battery(if (level < 0) -1 else level * 100 / scale, if (temp < 0) -1.0 else temp / 10.0, plugged)
+    }
+
     override fun onCreate() {
         super.onCreate()
         alive = true
         AppLog.init(this)
+        com.autobridge.app.metrics.Metrics.battery = { readBattery() }
         AaPrefs(this).migrateTo30()        // the app may have started from USB without opening (same in MainActivity.onCreate)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_channel_bridge), NotificationManager.IMPORTANCE_LOW))

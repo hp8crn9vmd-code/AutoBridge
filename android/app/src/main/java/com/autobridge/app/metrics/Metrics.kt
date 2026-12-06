@@ -26,6 +26,10 @@ object Metrics {
     @Volatile var sink: (String) -> Unit = { AppLog.i(it, ui = false) }
     @Volatile private var t0 = 0L
 
+    /** Battery level %, temperature °C and charging; set by the service (needs a Context), null - unknown. */
+    data class Battery(val level: Int, val tempC: Double, val charging: Boolean)
+    @Volatile var battery: () -> Battery? = { null }
+
     /** The current car session's summary; null - no session (events are still logged). */
     @Volatile var summary: SessionSummary? = null
         private set

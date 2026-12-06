@@ -70,6 +70,11 @@ internal class EmbedSlot(val name: String) {
     var geomDpi = 0
     var launchedKey: String? = null
     var launchedAt = 0L
+    /** One open as the user sees it (ADR 0135): from the first launch of [openKey] to "on screen", across relaunches. */
+    var openKey: String? = null
+    var openAt = 0L
+    var openLaunches = 0
+    var openFrom: String? = null
     var createdAt = 0L
     var attempts = 0
     var recheck = false
@@ -426,6 +431,7 @@ internal object EmbedHost {
     private fun gone(slot: EmbedSlot, why: String) {
         AppLog.i("EMBED ${slot.name}: задача приложения исчезла ($why), pkg=${slot.pkg}", false)
         slot.pkg?.let { com.autobridge.app.metrics.Metrics.summary?.appGone(it) }
+        slot.openAt = 0L // the next show is a new open
         com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "gone", "pkg" to slot.pkg, "slot" to slot.name, "why" to why)
         slot.launchedKey = null
         slot.seenTop = false
@@ -629,6 +635,13 @@ internal object EmbedHost {
             // another app in the panel (Alice opened Navigator with a route) - to the launcher
             if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.watch(it,
                 EmbeddedSessionRegistry.childDisplayId(uid, slot.handle), pkg, display, before) { t -> main.post { onAssistantOpened?.invoke(t) } } }
+            if (slot.openKey != key || slot.openAt == 0L) { // a new app, or the same one again after its open finished
+                slot.openFrom = slot.openKey?.substringBefore('/')
+                slot.openKey = key
+                slot.openAt = SystemClock.uptimeMillis()
+                slot.openLaunches = 0
+            }
+            slot.openLaunches++
             slot.launchedKey = key
             slot.launchedAt = SystemClock.uptimeMillis()
             slot.stale = false
@@ -655,8 +668,11 @@ internal object EmbedHost {
             // app open time for tools/carmetrics.py (format is a contract, ADR 0016)
             else AppLog.i("EMBED ${slot.name}: приложение на экране через $elapsed мс ($key)", false)
             val pkg = key.substringBefore('/')
-            if (state == 2) com.autobridge.app.metrics.Metrics.summary?.appOpen(pkg, elapsed)
-            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "open", "pkg" to pkg, "slot" to slot.name, "ms" to elapsed, "confirmed" to (state == 2), "state" to state)
+            val total = SystemClock.uptimeMillis() - (if (slot.openKey == key && slot.openAt > 0) slot.openAt else slot.launchedAt)
+            slot.openAt = 0L // this open is finished
+            if (state == 2) com.autobridge.app.metrics.Metrics.summary?.appOpen(pkg, total, slot.openLaunches)
+            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "open", "pkg" to pkg, "slot" to slot.name, "ms" to total, "lastLaunchMs" to elapsed,
+                "launches" to slot.openLaunches, "from" to slot.openFrom, "confirmed" to (state == 2), "state" to state)
             slot.status = EmbedStatus.READY
             startWatch(slot)
             return

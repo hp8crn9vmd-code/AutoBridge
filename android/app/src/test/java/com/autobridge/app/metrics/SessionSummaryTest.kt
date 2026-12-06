@@ -18,11 +18,14 @@ class SessionSummaryTest {
         resources(40, 100, 41, 47, 85, "LIGHT")
         appOpen("com.android.chrome", 783)
         appOpen("com.google.android.dialer", 351)
-        appOpen("com.android.chrome", 400)
+        appOpen("com.android.chrome", 400, launches = 2)
         appGone("com.android.chrome")
         screen("App"); screen("App"); screen("Navigator")
         resumed()
         voice(false, 7); voice(true, 0)
+        battery(80, 33.0, false, 0)
+        battery(79, 36.5, false, 600)
+        battery(78, 35.0, false, 1200)
         end("unplugged", 107)
     }
 
@@ -36,15 +39,22 @@ class SessionSummaryTest {
         val l = session().line()
         for (part in listOf("durS=107", "why=unplugged", "hu=\"STREAM CarLife HU emulator\"", "size=800x1168", "firstVideoMs=259",
             "fpsP50=28.1", "fpsP5=18.2", "touchP50=47", "cpuMax=50", "heapMaxMb=110", "thermalMax=MODERATE",
-            "appOpens=3", "appGone=1", "resumes=1", "voice=1/2")) assertTrue("$part in $l", l.contains(part))
+            "appOpens=3", "appGone=1", "appRelaunched=1", "battStart=80", "battEnd=78", "battTempMax=36.5", "drainPerH=6.0", "resumes=1", "voice=1/2")) assertTrue("$part in $l", l.contains(part))
     }
 
     @Test fun jsonHasEveryArea() {
         val j = session().json()
         for (part in listOf("\"schema\": 1", "\"device\": \"Xiaomi \\\"2508\\\"\"", "\"firstVideoMs\": 259",
-            "\"fpsP50\": 28.1", "\"thermalMax\": \"MODERATE\"", "\"com.android.chrome\": {\"opens\": 2, \"openP50Ms\": 400.0, \"openMaxMs\": 783.0, \"gone\": 1}",
+            "\"fpsP50\": 28.1", "\"thermalMax\": \"MODERATE\"", "\"com.android.chrome\": {\"opens\": 2, \"openP50Ms\": 400.0, \"openMaxMs\": 783.0, \"gone\": 1, \"relaunched\": 1}", "\"drainPctPerHour\": 6.0",
             "\"screens\": {\"App\": 2, \"Navigator\": 1}", "\"errors\": {\"7\": 1}")) assertTrue("$part in $j", j.contains(part))
         assertTrue(j.trim().startsWith("{") && j.trim().endsWith("}"))
+    }
+
+    @Test fun noDrainWhileChargingOrShort() {
+        val charging = SessionSummary(0, "usb", "v", "p", 35).apply { battery(50, 30.0, true, 0); battery(60, 30.0, true, 3600) }
+        assertTrue(charging.line().contains("drainPerH=-"))
+        val short = SessionSummary(0, "usb", "v", "p", 35).apply { battery(50, 30.0, false, 0); battery(49, 30.0, false, 300) }
+        assertTrue(short.line().contains("drainPerH=-"))
     }
 
     @Test fun emptySessionStillWrites() {
