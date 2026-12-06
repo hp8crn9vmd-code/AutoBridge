@@ -35,6 +35,8 @@ object Metrics {
     @Volatile var exits: () -> List<String> = { emptyList() }
     /** Launcher frame durations (LauncherActivity), taken with each resource sample. */
     val frames = UxLogic.Frames()
+    /** The head unit is not reading (LINK WEAK until LINK OK): optional work such as the pre-launch waits (ADR 0141). */
+    @Volatile var linkWeak = false
 
     /** The current car session's summary; null - no session (events are still logged). */
     @Volatile var summary: SessionSummary? = null
@@ -46,6 +48,7 @@ object Metrics {
         summary = s
         ev(SESSION, "start", "transport" to s.transport, "app" to s.app, "device" to s.device, "sdk" to s.sdk)
         frames.take() // frames from before the session are not its own
+        linkWeak = false
         for (e in runCatching { exits() }.getOrDefault(emptyList())) {
             s.exit(e)
             ev(SESSION, "exit", "reason" to e)

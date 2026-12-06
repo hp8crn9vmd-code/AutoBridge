@@ -24,4 +24,11 @@ class PrewarmLogicTest {
         assertFalse(PrewarmLogic.mayContinue(userOpened = false, memLow = true, availMb = 3000))
         assertFalse(PrewarmLogic.mayContinue(userOpened = false, memLow = false, availMb = PrewarmLogic.MIN_AVAIL_MB - 1))
     }
+
+    @Test fun waitsWhileTheHeadUnitIsNotReading() {
+        assertEquals(PrewarmLogic.Next.GO, PrewarmLogic.next(false, false, 3000, linkWeak = false, waits = 0))
+        assertEquals(PrewarmLogic.Next.WAIT, PrewarmLogic.next(false, false, 3000, linkWeak = true, waits = 0))
+        assertEquals(PrewarmLogic.Next.STOP, PrewarmLogic.next(false, false, 3000, linkWeak = true, waits = PrewarmLogic.WEAK_RETRIES))
+        assertEquals(PrewarmLogic.Next.STOP, PrewarmLogic.next(true, false, 3000, linkWeak = true, waits = 0))
+    }
 }

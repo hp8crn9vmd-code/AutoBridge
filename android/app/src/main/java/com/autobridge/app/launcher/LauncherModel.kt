@@ -445,10 +445,15 @@ internal object LauncherModel {
     /** Desktop session the pre-launch already ran for: once per connection, not on every catalog reload. */
     private var prewarmSession = -1
 
+    /** [prewarmKey] for the window, only if it belongs to this connection: a key left from the previous one is ignored (ADR 0141). */
+    fun currentPrewarmKey(): String? = prewarmKey?.takeIf { prewarmSession == com.autobridge.app.dex.DexState.displayId }
+
     private fun schedulePrewarm() {
         val session = com.autobridge.app.dex.DexState.displayId
         if (session <= 0 || session == prewarmSession || appKey != null) return
         prewarmSession = session
+        prewarmKey = null // a key left from the previous connection must not open a window in this one's first seconds
+        prewarmWaits = 0
         val dialer = LauncherActions.dialerRef()
         val dock = listOfNotNull(dialer) + GlassHomeLogic.homeApps(visibleApps, navigatorPkg, dialer?.pkg)
         prewarmQueue = ArrayDeque(PrewarmLogic.queue(dock, navigatorPkg, prefs.noPrewarm))
@@ -462,16 +467,24 @@ internal object LauncherModel {
         main.postDelayed({ prewarmNext() }, PrewarmLogic.START_DELAY_MS)
     }
 
+    private var prewarmWaits = 0
+
     private fun prewarmNext() {
         if (prewarmSession != com.autobridge.app.dex.DexState.displayId) return // the connection ended
+        if (prewarmQueue.isEmpty()) return
         val mem = runCatching { com.autobridge.app.metrics.Metrics.memory() }.getOrNull()
-        val key = prewarmQueue.removeFirstOrNull()
-        if (key == null || !PrewarmLogic.mayContinue(appKey != null, mem?.second, mem?.first)) {
-            if (key != null) AppLog.i("LAUNCHER предзапуск остановлен (приложение открыто или мало памяти: ${mem?.first} МБ)", false)
-            prewarmQueue.clear()
-            return
+        when (PrewarmLogic.next(appKey != null, mem?.second, mem?.first, com.autobridge.app.metrics.Metrics.linkWeak, prewarmWaits)) {
+            PrewarmLogic.Next.WAIT -> {
+                // the head unit is not reading (ADR 0141): starting apps now only adds load to a link that is already stuck
+                if (prewarmWaits++ == 0) AppLog.i("LAUNCHER предзапуск ждёт: ГУ не читает", false)
+                main.postDelayed({ prewarmNext() }, PrewarmLogic.WEAK_RETRY_MS)
+            }
+            PrewarmLogic.Next.STOP -> {
+                AppLog.i("LAUNCHER предзапуск остановлен (приложение открыто, мало памяти: ${mem?.first} МБ, или ГУ долго не читает)", false)
+                prewarmQueue.clear()
+            }
+            PrewarmLogic.Next.GO -> prewarmKey = prewarmQueue.removeFirst()
         }
-        prewarmKey = key
     }
 
     /** An app handed its screen to another package (ADR 0137): never pre-launch it, its launch opens that app unseen. */
