@@ -230,6 +230,7 @@ object LogShare {
             appendLine("Время: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())}")
             appendLine("Устройство: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.DISPLAY}")
             appendLine("Аптайм: ${SystemClock.elapsedRealtime() / 1000} с")
+            appendLine(com.autobridge.app.dex.SpaceProbe.line(ctx))
             appendLine()
             appendLine("Настройки моста")
             appendLine("  видео: ${if (aa.transcode) "перекодирование" else "passthrough"}")
