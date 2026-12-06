@@ -77,6 +77,8 @@ class SessionSummary(
     private var prewarms = 0
     private var prewarmsOk = 0
     private var fpsDowns = 0
+    private var parkAdopts = 0
+    private var parkMisses = 0
     private var fpsCapMin = -1
 
     @Synchronized fun headUnit(name: String) { hu = name }
@@ -92,6 +94,10 @@ class SessionSummary(
         maxWriteMs = maxOf(maxWriteMs, writeMs)
         if (encoder != null) this.encoder = encoder
     }
+
+    /** ADR 0144: a car window got back (or did not) the display parked at the last disconnect. */
+    @Synchronized fun parkAdopted() { parkAdopts++ }
+    @Synchronized fun parkMissed() { parkMisses++ }
 
     /** The frame rate was capped for link congestion (ADR 0142): [cap] the new cap, [downs] steps down so far. */
     @Synchronized fun fpsCap(cap: Int, downs: Int) {
@@ -220,6 +226,7 @@ class SessionSummary(
         "ux" to uxScore(), "navP50" to pct(navMs, 50), "firstFrameP50" to pct(firstFrameMs, 50), "uiFreezes" to uiFreezes, "uiJank" to uiJank,
         "touchSlow" to touchSlow, "touchDropped" to touchDropped.values.sum(), "exits" to exits.values.sum(), "memAvailMinMb" to memAvailMinMb,
         "currentMa" to currentMa.takeIf { it.isNotEmpty() }?.average(), "phoneUnlocks" to phoneUnlocks, "conflicts" to conflicts,
+        "parkAdopts" to parkAdopts, "parkMisses" to parkMisses,
     ))
 
     @Synchronized fun json(): String {
@@ -259,7 +266,7 @@ class SessionSummary(
             "exits" to exits, "memAvailMinMb" to memAvailMinMb.takeIf { it >= 0 }, "memLowSamples" to memLowSamples, "trims" to trims,
             "currentAvgMa" to currentMa.takeIf { it.isNotEmpty() }?.average(), "phoneUnlocks" to phoneUnlocks,
             "phoneScreenOnS" to phoneScreenOnS, "conflicts" to conflicts, "spaceCopies" to spaceCopies,
-            "prewarms" to prewarms, "prewarmsOk" to prewarmsOk), last = true)
+            "prewarms" to prewarms, "prewarmsOk" to prewarmsOk, "parkAdopts" to parkAdopts, "parkMisses" to parkMisses), last = true)
         return sb.append("}\n").toString()
     }
 

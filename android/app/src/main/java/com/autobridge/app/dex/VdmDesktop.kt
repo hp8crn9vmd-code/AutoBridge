@@ -86,6 +86,8 @@ internal object VdmHostLink {
     private val owned = HashMap<Int, Pair<IBinder, IBinder.DeathRecipient>>()
     /** Displays lost with the host's death (h1598, vivo kills adbd on every SCREEN_ON/OFF); until [release]/[releaseAll]. */
     private val lost = HashSet<Int>()
+    /** Displays parked between car sessions (ADR 0144): [releaseAll] at deactivate keeps them; their owner's death still closes them. */
+    private val parked = HashSet<Int>()
 
     /**
      * Error text for calls on a lost display. Binder keeps only the type and message, so
@@ -183,8 +185,18 @@ internal object VdmHostLink {
         checkNotNull(host) { "Хост виртуального устройства завершился" }.resizeDisplay(id, width, height, density)
     }
 
+    /** ADR 0144: null parks the display (its tasks stay, nothing is drawn), a Surface re-attaches it. */
+    @Synchronized fun setSurface(id: Int, surface: Surface?) {
+        check(id !in lost) { HOST_RESTARTING }
+        check(owned.containsKey(id)) { "Экран уже закрыт" }
+        checkNotNull(host) { "Хост виртуального устройства завершился" }.setDisplaySurface(id, surface)
+        if (surface == null) parked += id else parked -= id
+        AppLog.i("VDM дисплей $id ${if (surface == null) "припаркован" else "снова на поверхности"}", false)
+    }
+
     @Synchronized fun release(id: Int) {
         lost.remove(id)
+        parked.remove(id)
         val (owner, death) = owned.remove(id) ?: return
         runCatching { owner.unlinkToDeath(death, 0) }
         runCatching { host?.releaseDisplay(id) }
@@ -199,5 +211,6 @@ internal object VdmHostLink {
         for (line in text.split("; ").take(40)) AppLog.i("VDMHOST| ${line.take(300)}", false)
     }
 
-    @Synchronized fun releaseAll() { for (id in owned.keys.toList()) release(id); lost.clear() }
+    /** Every display except parked ones (ADR 0144): those are closed by their owner, by expiry or by its death. */
+    @Synchronized fun releaseAll() { for (id in owned.keys.toList()) if (id !in parked) release(id); lost.clear() }
 }

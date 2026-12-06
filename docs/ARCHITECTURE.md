@@ -272,6 +272,7 @@ transcode/videoMode/DPI/fps/musicRate at once. **Enums are stored in prefs by na
 | Navigator in the host: a bare map, no buttons/list | the template was not mapped (`CarUi.Unknown`): `carapp/CarUiMapper.map`, `cmd car_dump` |
 | Brightness/contrast flicker, the picture "breathes" | `BitratePolicy`/`DesktopVideoQuality` (8 Mbit/s on Wi-Fi), ADR 0039; log `битрейт энкодера`, `бэклог`, `свой IDR ... не принят` |
 | Touch misses / jerks | `VideoGeometry.mapTouch`, `TouchDecimator` |
+| Apps start from scratch after a reconnect | `ChildParking`/`ChildParkPolicy` (ADR 0144): log `парковка:`, `M app park`; summary `parkAdopts`/`parkMisses` |
 | Picture less smooth on a weak link | `CongestionFps` (ADR 0142): log `fps по загрузке канала`, `M video fps-cap`; summary `fpsDowns` |
 
 Specific cars and past analyses are in the head-unit case base in Claude's memory (`memory/hu/INDEX.md`, outside the

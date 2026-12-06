@@ -157,7 +157,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
                 inputGateway.beginGeneration(generation, lifetime)
             }
             val id = bounded(25) {
-                check(remote.protocolVersion() == 5) { text(R.string.desk_err_version) }
+                check(remote.protocolVersion() == 6) { text(R.string.desk_err_version) }
                 remote.startDesktopSized(input.surface, lifetime, input.width, input.height, density, desktopMode)
             }
             check(id > 0) { text(R.string.desk_err_display) }
@@ -185,6 +185,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
 
     override fun onSurfaceClosing(generation: Long) {
         if (this.generation != generation) return
+        parkChildren()
         // Invalidate queued input before retiring the corresponding display.
         synchronized(stateLock) {
             EmbeddedSessionRegistry.deactivate(this)
@@ -310,6 +311,17 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         }
     }
 
+    /**
+     * ADR 0144: before the gateway deactivates (it closes every VirtualDevice display that is not parked), the app and
+     * navigator windows detach from their Surfaces and stay for the next car session. Bounded: a slow helper only means
+     * the windows are released as before.
+     */
+    private fun parkChildren() {
+        val remote = service ?: return
+        runCatching { binderCalls.submit { remote.parkChildren() }.get(PARK_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+            .onFailure { AppLog.i("DESKTOP park: ${it.javaClass.simpleName}", false) }
+    }
+
     private fun <T> bounded(seconds: Long, block: () -> T): T {
         val future = binderCalls.submit<T> { block() }
         return future.get(seconds, TimeUnit.SECONDS)
@@ -342,6 +354,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
     }
 
     override fun stop(onDone: () -> Unit) {
+        if (!stopping.get()) parkChildren()
         val firstStop = synchronized(stateLock) {
             stopping.compareAndSet(false, true).also { if (it) {
                 EmbeddedSessionRegistry.deactivate(this)
@@ -397,5 +410,9 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         AaState.status = text
         if (placeholder) core.showStatus(text)
         AppLog.i("DEX: $text")
+    }
+
+    private companion object {
+        const val PARK_TIMEOUT_MS = 1_500L
     }
 }

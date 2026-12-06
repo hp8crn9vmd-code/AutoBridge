@@ -198,6 +198,11 @@ class VdmHostMain private constructor(private val args: VdmHostPolicy.Args) {
             }
         }
 
+        override fun setDisplaySurface(displayId: Int, surface: Surface?) {
+            requireApp()
+            synchronized(this@VdmHostMain) { checkNotNull(displays[displayId]) { "Экран уже закрыт" }.surface = surface }
+        }
+
         override fun displayGroup(displayId: Int): Int {
             requireApp()
             return synchronized(this@VdmHostMain) { displays[displayId]?.let { groupOf(it.display) } ?: -1 }

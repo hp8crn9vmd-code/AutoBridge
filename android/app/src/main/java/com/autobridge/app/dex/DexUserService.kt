@@ -4,6 +4,7 @@ package com.autobridge.app.dex
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.display.VirtualDisplay
+import android.hardware.display.DisplayManager
 import android.os.Binder
 import android.os.Handler
 import android.os.HandlerThread
@@ -63,11 +64,15 @@ class DexUserService private constructor(private val context: Context,
         var launchedPackage: String? = null
         var taskStateAt = 0L
         var taskState = -1
+        /** Car-window name from the client (ADR 0144); null - an old client, never parked. */
+        var slot: String? = null
+        /** What happened at creation, for [childParkInfo]. */
+        var parkInfo = "fresh"
     }
 
     override fun protocolVersion(): Int {
         enforceClient()
-        return 5
+        return 6
     }
 
     override fun start(surface: Surface, lifetimeToken: IBinder, density: Int): Int =
@@ -235,7 +240,16 @@ class DexUserService private constructor(private val context: Context,
         checkNotNull(runtime).inject(key, checkNotNull(active.display).display.displayId)
     }
 
-    override fun createChildDisplay(surface: Surface, childToken: IBinder, width: Int, height: Int, density: Int): Int {
+    override fun createChildDisplay(surface: Surface, childToken: IBinder, width: Int, height: Int, density: Int): Int =
+        createChild(surface, childToken, width, height, density, null)
+
+    override fun createChildDisplayInSlot(surface: Surface, childToken: IBinder, width: Int, height: Int, density: Int,
+        slot: String): Int {
+        ChildParkPolicy.requireSlot(slot)
+        return createChild(surface, childToken, width, height, density, slot)
+    }
+
+    private fun createChild(surface: Surface, childToken: IBinder, width: Int, height: Int, density: Int, slot: String?): Int {
         enforceClient()
         try {
             EmbeddedDisplayPolicy.requireSize(width, height, density)
@@ -253,13 +267,16 @@ class DexUserService private constructor(private val context: Context,
                         if (session === parent && parent.children[childToken] === child) releaseChild(parent, child)
                     }
                 }
-                child = ChildSession(parent.epoch, surface, childToken, death, width, height, density)
+                child = ChildSession(parent.epoch, surface, childToken, death, width, height, density).also { it.slot = slot }
                 parent.children[childToken] = child
                 try {
                     childToken.linkToDeath(death, 0)
                     child.linked = true
                     ensureChildActive(parent, child, requireDisplay = false)
-                    child.display = checkNotNull(runtime).createChildDisplay(surface, width, height, density)
+                    val kept = slot?.let { ChildParking.take(it) }
+                    child.display = kept?.let { adopt(it, child, surface) }
+                        ?: checkNotNull(runtime).createChildDisplay(surface, width, height, density)
+                    if (slot != null && kept == null) child.parkInfo = "none"
                     ensureChildActive(parent, child)
                     val id = checkNotNull(child.display).display.displayId
                     validateChildDisplay(parent, child)
@@ -278,6 +295,80 @@ class DexUserService private constructor(private val context: Context,
             surface.release()
             throw error
         }
+    }
+
+    /**
+     * ADR 0144: the display parked for this slot at the last disconnect goes onto the new Surface, with its tasks.
+     * null - it could not be taken back (released here); the caller creates a fresh display.
+     */
+    private fun adopt(kept: ChildParking.Parked, child: ChildSession, surface: Surface): OwnedDisplay? {
+        val ageS = (SystemClock.elapsedRealtime() - kept.parkedAt) / 1000
+        val display = when (val old = kept.display) {
+            // The VirtualDevice display is reached through this session's gateway; the old one is deactivated.
+            is GatewayDisplay -> runCatching {
+                GatewayDisplay(delegatedInputGateway, old.id, old.owner, checkNotNull(context.getSystemService(DisplayManager::class.java)))
+            }.getOrNull()
+            else -> old
+        }
+        if (display == null) {
+            ChildParking.releaseQuietly(kept, "экран исчез")
+            child.parkInfo = "lost age=${ageS}s"
+            return null
+        }
+        return try {
+            display.setSurface(surface)
+            if (kept.width != child.width || kept.height != child.height || kept.density != child.density)
+                display.resize(child.width, child.height, child.density)
+            child.launchedPackage = kept.launchedPackage
+            child.parkInfo = "adopted pkg=${kept.launchedPackage} age=${ageS}s"
+            Log.i(TAG, "child slot=${kept.slot} re-attached display=${display.display.displayId} after ${ageS}s")
+            display
+        } catch (error: Throwable) {
+            Log.w(TAG, "parked display re-attach failed slot=${kept.slot}", error)
+            runCatching { display.release() }
+            child.parkInfo = "failed ${error.javaClass.simpleName} age=${ageS}s"
+            null
+        }
+    }
+
+    override fun childParkInfo(childToken: IBinder): String {
+        enforceClient()
+        return serialized(START_TIMEOUT_MS, softTimeout = true) {
+            val child = requireSession().children[childToken]
+            "${child?.parkInfo ?: "gone"} ${ChildParking.processInfo()}"
+        }
+    }
+
+    /** ADR 0144: right before the desktop stops; eligible children keep their displays, the rest are released later as before. */
+    override fun parkChildren() {
+        enforceClient(requirePrivileges = false)
+        serialized(STOP_TIMEOUT_MS, front = true, cancelOnTimeout = false) {
+            val parent = session ?: return@serialized
+            for (child in parent.children.values.toList()) parkChild(parent, child)
+        }
+    }
+
+    private fun parkChild(parent: Session, child: ChildSession) {
+        val display = child.display ?: return
+        val slot = child.slot
+        val pkg = child.launchedPackage
+        if (!ChildParkPolicy.eligible(slot, pkg)) return
+        runCatching { cancelChildTouch(child) }
+        val id = display.display.displayId
+        try {
+            display.setSurface(null)
+        } catch (error: Throwable) {
+            // Not detached: the ordinary release keeps the producer-before-Surface order.
+            Log.w(TAG, "child park failed display=$id; releasing", error)
+            return
+        }
+        unregisterInputDisplay(id, child.token)
+        parent.children.remove(child.token)
+        child.display = null
+        try { child.surface.release() }
+        finally { if (child.linked) runCatching { child.token.unlinkToDeath(child.death, 0) } }
+        ChildParking.put(ChildParking.Parked(checkNotNull(slot), display, child.width, child.height, child.density,
+            checkNotNull(pkg), SystemClock.elapsedRealtime()))
     }
 
     override fun launchChildApp(childToken: IBinder, packageName: String, className: String) {

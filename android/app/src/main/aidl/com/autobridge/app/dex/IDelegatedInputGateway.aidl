@@ -18,4 +18,6 @@ interface IDelegatedInputGateway {
     int createDeviceDisplay(in Surface surface, String name, int width, int height, int density, int flags, IBinder owner);
     void resizeDeviceDisplay(int displayId, int width, int height, int density);
     void releaseDeviceDisplay(int displayId);
+    /** ADR 0144: null parks the VirtualDevice display (kept through the next deactivate), a Surface re-attaches it. */
+    void setDeviceDisplaySurface(int displayId, in Surface surface);
 }

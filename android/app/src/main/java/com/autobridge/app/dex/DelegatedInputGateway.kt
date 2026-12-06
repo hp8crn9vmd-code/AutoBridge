@@ -155,6 +155,12 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
         VdmHostLink.release(displayId)
     }
 
+    /** ADR 0144: parking comes right before deactivate, re-attaching in the next session; both by the producer only. */
+    @Synchronized override fun setDeviceDisplaySurface(displayId: Int, surface: android.view.Surface?) {
+        requireCaller()
+        VdmHostLink.setSurface(displayId, surface)
+    }
+
     @Synchronized override fun injectInput(displayId: Int, token: IBinder, event: InputEvent, actionButton: Int) {
         try {
             requireActive()

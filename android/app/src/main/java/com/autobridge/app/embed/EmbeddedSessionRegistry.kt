@@ -57,7 +57,7 @@ internal object EmbeddedSessionRegistry {
     }
 
     fun create(uid: Int, surface: Surface, token: IBinder, requestedParent: Int,
-        width: Int, height: Int, density: Int): Int {
+        width: Int, height: Int, density: Int, slot: String? = null): Int {
         EmbeddedGatewayPolicy.requireGeometry(width, height, density)
         require(surface.isValid && token.isBinderAlive) { "Поверхность встроенного приложения недоступна" }
         val lease = synchronized(lock) {
@@ -74,7 +74,11 @@ internal object EmbeddedSessionRegistry {
         try {
             token.linkToDeath(lease.death, 0)
             lease.linked = true
-            lease.childDisplay = activeCall(lease) { it.createChildDisplay(surface, token, width, height, density) }
+            // ADR 0144: a named window gets back the display parked for it at the last disconnect
+            lease.childDisplay = activeCall(lease) {
+                if (slot != null) it.createChildDisplayInSlot(surface, token, width, height, density, slot)
+                else it.createChildDisplay(surface, token, width, height, density)
+            }
             synchronized(lock) {
                 check(parent === lease.parent && leases[lease.handle] === lease && token.isBinderAlive) {
                     "Сеанс рабочего стола завершился"
@@ -87,6 +91,12 @@ internal object EmbeddedSessionRegistry {
             throw error
         }
     }
+
+    /** ADR 0144: "adopted pkg=… age=…s" / "none" / "fresh", then the helper process pid and age; null - not known. */
+    fun parkInfo(uid: Int, handle: Int): String? = runCatching {
+        val lease = active(uid, handle)
+        activeCall(lease) { it.childParkInfo(lease.token) }
+    }.getOrNull()
 
     /** The window's child display id; -1 if the window is closed. */
     fun childDisplayId(uid: Int, handle: Int): Int = runCatching { active(uid, handle).childDisplay }.getOrDefault(-1)

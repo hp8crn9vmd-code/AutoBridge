@@ -41,6 +41,12 @@ interface IDexUserService {
     void injectChildKey(IBinder childToken, int keycode) = 22;
     /** The same app's copy in another profile of this phone (work profile, Private Space) on this child's display (ADR 0129). Null when started, otherwise why not; nothing is launched then. */
     String launchChildAppInProfile(IBinder childToken, String packageName, int userId) = 23;
+    /** Protocol 6 (ADR 0144): like createChildDisplay, but a display parked for [slot] at the last disconnect is re-attached. */
+    int createChildDisplayInSlot(in Surface surface, IBinder childToken, int width, int height, int density, String slot) = 24;
+    /** One line for the log: whether this child's display was re-attached, and the producer process state. */
+    String childParkInfo(IBinder childToken) = 25;
+    /** Before the desktop stops: detach eligible children from their Surfaces and keep them for the next session. */
+    void parkChildren() = 26;
     // Terminal shutdown. The delegated backend releases its producers and keeps its process.
     void destroy() = 16777114;
 }

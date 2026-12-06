@@ -632,8 +632,9 @@ internal object EmbedHost {
             val surface = slot.surface ?: Surface(texture).also { slot.surface = it }
             texture.setDefaultBufferSize(w, h)
             val token = Binder()
-            slot.handle = timed(slot, "create") { EmbeddedSessionRegistry.create(uid, surface, token, display, w, h, dpi) }
+            slot.handle = timed(slot, "create") { EmbeddedSessionRegistry.create(uid, surface, token, display, w, h, dpi, slot.name) }
             AppLog.i("EMBED ${slot.name}: окно создано handle=${slot.handle} display=$display ${w}x$h dpi=$dpi$scaled", false)
+            noteParking(slot)
             slot.token = token
             slot.leaseDisplay = display
             slot.geomW = w
@@ -863,6 +864,28 @@ internal object EmbedHost {
         slot.geomDpi = 0
         resetFullscreen(slot)
     }
+
+    /**
+     * ADR 0144: did the window get back the display parked at the last disconnect? "adopted" - the app keeps its screen;
+     * "none" with the same helper pid - nothing was parked; a new pid - Android ended the helper and the parked display with it.
+     */
+    private fun noteParking(slot: EmbedSlot) {
+        if (slot === alice) return
+        val info = EmbeddedSessionRegistry.parkInfo(uid, slot.handle) ?: return
+        AppLog.i("EMBED ${slot.name}: парковка: $info", false)
+        val kind = info.substringBefore(' ')
+        val pid = Regex("pid=(\\d+)").find(info)?.groupValues?.get(1)
+        val samePid = pid != null && pid == lastHelperPid
+        if (pid != null) lastHelperPid = pid
+        if (kind == "adopted") com.autobridge.app.metrics.Metrics.summary?.parkAdopted()
+        else if (kind != "fresh") com.autobridge.app.metrics.Metrics.summary?.parkMissed()
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "park", "slot" to slot.name, "result" to kind,
+            "pkg" to Regex("pkg=(\\S+)").find(info)?.groupValues?.get(1), "ageS" to Regex("age=(\\d+)s").find(info)?.groupValues?.get(1),
+            "helper" to if (pid == null) "-" else if (samePid) "same" else "new")
+    }
+
+    /** The helper process pid seen at the last window creation: a new one means the helper was restarted. Worker thread. */
+    private var lastHelperPid: String? = null
 
     private fun releaseLease(slot: EmbedSlot) {
         val handle = slot.handle

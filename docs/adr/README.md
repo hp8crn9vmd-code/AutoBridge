@@ -172,3 +172,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0141 | [The pre-launch waits for a healthy link and belongs to one connection](0141-prewarm-waits-for-a-healthy-link.md) | accepted |
 | 0142 | [The frame rate follows link congestion](0142-frame-rate-follows-link-congestion.md) | accepted |
 | 0143 | [CR-V 2026 on the cable: "Auto" takes the wide screen](0143-crv-2026-wired-auto-takes-the-wide-screen.md) | accepted |
+| 0144 | [Car windows survive a disconnect (experiment)](0144-car-windows-survive-a-disconnect.md) | proposed |

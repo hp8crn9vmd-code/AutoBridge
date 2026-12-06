@@ -16,4 +16,6 @@ interface IVdmHost {
     /** The display's displayGroupId as the host sees it, -1 if not read. */
     int displayGroup(int displayId);
     String lastError();
+    /** Park (null) or re-attach a display's Surface without releasing the display: its tasks stay (ADR 0144). */
+    void setDisplaySurface(int displayId, in Surface surface);
 }
