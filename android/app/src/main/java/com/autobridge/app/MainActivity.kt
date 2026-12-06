@@ -136,6 +136,7 @@ class MainActivity : Activity() {
         applyHideFromRecents()
         PhoneActivation.maybeAutoReactivate(this)
         CarAutoStart.onOpen(this)
+        UsbCableWatch.start(this)
     }
 
     /** The home-screen card in "Recents" per the setting (issue #285); the launcher task on the head unit is excluded by the manifest. */
@@ -149,6 +150,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         resumed = false
+        UsbCableWatch.stop(this)
         handler.removeCallbacks(refresh)
         current()?.onHide()
         super.onPause()

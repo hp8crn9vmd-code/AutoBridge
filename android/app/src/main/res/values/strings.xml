@@ -9,4 +9,10 @@
     <!-- Language names are written in their own language and are not translated. -->
     <string name="lang_en" translatable="false">English</string>
     <string name="lang_ar" translatable="false">العربية</string>
+    <!-- USB cable diagnostics (UsbCableWatch, ADR 0126) -->
+    <string name="usb_hint_channel">Cable tips</string>
+    <string name="usb_no_data_title">The cable only charges</string>
+    <string name="usb_no_data_text">The phone is charging, but no data goes through the cable. Use a data cable and the car\'s USB port with the phone icon, without hubs or adapters.</string>
+    <string name="usb_no_aoa_title">The car did not start CarLife</string>
+    <string name="usb_no_aoa_text">The cable carries data, but the head unit did not switch the phone to CarLife. Pick CarLife on the head unit screen, or try another USB port.</string>
 </resources>

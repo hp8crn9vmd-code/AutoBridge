@@ -2,6 +2,8 @@
   "latest": "2.4.4",
   "markers": {
     "attached": "== USB_ACCESSORY_ATTACHED",
+    "usb_no_data": "USB КАБЕЛЬ: .*вывод=NO_DATA",
+    "usb_no_aoa": "USB КАБЕЛЬ: .*вывод=DATA_NO_ACCESSORY",
     "acc_no_perm": "аксессуар\\[\\d+\\]: .*hasPermission=false",
     "acc_not_carlife": "строки Baidu/CarLife: НЕТ",
     "open_acc_fail": "openAccessory вернул null|ERROR openAccessory",
@@ -36,6 +38,129 @@
     "bitrate_swing": "битрейт энкодера (8000 -> 5600|941 -> 800)"
   },
   "rules": [
+    {
+      "id": "usb_no_data",
+      "title": "Кабель только заряжает: нет передачи данных",
+      "title_en": "The cable only charges: no data link",
+      "phase": "first_connect",
+      "category": "user_setup",
+      "score": 80,
+      "all": [
+        [
+          "n_sessions",
+          "==",
+          0
+        ],
+        [
+          "m.attached",
+          "==",
+          0
+        ],
+        [
+          "m.hu_proto",
+          "==",
+          0
+        ],
+        [
+          "m.wifi_wait",
+          "==",
+          0
+        ],
+        [
+          "m.usb_no_data",
+          ">=",
+          1
+        ]
+      ],
+      "evidence": [
+        "usb_no_data"
+      ],
+      "suppresses": [
+        "aoa_not_started"
+      ],
+      "advice": "Телефон заряжается, но по кабелю не идут данные: кабель только для зарядки, порт только для зарядки или USB-хаб. Возьмите кабель с передачей данных и порт USB с иконкой телефона, без хабов и переходников.",
+      "advice_en": "The phone is charging, but no data goes through the cable: a charge-only cable, a charge-only port or a USB hub. Use a data cable and the USB port with the phone icon, without hubs or adapters.",
+      "what": "Телефон заряжается, но по кабелю не идут данные.",
+      "what_en": "The phone is charging, but no data goes through the cable.",
+      "steps": [
+        {
+          "text": "Возьмите кабель с передачей данных (лучше короткий, из комплекта телефона)",
+          "text_en": "Use a data cable (a short one from the phone box is best)"
+        },
+        {
+          "text": "Подключите в порт USB с иконкой телефона, без хабов и переходников",
+          "text_en": "Plug into the USB port with the phone icon, no hubs or adapters"
+        }
+      ],
+      "ask": "Каким кабелем и в какой порт подключён телефон?",
+      "ask_en": "Which cable and which port is the phone plugged into?"
+    },
+    {
+      "id": "usb_no_aoa",
+      "title": "Данные по кабелю идут, но машина не включила CarLife",
+      "title_en": "Data goes through the cable, but the car didn't start CarLife",
+      "phase": "first_connect",
+      "category": "user_setup",
+      "score": 78,
+      "all": [
+        [
+          "n_sessions",
+          "==",
+          0
+        ],
+        [
+          "m.attached",
+          "==",
+          0
+        ],
+        [
+          "m.hu_proto",
+          "==",
+          0
+        ],
+        [
+          "m.wifi_wait",
+          "==",
+          0
+        ],
+        [
+          "m.usb_no_aoa",
+          ">=",
+          1
+        ],
+        [
+          "m.usb_no_data",
+          "==",
+          0
+        ]
+      ],
+      "evidence": [
+        "usb_no_aoa"
+      ],
+      "suppresses": [
+        "aoa_not_started"
+      ],
+      "advice": "Кабель и порт передают данные, но магнитола не переключила телефон в режим CarLife. 1) На экране магнитолы выберите CarLife (на VW/Skoda: плитку Baidu CarLife, не Android Auto). 2) Удалите оригинальный Baidu CarLife и другие CarLife-клиенты: ГУ отдаёт кабель им. 3) Попробуйте другой порт USB.",
+      "advice_en": "The cable and port carry data, but the head unit didn't switch the phone to CarLife. 1) Pick CarLife on the head unit screen (VW/Skoda: the Baidu CarLife tile, not Android Auto). 2) Uninstall the original Baidu CarLife and other CarLife clients: the head unit hands the cable to them. 3) Try another USB port.",
+      "what": "Кабель передаёт данные, но магнитола не включила CarLife.",
+      "what_en": "The cable carries data, but the head unit didn't start CarLife.",
+      "steps": [
+        {
+          "text": "На магнитоле выберите CarLife (на VW/Skoda — плитку Baidu CarLife)",
+          "text_en": "On the head unit pick CarLife (VW/Skoda: Baidu CarLife tile)"
+        },
+        {
+          "text": "Удалите оригинальный Baidu CarLife и другие CarLife-клиенты",
+          "text_en": "Uninstall the original Baidu CarLife and other CarLife clients"
+        },
+        {
+          "text": "Попробуйте другой порт USB",
+          "text_en": "Try another USB port"
+        }
+      ],
+      "ask": "Что показывает магнитола при подключении (фото)?",
+      "ask_en": "What does the head unit show when you connect (photo)?"
+    },
     {
       "id": "aoa_not_started",
       "title": "Машина не включила режим CarLife на кабеле",

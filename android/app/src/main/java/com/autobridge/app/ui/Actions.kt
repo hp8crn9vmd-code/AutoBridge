@@ -33,6 +33,7 @@ object Actions {
             AppLog.i("аксессуар не найден (getAccessoryList=${if (list == null) "null" else "[]"})")
             CarLifeState.accessory = "не найден"
             CarLifeState.status = "ждём аксессуар"
+            com.autobridge.app.UsbCableWatch.check(ctx, reason)
             return
         }
         for ((i, acc) in list.withIndex()) {

@@ -41,6 +41,14 @@ Rules that follow:
   `REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE` was not declared in the fork; the reason is unknown. It is a normal
   permission, so it is declared now, and pairings made earlier start observing on the next app opening.
 
+- Phase 2 (USB without the kernel): `UsbCableProbe` reads the sticky battery and USB state broadcasts and the
+  accessory list; `UsbCableVerdict` names what is missing (no data lines, data but no CarLife switch, no permission).
+  `UsbCableWatch` logs one `USB КАБЕЛЬ:` line per change while the app is open and posts one notification per plug-in.
+  A charge-only cable in a car port reports AC power, exactly like a wall charger, so "no data" is told to the user only
+  when the chosen car is near over Bluetooth or the power comes from a USB host; "data but no CarLife" waits 8 s for the
+  head unit to switch. Nothing is said during a session or an over-the-air wait. The log line feeds two log-diagnosis
+  rules (`usb_no_data`, `usb_no_aoa`) that replace the generic `aoa_not_started` advice when present.
+
 ## Alternatives
 
 - Optional root mode for power users: rejected; one code path for everybody keeps support and the car safe.

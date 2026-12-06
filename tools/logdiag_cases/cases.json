@@ -21,5 +21,9 @@
   {"log": "p2p_busy_no_hotspot.log", "version": "2.6.0", "not": ["p2p_hotspot_busy"],
    "facts": {"m.p2p_busy_reason": 3, "m.hotspot_iface": 0}},
   {"log": "miui_screen_off_kill.log", "version": "2.6.0", "has": ["process_killed"],
-   "facts": {"m.low_memory": 1}}
+   "facts": {"m.low_memory": 1}},
+  {"log": "usb_no_data.log", "version": "6.1.0", "top": "usb_no_data",
+   "facts": {"n_sessions": 0, "m.attached": 0, "m.usb_no_data": 1}},
+  {"log": "usb_no_aoa.log", "version": "6.1.0", "top": "usb_no_aoa",
+   "facts": {"n_sessions": 0, "m.attached": 0, "m.usb_no_aoa": 1}}
 ]

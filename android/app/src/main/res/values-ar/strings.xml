@@ -3,4 +3,10 @@
     <string name="action_stop">إيقاف</string>
 
     <string name="lang_title">اللغة</string>
+    <!-- USB cable diagnostics (UsbCableWatch, ADR 0126) -->
+    <string name="usb_hint_channel">نصائح الكابل</string>
+    <string name="usb_no_data_title">الكابل يشحن فقط</string>
+    <string name="usb_no_data_text">الهاتف يشحن، لكن لا تمر بيانات عبر الكابل. استخدم كابل بيانات ومنفذ USB في السيارة الذي عليه أيقونة الهاتف، دون موزّع أو محوّل.</string>
+    <string name="usb_no_aoa_title">لم تبدأ السيارة CarLife</string>
+    <string name="usb_no_aoa_text">الكابل ينقل البيانات، لكن شاشة السيارة لم تحوّل الهاتف إلى CarLife. اختر CarLife من شاشة السيارة، أو جرّب منفذ USB آخر.</string>
 </resources>

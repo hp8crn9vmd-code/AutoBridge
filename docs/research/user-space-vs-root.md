@@ -21,8 +21,9 @@ plan of phases.
 0. **Guardrails** (done with ADR 0126): the rule, the invariant, `NoRootGuardTest`.
 1. **Start with the car without boot services** (done with ADR 0126): `CarPresenceService`, shared `onLink`,
    `LinkDedup`. Next: measure car-on → picture time from tester logs.
-2. **USB without the kernel:** detect a charge-only cable and the accessory permission dialog, say so on the phone,
-   count "phone not reading" in the diagnostics report.
+2. **USB without the kernel** (done, ADR 0126): `UsbCableProbe` / `UsbCableVerdict` / `UsbCableWatch` tell a charge-only
+   cable from a head unit that did not start CarLife, in the log, a notification and the log diagnosis (`usb_no_data`,
+   `usb_no_aoa`). Next: an in-app card on the home screen (needs a design mockup first).
 3. **Internet for the car instead of a TBox:** study only; a report before any code.
 4. **Open replacement for OEM files:** more `HuProfile` quirks and log-diagnosis rules, so that a car fix is data.
 5. **Proof:** fill the scorecard from the emulator and testers' cars and publish it in the release notes.
