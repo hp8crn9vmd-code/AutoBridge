@@ -257,7 +257,60 @@ class BridgeService : Service() {
         val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val temp = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1)
         val plugged = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
-        return com.autobridge.app.metrics.Metrics.Battery(if (level < 0) -1 else level * 100 / scale, if (temp < 0) -1.0 else temp / 10.0, plugged)
+        val raw = runCatching { getSystemService(android.os.BatteryManager::class.java)
+            .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) }.getOrDefault(0)
+        return com.autobridge.app.metrics.Metrics.Battery(if (level < 0) -1 else level * 100 / scale, if (temp < 0) -1.0 else temp / 10.0, plugged,
+            com.autobridge.app.metrics.UxLogic.currentMa(raw, plugged))
+    }
+
+    /** Phone memory for the resource sample (ADR 0138): available MB and Android's low-memory flag. */
+    private fun readMemory(): Pair<Long, Boolean>? = runCatching {
+        val info = android.app.ActivityManager.MemoryInfo()
+        getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
+        info.availMem / (1024 * 1024) to info.lowMemory
+    }.getOrNull()
+
+    /**
+     * AutoBridge exits Android recorded since the last call (crash, ANR, low memory…), oldest first; the last seen time is kept
+     * in prefs so each exit is reported once (ADR 0138).
+     */
+    private fun readExits(): List<String> = runCatching {
+        val prefs = getSharedPreferences("metrics", Context.MODE_PRIVATE)
+        val since = prefs.getLong("exit_seen_ms", 0L)
+        val list = getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(packageName, 0, 16)
+            .filter { it.timestamp > since }
+        if (list.isNotEmpty()) prefs.edit().putLong("exit_seen_ms", list.maxOf { it.timestamp }).apply()
+        // the first call ever only sets the mark: old exits from before this version are not this session's news
+        if (since == 0L) emptyList() else list.sortedBy { it.timestamp }.mapNotNull { com.autobridge.app.metrics.UxLogic.exitName(it.reason) }
+    }.getOrDefault(emptyList())
+
+    /** The phone in the hand during a car session: unlocks and screen-on time of the phone's own screen (ADR 0138). */
+    private var phoneScreenOnAt = 0L
+    private val phoneUseReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val summary = com.autobridge.app.metrics.Metrics.summary ?: return
+            val now = SystemClock.elapsedRealtime()
+            when (intent.action) {
+                Intent.ACTION_USER_PRESENT -> {
+                    summary.phoneUnlocked()
+                    com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "phone-unlock")
+                }
+                Intent.ACTION_SCREEN_ON -> phoneScreenOnAt = now
+                Intent.ACTION_SCREEN_OFF -> if (phoneScreenOnAt > 0) {
+                    val s = (now - phoneScreenOnAt) / 1000
+                    summary.phoneScreenOn(s)
+                    com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "phone-screen", "onS" to s)
+                    phoneScreenOnAt = 0L
+                }
+            }
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val name = com.autobridge.app.metrics.UxLogic.trimName(level)
+        com.autobridge.app.metrics.Metrics.summary?.trim(name)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.RES, "trim", "level" to name)
     }
 
     override fun onCreate() {
@@ -265,6 +318,13 @@ class BridgeService : Service() {
         alive = true
         AppLog.init(this)
         com.autobridge.app.metrics.Metrics.battery = { readBattery() }
+        com.autobridge.app.metrics.Metrics.memory = { readMemory() }
+        com.autobridge.app.metrics.Metrics.exits = { readExits() }
+        runCatching {
+            registerReceiver(phoneUseReceiver, IntentFilter().apply {
+                addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
+            }, Context.RECEIVER_NOT_EXPORTED)
+        }
         AaPrefs(this).migrateTo30()        // the app may have started from USB without opening (same in MainActivity.onCreate)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_channel_bridge), NotificationManager.IMPORTANCE_LOW))
@@ -1317,6 +1377,7 @@ class BridgeService : Service() {
             unregisterReceiver(detachReceiver)
         } catch (_: Exception) {
         }
+        runCatching { unregisterReceiver(phoneUseReceiver) }
         stopRequested = true
         alive = false
         autoMode = false

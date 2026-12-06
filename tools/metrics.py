@@ -34,6 +34,17 @@ METRICS = [
     ("battery drain, %/h", lambda s: num(dig(s, "battery", "drainPctPerHour")), -1, 0.20, 2),
     ("battery max temperature, C", lambda s: num(dig(s, "battery", "tempMaxC")), -1, 0.05, 1.5),
     ("voice success, %", lambda s: voice_rate(s), +1, 0.10, 10),
+    # user experience (schema 2, ADR 0138); older sessions have no "ux" and count as not measured
+    ("UX score", lambda s: num(dig(s, "ux", "score")), +1, 0.05, 5),
+    ("screen change p50, ms", lambda s: num(dig(s, "ux", "navP50Ms")), -1, 0.20, 50),
+    ("open -> first frame p50, ms", lambda s: num(dig(s, "ux", "firstFrameP50Ms")), -1, 0.15, 100),
+    ("launcher freezes per session", lambda s: num(dig(s, "ux", "uiFreezes")), -1, 0.50, 1),
+    ("launcher jank per 1000 frames", lambda s: per_mille(dig(s, "ux", "uiJank"), dig(s, "ux", "uiFrames")), -1, 0.30, 5),
+    ("slow touches, %", lambda s: percent(dig(s, "ux", "touchSlow"), dig(s, "ux", "touchSamples")), -1, 0.30, 2),
+    ("crashes and ANRs per session", lambda s: crashes(s), -1, 0.0, 1),
+    ("window resize p50, ms", lambda s: num(dig(s, "ux", "resizeP50Ms")), -1, 0.25, 50),
+    ("warm opens, %", lambda s: percent(dig(s, "ux", "warmOpens"), total(dig(s, "ux", "warmOpens"), dig(s, "ux", "coldOpens"))), +1, 0.15, 10),
+    ("battery current, mA", lambda s: num(dig(s, "ux", "currentAvgMa"), positive=True), -1, 0.15, 80),
 ]
 
 
@@ -58,6 +69,28 @@ def median_or_none(values):
     return statistics.median(values) if values else None
 
 
+def per_mille(part, whole):
+    part, whole = num(part), num(whole)
+    return 1000.0 * part / whole if part is not None and whole else None
+
+
+def percent(part, whole):
+    part, whole = num(part), num(whole)
+    return 100.0 * part / whole if part is not None and whole else None
+
+
+def total(*values):
+    nums = [num(v) for v in values]
+    return sum(nums) if all(v is not None for v in nums) else None
+
+
+def crashes(s):
+    exits = dig(s, "ux", "exits")
+    if not isinstance(exits, dict):
+        return None
+    return float(sum(int(exits.get(k) or 0) for k in ("crash", "crash-native", "anr")))
+
+
 def voice_rate(s):
     v = s.get("voice") or {}
     tries = v.get("tries") or 0
@@ -69,7 +102,9 @@ def voice_rate(s):
 SUMMARY_KEYS = {"firstVideoMs": ("firstVideoMs",), "fpsP50": ("video", "fpsP50"), "fpsP5": ("video", "fpsP5"),
                 "writeMaxMs": ("video", "writeMaxMs"), "touchP95": ("resources", "touchToFrameP95Ms"),
                 "cpuMax": ("resources", "cpuMaxPct"), "heapMaxMb": ("resources", "heapMaxMb"),
-                "battTempMax": ("battery", "tempMaxC"), "drainPerH": ("battery", "drainPctPerHour")}
+                "battTempMax": ("battery", "tempMaxC"), "drainPerH": ("battery", "drainPctPerHour"),
+                "ux": ("ux", "score"), "navP50": ("ux", "navP50Ms"), "firstFrameP50": ("ux", "firstFrameP50Ms"),
+                "uiFreezes": ("ux", "uiFreezes"), "currentMa": ("ux", "currentAvgMa")}
 M_LINE = re.compile(r"^(?:\S+ )?M (\w+) (\w+)((?: [\w.]+=(?:\"[^\"]*\"|\S*))*) t=(-?\d+)\s*$")
 KV = re.compile(r"([\w.]+)=(\"[^\"]*\"|\S*)")
 

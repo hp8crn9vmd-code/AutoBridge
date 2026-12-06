@@ -27,8 +27,14 @@ object Metrics {
     @Volatile private var t0 = 0L
 
     /** Battery level %, temperature °C and charging; set by the service (needs a Context), null - unknown. */
-    data class Battery(val level: Int, val tempC: Double, val charging: Boolean)
+    data class Battery(val level: Int, val tempC: Double, val charging: Boolean, val currentMa: Double? = null)
     @Volatile var battery: () -> Battery? = { null }
+    /** Phone memory: available MB and the low-memory flag; set by the service, null - unknown (ADR 0138). */
+    @Volatile var memory: () -> Pair<Long, Boolean>? = { null }
+    /** AutoBridge exits recorded by Android since the last call (UxLogic.exitName); read once at a session start. */
+    @Volatile var exits: () -> List<String> = { emptyList() }
+    /** Launcher frame durations (LauncherActivity), taken with each resource sample. */
+    val frames = UxLogic.Frames()
 
     /** The current car session's summary; null - no session (events are still logged). */
     @Volatile var summary: SessionSummary? = null
@@ -39,6 +45,11 @@ object Metrics {
         t0 = clock()
         summary = s
         ev(SESSION, "start", "transport" to s.transport, "app" to s.app, "device" to s.device, "sdk" to s.sdk)
+        frames.take() // frames from before the session are not its own
+        for (e in runCatching { exits() }.getOrDefault(emptyList())) {
+            s.exit(e)
+            ev(SESSION, "exit", "reason" to e)
+        }
     }
 
     /** The session ended: its summary line; the summary is returned for the JSON file and forgotten. */

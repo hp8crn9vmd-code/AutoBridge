@@ -58,7 +58,10 @@ object PhoneAssistant {
                     // the assistant's own new task (wherever it went): AutoBridge's, may be closed or moved later
                     if (top == pkg && before != null && t.taskId !in before) TaskOwnership.claim(t.taskId)
                     if (pulling && top == pkg && display == TaskOwnership.PHONE && !TaskOwnership.mayTouch(t.taskId, display, own, before) &&
-                        skipped.add(t.taskId)) AppLog.i("ASSIST задача ${t.taskId} $pkg на телефоне открыта пользователем: не переношу (ADR 0127)")
+                        skipped.add(t.taskId)) {
+                        AppLog.i("ASSIST задача ${t.taskId} $pkg на телефоне открыта пользователем: не переношу (ADR 0127)")
+                        conflict("phone-owned", pkg, android.os.SystemClock.elapsedRealtime() - start)
+                    }
                     if (display == displayId && top != pkg && reported.add(t.taskId)) {
                         AppLog.i("ASSIST на панели Алисы открылось $top (задача ${t.taskId}): ${t.baseIntent.action} ${t.baseIntent.dataString}")
                         runCatching { onForeign(t) }.onFailure { AppLog.i("ASSIST разбор $top: ${it.javaClass.simpleName}: ${it.message}") }
@@ -126,9 +129,18 @@ object PhoneAssistant {
             moved[c.taskId] = (moved[c.taskId] ?: 0) + 1
             val ms = android.os.SystemClock.elapsedRealtime() - start
             runCatching { moveTask(c.taskId, target) }
-                .onSuccess { AppLog.i("$tag ${c.cls} задача ${c.taskId} с дисплея ${c.display} -> дисплей $target через $ms мс") }
+                .onSuccess {
+                    AppLog.i("$tag ${c.cls} задача ${c.taskId} с дисплея ${c.display} -> дисплей $target через $ms мс")
+                    conflict("moved", pkg, ms)
+                }
                 .onFailure { AppLog.i("$tag перенос задачи ${c.taskId}: ${it.cause ?: it}") }
         }
+    }
+
+    /** A car app's task was on the wrong screen (moved back) or the same app is open on the phone by the user (ADR 0138). */
+    private fun conflict(kind: String, pkg: String, ms: Long) {
+        com.autobridge.app.metrics.Metrics.summary?.conflict()
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "conflict", "kind" to kind, "pkg" to pkg, "ms" to ms)
     }
 
     /**

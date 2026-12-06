@@ -199,7 +199,7 @@ internal fun EmbedLayer(
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
                         // the texture belongs to the slot: the child display's producer runs under it
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = synchronized(slot.lock) { slot.texture !== st }
-                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) = EmbedHost.frameArrived(slot)
                     }
                     setOnTouchListener { v, ev ->
                         if (!slot.interactive) false else { EmbedHost.touch(slot, ev, v.width, v.height); true }

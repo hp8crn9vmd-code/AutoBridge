@@ -32,7 +32,9 @@ non-English ones that have not been migrated yet.
 Reads `sessions/session-*.json` from the app's report zips (6.4.7+; older zips: the `M session` log lines) and prints a
 per-version table (median and worst per session). `--baseline X --candidate Y` gives each metric a verdict (better /
 same / worse / not enough data, fewer than 3 sessions per side) and exits with 1 when any metric is worse. Metrics,
-directions and thresholds are in `METRICS` at the top of the file. ADR 0135.
+directions and thresholds are in `METRICS` at the top of the file. ADR 0135. Since 6.4.10 (schema 2) the `ux` block adds
+the UX score, screen change and open -> first frame times, launcher jank and freezes, slow touches, crashes/ANRs, window
+resizes, warm opens and battery current (ADR 0138); `sessions/live-*.json` is the session that was still running.
 
 ```
 python -X utf8 tools/metrics.py <reports…> [--json]

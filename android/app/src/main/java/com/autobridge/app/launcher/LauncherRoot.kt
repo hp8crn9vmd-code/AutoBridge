@@ -118,10 +118,21 @@ fun LauncherRoot(connected: Boolean) {
                     LaunchedEffect(area) {
                         if (area != Area.Home && area != Area.Navigator && area !is Area.App) model.home()
                     }
+                    // tap/go -> the new screen drawn (ADR 0138): the frame after the one that composed it
+                    LaunchedEffect(area) {
+                        androidx.compose.runtime.withFrameNanos { }
+                        model.navShown(area)
+                    }
                     // sky over the whole screen; the dock at the chosen edge (ADR 0118, bottom by default, ADR 0101), app windows
                     // and "two windows" take only the remaining area (areaRect), they do not cover the dock. The edge is physical: Ltr.
                     val side = model.dockSide
                     val dock = AppDockLogic.geometry(spec.w, spec.h, spec.t, side)
+                    LaunchedEffect(spec.w, spec.h, side, dock.icon) {
+                        val layout = "${spec.w}x${spec.h} side=$side icon=${dock.icon} strip=${dock.thickness} density=${"%.2f".format(java.util.Locale.ROOT, density.density)}"
+                        com.autobridge.app.metrics.Metrics.summary?.layout(layout)
+                        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "layout", "w" to spec.w, "h" to spec.h, "side" to side,
+                            "icon" to dock.icon, "strip" to dock.thickness, "density" to density.density)
+                    }
                     val areaBox: @Composable (Modifier) -> Unit = { mod ->
                         Box(mod.onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
                             if (area == Area.Home) LocaleDir { GlassHome() }

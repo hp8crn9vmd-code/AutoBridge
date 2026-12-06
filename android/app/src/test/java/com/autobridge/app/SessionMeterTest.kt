@@ -22,6 +22,15 @@ class SessionMeterTest {
         assertEquals(60L, s.maxMs)
     }
 
+    @Test fun touchToFrameCountsSlowResponsesForTheWholeSession() {
+        val m = TouchToFrame(window = 2)
+        for (d in listOf(40L, 1_200L, 30L, 1_500L, 20L)) { m.onTouchDown(0); m.onFrame(d) }
+        val s = m.stats()!!
+        assertEquals(2, s.count) // the window
+        assertEquals(5, s.total) // the session
+        assertEquals(2, s.slow)
+    }
+
     @Test fun cpuMeterGivesShareOfOneCoreBetweenSamples() {
         val c = CpuMeter()
         assertNull(c.sample(1_000, 500))

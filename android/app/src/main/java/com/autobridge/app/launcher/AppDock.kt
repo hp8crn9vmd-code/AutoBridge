@@ -54,15 +54,16 @@ internal fun Dock(g: AppDockLogic.Geometry) {
     val splitLabel = stringResource(R.string.l_dock_split)
     val voiceLabel = stringResource(R.string.l_voice_type)
     @Composable fun icons() {
-        DockIcon(g, dialer, Ico.PHONE, phoneLabel, open = dialer != null && area == Area.App(dialer)) { LauncherActions.openPhone() }
+        DockIcon(g, dialer, Ico.PHONE, phoneLabel, open = dialer != null && area == Area.App(dialer)) { dockTap("phone"); LauncherActions.openPhone() }
         DockIcon(g, navRef, GlassHomeLogic.PIN, mapsLabel, open = area == Area.Navigator || (split && navPkg != null)) {
+            dockTap("maps")
             if (model.area != Area.Navigator) LauncherActions.openNavigator()
         }
-        for (ref in apps) DockIcon(g, ref, null, model.label(ref) ?: ref.pkg, open = isOpen(ref, area, navPkg)) { LauncherActions.openApp(ref) }
+        for (ref in apps) DockIcon(g, ref, null, model.label(ref) ?: ref.pkg, open = isOpen(ref, area, navPkg)) { dockTap("app"); LauncherActions.openApp(ref) }
     }
     @Composable fun extras() {
-        DockGlyph(g, if (model.split) SPLIT_ON else SPLIT, splitLabel, on = model.split) { model.toggleSplit() }
-        if (area != Area.Home) DockGlyph(g, Ico.MIC, voiceLabel, on = VoiceType.phase == VoiceType.Phase.LISTENING) { VoiceType.toggle() }
+        DockGlyph(g, if (model.split) SPLIT_ON else SPLIT, splitLabel, on = model.split) { dockTap("split"); model.toggleSplit() }
+        if (area != Area.Home) DockGlyph(g, Ico.MIC, voiceLabel, on = VoiceType.phase == VoiceType.Phase.LISTENING) { dockTap("mic"); VoiceType.toggle() }
     }
     val rule = Color.White.copy(alpha = 0.22f)
     if (g.vertical) {
@@ -114,6 +115,11 @@ private fun DockGlyph(g: AppDockLogic.Geometry, glyph: List<String>, description
             SvgIcon(glyph, g.icon / 2, if (on) ON else ICON_TINT, stroke = 1.7f)
         }
     }
+}
+
+/** A dock button tap for the session summary (ADR 0138): kind only, never the app name. */
+private fun dockTap(kind: String) {
+    com.autobridge.app.metrics.Metrics.summary?.dockTap(kind)
 }
 
 /** One button's touch cell (ADR 0130): larger than the icon, the cells tile the dock. */

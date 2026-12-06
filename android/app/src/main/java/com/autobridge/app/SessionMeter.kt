@@ -7,12 +7,15 @@ package com.autobridge.app
  * go only on changes, so this is close to "touch -> on-screen response" from the phone's side (without the head-unit decoder).
  */
 class TouchToFrame(private val window: Int = 64) {
-    data class Stats(val count: Int, val medianMs: Long, val p95Ms: Long, val maxMs: Long)
+    data class Stats(val count: Int, val medianMs: Long, val p95Ms: Long, val maxMs: Long, val slow: Int = 0, val total: Int = count)
 
     private var pendingAt = NEVER
     private val samples = LongArray(window)
     private var size = 0
     private var next = 0
+    /** Session totals (the window holds only the last [window]): all measured touches and those over [SLOW_MS]. */
+    private var total = 0
+    private var slow = 0
 
     /** DOWN; while waiting for a frame, new touches do not move the measurement. */
     @Synchronized fun onTouchDown(nowMs: Long) {
@@ -25,6 +28,8 @@ class TouchToFrame(private val window: Int = 64) {
         val d = nowMs - pendingAt
         pendingAt = NEVER
         if (d < 0 || d > MAX_MS) return
+        total++
+        if (d >= SLOW_MS) slow++
         samples[next] = d
         next = (next + 1) % window
         if (size < window) size++
@@ -33,11 +38,13 @@ class TouchToFrame(private val window: Int = 64) {
     @Synchronized fun stats(): Stats? {
         if (size == 0) return null
         val s = samples.copyOf(size).also { it.sort() }
-        return Stats(size, s[size / 2], s[minOf(size - 1, size * 95 / 100)], s[size - 1])
+        return Stats(size, s[size / 2], s[minOf(size - 1, size * 95 / 100)], s[size - 1], slow, total)
     }
 
     companion object {
         const val MAX_MS = 2_000L
+        /** A response this slow feels like the screen did not react (ADR 0138). */
+        const val SLOW_MS = 1_000L
         private const val NEVER = Long.MIN_VALUE
     }
 }

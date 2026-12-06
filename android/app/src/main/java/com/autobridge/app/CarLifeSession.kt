@@ -906,10 +906,21 @@ class CarLifeSession(
         if (batt != null) com.autobridge.app.metrics.Metrics.summary?.battery(batt.level, batt.tempC, batt.charging,
             com.autobridge.app.metrics.Metrics.sinceStart() / 1000)
         com.autobridge.app.metrics.Metrics.summary?.resources(cpu, heapMb, nativeMb, tf?.medianMs ?: -1, tf?.p95Ms ?: -1, sessionThermal.statusName)
+        // user experience (ADR 0138): memory, battery current, launcher frames, slow touches
+        val mem = runCatching { com.autobridge.app.metrics.Metrics.memory() }.getOrNull()
+        val frames = com.autobridge.app.metrics.Metrics.frames.take()
+        com.autobridge.app.metrics.Metrics.summary?.let { s ->
+            if (mem != null) s.memory(mem.first, mem.second)
+            batt?.currentMa?.let { s.current(it) }
+            s.uiFrames(frames.frames, frames.jank, frames.freezes, frames.maxMs)
+            if (tf != null) s.touches(tf.slow, tf.total)
+        }
         com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.RES, "sample", "cpu" to cpu, "heapMb" to heapMb,
             "nativeMb" to nativeMb, "threads" to Thread.activeCount(), "touchP50" to tf?.medianMs, "touchP95" to tf?.p95Ms,
-            "touchN" to tf?.count, "thermal" to sessionThermal.statusName, "throttle" to thermalThrottle.level.name,
-            "headroom" to sessionThermal.headroomOrNull(), "batt" to batt?.level, "battTemp" to batt?.tempC, "charging" to batt?.charging)
+            "touchN" to tf?.count, "touchSlow" to tf?.slow, "thermal" to sessionThermal.statusName, "throttle" to thermalThrottle.level.name,
+            "headroom" to sessionThermal.headroomOrNull(), "batt" to batt?.level, "battTemp" to batt?.tempC, "charging" to batt?.charging,
+            "currentMa" to batt?.currentMa, "memAvailMb" to mem?.first, "memLow" to mem?.second,
+            "uiFrames" to frames.frames, "uiJank" to frames.jank, "uiFreezes" to frames.freezes, "uiFrameMaxMs" to frames.maxMs)
     }
 
     private fun sendVideoData(data: ByteArray) {

@@ -61,6 +61,8 @@ class LauncherActivity : ComponentActivity() {
         super.attachBaseContext(AppLocale.wrap(base))
     }
 
+    private val frameHandler: android.os.Handler get() = FRAME_HANDLER
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Shell may launch this Activity before the connector receives start()'s display ID.
@@ -122,6 +124,12 @@ class LauncherActivity : ComponentActivity() {
         ownershipDeadline = SystemClock.elapsedRealtime() + 10_000L
         main.removeCallbacks(awaitOwnership)
         main.post(awaitOwnership)
+        runCatching { window.addOnFrameMetricsAvailableListener(frameListener, frameHandler) }
+    }
+
+    /** Launcher frame durations for jank/freeze counts (ADR 0138): rendered frames only, on a thread of their own. */
+    private val frameListener = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+        com.autobridge.app.metrics.Metrics.frames.add(metrics.getMetric(android.view.FrameMetrics.TOTAL_DURATION) / 1_000_000)
     }
 
     override fun onPause() {
@@ -130,6 +138,7 @@ class LauncherActivity : ComponentActivity() {
         LauncherModel.noteLeftScreen()
         LauncherKnob.paused(this)
         main.removeCallbacks(awaitOwnership)
+        runCatching { window.removeOnFrameMetricsAvailableListener(frameListener) }
         super.onPause()
     }
 
@@ -146,4 +155,10 @@ class LauncherActivity : ComponentActivity() {
 
     private fun currentDisplayId(): Int = display?.displayId ?: -1
     private fun ownsDisplay(): Boolean = DesktopAppCatalog.ownsDisplay(currentDisplayId(), DexState.displayId)
+}
+
+/** One thread for launcher frame metrics, shared by every launcher instance (ADR 0138). */
+private val FRAME_HANDLER: android.os.Handler by lazy {
+    val t = android.os.HandlerThread("launcher-frames").apply { start() }
+    android.os.Handler(t.looper)
 }

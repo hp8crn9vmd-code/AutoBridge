@@ -47,6 +47,33 @@ class SessionSummary(
     private val voiceErrors = LinkedHashMap<Int, Int>()
     private var reason = "-"
     private var durationS = 0L
+    // user experience (ADR 0138)
+    private var layout = "-"
+    private val navMs = ArrayList<Double>()
+    private val dockTaps = LinkedHashMap<String, Int>()
+    private var splitToggles = 0
+    private val resizeMs = ArrayList<Double>()
+    private val firstFrameMs = ArrayList<Double>()
+    private var warmOpens = 0
+    private var coldOpens = 0
+    private var reopens = 0
+    private var handoffs = 0
+    private val touchDropped = LinkedHashMap<String, Int>()
+    private var touchSlow = 0
+    private var touchSamples = 0
+    private var uiFrames = 0L
+    private var uiJank = 0
+    private var uiFreezes = 0
+    private var uiFrameMaxMs = 0L
+    private val exits = LinkedHashMap<String, Int>()
+    private var memAvailMinMb = -1L
+    private var memLowSamples = 0
+    private val trims = LinkedHashMap<String, Int>()
+    private val currentMa = ArrayList<Double>()
+    private var phoneUnlocks = 0
+    private var phoneScreenOnS = 0L
+    private var conflicts = 0
+    private var spaceCopies = 0
 
     @Synchronized fun headUnit(name: String) { hu = name }
     @Synchronized fun videoInit(w: Int, h: Int, fps: Int) { size = "${w}x$h"; huFps = fps }
@@ -102,6 +129,63 @@ class SessionSummary(
         if (ok) voiceOk++ else voiceErrors[error] = (voiceErrors[error] ?: 0) + 1
     }
 
+    // --- user experience (ADR 0138) ---
+
+    /** Car screen geometry and dock as `WxH@dpi side icon=…`; the last one counts. */
+    @Synchronized fun layout(value: String) { layout = value }
+    /** Tap/go -> the new launcher screen drawn. */
+    @Synchronized fun nav(ms: Long) { if (ms >= 0) navMs.add(ms.toDouble()) }
+    @Synchronized fun dockTap(kind: String) { dockTaps[kind] = (dockTaps[kind] ?: 0) + 1 }
+    @Synchronized fun splitToggled() { splitToggles++ }
+    /** One car window resize call (split on/off, dock side), ms. */
+    @Synchronized fun resized(ms: Long) { if (ms >= 0) resizeMs.add(ms.toDouble()) }
+    /** Open -> the first frame of the app in the car window, ms. */
+    @Synchronized fun firstFrame(ms: Long) { if (ms >= 0) firstFrameMs.add(ms.toDouble()) }
+    /** The app's task already existed when it was launched (warm) or not (cold). */
+    @Synchronized fun openKind(warm: Boolean) { if (warm) warmOpens++ else coldOpens++ }
+    @Synchronized fun reopened() { reopens++ }
+    @Synchronized fun handedOff() { handoffs++ }
+    @Synchronized fun touchDropped(why: String) { touchDropped[why] = (touchDropped[why] ?: 0) + 1 }
+    /** Running touch -> frame counts: [slow] of [samples] took over a second. */
+    @Synchronized fun touches(slow: Int, samples: Int) { touchSlow = slow; touchSamples = samples }
+    /** Launcher frames since the last sample: [jank] over 50 ms, [freezes] over 700 ms, the longest [maxMs]. */
+    @Synchronized fun uiFrames(frames: Long, jank: Int, freezes: Int, maxMs: Long) {
+        uiFrames += frames; uiJank += jank; uiFreezes += freezes; uiFrameMaxMs = maxOf(uiFrameMaxMs, maxMs)
+    }
+    /** A process exit of AutoBridge recorded by Android since the last session (crash, anr, low-memory, …). */
+    @Synchronized fun exit(reason: String) { exits[reason] = (exits[reason] ?: 0) + 1 }
+    /** Phone memory: available MB and Android's low-memory flag. */
+    @Synchronized fun memory(availMb: Long, low: Boolean) {
+        if (availMb >= 0 && (memAvailMinMb < 0 || availMb < memAvailMinMb)) memAvailMinMb = availMb
+        if (low) memLowSamples++
+    }
+    @Synchronized fun trim(level: String) { trims[level] = (trims[level] ?: 0) + 1 }
+    /** Battery current, mA, positive while discharging (normalised by the caller). */
+    @Synchronized fun current(ma: Double) { currentMa.add(ma) }
+    /** The phone was unlocked during the car session (it is being used in the hand). */
+    @Synchronized fun phoneUnlocked() { phoneUnlocks++ }
+    @Synchronized fun phoneScreenOn(seconds: Long) { if (seconds > 0) phoneScreenOnS += seconds }
+    /** A car app's task turned up on the phone screen and was brought back. */
+    @Synchronized fun conflict() { conflicts++ }
+    /** A car window used the app's copy from a work profile / Private Space (ADR 0129). */
+    @Synchronized fun spaceCopy() { spaceCopies++ }
+
+    /**
+     * One number per session for quick comparison, 0..100, higher is better: starts at 100 and loses points for freezes,
+     * slow touches, apps that vanished, relaunches, slow opens and crashes. Only a trend indicator; the parts are in "ux".
+     */
+    @Synchronized fun uxScore(): Int {
+        var score = 100.0
+        score -= minOf(25.0, uiFreezes * 5.0)
+        if (touchSamples > 0) score -= minOf(20.0, touchSlow * 100.0 / touchSamples)
+        score -= minOf(20.0, gone.values.sum() * 4.0)
+        score -= minOf(10.0, relaunched.values.sum() * 2.0)
+        val open = pct(opens.values.flatten().map { it.toDouble() }, 50)
+        if (open != null && open > 1000) score -= minOf(10.0, (open - 1000) / 200)
+        score -= minOf(15.0, (exits["crash"] ?: 0) * 10.0 + (exits["anr"] ?: 0) * 10.0 + (exits["crash-native"] ?: 0) * 10.0)
+        return score.coerceIn(0.0, 100.0).toInt()
+    }
+
     @Synchronized fun end(reason: String, durationS: Long) { this.reason = reason; this.durationS = durationS }
 
     /** JSON of a session still running, as if it ended now with reason "live" (the report's live-*.json); the session goes on. */
@@ -121,6 +205,9 @@ class SessionSummary(
         "appOpens" to opens.values.sumOf { it.size }, "appOpenP50" to pct(opens.values.flatten().map { it.toDouble() }, 50),
         "appGone" to gone.values.sum(), "appRelaunched" to relaunched.values.sum(), "resumes" to resumes, "voice" to "$voiceOk/$voiceTries",
         "battStart" to batteryFirst, "battEnd" to batteryLast, "battTempMax" to batteryTempMax.takeIf { it >= 0 }, "drainPerH" to drainPerHour(),
+        "ux" to uxScore(), "navP50" to pct(navMs, 50), "firstFrameP50" to pct(firstFrameMs, 50), "uiFreezes" to uiFreezes, "uiJank" to uiJank,
+        "touchSlow" to touchSlow, "touchDropped" to touchDropped.values.sum(), "exits" to exits.values.sum(), "memAvailMinMb" to memAvailMinMb,
+        "currentMa" to currentMa.takeIf { it.isNotEmpty() }?.average(), "phoneUnlocks" to phoneUnlocks, "conflicts" to conflicts,
     ))
 
     @Synchronized fun json(): String {
@@ -148,12 +235,22 @@ class SessionSummary(
             "chargingShare" to if (batterySamples == 0) null else chargingSamples.toDouble() / batterySamples, "drainPctPerHour" to drainPerHour()))
         field("screens", screens)
         field("resumes", resumes)
-        field("voice", linkedMapOf("tries" to voiceTries, "ok" to voiceOk, "errors" to voiceErrors.mapKeys { it.key.toString() }), last = true)
+        field("voice", linkedMapOf("tries" to voiceTries, "ok" to voiceOk, "errors" to voiceErrors.mapKeys { it.key.toString() }))
+        field("ux", linkedMapOf("score" to uxScore(), "layout" to layout,
+            "navP50Ms" to pct(navMs, 50), "navP95Ms" to pct(navMs, 95), "navs" to navMs.size, "dockTaps" to dockTaps,
+            "splitToggles" to splitToggles, "resizeP50Ms" to pct(resizeMs, 50), "resizeMaxMs" to resizeMs.maxOrNull(),
+            "firstFrameP50Ms" to pct(firstFrameMs, 50), "firstFrameP95Ms" to pct(firstFrameMs, 95),
+            "warmOpens" to warmOpens, "coldOpens" to coldOpens, "reopens" to reopens, "handoffs" to handoffs,
+            "touchSlow" to touchSlow, "touchSamples" to touchSamples, "touchDropped" to touchDropped,
+            "uiFrames" to uiFrames, "uiJank" to uiJank, "uiFreezes" to uiFreezes, "uiFrameMaxMs" to uiFrameMaxMs,
+            "exits" to exits, "memAvailMinMb" to memAvailMinMb.takeIf { it >= 0 }, "memLowSamples" to memLowSamples, "trims" to trims,
+            "currentAvgMa" to currentMa.takeIf { it.isNotEmpty() }?.average(), "phoneUnlocks" to phoneUnlocks,
+            "phoneScreenOnS" to phoneScreenOnS, "conflicts" to conflicts, "spaceCopies" to spaceCopies), last = true)
         return sb.append("}\n").toString()
     }
 
     companion object {
-        const val SCHEMA = 1
+        const val SCHEMA = 2
         /** endReason of a live snapshot (the session had not ended when the report was made). */
         const val LIVE = "live"
         /** ThermalThrottle / SessionThermal names from cool to hot; unknown names do not raise the maximum. */

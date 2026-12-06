@@ -88,6 +88,10 @@ internal class EmbedSlot(val name: String) {
     var seenTop = false
     /** uptime when the last open of [openKey] was finished (recorded), 0 - none: a quick relaunch continues it. */
     var openDoneAt = 0L
+    /** The current open found the app's task already there. */
+    var openWarm = false
+    /** uptime the current open started, while its first frame in the window is awaited; 0 - not waiting (ADR 0138). */
+    @Volatile var frameWaitAt = 0L
     /** The package last seen on top after a hand-off (log once per change). */
     var handOffTo: String? = null
     /** The current open continues one already recorded: its confirmation is logged, not counted again. */
@@ -436,9 +440,24 @@ internal object EmbedHost {
         if (top != slot.handOffTo) {
             slot.handOffTo = top
             AppLog.i("EMBED ${slot.name}: задачи $pkg нет, сверху $top — ${if (ok) "передача экрана, приложение на экране" else "не передача (прежнее приложение)"}", false)
+            if (ok) com.autobridge.app.metrics.Metrics.summary?.handedOff()
             if (ok) com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "handoff", "pkg" to pkg, "slot" to slot.name, "to" to top)
         }
         return if (ok) TaskCheck.TOP else TaskCheck.NONE
+    }
+
+    /**
+     * A frame of the car window arrived (TextureView, main thread): the first one after an open is "open -> first frame",
+     * the time the user waits to see the app (ADR 0138). One volatile read per frame otherwise.
+     */
+    fun frameArrived(slot: EmbedSlot) {
+        val at = slot.frameWaitAt
+        if (at == 0L) return
+        slot.frameWaitAt = 0L
+        val ms = SystemClock.uptimeMillis() - at
+        com.autobridge.app.metrics.Metrics.summary?.firstFrame(ms)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "first-frame", "pkg" to slot.openKey?.substringBefore('/'),
+            "slot" to slot.name, "ms" to ms, "warm" to slot.openWarm)
     }
 
     /** A registry call; if it took longer than [SLOW_MS], a log line. */
@@ -609,7 +628,12 @@ internal object EmbedHost {
             cancelTouch(slot)
             AppLog.i("EMBED ${slot.name}: размер ${slot.geomW}x${slot.geomH} dpi=${slot.geomDpi} -> ${w}x$h dpi=$dpi$scaled", false)
             slot.fullscreenTracker.resized(SystemClock.uptimeMillis())
+            val r0 = SystemClock.uptimeMillis()
             timed(slot, "resize") { EmbeddedSessionRegistry.resize(uid, slot.handle, w, h, dpi) }
+            val rMs = SystemClock.uptimeMillis() - r0
+            com.autobridge.app.metrics.Metrics.summary?.resized(rMs)
+            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "resize", "slot" to slot.name, "pkg" to slot.pkg,
+                "size" to "${w}x$h", "ms" to rMs)
             texture.setDefaultBufferSize(w, h)
             slot.geomW = w
             slot.geomH = h
@@ -628,6 +652,8 @@ internal object EmbedHost {
             val pkg = key.substringBefore('/')
             val cls = key.substringAfter('/')
             AppLog.i("EMBED ${slot.name}: запуск $key handle=${slot.handle} (state=${slot.lastState} stale=${slot.stale})", false)
+            // the app's task was already there (background / not visible / on top): a warm open keeps its state (ADR 0138)
+            val warm = slot.lastState in TaskCheck.BACKGROUND..TaskCheck.MOVED_TO_BACK
             // The same window mode decision the host will make (DelegatedDesktopRuntime): its log does not go into the file
             appContext?.packageManager?.let { pm ->
                 val orientation = runCatching {
@@ -651,6 +677,10 @@ internal object EmbedHost {
             // (ADR 0129); if it does not start, the main copy as before
             val copy = if (slot !== alice) appContext?.let { com.autobridge.app.dex.SpaceProbe.copyOf(it, pkg) } else null
             val spaceErr = copy?.let { c -> timed(slot, "launch") { EmbeddedSessionRegistry.launchInProfile(uid, slot.handle, pkg, c.id) } }
+            if (copy != null && spaceErr == null) {
+                com.autobridge.app.metrics.Metrics.summary?.spaceCopy()
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "space-copy", "pkg" to pkg, "slot" to slot.name, "type" to copy.type)
+            }
             if (copy != null) AppLog.i(if (spaceErr == null) "SPACE ${slot.name}: $pkg — копия из профиля ${copy.id} (${copy.type}), ADR 0129"
                 else "SPACE ${slot.name}: копия $pkg из профиля ${copy.id} не запустилась ($spaceErr), основная копия", false)
             if (copy == null || spaceErr != null) timed(slot, "launch") { EmbeddedSessionRegistry.launch(uid, slot.handle, pkg, cls) }
@@ -667,6 +697,8 @@ internal object EmbedHost {
                 slot.openAt = now
                 slot.openLaunches = 0
                 slot.openRepeat = false
+                slot.openWarm = warm
+                slot.frameWaitAt = now
             }
             slot.handOffTo = null
             slot.openLaunches++
@@ -701,14 +733,16 @@ internal object EmbedHost {
             val repeat = slot.openRepeat
             slot.openRepeat = false
             if (repeat) {
+                com.autobridge.app.metrics.Metrics.summary?.reopened()
                 // the refresh relaunch of an open already counted: logged as "reopen", not a second open
                 com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "reopen", "pkg" to pkg, "slot" to slot.name,
                     "lastLaunchMs" to elapsed, "launches" to slot.openLaunches, "confirmed" to (state == 2), "state" to state)
             } else {
                 slot.openDoneAt = SystemClock.uptimeMillis()
                 if (state == 2) com.autobridge.app.metrics.Metrics.summary?.appOpen(pkg, total, slot.openLaunches)
+                com.autobridge.app.metrics.Metrics.summary?.openKind(slot.openWarm)
                 com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "open", "pkg" to pkg, "slot" to slot.name, "ms" to total, "lastLaunchMs" to elapsed,
-                    "launches" to slot.openLaunches, "from" to slot.openFrom, "confirmed" to (state == 2), "state" to state)
+                    "launches" to slot.openLaunches, "from" to slot.openFrom, "confirmed" to (state == 2), "state" to state, "warm" to slot.openWarm)
             }
             slot.status = EmbedStatus.READY
             startWatch(slot)
@@ -730,7 +764,16 @@ internal object EmbedHost {
                 else -> null
             }
             if (reason != null) {
-                if (p.action == 0) noteDropped(slot, reason)
+                if (p.action == 0) {
+                    noteDropped(slot, reason)
+                    // the same cases as short keys for the session summary (ADR 0138)
+                    com.autobridge.app.metrics.Metrics.summary?.touchDropped(when {
+                        slot.touchBlocked -> "closed"
+                        slot.backAt != 0L && slot.status == EmbedStatus.READY -> "after-back"
+                        slot.status != EmbedStatus.READY -> "not-ready"
+                        else -> "stale"
+                    })
+                }
                 continue
             }
             if (p.action == 0) slot.touchDown = true

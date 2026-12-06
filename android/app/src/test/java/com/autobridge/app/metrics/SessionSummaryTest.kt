@@ -56,7 +56,7 @@ class SessionSummaryTest {
 
     @Test fun jsonHasEveryArea() {
         val j = session().json()
-        for (part in listOf("\"schema\": 1", "\"device\": \"Xiaomi \\\"2508\\\"\"", "\"firstVideoMs\": 259",
+        for (part in listOf("\"schema\": 2", "\"device\": \"Xiaomi \\\"2508\\\"\"", "\"firstVideoMs\": 259",
             "\"fpsP50\": 28.1", "\"thermalMax\": \"MODERATE\"", "\"com.android.chrome\": {\"opens\": 2, \"openP50Ms\": 400.0, \"openMaxMs\": 783.0, \"gone\": 1, \"relaunched\": 1}", "\"drainPctPerHour\": 6.0",
             "\"screens\": {\"App\": 2, \"Navigator\": 1}", "\"errors\": {\"7\": 1}")) assertTrue("$part in $j", j.contains(part))
         assertTrue(j.trim().startsWith("{") && j.trim().endsWith("}"))

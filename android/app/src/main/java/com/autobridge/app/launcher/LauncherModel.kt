@@ -138,7 +138,11 @@ internal object LauncherModel {
     var dockSide by mutableStateOf(DockSide.BOTTOM)
     /** "Two windows": map and app side by side (ADR 0101). */
     var split by mutableStateOf(false)
-    fun toggleSplit() { split = !split; prefs.split = split }
+    fun toggleSplit() {
+        split = !split; prefs.split = split
+        com.autobridge.app.metrics.Metrics.summary?.splitToggled()
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "split", "on" to split, "area" to when (area) { is Area.App -> "App"; else -> area.toString() })
+    }
     /** Listener for "apps" from the phone settings; SharedPreferences holds listeners weakly, hence here. */
     private var appsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     var savedNavigator by mutableStateOf<String?>(null)
@@ -392,8 +396,23 @@ internal object LauncherModel {
             com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "screen", "to" to name, "pkg" to (next as? Area.App)?.ref?.pkg)
             previous = BackNav.remembered(area)
             if (ready) prefs.resumeArea = ResumeLogic.encode(next)
+            navAt = android.os.SystemClock.uptimeMillis()
         }
         area = next
+    }
+
+    /** uptime of the last screen change, 0 - its drawing was already measured (ADR 0138). */
+    @Volatile private var navAt = 0L
+
+    /** The screen [shown] was drawn (LauncherRoot, the frame after it was composed): tap/go -> drawn. */
+    fun navShown(shown: Area) {
+        val at = navAt
+        if (at == 0L || shown != area) return
+        navAt = 0L
+        val ms = android.os.SystemClock.uptimeMillis() - at
+        val name = when (shown) { is Area.App -> "App"; else -> shown.toString() }
+        com.autobridge.app.metrics.Metrics.summary?.nav(ms)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "nav", "to" to name, "ms" to ms, "split" to split)
     }
 
     /** The last session's area, read once per process; consumed by the first catalog load. ADR 0131. */

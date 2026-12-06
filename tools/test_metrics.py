@@ -83,6 +83,29 @@ class MetricsToolTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(0, metrics.main([p, "--baseline", "6.4.6", "--candidate", "6.4.7"]))
 
+    def test_ux_metrics_compare(self):
+        def ux(app, i, score, freezes, crash):
+            s = session(app, i)
+            s["ux"] = {"score": score, "navP50Ms": 80, "firstFrameP50Ms": 400, "uiFreezes": freezes, "uiJank": 10,
+                       "uiFrames": 1000, "touchSlow": 1, "touchSamples": 50, "exits": {"crash": crash},
+                       "warmOpens": 3, "coldOpens": 1}
+            return s
+        base = [ux("6.4.9", i, 95, 0, 0) for i in range(3)]
+        cand = [ux("6.4.10", 10 + i, 70, 3, 1) for i in range(3)]
+        p = zip_of(self.tmp, "u.zip", base + cand)
+        rows = {r["metric"]: r["verdict"] for r in metrics.compare(metrics.collect([p]), "6.4.9", "6.4.10")}
+        self.assertEqual("worse", rows["UX score"])
+        self.assertEqual("worse", rows["launcher freezes per session"])
+        self.assertEqual("worse", rows["crashes and ANRs per session"])
+        self.assertEqual("same", rows["screen change p50, ms"])
+        self.assertEqual(75.0, metrics.percent(3, 4))
+
+    def test_old_sessions_have_no_ux(self):
+        s = session("6.4.7", 1)
+        get = {name: g for name, g, *_ in metrics.METRICS}
+        self.assertIsNone(get["UX score"](s))
+        self.assertIsNone(get["crashes and ANRs per session"](s))
+
     def test_too_few_sessions(self):
         p = zip_of(self.tmp, "f.zip", [session("6.4.6", 1), session("6.4.7", 2, first=5000)])
         rows = metrics.compare(metrics.collect([p]), "6.4.6", "6.4.7")
