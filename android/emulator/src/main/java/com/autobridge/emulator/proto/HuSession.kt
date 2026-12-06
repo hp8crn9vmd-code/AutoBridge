@@ -69,6 +69,9 @@ class HuSession(
     /** The auth step is over and the session may go on: passed, or wrong but accepted ([strictAuth] off). */
     private var authPassed = false
     private var gotMdInfo = false
+    private val contentCrypto = HuContentCrypto()
+    private var contentRequestedAt: Long? = null
+    private var contentReady = false
     private var initDone = false
     private var startSent = false
     private var lastHeartbeat = 0L
@@ -95,6 +98,10 @@ class HuSession(
     fun tick() {
         if (state == State.IDLE || state == State.ENDED) return
         val now = clock()
+        if (profile.requireContentEncryption && !contentReady && contentRequestedAt?.let { now - it >= AUTH_TIMEOUT_MS } == true) {
+            fail("Content encryption negotiation timeout")
+            return
+        }
         // no heartbeat before the phone's app has spoken: an AOA write blocks until the app opens the accessory, and
         // a queue of heartbeats behind the protocol version only fills the phone's USB buffer (photo 05.12, ADR 0124)
         if (lastPhoneAt > 0 && now - lastHeartbeat >= HEARTBEAT_MS) {
@@ -119,6 +126,7 @@ class HuSession(
 
     fun end(reason: String) {
         if (state == State.ENDED) return
+        contentCrypto.close()
         log("session ended: $reason")
         setState(State.ENDED, reason)
     }
@@ -127,7 +135,16 @@ class HuSession(
 
     fun onInner(chan: Int, inner: ByteArray) {
         if (state == State.ENDED) return
-        val m = Frames.parseInner(chan, inner)
+        val raw = Frames.parseInner(chan, inner)
+        val m = try {
+            if (raw != null && profile.requireContentEncryption && contentCrypto.hasKey) {
+                require(!raw.truncated)
+                Message(chan, raw.type, contentCrypto.decrypt(raw.body), raw.time)
+            } else raw
+        } catch (_: Exception) {
+            fail("Encrypted phone packet rejected")
+            return
+        }
         if (m == null) {
             log("← ${Ch.name(chan)} short inner ${inner.size} B")
             return
@@ -136,6 +153,10 @@ class HuSession(
         val now = clock()
         lastPhoneAt = now
         if (silenceLogged) { silenceLogged = false; log("phone talks again") }
+        if (profile.requireContentEncryption && !contentReady && chan != Ch.CMD && m.body.isNotEmpty()) {
+            fail("Content arrived before encryption ready")
+            return
+        }
         if (chan == Ch.VIDEO) {
             lastPhoneVideoAt = now
             when (m.type) {
@@ -149,14 +170,41 @@ class HuSession(
             onAudio(chan, m)
             return
         }
-        if (m.type != Msg.MEDIA_PROGRESS_BAR) log("← ${Ch.name(chan)} ${Msg.name(m.type)} ${Pb.render(m.body)}${if (m.truncated) " TRUNCATED" else ""}")
+        if (m.type != Msg.MEDIA_PROGRESS_BAR) {
+            val detail = if (m.type == Msg.MD_AES_KEY_SEND_REQUEST || contentCrypto.hasKey) "${m.body.size} B" else Pb.render(m.body)
+            log("← ${Ch.name(chan)} ${Msg.name(m.type)} $detail${if (m.truncated) " TRUNCATED" else ""}")
+        }
         if (chan != Ch.CMD) return
         when (m.type) {
             Msg.MD_INFO -> onMdInfo(m.body)
             Msg.MD_AUTHEN_RESPONSE -> onAuthResponse(m.body)
-            Msg.VIDEO_ENCODER_INIT_DONE -> onInitDone(m.body)
-            Msg.MD_FEATURE_CONFIG_REQUEST -> cmd(Msg.HU_FEATURE_CONFIG_RESPONSE, featureConfig())
-            Msg.MD_RSA_PUBLIC_KEY_REQUEST -> log("phone asks for content encryption: not offered, the session stays in plaintext")
+            Msg.VIDEO_ENCODER_INIT_DONE -> {
+                if (profile.requireContentEncryption && !contentReady) fail("Video INIT_DONE before encryption ready") else onInitDone(m.body)
+            }
+            Msg.MD_FEATURE_CONFIG_REQUEST -> if (!profile.requireContentEncryption || authPassed) cmd(Msg.HU_FEATURE_CONFIG_RESPONSE, featureConfig())
+            Msg.MD_RSA_PUBLIC_KEY_REQUEST -> {
+                if (!profile.requireContentEncryption) log("phone asks for content encryption: not offered, the session stays in plaintext")
+                else if (authPassed && !contentCrypto.hasKey && !m.truncated && m.body.isEmpty()) {
+                    try { cmd(Msg.HU_RSA_PUBLIC_KEY_RESPONSE, Pb.str(1, contentCrypto.publicKey()), "LAB public key") }
+                    catch (_: Exception) { fail("RSA setup failed") }
+                } else fail("Unexpected RSA request")
+            }
+            Msg.MD_AES_KEY_SEND_REQUEST -> {
+                if (profile.requireContentEncryption && authPassed && !contentCrypto.hasKey && !m.truncated) {
+                    try {
+                        contentCrypto.accept(requireNotNull(Pb.parse(m.body)?.str(1)))
+                        cmd(Msg.HU_AES_REC_RESPONSE, ByteArray(0))
+                    } catch (_: Exception) { fail("Wrapped AES key rejected") }
+                } else if (profile.requireContentEncryption) fail("Unexpected AES request")
+            }
+            Msg.MD_ENCRYPT_READY -> {
+                if (profile.requireContentEncryption && contentCrypto.hasKey && !contentReady && !m.truncated && m.body.isEmpty()) {
+                    contentReady = true
+                    log("LAB content encryption active")
+                    sendVideoInit()
+                    if (profile.subscribe.isNotEmpty()) cmd(Msg.CARLIFE_DATA_SUBSCRIBE, Module.subscribeList(profile.subscribe))
+                } else if (profile.requireContentEncryption) fail("Unexpected encryption READY")
+            }
             Msg.MIC_RECORD_WAKEUP_START, Msg.MIC_RECORD_RECOG_START -> setMic(true)
             Msg.MIC_RECORD_END -> setMic(false)
             Msg.MEDIA_INFO -> Pb.parse(m.body)?.let { events.nowPlaying(it.str(2), it.str(3)) }
@@ -192,9 +240,11 @@ class HuSession(
         authSentAt = clock()
         cmd(Msg.HU_AUTHEN_REQUEST, Pb.str(1, random!!))
         cmd(Msg.HU_1804C, ByteArray(0))
-        cmd(Msg.VIDEO_ENCODER_INIT, Pb.join(Pb.int(1, profile.width), Pb.int(2, profile.height), Pb.int(3, profile.fps), Pb.int(4, 2)))
-        cmd(Msg.HU_FEATURE_CONFIG_RESPONSE, featureConfig())
-        if (profile.startInBurst) sendStart("init burst")
+        if (!profile.requireContentEncryption) {
+            sendVideoInit()
+            cmd(Msg.HU_FEATURE_CONFIG_RESPONSE, featureConfig())
+            if (profile.startInBurst) sendStart("init burst")
+        }
     }
 
     private fun onAuthResponse(body: ByteArray) {
@@ -217,11 +267,16 @@ class HuSession(
         }
         authPassed = true
         log(if (ok) "AUTH OK" else "AUTH MISMATCH expected=$expected got=${got.take(40)}${if (got == r) " (echo of the random)" else ""}, accepted (lenient)")
-        if (profile.subscribe.isNotEmpty()) cmd(Msg.CARLIFE_DATA_SUBSCRIBE, Module.subscribeList(profile.subscribe),
+        if (profile.requireContentEncryption) {
+            contentRequestedAt = clock()
+            cmd(Msg.HU_FEATURE_CONFIG_RESPONSE, featureConfig())
+        } else if (profile.subscribe.isNotEmpty()) cmd(Msg.CARLIFE_DATA_SUBSCRIBE, Module.subscribeList(profile.subscribe),
             profile.subscribe.joinToString { Module.subscribeName(it) })
         setState(State.NEGOTIATING, "الاتفاق على الفيديو")
         maybeStart()
     }
+
+    private fun sendVideoInit() = cmd(Msg.VIDEO_ENCODER_INIT, Pb.join(Pb.int(1, profile.width), Pb.int(2, profile.height), Pb.int(3, profile.fps), Pb.int(4, 2)))
 
     private fun onInitDone(body: ByteArray) {
         val f = Pb.parse(body)
@@ -311,14 +366,14 @@ class HuSession(
     fun touch(action: Int, x: Int, y: Int) {
         if (!live()) return
         val inner = Frames.cmdInner(Msg.TOUCH_ACTION, Pb.join(Pb.int(1, action), Pb.int(2, x.coerceIn(0, videoW - 1)), Pb.int(3, y.coerceIn(0, videoH - 1))))
-        send(Ch.TOUCH, inner)
+        wireSend(Ch.TOUCH, inner)
         stats.tx(Ch.TOUCH)
         if (action != 2) log("→ TOUCH ${if (action == 0) "DOWN" else "UP"} $x,$y")
     }
 
     fun hardKey(code: Int) {
         if (!live()) return
-        send(Ch.TOUCH, Frames.cmdInner(Msg.TOUCH_CAR_HARD_KEY_CODE, Pb.int(1, code)))
+        wireSend(Ch.TOUCH, Frames.cmdInner(Msg.TOUCH_CAR_HARD_KEY_CODE, Pb.int(1, code)))
         stats.tx(Ch.TOUCH)
         log("→ TOUCH_CAR_HARD_KEY_CODE 0x%02X".format(code))
     }
@@ -332,7 +387,7 @@ class HuSession(
     /** Car microphone PCM16 mono 16 kHz, only while the phone asked for it. */
     fun micData(pcm: ByteArray): Boolean {
         if (!micOn || !live()) return false
-        send(Ch.VR, Frames.dataInner(Msg.VR_MIC_DATA, pcm, (clock() and 0xFFFFFFFFL).toInt()))
+        wireSend(Ch.VR, Frames.dataInner(Msg.VR_MIC_DATA, pcm, (clock() and 0xFFFFFFFFL).toInt()))
         stats.tx(Ch.VR)
         stats.micBytes += pcm.size
         return true
@@ -355,25 +410,35 @@ class HuSession(
 
     val micActive: Boolean get() = micOn
 
-    private fun live() = state == State.STREAMING || state == State.PAUSED || state == State.NEGOTIATING || state == State.AUTHENTICATING
+    private fun live() = (!profile.requireContentEncryption || contentReady) && (state == State.STREAMING || state == State.PAUSED || state == State.NEGOTIATING || state == State.AUTHENTICATING)
 
     // ---------------- helpers ----------------
 
     private fun featureConfig(): ByteArray {
         val parts = ArrayList<ByteArray>()
-        parts += Pb.int(1, FEATURES.size)
-        for ((k, v) in FEATURES) parts += Pb.bytes(2, Pb.join(Pb.str(1, k), Pb.int(2, v)))
+        val features = if (profile.requireContentEncryption) FEATURES + ("CONTENT_ENCRYPTION" to 1) else FEATURES
+        parts += Pb.int(1, features.size)
+        for ((k, v) in features) parts += Pb.bytes(2, Pb.join(Pb.str(1, k), Pb.int(2, v)))
         return Pb.join(*parts.toTypedArray())
     }
 
     private fun cmd(type: Int, body: ByteArray, note: String = "") {
-        send(Ch.CMD, Frames.cmdInner(type, body))
+        wireSend(Ch.CMD, Frames.cmdInner(type, body))
         stats.tx(Ch.CMD)
-        log("→ ${Msg.name(type)} ${if (note.isNotEmpty()) note else Pb.render(body)}")
+        val detail = if (note.isNotEmpty()) note else if (contentCrypto.hasKey) "${body.size} B" else Pb.render(body)
+        log("→ ${Msg.name(type)} $detail")
+    }
+
+    private fun wireSend(chan: Int, inner: ByteArray) {
+        if (!contentCrypto.hasKey) { send(chan, inner); return }
+        val m = requireNotNull(Frames.parseInner(chan, inner))
+        require(!m.truncated)
+        send(chan, Frames.inner(chan, m.type, contentCrypto.encrypt(m.body), m.time))
     }
 
     private fun fail(reason: String) {
         if (state == State.ENDED) return
+        contentCrypto.close()
         log("FAIL: $reason")
         setState(State.ENDED, reason)
         events.failed(reason)

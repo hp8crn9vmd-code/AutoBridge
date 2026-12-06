@@ -7,3 +7,7 @@ References: AutoBridge docs/carlife-protocol.md §8; FT (https://github.com/OneA
 Known limitations: the legacy AES-ECB/PKCS padding provides no authenticated integrity; it is not modern security. Actual HU acceptance, encrypted audio/video/VR/touch, transition ordering, reconnect, queue priority and performance require bench and parked-car tests. Invalid keys, missing acknowledgement and invalid ciphertext must not silently fall back to plaintext. No claim of solving OEM viewport restrictions.
 
 Acceptance: all existing regression tests and Android build pass; simulator with independently generated RSA key verifies all channel bodies and header lengths; clear-mode captures unchanged; test timeout, duplicate replies, refusal, reconnect, queue bounds, small-packet limits, sustained video/audio, and real parked HU. Do not merge before review and evidence.
+
+## Receiver lab
+
+Select the synthetic **CarLife RSA/AES LAB (USB)** profile in the AutoBridge head-unit emulator. It requires the content encryption exchange before video INIT, uses an independently generated RSA identity, encrypts/decrypts bodies, and rejects invalid transitions/ciphertext. The existing car profiles remain unchanged. The JVM receiver tests use a scripted phone (not an installed AutoBridge APK); real USB end-to-end testing remains mandatory. Do not select the profile over Wi-Fi/TCP6.

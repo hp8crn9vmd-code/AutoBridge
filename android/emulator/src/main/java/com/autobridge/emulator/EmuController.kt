@@ -153,6 +153,10 @@ class EmuController(private val ctx: Context, private val ui: Ui) {
      * phone's beacon (UDP 7999), as a car on the phone's hotspot does.
      */
     fun connectWifi(p: HuProfile, host: String) {
+        if (p.requireContentEncryption) {
+            log.add("Encrypted LAB requires USB; TCP6 transition not validated")
+            return
+        }
         profile = p
         if (engine != null) return
         armed = true
