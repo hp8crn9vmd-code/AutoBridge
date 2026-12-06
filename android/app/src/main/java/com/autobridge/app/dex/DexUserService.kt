@@ -35,6 +35,8 @@ class DexUserService private constructor(private val context: Context,
     private val clientUid = context.applicationInfo.uid
     private val worker = HandlerThread("headswap-app-display").apply { start() }
     private val handler = Handler(worker.looper)
+    /** When the serialized call now running on [handler] started (uptime), 0 - none running. */
+    @Volatile private var runningSince = 0L
     private val generation = AtomicLong()
     // Never return the service Binder to a companion; this token has no callable operations.
     private val producerLifetime = Binder()
@@ -695,10 +697,24 @@ class DexUserService private constructor(private val context: Context,
     /** softTimeout: read-only polling; a timeout throws an error and does not touch the desktop (h1488: MIUI getRunningTasks 3.4 s). */
     private fun <T> serialized(timeout: Long, front: Boolean = false, cancelOnTimeout: Boolean = true,
         softTimeout: Boolean = false, block: () -> T): T {
-        val task = FutureTask(block)
+        val started = java.util.concurrent.atomic.AtomicBoolean()
+        val task = FutureTask {
+            started.set(true)
+            runningSince = SystemClock.uptimeMillis()
+            try { block() } finally { runningSince = 0L }
+        }
         check(if (front) handler.postAtFrontOfQueue(task) else handler.post(task)) { "UserService уже завершён" }
         try {
-            return task.get(timeout, TimeUnit.MILLISECONDS)
+            val deadline = SystemClock.uptimeMillis() + timeout
+            while (true) {
+                try { return task.get(maxOf(1L, deadline - SystemClock.uptimeMillis()), TimeUnit.MILLISECONDS) }
+                catch (e: TimeoutException) {
+                    // Still queued behind another call that is slow but not hung (a task poll took 5.7 s on Honor):
+                    // our own call is not stuck, wait for it instead of tearing the desktop down.
+                    if (started.get() || !QueueWait.keepWaiting(runningSince, SystemClock.uptimeMillis(), HUNG_MS)) throw e
+                    Thread.sleep(QUEUE_POLL_MS)
+                }
+            }
         } catch (e: ExecutionException) {
             val cause = unwrap(checkNotNull(e.cause))
             Log.e(TAG, "UserService operation failed", cause)
@@ -748,6 +764,9 @@ class DexUserService private constructor(private val context: Context,
         private const val START_TIMEOUT_MS = 20_000L
         private const val STOP_TIMEOUT_MS = 5_000L
         private const val INPUT_TIMEOUT_MS = 2_000L
+        /** A call running this long on the service thread counts as hung: calls queued behind it give up as before. */
+        private const val HUNG_MS = 15_000L
+        private const val QUEUE_POLL_MS = 50L
         /** HU knob keys into the embedded window: arrows, center, Enter, Tab, paging. HOME/BACK/power are not included. */
         private val CHILD_KEYS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_TAB,
