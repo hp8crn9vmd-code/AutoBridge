@@ -19,6 +19,9 @@ to do it by itself.
   anything else), the main copy is launched as before. Both outcomes are logged: `SPACE <slot>: <pkg> — копия из профиля
   N (type)` or `… не запустилась (reason), основная копия`. That log line is the automatic test result.
 - No setting yet: a phone without such a copy behaves exactly as before; installing an app inside a profile is the opt-in.
+- Settings → Car apps shows it (phase C, design boards SpaceNoneAr / SpaceOnEn): with no second space, a card explains
+  why and opens the security settings (Android 15+, Private Space) or Shelter's store page; with one, it counts the chosen
+  apps that have a copy there, badges them "Independent" and marks the others "Not in the second space yet".
 
 ## Consequences
 

@@ -44,6 +44,17 @@ internal object SpaceProbe {
     private fun typeOf(la: LauncherApps?, h: android.os.UserHandle): String =
         if (Build.VERSION.SDK_INT >= 35) runCatching { la?.getLauncherUserInfo(h)?.userType }.getOrNull()?.let(::shortType) ?: "?" else "?"
 
+    /** Packages with a launcher activity in any other visible, not paused profile (Settings → Car apps badges). */
+    fun packagesInProfiles(ctx: Context): Set<String> {
+        val um = ctx.getSystemService(UserManager::class.java) ?: return emptySet()
+        val la = ctx.getSystemService(LauncherApps::class.java) ?: return emptySet()
+        val me = Process.myUserHandle()
+        return runCatching { um.userProfiles }.getOrDefault(emptyList())
+            .filter { it != me && !runCatching { um.isQuietModeEnabled(it) }.getOrDefault(false) }
+            .flatMap { h -> runCatching { la.getActivityList(null, h).map { it.componentName.packageName } }.getOrDefault(emptyList()) }
+            .toSet()
+    }
+
     /** android.os.usertype.profile.MANAGED -> managed. */
     fun shortType(userType: String): String = userType.substringAfterLast('.').lowercase()
 

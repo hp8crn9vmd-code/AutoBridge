@@ -416,6 +416,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     /** "Over the air" section: rebuilt only when what is drawn on it changes ([WlView]), otherwise input fields lose focus. */
 
     private companion object {
+        /** Shelter (F-Droid/Play, GPL): creates a work profile on Android 14 and older (ADR 0129). */
+        const val SHELTER = "net.typeblog.shelter"
         /** Permissions of the "Phone" card of the AutoBridge Desktop launcher. */
         const val REQ_PHONE_CARD = 41
         val PHONE_CARD_PERMISSIONS = listOf(
@@ -600,6 +602,55 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
      * "Apps in the car": up to [AppList.MAX] apps on the HU screen. At the top the selected ones in order (arrows, remove),
      * below the installed ones with a toggle. Written to LauncherPrefs.apps - the launcher on the HU changes the row right away.
      */
+    /** The "Independent car apps" card (design SpaceNoneAr / SpaceOnEn, ADR 0129). */
+    private fun renderSpaceCard(box: LinearLayout, profiles: List<com.autobridge.app.dex.SpaceProbe.Profile>, independent: Int, chosen: Int) {
+        val c = ctx
+        box.removeAllViews()
+        box.visibility = View.VISIBLE
+        val found = profiles.isNotEmpty()
+        val accent = c.clr(if (found) R.color.ok else R.color.acc)
+        fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
+        box.background = c.shape(alpha(accent, 0x10), 22, alpha(accent, 0x4D), 1)
+        box.pad(c, 16, 16, 16, 16)
+        box.addView(c.hbox(12).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(FrameLayout(c).apply {
+                background = c.shape(accent, 20)
+                addView(c.icon(R.drawable.ic_layers, 22, c.clr(if (found) R.color.onok else R.color.onpri)),
+                    FrameLayout.LayoutParams(c.dp(22), c.dp(22), Gravity.CENTER))
+            }, lp(c.dp(40), c.dp(40)))
+            addView(c.vbox(2).apply {
+                addView(c.text(if (found) c.getString(R.string.ca_space_on_title, independent, chosen) else c.getString(R.string.ca_space_none_title), 17f, 700))
+                if (found) addView(c.text(c.getString(R.string.ca_space_on_sub, spaceType(profiles.first().type)), 13f, 400, c.clr(R.color.on2)))
+            }, lp(0, WRAP, 1f))
+        })
+        box.addView(c.text(c.getString(if (found) R.string.ca_space_on_text else R.string.ca_space_none_text), 14f, 400).apply { lineHeight = c.dp(22) })
+        if (found) return
+        box.addView(c.primaryButton(c.getString(R.string.ca_space_create), heightDp = 48, sp = 15f).apply {
+            setOnClickListener { openSpaceSetup() }
+        }, lp(MATCH, WRAP))
+        box.addView(c.text(c.getString(R.string.ca_space_create_note), 12f, 400, c.clr(R.color.on2)))
+    }
+
+    private fun spaceType(type: String): String = ctx.getString(when (type) {
+        "managed" -> R.string.ca_space_type_managed
+        "private" -> R.string.ca_space_type_private
+        "clone" -> R.string.ca_space_type_clone
+        else -> R.string.ca_space_type_other
+    })
+
+    /** Android 15+: the security settings, where Private Space lives; older: Shelter's store page (it creates a work profile). */
+    private fun openSpaceSetup() {
+        val c = ctx
+        AppLog.i("настройка: создать вторую область (SDK ${android.os.Build.VERSION.SDK_INT})")
+        val intents = if (android.os.Build.VERSION.SDK_INT >= 35) listOf(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+        else listOf(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=$SHELTER")),
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=$SHELTER")))
+        for (i in intents) {
+            if (runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        }
+    }
+
     private fun buildCarApps() {
         val c = ctx
         val lprefs = com.autobridge.app.launcher.LauncherPrefs(c)
@@ -638,6 +689,12 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         for ((_, row) in typingRows) body.addView(row.view, lp(MATCH, WRAP))
         markTyping()
         note(c.getString(R.string.ca_typing_note))
+        // independent car apps (ADR 0129): a second space on the phone and which chosen apps have a copy there
+        val spaceBox = c.vbox(8)
+        spaceBox.visibility = View.GONE
+        body.addView(spaceBox, lp(MATCH, WRAP).margins(c, 0, 12, 0, 0))
+        var spaceProfiles: List<com.autobridge.app.dex.SpaceProbe.Profile>? = null
+        var spacePkgs = emptySet<String>()
         note(c.getString(R.string.ca_intro, max))
         val chosenTitle = c.sectionTitle("")
         body.addView(chosenTitle)
@@ -666,6 +723,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         }
         render = {
             val list = lprefs.apps
+            spaceProfiles?.let { renderSpaceCard(spaceBox, it, list.count { r -> r.pkg in spacePkgs }, list.size) }
             chosenTitle.text = c.getString(R.string.ca_on_screen, list.size, max)
             chosenBox.removeAllViews()
             if (list.isEmpty()) chosenBox.addView(c.text(c.getString(R.string.ca_empty), 15f, 400, c.clr(R.color.on2)).apply {
@@ -677,7 +735,17 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
                     pad(c, 16, 4, 6, 4)
                     background = c.shape(c.clr(R.color.surf), 16)
                     addView(c.text("${i + 1}", 15f, 600, c.clr(R.color.acc)), lp(c.dp(26), WRAP))
-                    addView(c.text(label(ref), 16f, 500), lp(0, WRAP, 1f))
+                    val independent = ref.pkg in spacePkgs
+                    addView(c.vbox(2).apply {
+                        addView(c.hbox(8).apply {
+                            addView(c.text(label(ref), 16f, 500), lp(WRAP, WRAP))
+                            if (independent) addView(c.text(c.getString(R.string.ca_space_badge), 12f, 600, c.clr(R.color.onok)).apply {
+                                background = c.shape(c.clr(R.color.ok), 8)
+                                pad(c, 8, 2, 8, 2)
+                            })
+                        })
+                        if (!independent && !spaceProfiles.isNullOrEmpty()) addView(c.text(c.getString(R.string.ca_space_missing), 12f, 400, c.clr(R.color.on2)))
+                    }, lp(0, WRAP, 1f))
                     addView(arrow("↑", i > 0) { save(com.autobridge.app.launcher.AppList.move(lprefs.apps, ref, -1)) })
                     addView(arrow("↓", i < list.size - 1) { save(com.autobridge.app.launcher.AppList.move(lprefs.apps, ref, 1)) })
                     addView(arrow("✕", true) { save(com.autobridge.app.launcher.AppList.remove(lprefs.apps, ref)) })
@@ -694,7 +762,11 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
                 .map { com.autobridge.app.launcher.AppRef(it.packageName, it.name) to it.loadLabel(pm).toString() }
                 .distinctBy { it.first.key }
                 .sortedBy { it.second.lowercase() }
+            val profiles = com.autobridge.app.dex.SpaceProbe.profiles(c)
+            val inSpace = com.autobridge.app.dex.SpaceProbe.packagesInProfiles(c)
             Handler(Looper.getMainLooper()).post {
+                spaceProfiles = profiles
+                spacePkgs = inSpace
                 labels = found.associate { it.first.key to it.second }
                 installedBox.removeAllViews()
                 toggles.clear()
