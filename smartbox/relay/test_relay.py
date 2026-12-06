@@ -11,7 +11,7 @@
 
 Границы USB-передач pty не сохраняет — проверяется только побайтовая целостность и рефрейминг.
 """
-import os, pty, tty, socket, struct, subprocess, sys, threading, time
+import os, pty, tty, socket, struct, subprocess, sys, time
 
 PHONE_PORT = 7250
 CHUNK = 16384
