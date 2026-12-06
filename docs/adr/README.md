@@ -154,3 +154,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0123 | [Emulator 2.4.0: recovers like a real head unit](0123-emulator-resilience.md) | accepted |
 | 0124 | [Emulator: no CarLife while ADB owns the USB link, no heartbeat before the phone speaks](0124-emulator-adb-and-first-message.md) | accepted |
 | 0125 | [Phone UI: navy glass palette with a blue accent](0125-phone-ui-navy-glass.md) | accepted |
+| 0126 | [User space only: what root projects get from Magisk and boot services, AutoBridge gets from Android APIs](0126-user-space-only.md) | accepted |

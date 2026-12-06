@@ -104,7 +104,6 @@ object CarPairing {
     }
 
     /** Forget the car: remove the CDM association, clear the profile, disable the trigger. */
-    @SuppressLint("MissingPermission")      // stopObservingDevicePresence: see observe
     fun forget(ctx: Context) {
         val profile = CarProfile(ctx)
         val mac = profile.btMac
@@ -123,6 +122,7 @@ object CarPairing {
             }
         }
         profile.clear()
+        observed = false
         CarProfile.enableTrigger(ctx, false)
         WLog.ev(WLog.TRIGGER, "forgot", "dev" to WLog.maskMac(mac), "cdm" to id)
     }
@@ -159,9 +159,24 @@ object CarPairing {
         observe(ctx, mac)
     }
 
-    /** Device presence (31+): a fallback, the main trigger is ACL. The needed permission may be missing: log only. */
+    /**
+     * Existing pairings (made before CarPresenceService existed) start observing on the next app opening; the CDM call
+     * is idempotent, so it is made at most once per process.
+     */
+    fun ensureObserving(ctx: Context) {
+        if (observed) return
+        val mac = CarProfile(ctx).btMac ?: return
+        observed = true
+        observe(ctx, mac)
+    }
+
+    @Volatile private var observed = false
+
+    /**
+     * Device presence: CDM binds [CarPresenceService] when the car appears (ADR 0126), a second trigger next to ACL.
+     * REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE is declared; a firmware that still refuses gets a log line only.
+     */
     @Suppress("DEPRECATION")
-    @SuppressLint("MissingPermission")      // REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE is deliberately not declared: without it SecurityException, log only
     private fun observe(ctx: Context, mac: String) {
         val cdm = ctx.getSystemService(CompanionDeviceManager::class.java) ?: return
         try {

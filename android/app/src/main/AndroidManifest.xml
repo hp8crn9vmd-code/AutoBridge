@@ -44,6 +44,8 @@
     <!-- car pairing via CompanionDeviceManager: exemptions for starting a foreground service and running in the background; normal permissions -->
     <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
     <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
+    <!-- the system wakes CarPresenceService when the chosen car appears (ADR 0126); normal permission -->
+    <uses-permission android:name="android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE" />
     <!-- the phone microphone as a fallback audio source for AA ("auto"/"phone" mode) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- h428: call state for the HU (MODULE_STATUS PHONE / TELE_STATE), as in Baidu -->
@@ -192,6 +194,16 @@
                 <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
             </intent-filter>
         </receiver>
+
+        <!-- wireless autostart held by the system: CDM binds it when the chosen car appears / disappears (ADR 0126) -->
+        <service
+            android:name=".link.car.CarPresenceService"
+            android:exported="true"
+            android:permission="android.permission.BIND_COMPANION_DEVICE_SERVICE">
+            <intent-filter>
+                <action android:name="android.companion.CompanionDeviceService" />
+            </intent-filter>
+        </service>
 
         <!-- update install status (PackageInstaller) -->
         <receiver

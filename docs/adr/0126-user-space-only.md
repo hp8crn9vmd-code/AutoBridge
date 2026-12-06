@@ -1,0 +1,55 @@
+# 0126. User space only: what root projects get from Magisk and boot services, AutoBridge gets from Android APIs
+
+- Status: accepted
+- Date: 2026-12-06
+- Sources: the user's list of components that should not be carried over (Magisk, boot image changes, SELinux
+  Permissive, TBox firmware, privileged boot services, closed OEM files, kernel-level USB control) and the request to
+  study how AutoBridge can benefit from them and outperform them; `link/car/*`, `AndroidManifest.xml`
+
+## Context
+
+Head-unit and phone projects in this space reach the car with root: Magisk and a patched boot image for privileges,
+SELinux set to Permissive, privileged services started at boot, kernel-level USB gadget control, closed OEM blobs and
+TBox firmware for connectivity. Each one breaks something for the user: Play Integrity and banking apps, OTA updates,
+the warranty, and on the car side the risk of touching firmware that also runs the climate control.
+
+The user asked not to carry these over, but to learn what each of them buys and to beat it.
+
+## Decision
+
+AutoBridge stays a normal, unprivileged app. For every capability the root stack provides there is a user-space path:
+
+| Root component | What it buys | AutoBridge path |
+|---|---|---|
+| Magisk, boot image, SELinux Permissive | screen, input, services | VirtualDisplay / capture, foreground service, the app's own sandbox |
+| Privileged boot services | start with the car | ACL receiver + CompanionDeviceManager presence (`CarPresenceService`), USB accessory intent |
+| Kernel USB control | switch USB mode, recover | AOA from user space, `UsbReopenPolicy` (ADR 0121) |
+| TBox firmware | internet in the car | the phone's own connection (to study, phase 3) |
+| Closed OEM files | head-unit compatibility | own CarLife implementation and `HuProfile` quirks |
+
+Rules that follow:
+
+- No root, `su`, Magisk, boot image or SELinux changes; no firmware of the phone, the head unit or a TBox (the flasher for the user's own wireless adapter box, ADR 0075,
+  stays the one existing exception: it is a separate device the user chose to reflash); no system
+  uid, `coreApp`, `persistent` or signature/privileged permissions. `NoRootGuardTest` fails the build on a permission
+  outside the allowlist, on a system identity in a manifest and on root calls in the code. A new permission is added to
+  the allowlist on purpose, with its reason in the manifest comment.
+- Shell-level actions the user starts themselves (USB debugging / port 5555 activation for the desktop, ADR 0073, ADR 0116) stay
+  allowed: they need no root and the user can revoke them.
+- Auto-start uses two system triggers: the ACL broadcast and CDM presence. Both go through `CarAclReceiver.onLink`;
+  `LinkDedup` drops the second report of the same trip (10 s window, a change of state always passes).
+  `REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE` was not declared in the fork; the reason is unknown. It is a normal
+  permission, so it is declared now, and pairings made earlier start observing on the next app opening.
+
+## Alternatives
+
+- Optional root mode for power users: rejected; one code path for everybody keeps support and the car safe.
+- A boot receiver with a resident service: rejected; it costs battery all day and is killed by vendor task killers,
+  while CDM presence is held by the system itself.
+
+## Consequences
+
+- Works on stock phones, survives OTA updates, keeps banking apps working and never touches the car's firmware.
+- Some things root projects do (changing USB gadget functions, reading other apps' data) stay impossible; when a feature
+  needs them, it gets a user-space design or is dropped.
+- Measured comparison and the next phases: `docs/research/user-space-vs-root.md`.

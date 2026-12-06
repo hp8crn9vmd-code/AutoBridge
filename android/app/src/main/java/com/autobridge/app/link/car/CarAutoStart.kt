@@ -34,6 +34,7 @@ object CarAutoStart {
      */
     fun onOpen(context: Context) {
         if (!BuildConfig.WIRELESS_BETA) return
+        CarPairing.ensureObserving(context)
         val prefs = WlModePrefs(context)
         val car = CarProfile(context)
         if (WlPolicy.boxOpenStart(prefs.mode, car.isSet, BridgeService.alive, prefs.boxMuted)) {
