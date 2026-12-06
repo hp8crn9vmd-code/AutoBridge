@@ -61,6 +61,12 @@ Rules that follow:
   profiles, the log-diagnosis rules and the e2e metrics, and CI appends the table to every build's summary;
   `--strict` fails the build on a privilege. Car-side numbers (car on → picture, recovery) come from testers' logs.
 
+- Phase 3b (car internet): in "Hotspot on the phone" mode Home shows, once per install, that the head unit is on the
+  phone hotspot and can use its internet, with the mobile-data note, and warns when the phone switched the hotspot off
+  by itself during a wait or session (`CarInternetState`). The wording says "can use", not "is online": the app sees
+  only that the head unit is on the hotspot, not whether its firmware routes through it (the user chose this wording).
+  The app cannot switch the hotspot on; the button opens the hotspot settings.
+
 ## Alternatives
 
 - Optional root mode for power users: rejected; one code path for everybody keeps support and the car safe.

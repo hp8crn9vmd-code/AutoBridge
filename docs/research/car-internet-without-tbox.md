@@ -1,6 +1,7 @@
 # Phase 3: internet for the car without TBox firmware
 
-Status: study (ADR 0126, phase 3). No code yet; the next step needs the user's decision (end of the page).
+Status: study done (ADR 0126, phase 3); phase 3b items 1 and 3 built (design canvas InternetAr / HotspotOffEn,
+approved by the user; `link/car/CarInternet.kt`, the Home cards). Items 2 (tethered data use) and 4 are not built.
 
 ## What a TBox gives the head unit
 

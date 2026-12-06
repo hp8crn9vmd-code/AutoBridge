@@ -23,4 +23,18 @@
     <string name="usb_stage">Cable</string>
     <string name="usb_stage_no_data">Charge only</string>
     <string name="usb_stage_no_aoa">No CarLife</string>
+    <!-- Car internet through the phone hotspot (CarInternet, ADR 0126 phase 3b): design canvas InternetAr / HotspotOffEn -->
+    <string name="cn_online_title">The car is on your phone hotspot and can use its internet</string>
+    <string name="cn_online_text">The head unit may download maps or updates over your mobile data.</string>
+    <string name="cn_got_it">Got it</string>
+    <string name="cn_hotspot_settings">Hotspot settings</string>
+    <string name="cn_off_title">The hotspot turned off</string>
+    <string name="cn_off_text">Your phone switched the hotspot off, so the car lost the connection and its internet.</string>
+    <string name="cn_off_s1">Turn the hotspot back on.</string>
+    <string name="cn_off_s2">To stop this, turn off “Turn off hotspot automatically” in the hotspot settings.</string>
+    <string name="cn_turn_on">Turn on hotspot</string>
+    <string name="cn_stage_internet">Car internet</string>
+    <string name="cn_stage_via_phone">via phone</string>
+    <string name="cn_stage_hotspot">Hotspot</string>
+    <string name="cn_stage_off">off</string>
 </resources>

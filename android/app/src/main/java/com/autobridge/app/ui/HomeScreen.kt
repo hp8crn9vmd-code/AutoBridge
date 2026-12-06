@@ -23,6 +23,12 @@ import com.autobridge.app.MainActivity
 import com.autobridge.app.R
 import com.autobridge.app.UsbCableWatch
 import com.autobridge.app.link.UsbCableVerdict
+import com.autobridge.app.link.car.CarInternetState
+import com.autobridge.app.link.car.CarNetCard
+import com.autobridge.app.link.car.WlMode
+import com.autobridge.app.link.car.WlModePrefs
+import com.autobridge.app.link.wifi.HotspotDetect
+import com.autobridge.app.diag.DiagActions
 import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.aa.BridgeMode
 import com.autobridge.app.update.Updater
@@ -41,6 +47,16 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     /** Cable card (design canvas CableAr / CableEn, ADR 0126): what is missing on the cable; hidden when nothing is. */
     private val cableBox = ctx.vbox(12).apply { visibility = View.GONE }
     private var lastCable: UsbCableVerdict? = null
+    /** Car-internet card (design canvas InternetAr / HotspotOffEn, ADR 0126 phase 3b). */
+    private val netBox = ctx.vbox(12).apply { visibility = View.GONE }
+    private val carNet = CarInternetState()
+    private var lastNet: Pair<CarNetCard?, Boolean>? = null
+    private var hotspotUp = false
+    private var hotspotAt = 0L
+    private companion object {
+        /** As the wireless screen (WirelessSettings.WL_POLL_MS). */
+        const val HOTSPOT_POLL_MS = 3_000L
+    }
     private val stagesBox = ctx.vbox()
     private val footer = ctx.vbox(4)
     /** "Video: HU asks / applied / measured" card (VideoReport); hidden without a session. */
@@ -81,6 +97,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         body.addView(updBox, lp(MATCH, WRAP))
         body.addView(heroBox, lp(MATCH, WRAP))
         body.addView(cableBox, lp(MATCH, WRAP))
+        body.addView(netBox, lp(MATCH, WRAP))
         body.addView(c.card(24).apply { pad(c, 0, 6, 0, 6); addView(stagesBox, lp(MATCH, WRAP)) }, lp(MATCH, WRAP))
         body.addView(reportCard, lp(MATCH, WRAP))
         root.addView(ScrollView(c).apply {
@@ -96,6 +113,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     override fun onShow() {
         lastDesk = null
         lastCable = null
+        lastNet = null
+        hotspotAt = 0L
         updKey = null
         syncMode()
         tick()
@@ -215,17 +234,38 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private fun tickDesktop() {
         val st = DesktopHomeStatus.current(ctx)
         val cable = UsbCableWatch.visibleHint()
-        if (st == lastDesk && cable == lastCable) return
+        val net = carNetTick()
+        if (st == lastDesk && cable == lastCable && net == lastNet) return
         lastDesk = st
         lastCable = cable
+        lastNet = net
         renderCable(cable)
+        renderCarNet(net.first)
         renderDesktop(st)
     }
 
-    /** The cable card: icon tile, title, text, ×; two numbered steps; "Check again". Warning tone, as the mockup. */
+    /**
+     * Car internet (ADR 0126, phase 3b): the card and whether the "Car internet" stage shows. The hotspot state is read
+     * at most every [HOTSPOT_POLL_MS] (hidden API / interface scan, too slow for the 500 ms tick).
+     */
+    private fun carNetTick(): Pair<CarNetCard?, Boolean> {
+        val c = ctx
+        val prefs = WlModePrefs(c)
+        val mode = prefs.mode
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (mode == WlMode.HOTSPOT && now - hotspotAt >= HOTSPOT_POLL_MS) {
+            hotspotAt = now
+            hotspotUp = HotspotDetect.isUp(c)
+        }
+        val active = com.autobridge.app.BridgeService.alive
+        val wireless = CarLifeState.running && CarLifeState.wirelessSession
+        val card = carNet.update(mode, active, wireless, hotspotUp, prefs.carNetInfoSeen)
+        return card to carNet.onlineStage(mode, wireless, hotspotUp)
+    }
+
+    /** The cable card: what is missing on the cable, two steps, "Check again" (design canvas CableAr / CableEn). */
     private fun renderCable(v: UsbCableVerdict?) {
         val c = ctx
-        cableBox.removeAllViews()
         val res = when (v) {
             UsbCableVerdict.NO_DATA -> intArrayOf(R.drawable.ic_cable_off, R.string.usb_no_data_title, R.string.usb_no_data_text,
                 R.string.usb_no_data_s1, R.string.usb_no_data_s2)
@@ -234,63 +274,124 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             else -> null
         }
         if (res == null) {
-            cableBox.visibility = View.GONE
+            noticeCard(cableBox, null)
             return
         }
-        val warn = c.clr(R.color.warn)
+        noticeCard(cableBox, Notice(
+            warn = true, icon = res[0], title = c.getString(res[1]), text = c.getString(res[2]),
+            steps = listOf(c.getString(res[3]), c.getString(res[4])),
+            primary = c.getString(R.string.usb_check_again) to { UsbCableWatch.recheck(c) },
+            onClose = { UsbCableWatch.dismiss() },
+        ))
+    }
+
+    /** The car-internet card (design canvas InternetAr / HotspotOffEn). */
+    private fun renderCarNet(card: CarNetCard?) {
+        val c = ctx
+        val openHotspot = { DiagActions.run(host, "hotspot") }
+        noticeCard(netBox, when (card) {
+            CarNetCard.ONLINE_INFO -> Notice(
+                warn = false, icon = R.drawable.ic_globe, title = c.getString(R.string.cn_online_title),
+                text = c.getString(R.string.cn_online_text),
+                primary = c.getString(R.string.cn_got_it) to { WlModePrefs(c).carNetInfoSeen = true },
+                secondary = c.getString(R.string.cn_hotspot_settings) to openHotspot,
+            )
+            CarNetCard.HOTSPOT_OFF -> Notice(
+                warn = true, icon = R.drawable.ic_hotspot_off, title = c.getString(R.string.cn_off_title),
+                text = c.getString(R.string.cn_off_text),
+                steps = listOf(c.getString(R.string.cn_off_s1), c.getString(R.string.cn_off_s2)),
+                primary = c.getString(R.string.cn_turn_on) to openHotspot,
+                onClose = { carNet.dismissOff() },
+            )
+            null -> null
+        })
+    }
+
+    /** A Home notice card: warning (warnc/warn) or information (pric/acc) tone. */
+    private class Notice(
+        val warn: Boolean,
+        val icon: Int,
+        val title: String,
+        val text: String,
+        val steps: List<String> = emptyList(),
+        val primary: Pair<String, () -> Unit>,
+        val secondary: Pair<String, () -> Unit>? = null,
+        val onClose: (() -> Unit)? = null,
+    )
+
+    /** Icon tile, title, text, optional ×; numbered steps; buttons. Every action re-renders Home at once. */
+    private fun noticeCard(box: LinearLayout, n: Notice?) {
+        val c = ctx
+        box.removeAllViews()
+        if (n == null) {
+            box.visibility = View.GONE
+            return
+        }
         fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
-        cableBox.visibility = View.VISIBLE
-        cableBox.background = c.shape(c.clr(R.color.warnc), 22, alpha(warn, 0x47), 1)
-        cableBox.pad(c, 16, 16, 16, 16)
-        cableBox.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        fun act(f: () -> Unit) = View.OnClickListener {
+            f()
+            lastDesk = null
+            lastNet = null
+            tick()
+        }
+        val accent = c.clr(if (n.warn) R.color.warn else R.color.acc)
+        val onTone = c.clr(if (n.warn) R.color.onwarnc else R.color.onpric)
+        box.visibility = View.VISIBLE
+        box.background = c.shape(c.clr(if (n.warn) R.color.warnc else R.color.pric), 22, alpha(accent, 0x47), 1)
+        box.pad(c, 16, 16, 16, 16)
+        box.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         val indent = 52
-        cableBox.addView(c.hbox(12).apply {
+        box.addView(c.hbox(12).apply {
             gravity = Gravity.TOP
             addView(FrameLayout(c).apply {
-                background = c.shape(alpha(warn, 0x24), 12)
-                addView(c.icon(res[0], 22, warn), FrameLayout.LayoutParams(c.dp(22), c.dp(22), Gravity.CENTER))
+                background = c.shape(alpha(accent, 0x24), 12)
+                addView(c.icon(n.icon, 22, accent), FrameLayout.LayoutParams(c.dp(22), c.dp(22), Gravity.CENTER))
             }, lp(c.dp(40), c.dp(40)))
             addView(c.vbox(4).apply {
-                addView(c.text(c.getString(res[1]), 16f, 700, c.clr(R.color.onwarnc)))
-                addView(c.text(c.getString(res[2]), 13f, 400, c.clr(R.color.onwarnc)).apply { lineHeight = c.dp(20) })
+                addView(c.text(n.title, 16f, 700, onTone))
+                addView(c.text(n.text, 13f, 400, onTone).apply { lineHeight = c.dp(20) })
             }, lp(0, WRAP, 1f))
-            addView(FrameLayout(c).apply {
-                background = c.rippleBg(null, 10)
-                isClickable = true
-                isFocusable = true
-                contentDescription = c.getString(R.string.usb_hide)
-                addView(c.icon(R.drawable.ic_close, 16, c.clr(R.color.on2)), FrameLayout.LayoutParams(c.dp(16), c.dp(16), Gravity.CENTER))
-                setOnClickListener {
-                    UsbCableWatch.dismiss()
-                    lastDesk = null
-                    tick()
-                }
-            }, lp(c.dp(32), c.dp(32)))
+            n.onClose?.let { close ->
+                addView(FrameLayout(c).apply {
+                    background = c.rippleBg(null, 10)
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = c.getString(R.string.usb_hide)
+                    addView(c.icon(R.drawable.ic_close, 16, c.clr(R.color.on2)), FrameLayout.LayoutParams(c.dp(16), c.dp(16), Gravity.CENTER))
+                    setOnClickListener(act(close))
+                }, lp(c.dp(32), c.dp(32)))
+            }
         }, lp(MATCH, WRAP))
-        cableBox.addView(c.vbox(8).apply {
+        if (n.steps.isNotEmpty()) box.addView(c.vbox(8).apply {
             pad(c, indent, 0, 0, 0)
-            for ((i, step) in listOf(res[3], res[4]).withIndex()) {
+            for ((i, step) in n.steps.withIndex()) {
                 addView(c.hbox(8).apply {
                     gravity = Gravity.TOP
-                    addView(c.text("${i + 1}", 13f, 700, warn))      // Western digits in both languages, as the rest of the app
-                    addView(c.text(c.getString(step), 13f, 400, c.clr(R.color.on)).apply { lineHeight = c.dp(19) }, lp(0, WRAP, 1f))
+                    addView(c.text("${i + 1}", 13f, 700, accent))      // Western digits in both languages, as the rest of the app
+                    addView(c.text(step, 13f, 400, c.clr(R.color.on)).apply { lineHeight = c.dp(19) }, lp(0, WRAP, 1f))
                 }, lp(MATCH, WRAP))
             }
         }, lp(MATCH, WRAP))
-        cableBox.addView(c.hbox().apply {
+        box.addView(c.hbox(8).apply {
             pad(c, indent, 0, 0, 0)
-            addView(c.text(c.getString(R.string.usb_check_again), 14f, 600, c.clr(R.color.onwarnc)).apply {
+            addView(c.text(n.primary.first, 14f, 600, onTone).apply {
                 gravity = Gravity.CENTER
                 pad(c, 16, 0, 16, 0)
-                background = c.rippleBg(c.shape(alpha(warn, 0x2E), 12), 12)
+                background = c.rippleBg(c.shape(alpha(accent, 0x2E), 12), 12)
                 isClickable = true
                 isFocusable = true
-                setOnClickListener {
-                    UsbCableWatch.recheck(c)
-                    lastDesk = null
-                    tick()
-                }
+                setOnClickListener(act(n.primary.second))
             }, lp(WRAP, c.dp(40)))
+            n.secondary?.let { (label, f) ->
+                addView(c.text(label, 14f, 600, accent).apply {
+                    gravity = Gravity.CENTER
+                    pad(c, 12, 0, 12, 0)
+                    background = c.rippleBg(null, 12)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener(act(f))
+                }, lp(WRAP, c.dp(40)))
+            }
         }, lp(MATCH, WRAP))
     }
 
@@ -299,7 +400,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         val c = ctx
         onHide()
         renderHero(st.tone, st.icon, st.title.get(c), st.sub.get(c), null)
-        renderStages(cableStage(lastCable)?.let { listOf(it) + st.stages } ?: st.stages)
+        renderStages(listOfNotNull(cableStage(lastCable)) + netStages(lastNet) + st.stages)
         footer.removeAllViews()
         for (b in st.buttons) {
             footer.addView(
@@ -358,6 +459,15 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(c.text(sub, 16f, 400).apply { lineHeight = c.dp(22) })
             note?.let { addView(c.text(it, 14f, 400, c.clr(R.color.on2))) }
         }, lp(MATCH, WRAP))
+    }
+
+    /** "Car internet: via phone" during a hotspot session; "Hotspot: off" while the hotspot-off card shows. */
+    private fun netStages(net: Pair<CarNetCard?, Boolean>?): List<Pair<UiText, Pair<StageState, UiText>>> = when {
+        net?.first == CarNetCard.HOTSPOT_OFF ->
+            listOf(UiText.Res(R.string.cn_stage_hotspot) to (StageState.PAUSE to UiText.Res(R.string.cn_stage_off)))
+        net?.second == true ->
+            listOf(UiText.Res(R.string.cn_stage_internet) to (StageState.DONE to UiText.Res(R.string.cn_stage_via_phone)))
+        else -> emptyList()
     }
 
     /** The "Cable" stage mirrors the card: first in the list while the card is shown. */

@@ -17,4 +17,18 @@
     <string name="usb_stage">الكابل</string>
     <string name="usb_stage_no_data">شحن فقط</string>
     <string name="usb_stage_no_aoa">بلا CarLife</string>
+    <!-- Car internet through the phone hotspot (CarInternet, ADR 0126 phase 3b): design canvas InternetAr / HotspotOffEn -->
+    <string name="cn_online_title">شاشة السيارة على نقطة اتصال هاتفك، ويمكنها استخدام إنترنته</string>
+    <string name="cn_online_text">قد تنزّل شاشة السيارة خرائط أو تحديثات عبر بيانات الجوال.</string>
+    <string name="cn_got_it">فهمت</string>
+    <string name="cn_hotspot_settings">إعدادات نقطة الاتصال</string>
+    <string name="cn_off_title">توقفت نقطة الاتصال</string>
+    <string name="cn_off_text">أطفأ هاتفك نقطة الاتصال، ففقدت السيارة الاتصال والإنترنت.</string>
+    <string name="cn_off_s1">أعد تشغيل نقطة الاتصال.</string>
+    <string name="cn_off_s2">لمنع تكرار ذلك، ألغِ خيار «إيقاف نقطة الاتصال تلقائياً» في إعداداتها.</string>
+    <string name="cn_turn_on">تشغيل نقطة الاتصال</string>
+    <string name="cn_stage_internet">إنترنت السيارة</string>
+    <string name="cn_stage_via_phone">عبر الهاتف</string>
+    <string name="cn_stage_hotspot">نقطة الاتصال</string>
+    <string name="cn_stage_off">متوقفة</string>
 </resources>

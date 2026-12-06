@@ -19,6 +19,11 @@ class WlModePrefs(ctx: Context) {
         get() = sp.getBoolean("carMuted", false)
         set(v) { sp.edit().putBoolean("carMuted", v).apply() }
 
+    /** "Got it" on the car-internet card (CarNetCard.ONLINE_INFO): the mobile-data note is shown once. */
+    var carNetInfoSeen: Boolean
+        get() = sp.getBoolean("carNetInfoSeen", false)
+        set(v) { sp.edit().putBoolean("carNetInfoSeen", v).apply() }
+
     /** The time (System.currentTimeMillis) of the last ACL event from the box. */
     var boxSeenMs: Long
         get() = sp.getLong("boxSeenMs", 0L)
