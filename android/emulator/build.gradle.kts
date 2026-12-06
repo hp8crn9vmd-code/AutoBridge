@@ -76,3 +76,9 @@ android {
 dependencies {
     testImplementation("junit:junit:4.13.2")
 }
+
+// Unit tests are never taken from the build cache: CI must really run them (the end-to-end test also writes
+// build/reports/e2e outside the task outputs, and a cached result would leave that report missing).
+tasks.withType<Test>().configureEach {
+    outputs.cacheIf { false }
+}
