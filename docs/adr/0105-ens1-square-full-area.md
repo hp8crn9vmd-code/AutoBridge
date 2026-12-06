@@ -1,5 +1,7 @@
 # 0105. Honda e:NS1: a square 1080×1080 frame over the whole CarLife window
 
+> Superseded in part by ADR 0146: the car log shows the head unit asks for 1024×768, and the desktop now follows it.
+
 Date: 2026-12-05
 
 ## Context

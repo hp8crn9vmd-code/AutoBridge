@@ -168,7 +168,8 @@ channel constants in its companion. The VW ID cap (`huVw20082138`) stays code: a
 
 Resolution presets — enum `VideoMode` (R720 by default, R800, R1024, R1080, WIDE*, WIDE_2_1, WIDE_640, WIDE_976,
 PORTRAIT_960/1152, SQUARE_1080 for the Honda e:NS1 window — ADR 0105). Cars — enum `CarPreset`: choosing one writes
-transcode/videoMode/DPI/fps/musicRate at once. **Enums are stored in prefs by name — never rename them.**
+transcode/videoMode/DPI/fps/musicRate at once. `CarSettings.desktopFollowsHu` (Honda e:NS1) makes the desktop take the head unit's
+requested size instead of the mode's (ADR 0146). **Enums are stored in prefs by name — never rename them.**
 
 ## Logs
 

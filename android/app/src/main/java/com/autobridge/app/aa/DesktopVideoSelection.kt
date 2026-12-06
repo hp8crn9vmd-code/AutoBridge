@@ -183,8 +183,10 @@ class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: 
          * transcoding): the same outW×outH. A size outside the virtual display limits (2240×976 etc.) - Auto:
          * as the head unit asks, 1280×720 on an invalid INIT.
          */
-        fun forAaVideo(video: VideoGeometry, densityOverride: Int): DesktopVideoSelection =
-            if (DesktopGeometryPolicy.acceptsNative(video.outW, video.outH))
+        fun forAaVideo(video: VideoGeometry, densityOverride: Int, followHu: Boolean = false): DesktopVideoSelection =
+            // ADR 0146: the car's own request decides (Auto), the mode's bitrate stays
+            if (followHu) DesktopVideoSelection(DesktopResolution.AUTO, densityOverride, bitrate = video.bitrate)
+            else if (DesktopGeometryPolicy.acceptsNative(video.outW, video.outH))
                 DesktopVideoSelection(DesktopResolution.CUSTOM, densityOverride, video.outW, video.outH, video.bitrate,
                     followPortraitHu = video.outW >= video.outH)
             else DesktopVideoSelection(DesktopResolution.AUTO, densityOverride)

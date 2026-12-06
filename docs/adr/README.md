@@ -174,3 +174,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0143 | [CR-V 2026 on the cable: "Auto" takes the wide screen](0143-crv-2026-wired-auto-takes-the-wide-screen.md) | accepted |
 | 0144 | [Car windows survive a disconnect (experiment)](0144-car-windows-survive-a-disconnect.md) | proposed |
 | 0145 | [A slow poll does not stop the desktop](0145-a-slow-poll-does-not-stop-the-desktop.md) | accepted |
+| 0146 | [Honda e:NS1: the desktop takes the size the head unit asks for](0146-ens1-desktop-follows-the-head-unit-request.md) | accepted |

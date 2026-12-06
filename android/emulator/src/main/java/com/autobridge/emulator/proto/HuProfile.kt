@@ -53,11 +53,10 @@ data class HuProfile(
             model = "CarLife HU emulator")
 
         /**
-         * Honda e:NS1 (Alpine 31AA/31BA): asks a landscape size (ADR 0090; the exact size and channel are not in any
-         * log yet, 1280x720 as the other Hondas), shows it in a nearly square window. Lets AutoBridge's SQUARE_1080
-         * mode be checked without the car.
+         * Honda e:NS1 (Alpine 31AA/31BA): asks for 1024x768 (car log 06.12, channel 20772115) and shows the picture in
+         * a nearly square window. Lets AutoBridge's follow-the-request desktop (ADR 0146) be checked without the car.
          */
-        val ENS1 = HuProfile("ens1", "Honda e:NS1", 1280, 720, channel = "stream", manufacturer = "Alpine",
+        val ENS1 = HuProfile("ens1", "Honda e:NS1", 1024, 768, channel = "stream", manufacturer = "Alpine",
             model = "31AA (e:NS1)", windowAspect = 1f)
 
         val ALL = listOf(AUTO, VEZEL, SEMIDRIVE_X9, MAZDA_CX5, VW_CNS3, MOBIS_CCNC, PORTRAIT, ENS1)

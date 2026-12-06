@@ -6,7 +6,7 @@ import org.junit.Test
 class HuProfileTest {
     @Test fun ens1AsksLandscapeAndHasASquareWindow() {
         val p = HuProfile.ENS1
-        assertEquals(1280 to 720, p.width to p.height)
+        assertEquals(1024 to 768, p.width to p.height)
         assertEquals(1f, p.windowAspect)
         assertEquals(p, HuProfile.byId("ens1"))
     }

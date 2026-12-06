@@ -14,6 +14,11 @@ data class CarSettings(
     val limitedRange: Boolean = false,
     /** CR-V 2026: fixed 30 fps pacer, "Auto" up to 30 and a 6 Mbit/s cap on Wi-Fi without rising. */
     val crvDesktopPacing: Boolean = false,
+    /**
+     * The desktop takes the size the head unit asks for, not the video mode's (ADR 0146). Honda e:NS1: asks for
+     * 1024×768 and shows any other size in a strip at the top of its window; HSD fills the window this way.
+     */
+    val desktopFollowsHu: Boolean = false,
 )
 
 /** Korean HUs are weak: at 30 frames and 48 kHz they drop USB, 32 kHz is recommended (h139, h218, h260); "Auto" frames as for everyone. */
@@ -48,10 +53,11 @@ enum class CarPreset(val titleRes: Int, val settings: CarSettings = CarSettings(
         transcode = true, videoMode = VideoMode.WIDE_HD, fps = FpsSetting.FPS30, desktopFps = FpsSetting.FPS30,
         limitedRange = true, crvDesktopPacing = true)),
     /**
-     * Portrait screen, the CarLife window between the status bar and climate is almost square: a 1080×1080 frame instead of 16:9,
-     * which took half the window (ADR 0105). The size was chosen from a photo, not from a car log.
+     * Portrait screen with an almost square CarLife window. The head unit asks for 1024×768 (car log 06.12) and shows
+     * 16:9 and 1:1 frames in a strip at the top: the desktop follows the request (ADR 0146). SQUARE_1080 (ADR 0105) is
+     * kept as the stored mode: it applies if the head unit asks for nothing usable.
      */
-    HONDA_ENS1(R.string.car_honda_ens1, CarSettings(videoMode = VideoMode.SQUARE_1080)),
+    HONDA_ENS1(R.string.car_honda_ens1, CarSettings(videoMode = VideoMode.SQUARE_1080, desktopFollowsHu = true)),
     /** The owner's car: 1280×720. */
     HONDA_VEZEL_2022(R.string.car_honda_vezel_2022, CarSettings(videoMode = VideoMode.R720)),
     /** CN7 HU: direct passthrough flickers and goes dark (h638), the channel is weak - transcoding 1280×480 at 15 frames. */
@@ -104,5 +110,12 @@ enum class CarPreset(val titleRes: Int, val settings: CarSettings = CarSettings(
     companion object {
         /** By name from prefs; unknown/empty = no car chosen. */
         fun parse(key: String?): CarPreset? = values().firstOrNull { it.name == key }
+
+        /**
+         * ADR 0146: the desktop follows the head unit's request while the chosen car asks for it and the user has not
+         * picked another size since (a different video mode or a custom size is their choice and wins).
+         */
+        fun followsHu(car: CarPreset?, videoMode: VideoMode, customRes: Boolean): Boolean =
+            car != null && car.settings.desktopFollowsHu && !customRes && videoMode == car.settings.videoMode
     }
 }

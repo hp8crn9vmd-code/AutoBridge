@@ -1073,7 +1073,8 @@ class BridgeService : Service() {
         val aaPrefs = AaPrefs(this)
         val dexPrefs = DexPrefs(this)
         // display size - the same resolution as selected in the "Video" section
-        val desktopVideo = DesktopVideoSelection.forAaVideo(aaPrefs.videoGeometry.effective(aaPrefs.transcode), dexPrefs.desktopDensity)
+        val desktopVideo = DesktopVideoSelection.forAaVideo(aaPrefs.videoGeometry.effective(aaPrefs.transcode), dexPrefs.desktopDensity,
+            followHu = CarPreset.followsHu(aaPrefs.carPreset, aaPrefs.videoMode, aaPrefs.customRes))
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
         val cfg = SessionConfig(
             screenOn, false, dexPrefs.desktopFps,

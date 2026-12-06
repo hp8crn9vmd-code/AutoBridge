@@ -202,4 +202,18 @@ class DesktopVideoSelectionTest {
         val none = DesktopVideoSelection.forAaVideo(VideoMode.R720, 0).resolve(1200, 1920) { _, _ -> false }
         assertEquals(1280 to 720, none.outW to none.outH)
     }
+
+    @Test fun ens1DesktopTakesTheSizeTheHeadUnitAsksFor() {
+        assertTrue(CarPreset.followsHu(CarPreset.HONDA_ENS1, VideoMode.SQUARE_1080, customRes = false))
+        val mode = DesktopVideoSelection.forAaVideo(VideoMode.SQUARE_1080, 0, followHu = true).resolve(1024, 768)
+        assertEquals(1024, mode.outW)
+        assertEquals(768, mode.outH)
+    }
+
+    @Test fun ens1UserChoiceWinsOverTheHeadUnit() {
+        assertFalse(CarPreset.followsHu(CarPreset.HONDA_ENS1, VideoMode.R720, customRes = false))
+        assertFalse(CarPreset.followsHu(CarPreset.HONDA_ENS1, VideoMode.SQUARE_1080, customRes = true))
+        assertFalse(CarPreset.followsHu(CarPreset.HONDA_VEZEL_2022, VideoMode.R720, customRes = false))
+        assertFalse(CarPreset.followsHu(null, VideoMode.SQUARE_1080, customRes = false))
+    }
 }
