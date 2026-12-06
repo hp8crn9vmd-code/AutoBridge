@@ -29,4 +29,13 @@ class ChildParkPolicyTest {
             assertThrows(IllegalArgumentException::class.java) { ChildParkPolicy.requireSlot(bad) }
         }
     }
+
+    @Test fun parkedAppsGoWhenMemoryIsShort() {
+        assertTrue(ChildParkPolicy.releaseOnTrim(15)) // running critical
+        assertTrue(ChildParkPolicy.releaseOnTrim(60)) // background, moderate
+        assertTrue(ChildParkPolicy.releaseOnTrim(80)) // background, complete
+        assertFalse(ChildParkPolicy.releaseOnTrim(5)) // running moderate
+        assertFalse(ChildParkPolicy.releaseOnTrim(20)) // UI hidden
+        assertFalse(ChildParkPolicy.releaseOnTrim(40)) // background
+    }
 }

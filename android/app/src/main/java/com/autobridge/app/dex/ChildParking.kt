@@ -23,6 +23,19 @@ internal object ChildParking {
     @Volatile var parks = 0
         private set
 
+    @Volatile private var memoryWatched = false
+
+    /** Once per process: release parked displays when Android is short of memory (ADR 0144). */
+    fun watchMemory(context: android.content.Context) {
+        if (memoryWatched) return
+        memoryWatched = true
+        context.applicationContext.registerComponentCallbacks(object : android.content.ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) { if (ChildParkPolicy.releaseOnTrim(level)) releaseAll("нехватка памяти ($level)") }
+            override fun onLowMemory() = releaseAll("нехватка памяти")
+            override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {}
+        })
+    }
+
     @Synchronized fun put(entry: Parked) {
         parked.remove(entry.slot)?.let { releaseQuietly(it, "заменён") }
         parked[entry.slot] = entry
@@ -41,6 +54,7 @@ internal object ChildParking {
     }
 
     @Synchronized fun releaseAll(why: String) {
+        if (parked.isEmpty()) return
         for (entry in parked.values.toList()) releaseQuietly(entry, why)
         parked.clear()
     }

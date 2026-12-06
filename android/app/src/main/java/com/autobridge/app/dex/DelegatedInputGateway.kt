@@ -221,42 +221,50 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
             "экран ${if (awake) "вкл" else "выкл"} через ${SystemClock.uptimeMillis() - start} мс", false)
     }
 
-    @Synchronized override fun childTaskState(displayId: Int, token: IBinder, packageName: String): Int {
-        requireActive()
-        check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
-        requireTrustedDisplay(displayId)
+    // ADR 0145: the three task polls check the caller under the lock but read the task list outside it. The read can
+    // take seconds inside Android (5.7 s on Honor), and injectInput needs the same lock: every touch used to wait.
+    override fun childTaskState(displayId: Int, token: IBinder, packageName: String): Int {
+        synchronized(this) {
+            requireActive()
+            check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
+            requireTrustedDisplay(displayId)
+        }
         EmbeddedDisplayPolicy.requirePackage(packageName)
         val permitted = DelegatedDesktopAccess.hasPermissions(context)
         return DelegatedDesktopPolicy.taskState(displayId, context.applicationInfo.uid / 100000, packageName, permitted, readTasks(permitted))
     }
 
     /** Task packages of the child screen for "Recents": only this screen and this user, null - unknown. */
-    @Synchronized override fun childTaskPackages(displayId: Int, token: IBinder): Array<String>? {
-        requireActive()
-        check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
-        requireTrustedDisplay(displayId)
+    override fun childTaskPackages(displayId: Int, token: IBinder): Array<String>? {
+        synchronized(this) {
+            requireActive()
+            check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
+            requireTrustedDisplay(displayId)
+        }
         val permitted = DelegatedDesktopAccess.hasPermissions(context)
         return DelegatedDesktopPolicy.childPackages(displayId, context.applicationInfo.uid / 100000, permitted, readTasks(permitted))
             ?.toTypedArray()
     }
 
     /** The app of this child screen is in full-screen mode: 1 yes, 0 no, -1 unknown. */
-    @Synchronized override fun childFullscreen(displayId: Int, token: IBinder, packageName: String): Int {
-        requireActive()
-        check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
-        requireTrustedDisplay(displayId)
+    override fun childFullscreen(displayId: Int, token: IBinder, packageName: String): Int {
+        synchronized(this) {
+            requireActive()
+            check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
+            requireTrustedDisplay(displayId)
+        }
         EmbeddedDisplayPolicy.requirePackage(packageName)
         val permitted = DelegatedDesktopAccess.hasPermissions(context)
         val tasks = readTasks(permitted)
         // raw value to the log on change: the first run on an HU shows whether Android provides the field
         val raw = tasks?.firstOrNull { it.displayId == displayId }?.let { "${it.topPackage}:${it.visibleTypes}" }
-        if (raw != lastVisibleTypes) {
-            lastVisibleTypes = raw
-            AppLog.i("TASKS экран $displayId: requestedVisibleTypes $raw", false)
-        }
+        val changed = synchronized(pollLock) { (raw != lastVisibleTypes).also { if (it) lastVisibleTypes = raw } }
+        if (changed) AppLog.i("TASKS экран $displayId: requestedVisibleTypes $raw", false)
         return DelegatedDesktopPolicy.fullscreen(displayId, context.applicationInfo.uid / 100000, packageName, permitted, tasks)
     }
     private var lastVisibleTypes: String? = null
+    /** Guards the poll-only log state, which is read and written outside the gateway lock. */
+    private val pollLock = Any()
 
     @Suppress("DEPRECATION")
     private fun readTasks(permitted: Boolean): List<DelegatedDesktopPolicy.Task>? {
@@ -285,8 +293,10 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
     /** Reason why task state is detected poorly: logged once per reason change. */
     private var lastDiag: String? = null
     private fun diag(key: String, text: String) {
-        if (key == lastDiag) return
-        lastDiag = key
+        synchronized(pollLock) {
+            if (key == lastDiag) return
+            lastDiag = key
+        }
         AppLog.i("TASKS $text", false)
     }
 

@@ -26,6 +26,9 @@ The behaviour was studied in the dump and written again independently.
   (a screen change gives the TextureView a new texture), the window used to be released and the app's task with it, so
   the app restarted cold in the same session. `EmbeddedSessionRegistry.park` now parks the display, and the window
   created on the new Surface takes it back at once.
+- **Parked displays go first when memory is short** (6.4.14, `ChildParkPolicy.releaseOnTrim`): Android's trim
+  callback (running-critical, or moderate and above in the background) releases them before Android has to kill the
+  helper process.
 - **A parked display is closed after 10 minutes** (`ChildParkPolicy.PARK_MS`, the user agreed to 10 minutes).
 - **Measured:** `M app park result=adopted|none|lost|failed helper=same|new` and the summary fields `parkAdopts` and
   `parkMisses`.

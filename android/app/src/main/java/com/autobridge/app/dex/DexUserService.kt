@@ -37,6 +37,11 @@ class DexUserService private constructor(private val context: Context,
     private val handler = Handler(worker.looper)
     /** When the serialized call now running on [handler] started (uptime), 0 - none running. */
     @Volatile private var runningSince = 0L
+    /**
+     * Read-only task polls (is the app still there, full screen) ask Android on their own thread (ADR 0145): a poll that
+     * takes seconds inside Android (5.7 s seen on Honor) no longer holds up touches and keys on [handler].
+     */
+    private val polls = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "headswap-app-poll").apply { isDaemon = true } }
     private val generation = AtomicLong()
     // Never return the service Binder to a companion; this token has no callable operations.
     private val producerLifetime = Binder()
@@ -493,36 +498,60 @@ class DexUserService private constructor(private val context: Context,
     override fun childTaskState(childToken: IBinder, packageName: String): Int {
         enforceClient()
         EmbeddedDisplayPolicy.requirePackage(packageName)
-        return serialized(INPUT_TIMEOUT_MS, softTimeout = true) {
+        val target = serialized(INPUT_TIMEOUT_MS, softTimeout = true) {
             val (_, child) = requireChild(childToken)
             // A fresh slot is empty. Packages not launched into this slot are absent;
             // do not query unrelated apps or any other display to answer this check.
-            if (child.launchedPackage != packageName) return@serialized 0
-            val now = SystemClock.uptimeMillis()
-            if (child.taskStateAt == 0L || now - child.taskStateAt >= 150) {
-                child.taskState = checkNotNull(runtime).childTaskState(checkNotNull(child.display).display.displayId, packageName)
-                child.taskStateAt = now
-            }
-            child.taskState
+            if (child.launchedPackage != packageName) return@serialized Polled(0)
+            if (child.taskStateAt != 0L && SystemClock.uptimeMillis() - child.taskStateAt < 150) return@serialized Polled(child.taskState)
+            Polled(null, child, checkNotNull(runtime), checkNotNull(child.display).display.displayId)
+        }
+        target.cached?.let { return it }
+        val child = checkNotNull(target.child)
+        val asked = SystemClock.uptimeMillis()
+        val state = poll { checkNotNull(target.runtime).childTaskState(target.displayId, packageName) }
+        // the cache belongs to the service thread; a Back or launch since then resets it there (taskStateAt = 0)
+        handler.post { if (child.taskStateAt < asked) { child.taskState = state; child.taskStateAt = asked } }
+        return state
+    }
+
+    /** What a poll needs from the session, read on the service thread; [cached] - the answer without asking Android. */
+    private class Polled(val cached: Int?, val child: ChildSession? = null, val runtime: DesktopRuntimeAccess? = null,
+        val displayId: Int = 0)
+
+    /** Ask Android on the poll thread; a slow answer is an error for this poll only, the desktop stays. */
+    private fun <T> poll(query: () -> T): T {
+        val task = polls.submit(java.util.concurrent.Callable(query))
+        try { return task.get(INPUT_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+        catch (e: TimeoutException) {
+            task.cancel(false)
+            throw IllegalStateException("Системная служба DeX не ответила за $INPUT_TIMEOUT_MS мс", e)
+        } catch (e: ExecutionException) {
+            val cause = unwrap(checkNotNull(e.cause))
+            if (cause is SecurityException || cause is IllegalArgumentException || cause is IllegalStateException) throw cause
+            throw IllegalStateException(cause.message ?: "Ошибка системного экрана DeX", cause)
         }
     }
 
     override fun childTaskPackages(childToken: IBinder): Array<String>? {
         enforceClient()
-        return serialized(INPUT_TIMEOUT_MS, softTimeout = true) {
+        val target = serialized(INPUT_TIMEOUT_MS, softTimeout = true) {
             val (_, child) = requireChild(childToken)
-            checkNotNull(runtime).childTaskPackages(checkNotNull(child.display).display.displayId)?.toTypedArray()
+            Polled(null, child, checkNotNull(runtime), checkNotNull(child.display).display.displayId)
         }
+        return poll { checkNotNull(target.runtime).childTaskPackages(target.displayId)?.toTypedArray() }
     }
 
     override fun childFullscreen(childToken: IBinder, packageName: String): Int {
         enforceClient()
         EmbeddedDisplayPolicy.requirePackage(packageName)
-        return serialized(INPUT_TIMEOUT_MS, softTimeout = true) {
+        val target = serialized(INPUT_TIMEOUT_MS, softTimeout = true) {
             val (_, child) = requireChild(childToken)
-            if (child.launchedPackage != packageName) return@serialized 0
-            checkNotNull(runtime).childFullscreen(checkNotNull(child.display).display.displayId, packageName)
+            if (child.launchedPackage != packageName) return@serialized Polled(0)
+            Polled(null, child, checkNotNull(runtime), checkNotNull(child.display).display.displayId)
         }
+        target.cached?.let { return it }
+        return poll { checkNotNull(target.runtime).childFullscreen(target.displayId, packageName) }
     }
 
     override fun childProducerLifetime(childToken: IBinder): IBinder {
@@ -562,7 +591,7 @@ class DexUserService private constructor(private val context: Context,
     fun shutdownDelegated() {
         DelegatedDesktopPolicy.requireOwner(Process.myUid(), clientUid, Binder.getCallingUid())
         delegatedShutdown.close {
-            try { stopOwned() } finally { worker.quitSafely() }
+            try { stopOwned() } finally { worker.quitSafely(); polls.shutdownNow() }
         }
     }
 
@@ -754,6 +783,7 @@ class DexUserService private constructor(private val context: Context,
             check(inputGateway.asBinder().isBinderAlive) { "Канал ввода рабочего стола недоступен" }
             val app = context.applicationContext ?: context
             DelegatedDesktopPolicy.requireOwner(Process.myUid(), app.applicationInfo.uid, Binder.getCallingUid())
+            ChildParking.watchMemory(app)
             DelegatedDesktopPolicy.requirePermissions(
                 app.checkSelfPermission(DelegatedDesktopPolicy.ADD_TRUSTED_DISPLAY) == PackageManager.PERMISSION_GRANTED,
                 app.checkSelfPermission(DelegatedDesktopPolicy.INJECT_EVENTS) == PackageManager.PERMISSION_GRANTED)

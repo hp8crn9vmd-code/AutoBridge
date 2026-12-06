@@ -17,6 +17,14 @@ object ChildParkPolicy {
 
     fun expired(parkedAt: Long, now: Long): Boolean = now - parkedAt >= PARK_MS
 
+    /**
+     * Android asks for memory back ([android.content.ComponentCallbacks2] trim level): parked apps go first, before
+     * Android kills the helper process. Running-critical (15) while in use, moderate (60) and above in the background.
+     */
+    fun releaseOnTrim(level: Int): Boolean = level == TRIM_RUNNING_CRITICAL || level >= TRIM_MODERATE
+    private const val TRIM_RUNNING_CRITICAL = 15
+    private const val TRIM_MODERATE = 60
+
     /** A slot name from the client: short and plain, never a display id. */
     fun requireSlot(slot: String) {
         require(slot.length in 1..16 && slot.all { it in 'a'..'z' }) { "Неверное имя окна" }

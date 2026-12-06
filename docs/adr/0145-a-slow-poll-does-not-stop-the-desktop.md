@@ -21,6 +21,12 @@ not the calls queued behind it.
 - A call that **started and ran too long**, or that waits behind a call running 15 s or more, stops the desktop as
   before. A real hang still ends the session.
 
+- **The polls no longer hold up input at all** (6.4.14). The real cause was deeper: the input gateway reads the task
+  list under the same lock that every touch takes (`injectInput`), and `DexUserService` ran the poll on the same thread
+  as touches. Now the gateway checks the caller under its lock and reads the task list outside it, and the service
+  asks Android on its own poll thread. A slow poll delays only itself, and a poll that takes longer than 2 s is an
+  error for that poll alone. The queue wait above stays as a second guard.
+
 ## Consequences
 
 - During a slow poll, touches and keys are delayed instead of lost, and the session survives.
