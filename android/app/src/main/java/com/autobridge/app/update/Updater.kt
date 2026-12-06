@@ -156,6 +156,7 @@ object Updater {
                 val cur = installedVersion(app)
                 val newer = UpdateLogic.isNewer(rel.version, cur)
                 AppLog.i("обновления: на GitHub ${rel.version} (${rel.tag}), установлена $cur" + if (newer) ", есть новее" else "")
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UPDATE, "check", "remote" to rel.version, "installed" to cur, "newer" to newer, "digest" to (rel.sha256 != null))
                 step = Step.IDLE
                 if (newer) onNewer?.let { main.post(it) }
                 else if (manual) toast(app, UiText.res(R.string.upd_status_latest))
@@ -252,12 +253,17 @@ object Updater {
         }
         AppLog.i("обновление: скачиваю ${rel.version} ${rel.apkUrl}")
         Thread({
+            val t0 = android.os.SystemClock.elapsedRealtime()
             val f = try {
                 fetchApk(app, rel).also { checkApk(app, it); checkSigner(app, it) }
             } catch (e: Exception) {
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UPDATE, "download", "version" to rel.version, "ok" to false, "ms" to android.os.SystemClock.elapsedRealtime() - t0,
+                    "error" to e.javaClass.simpleName)
                 fail(app, UiText.res(R.string.upd_err_download, reason(e)), "обновление: не скачать ${rel.version}", e)
                 return@Thread
             }
+            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UPDATE, "download", "version" to rel.version, "ok" to true, "ms" to android.os.SystemClock.elapsedRealtime() - t0,
+                "bytes" to f.length(), "verified" to true)
             step = Step.INSTALLING
             try {
                 install(app, f)
@@ -285,13 +291,16 @@ object Updater {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 AppLog.i("обновление установлено")
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UPDATE, "install", "status" to "success")
                 step = Step.IDLE
             }
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
                 AppLog.i("обновление: установку отменили ($message)")
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UPDATE, "install", "status" to "aborted")
                 step = Step.IDLE
             }
             else -> {
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UPDATE, "install", "status" to "failed", "code" to status)
                 val why = if (status == PackageInstaller.STATUS_FAILURE_CONFLICT) UiText.res(R.string.upd_err_conflict) else UiText.raw(message ?: "status $status")
                 fail(ctx, UiText.res(R.string.upd_err_install, why), "обновление: установка не удалась, статус $status: $message", null)
             }

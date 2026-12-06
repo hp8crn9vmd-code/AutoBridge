@@ -425,6 +425,8 @@ internal object EmbedHost {
     /** The app disappeared from the child display: the layer must be removed from the screen, touches must not be sent into the void. */
     private fun gone(slot: EmbedSlot, why: String) {
         AppLog.i("EMBED ${slot.name}: задача приложения исчезла ($why), pkg=${slot.pkg}", false)
+        slot.pkg?.let { com.autobridge.app.metrics.Metrics.summary?.appGone(it) }
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "gone", "pkg" to slot.pkg, "slot" to slot.name, "why" to why)
         slot.launchedKey = null
         slot.seenTop = false
         slot.touchBlocked = true
@@ -652,6 +654,9 @@ internal object EmbedHost {
             if (state != 2) AppLog.i("EMBED ${slot.name}: готовым считаю без подтверждения (state=$state, ${elapsed} мс после запуска)", false)
             // app open time for tools/carmetrics.py (format is a contract, ADR 0016)
             else AppLog.i("EMBED ${slot.name}: приложение на экране через $elapsed мс ($key)", false)
+            val pkg = key.substringBefore('/')
+            if (state == 2) com.autobridge.app.metrics.Metrics.summary?.appOpen(pkg, elapsed)
+            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "open", "pkg" to pkg, "slot" to slot.name, "ms" to elapsed, "confirmed" to (state == 2), "state" to state)
             slot.status = EmbedStatus.READY
             startWatch(slot)
             return

@@ -76,6 +76,7 @@ object LogShare {
     const val AUTHORITY = BuildConfig.APPLICATION_ID + ".logs"
     private const val MAX_FILE_BYTES = 4L * 1024 * 1024
     private const val MAX_LOGS = 5
+    private const val MAX_SESSIONS = 20
     private const val WL_MARK = " WL "
 
     fun logDir(ctx: Context): File = ctx.getExternalFilesDir(null) ?: ctx.filesDir
@@ -176,6 +177,12 @@ object LogShare {
             for (f in files) {
                 z.putNextEntry(ZipEntry("logs/${f.name}"))
                 copyTail(f, z)
+                z.closeEntry()
+            }
+            // session summaries (ADR 0135): numbers only, no user text
+            for (f in com.autobridge.app.metrics.MetricsStore.files(logDir(ctx)).take(MAX_SESSIONS)) {
+                z.putNextEntry(ZipEntry("sessions/${f.name}"))
+                f.inputStream().use { it.copyTo(z) }
                 z.closeEntry()
             }
             z.putNextEntry(ZipEntry("wireless.log"))

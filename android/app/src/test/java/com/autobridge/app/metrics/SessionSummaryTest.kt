@@ -1,0 +1,57 @@
+package com.autobridge.app.metrics
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SessionSummaryTest {
+    private fun session() = SessionSummary(1_700_000_000_000, "usb-aoa", "6.4.7", "Xiaomi \"2508\"", 35).apply {
+        headUnit("STREAM CarLife HU emulator")
+        videoInit(800, 1168, 30)
+        firstVideo(259)
+        firstVideo(999) // only the first counts
+        for (f in listOf(18.2, 22.0, 28.1, 30.0, 29.9)) video(f, 2000, 1, 0, 12, "c2.mtk.avc.encoder")
+        resources(35, 90, 40, 45, 80, "NONE")
+        resources(50, 110, 42, 48, 90, "MODERATE")
+        resources(40, 100, 41, 47, 85, "LIGHT")
+        appOpen("com.android.chrome", 783)
+        appOpen("com.google.android.dialer", 351)
+        appOpen("com.android.chrome", 400)
+        appGone("com.android.chrome")
+        screen("App"); screen("App"); screen("Navigator")
+        resumed()
+        voice(false, 7); voice(true, 0)
+        end("unplugged", 107)
+    }
+
+    @Test fun percentiles() {
+        assertEquals(28.1, SessionSummary.pct(listOf(18.2, 22.0, 28.1, 30.0, 29.9), 50)!!, 0.0)
+        assertEquals(18.2, SessionSummary.pct(listOf(18.2, 22.0, 28.1, 30.0, 29.9), 5)!!, 0.0)
+        assertNull(SessionSummary.pct(emptyList(), 50))
+    }
+
+    @Test fun summaryLine() {
+        val l = session().line()
+        for (part in listOf("durS=107", "why=unplugged", "hu=\"STREAM CarLife HU emulator\"", "size=800x1168", "firstVideoMs=259",
+            "fpsP50=28.1", "fpsP5=18.2", "touchP50=47", "cpuMax=50", "heapMaxMb=110", "thermalMax=MODERATE",
+            "appOpens=3", "appGone=1", "resumes=1", "voice=1/2")) assertTrue("$part in $l", l.contains(part))
+    }
+
+    @Test fun jsonHasEveryArea() {
+        val j = session().json()
+        for (part in listOf("\"schema\": 1", "\"device\": \"Xiaomi \\\"2508\\\"\"", "\"firstVideoMs\": 259",
+            "\"fpsP50\": 28.1", "\"thermalMax\": \"MODERATE\"", "\"com.android.chrome\": {\"opens\": 2, \"openP50Ms\": 400.0, \"openMaxMs\": 783.0, \"gone\": 1}",
+            "\"screens\": {\"App\": 2, \"Navigator\": 1}", "\"errors\": {\"7\": 1}")) assertTrue("$part in $j", j.contains(part))
+        assertTrue(j.trim().startsWith("{") && j.trim().endsWith("}"))
+    }
+
+    @Test fun emptySessionStillWrites() {
+        val s = SessionSummary(0, "wifi", "6.4.7", "p", 33)
+        s.end("no picture", 5)
+        assertTrue(s.line().contains("firstVideoMs=-1"))
+        assertTrue(s.json().contains("\"fpsP50\": null"))
+        assertFalse(s.json().contains("NaN"))
+    }
+}

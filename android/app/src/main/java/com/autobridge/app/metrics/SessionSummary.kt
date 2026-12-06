@@ -1,0 +1,146 @@
+package com.autobridge.app.metrics
+
+import java.util.Locale
+
+/**
+ * Numbers of one car session (ADR 0135), collected from M events: written as the `M session summary` line and as
+ * `session-<time>.json` next to the logs (shared in the report zip). Pure, thread-safe; no text the user typed or said.
+ */
+class SessionSummary(
+    /** Wall-clock start, ms. */
+    val startedAtMs: Long,
+    val transport: String,
+    val app: String,
+    val device: String,
+    val sdk: Int,
+) {
+    private var hu = "-"
+    private var size = "-"
+    private var huFps = 0
+    private var firstVideoMs = -1L
+    private val fps = ArrayList<Double>()
+    private val kbps = ArrayList<Int>()
+    private var dropped = 0L
+    private var maxBacklogMs = 0L
+    private var maxWriteMs = 0L
+    private var encoder = "-"
+    private var cpuMax = 0
+    private var heapMaxMb = 0L
+    private var nativeMaxMb = 0L
+    private var touchP50 = -1L
+    private var touchP95 = -1L
+    private var thermalMax = "-"
+    private val opens = LinkedHashMap<String, MutableList<Long>>()
+    private val gone = LinkedHashMap<String, Int>()
+    private val screens = LinkedHashMap<String, Int>()
+    private var resumes = 0
+    private var voiceTries = 0
+    private var voiceOk = 0
+    private val voiceErrors = LinkedHashMap<Int, Int>()
+    private var reason = "-"
+    private var durationS = 0L
+
+    @Synchronized fun headUnit(name: String) { hu = name }
+    @Synchronized fun videoInit(w: Int, h: Int, fps: Int) { size = "${w}x$h"; huFps = fps }
+    @Synchronized fun firstVideo(ms: Long) { if (firstVideoMs < 0) firstVideoMs = ms }
+
+    /** One video window (every 5 s). */
+    @Synchronized fun video(fps: Double, kbps: Int, dropped: Long, backlogMs: Long, writeMs: Long, encoder: String?) {
+        if (fps >= 0) this.fps.add(fps)
+        if (kbps >= 0) this.kbps.add(kbps)
+        this.dropped = maxOf(this.dropped, dropped)
+        maxBacklogMs = maxOf(maxBacklogMs, backlogMs)
+        maxWriteMs = maxOf(maxWriteMs, writeMs)
+        if (encoder != null) this.encoder = encoder
+    }
+
+    /** One resource sample (every 30 s); touch -> frame is the session's running median/p95, -1 - none yet. */
+    @Synchronized fun resources(cpu: Int, heapMb: Long, nativeMb: Long, touchP50: Long, touchP95: Long, thermal: String) {
+        cpuMax = maxOf(cpuMax, cpu)
+        heapMaxMb = maxOf(heapMaxMb, heapMb)
+        nativeMaxMb = maxOf(nativeMaxMb, nativeMb)
+        if (touchP50 >= 0) { this.touchP50 = touchP50; this.touchP95 = touchP95 }
+        if (THERMAL.indexOf(thermal) > THERMAL.indexOf(thermalMax)) thermalMax = thermal
+    }
+
+    @Synchronized fun appOpen(pkg: String, ms: Long) { opens.getOrPut(pkg) { ArrayList() }.add(ms) }
+    @Synchronized fun appGone(pkg: String) { gone[pkg] = (gone[pkg] ?: 0) + 1 }
+    @Synchronized fun screen(name: String) { screens[name] = (screens[name] ?: 0) + 1 }
+    @Synchronized fun resumed() { resumes++ }
+
+    @Synchronized fun voice(ok: Boolean, error: Int) {
+        voiceTries++
+        if (ok) voiceOk++ else voiceErrors[error] = (voiceErrors[error] ?: 0) + 1
+    }
+
+    @Synchronized fun end(reason: String, durationS: Long) { this.reason = reason; this.durationS = durationS }
+
+    /** The `M session summary` line: the numbers a version comparison needs first. */
+    @Synchronized fun line(): String = Metrics.format(Metrics.SESSION, "summary", durationS * 1000, listOf(
+        "durS" to durationS, "why" to reason, "transport" to transport, "hu" to hu, "size" to size,
+        "firstVideoMs" to firstVideoMs, "fpsP50" to pct(fps, 50), "fpsP5" to pct(fps, 5), "kbpsP50" to pct(kbps.map { it.toDouble() }, 50),
+        "dropped" to dropped, "backlogMaxMs" to maxBacklogMs, "writeMaxMs" to maxWriteMs,
+        "touchP50" to touchP50, "touchP95" to touchP95, "cpuMax" to cpuMax, "heapMaxMb" to heapMaxMb, "thermalMax" to thermalMax,
+        "appOpens" to opens.values.sumOf { it.size }, "appOpenP50" to pct(opens.values.flatten().map { it.toDouble() }, 50),
+        "appGone" to gone.values.sum(), "resumes" to resumes, "voice" to "$voiceOk/$voiceTries",
+    ))
+
+    @Synchronized fun json(): String {
+        val sb = StringBuilder("{\n")
+        fun field(k: String, v: Any?, last: Boolean = false) {
+            sb.append("  \"").append(k).append("\": ").append(jsonValue(v)).append(if (last) "\n" else ",\n")
+        }
+        field("schema", SCHEMA)
+        field("app", app); field("device", device); field("sdk", sdk)
+        field("startedAtMs", startedAtMs); field("durationS", durationS); field("endReason", reason)
+        field("transport", transport); field("headUnit", hu); field("videoSize", size); field("headUnitFps", huFps)
+        field("firstVideoMs", firstVideoMs)
+        field("video", linkedMapOf("encoder" to encoder, "samples" to fps.size,
+            "fpsP50" to pct(fps, 50), "fpsP5" to pct(fps, 5), "fpsMin" to fps.minOrNull(),
+            "kbpsP50" to pct(kbps.map { it.toDouble() }, 50), "kbpsMax" to kbps.maxOrNull(),
+            "dropped" to dropped, "backlogMaxMs" to maxBacklogMs, "writeMaxMs" to maxWriteMs))
+        field("resources", linkedMapOf("cpuMaxPct" to cpuMax, "heapMaxMb" to heapMaxMb, "nativeMaxMb" to nativeMaxMb,
+            "touchToFrameP50Ms" to touchP50, "touchToFrameP95Ms" to touchP95, "thermalMax" to thermalMax))
+        field("apps", opens.keys.union(gone.keys).associateWith { pkg ->
+            val t = opens[pkg].orEmpty().map { it.toDouble() }
+            linkedMapOf("opens" to t.size, "openP50Ms" to pct(t, 50), "openMaxMs" to t.maxOrNull(), "gone" to (gone[pkg] ?: 0))
+        })
+        field("screens", screens)
+        field("resumes", resumes)
+        field("voice", linkedMapOf("tries" to voiceTries, "ok" to voiceOk, "errors" to voiceErrors.mapKeys { it.key.toString() }), last = true)
+        return sb.append("}\n").toString()
+    }
+
+    companion object {
+        const val SCHEMA = 1
+        /** ThermalThrottle / SessionThermal names from cool to hot; unknown names do not raise the maximum. */
+        private val THERMAL = listOf("-", "NONE", "NORMAL", "LIGHT", "MODERATE", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")
+
+        /** Nearest-rank percentile; null - no samples. */
+        fun pct(values: List<Double>, p: Int): Double? {
+            if (values.isEmpty()) return null
+            val s = values.sorted()
+            val rank = Math.ceil(p / 100.0 * s.size).toInt().coerceIn(1, s.size)
+            return s[rank - 1]
+        }
+
+        fun jsonValue(v: Any?): String = when (v) {
+            null -> "null"
+            is Double -> if (v.isNaN() || v.isInfinite()) "null" else String.format(Locale.ROOT, "%.1f", v)
+            is Number, is Boolean -> v.toString()
+            is Map<*, *> -> v.entries.joinToString(", ", "{", "}") { (k, x) -> quote(k.toString()) + ": " + jsonValue(x) }
+            else -> quote(v.toString())
+        }
+
+        private fun quote(s: String): String {
+            val sb = StringBuilder("\"")
+            for (c in s) when {
+                c == '"' -> sb.append("\\\"")
+                c == '\\' -> sb.append("\\\\")
+                c < ' ' -> sb.append(String.format(Locale.ROOT, "\\u%04x", c.code))
+                else -> sb.append(c)
+            }
+            return sb.append('"').toString()
+        }
+    }
+}

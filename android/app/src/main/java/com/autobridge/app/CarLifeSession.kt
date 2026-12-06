@@ -194,6 +194,8 @@ class CarLifeSession(
     fun start() {
         bridge.attach(this)
         AppLog.i("сессия: старт")
+        com.autobridge.app.metrics.Metrics.sessionStart(com.autobridge.app.metrics.SessionSummary(System.currentTimeMillis(),
+            transport.caps.kind, BuildConfig.VERSION_NAME, "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", android.os.Build.VERSION.SDK_INT))
         CarLifeState.resetSession()
         SettingsLedger.reset()
         CarLifeState.videoMode = mode
@@ -280,6 +282,7 @@ class CarLifeSession(
         }
         WLog.ev(WLog.LINK, "session-end", "transport" to transport.caps.kind, "aliveS" to (SystemClock.elapsedRealtime() - t0) / 1000, "why" to reason)
         logSummary(reason)
+        com.autobridge.app.metrics.Metrics.sessionEnd(reason)?.let { com.autobridge.app.metrics.MetricsStore.write(AppLog.file?.parentFile, it) }
         calls.stop()
         CarLifeState.status = "закрыто: $reason"
         try {
@@ -395,6 +398,9 @@ class CarLifeSession(
                 AppLog.i("== HU_INFO: $huInfo")
                 PbReader.parse(m.body)?.let {
                     WLog.ev(WLog.HS, "HU_INFO", "manufacturer" to PbReader.str(it, 13), "model" to PbReader.str(it, 14))
+                    val huName = listOfNotNull(PbReader.str(it, 13), PbReader.str(it, 14)).joinToString(" ")
+                    com.autobridge.app.metrics.Metrics.summary?.headUnit(huName)
+                    com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.LINK, "hu", "name" to huName, "channel" to PbReader.str(it, 15))
                     bridge.onHuInfo(PbReader.str(it, 13), PbReader.str(it, 14), PbReader.str(it, 15), PbReader.str(it, 2))
                     CarLifeState.huName = listOfNotNull(PbReader.str(it, 13), PbReader.str(it, 14))
                         .filter { s -> s.isNotBlank() }.joinToString(" ").ifEmpty { null }
@@ -655,6 +661,8 @@ class CarLifeSession(
         if (rw > 0 && rh > 0) onHuSize(rw, rh)
         AppLog.i("== ГУ ПРОСИТ РАЗРЕШЕНИЕ: ${rw}x$rh fps=$rf")
         WLog.ev(WLog.HS, "VIDEO_ENCODER_INIT", "size" to "${rw}x$rh", "fps" to rf)
+        if (!videoInited) com.autobridge.app.metrics.Metrics.summary?.videoInit(rw, rh, rf)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.LINK, "video-init", "size" to "${rw}x$rh", "fps" to rf, "repeat" to videoInited)
         if (videoInited && pendingW > 0) {
             // A new size in a repeated INIT is the evidence for renegotiation (e:NS1 full screen, H02): log it, do not act yet.
             // tools/carmetrics.py counts this line; the format is a contract (ADR 0016).
@@ -893,6 +901,11 @@ class CarLifeSession(
         val touch = touchToFrame.stats()?.let { "касание->кадр медиана ${it.medianMs} мс, p95 ${it.p95Ms} мс, макс ${it.maxMs} мс (n=${it.count})" }
             ?: "касание->кадр замеров нет"
         AppLog.i("ресурсы: CPU $cpu% ядра, heap $heapMb МБ, native $nativeMb МБ, потоков ${Thread.activeCount()}; $touch")
+        val tf = touchToFrame.stats()
+        com.autobridge.app.metrics.Metrics.summary?.resources(cpu, heapMb, nativeMb, tf?.medianMs ?: -1, tf?.p95Ms ?: -1, sessionThermal.statusName)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.RES, "sample", "cpu" to cpu, "heapMb" to heapMb,
+            "nativeMb" to nativeMb, "threads" to Thread.activeCount(), "touchP50" to tf?.medianMs, "touchP95" to tf?.p95Ms,
+            "touchN" to tf?.count, "thermal" to sessionThermal.statusName, "throttle" to thermalThrottle.level.name)
     }
 
     private fun sendVideoData(data: ByteArray) {
@@ -1106,9 +1119,13 @@ class CarLifeSession(
             error = bridge.desktopVideoError, placeholder = it.placeholder || bridge.desktopVideoError != null, appKbps = lastEncoder?.currentBitrate?.div(1000)?.takeIf { k -> k > 0 } ?: it.appKbps) }
         ladder.judge(now, fps)
         val r = CarLifeState.report ?: return
+        if (!r.placeholder) com.autobridge.app.metrics.Metrics.summary?.video(fps, kbps, r.dropped, r.backlogMs, r.maxWriteMs, r.encoder)
         if (now - reportLoggedAt >= 30_000 || r.notes() != before) {
             reportLoggedAt = now
             AppLog.i(r.logLine())
+            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.VIDEO, "check", "fps" to fps, "kbps" to kbps,
+                "appliedKbps" to r.appKbps, "dropped" to r.dropped, "backlogMs" to r.backlogMs, "writeMs" to r.maxWriteMs,
+                "encoder" to r.encoder, "source" to if (r.placeholder) "placeholder" else "desktop", "notes" to r.notes().joinToString(",").ifEmpty { "-" })
         }
     }
 
@@ -1227,7 +1244,12 @@ class CarLifeSession(
             }
             vFrames++
             vBytes += m.data.size
-            if (vFrames == 1L) WLog.ev(WLog.HS, "first-video", "bytes" to m.data.size)
+            if (vFrames == 1L) {
+                WLog.ev(WLog.HS, "first-video", "bytes" to m.data.size)
+                val ms = com.autobridge.app.metrics.Metrics.sinceStart()
+                com.autobridge.app.metrics.Metrics.summary?.firstVideo(ms)
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.LINK, "first-video", "ms" to ms, "bytes" to m.data.size)
+            }
             val key = AnnexB.nalTypes(m.data).contains(5)
             if (key) vKeys++
             val nals = AnnexB.nalTypes(m.data)

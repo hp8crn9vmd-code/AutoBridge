@@ -32,7 +32,20 @@ object VoiceType {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val hide = Runnable { if (phase == Phase.DONE || phase == Phase.ERROR) { phase = Phase.IDLE; text = "" } }
 
-    fun toggle() { if (phase == Phase.LISTENING) stop("повторное нажатие") else start(onDevice = true) }
+    fun toggle() {
+        if (phase == Phase.LISTENING) stop("повторное нажатие")
+        else { startedAt = android.os.SystemClock.elapsedRealtime(); start(onDevice = true) }
+    }
+
+    /** For the M voice line: when the microphone was pressed and which recognizer answered. */
+    private var startedAt = 0L
+    private var engine = "-"
+
+    private fun measure(ok: Boolean, error: Int, chars: Int) {
+        com.autobridge.app.metrics.Metrics.summary?.voice(ok, error)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.VOICE, "result", "ok" to ok, "error" to error.takeIf { !ok }, "chars" to chars, "engine" to engine,
+            "ms" to android.os.SystemClock.elapsedRealtime() - startedAt)
+    }
 
     private fun start(onDevice: Boolean) {
         val ctx = LauncherModel.context
@@ -46,7 +59,7 @@ object VoiceType {
         }.getOrElse { fail("${it.javaClass.simpleName}: ${it.message}", -1); return }
         recognizer = r
         r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { AppLog.i("VOICE слушаю (${if (local) "на телефоне" else "Google"})", false) }
+            override fun onReadyForSpeech(params: Bundle?) { engine = if (local) "device" else "network"; AppLog.i("VOICE слушаю (${if (local) "на телефоне" else "Google"})", false) }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
@@ -59,6 +72,7 @@ object VoiceType {
                 val said = VoiceTypeLogic.pick(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
                 release()
                 if (said == null) { fail("пусто", SpeechRecognizer.ERROR_NO_MATCH); return }
+                measure(true, 0, said.length)
                 insert(said)
             }
             override fun onError(error: Int) {
@@ -126,10 +140,12 @@ object VoiceType {
             }
         }.onFailure { AppLog.i("VOICE буфер не восстановлен: ${it.javaClass.simpleName}", false); return }
         AppLog.i("VOICE буфер после вставки: $action (было $before)", false)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.VOICE, "clipboard", "action" to action.name, "before" to before.name)
     }
 
     private fun fail(why: String, code: Int) {
         AppLog.i("VOICE не вышло: $why", false)
+        measure(false, code, 0)
         phase = Phase.ERROR
         if (code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) text = ""
         main.postDelayed(hide, SHOW_MS)

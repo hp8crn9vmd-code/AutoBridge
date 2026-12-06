@@ -163,3 +163,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0132 | [Updates install only with a verified checksum and the installed app's key](0132-verified-updates-only.md) | accepted |
 | 0133 | [Voice input puts the previous clipboard back after pasting](0133-voice-type-restores-clipboard.md) | accepted |
 | 0134 | [Log lines always use Western digits](0134-western-digits-in-logs.md) | accepted |
+| 0135 | [Measurement lines and a per-session summary for comparing versions](0135-measurement-lines-and-session-summary.md) | accepted |

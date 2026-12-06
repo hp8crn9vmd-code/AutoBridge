@@ -387,6 +387,9 @@ internal object LauncherModel {
     fun go(next: Area) {
         if (next != area) {
             AppLog.i("LAUNCHER экран: $area -> $next", false)
+            val name = when (next) { is Area.App -> "App"; else -> next.toString() }
+            com.autobridge.app.metrics.Metrics.summary?.screen(name)
+            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "screen", "to" to name, "pkg" to (next as? Area.App)?.ref?.pkg)
             previous = BackNav.remembered(area)
             if (ready) prefs.resumeArea = ResumeLogic.encode(next)
         }
@@ -406,6 +409,9 @@ internal object LauncherModel {
         val apps = catalog.mapTo(HashSet()) { "${it.packageName}/${it.className}" }
         val target = ResumeLogic.decide(saved, at, System.currentTimeMillis(), navigatorPkg, apps) ?: return
         AppLog.i("LAUNCHER возобновление: $target (перерыв ${(System.currentTimeMillis() - at) / 1000} с), ADR 0131", false)
+        com.autobridge.app.metrics.Metrics.summary?.resumed()
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.UI, "resume", "to" to if (target is Area.App) "App" else target.toString(),
+            "pkg" to (target as? Area.App)?.ref?.pkg, "gapS" to (System.currentTimeMillis() - at) / 1000)
         when (target) {
             is Area.App -> LauncherActions.openApp(target.ref)
             else -> go(target)
