@@ -15,3 +15,7 @@ Select the synthetic **CarLife RSA/AES LAB (USB)** profile in the AutoBridge hea
 ## Cross-engine JVM test
 
 `CarLifeContentInteroperabilityTest` links the actual production `CarLifeContentCrypto` class to the actual emulator `HuSession` via the inner-message boundary. Tests cover all six channels, receiver touch and microphone, pause/resume, per-session ciphertext differences and malformed data rejection. The test-only source set imports the pure JVM receiver protocol (not an APK/runtime dependency). Phone orchestration is scripted; physical USB, full Android session orchestration and real receiver acceptance remain untested by this test.
+
+## Ordered transport transition and telemetry
+
+Before the RSA request, `StreamTransport.sendAfterPending` drains prior clear packets in its single writer. The session monitor gates new submissions during the transition; command priority cannot move the RSA request ahead of already queued media/video. Queue and actual stream writer regression tests check this order. Encrypted video NAL metadata is captured before encryption and consumed on write completion, instead of attempting H.264 parsing on ciphertext. Truncated encrypted frames and nonempty data arriving before ACK are rejected. These checks do not establish physical USB or TCP6 compatibility.

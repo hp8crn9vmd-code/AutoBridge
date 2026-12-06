@@ -92,6 +92,30 @@ class TransportTest {
     }
 
     @Test
+    fun encryptionMarkerIsWrittenAfterAllQueuedClearPackets() {
+        val out = RecordingOut()
+        val transport = StreamTransport(BlockingIn(), out, TransportCaps.USB_AOA, "encrypted transition", clock = clock)
+        val done = CountDownLatch(4)
+        val video = Wire.dataInner(Msg.VIDEO_DATA, 1, ByteArray(32))
+        val media = Wire.dataInner(0x00030006, 2, ByteArray(16))
+        val cmd = Wire.cmdInner(Msg.MD_INFO, byteArrayOf(1, 2))
+        val marker = Wire.cmdInner(Msg.MD_RSA_PUBLIC_KEY_REQUEST, null)
+        try {
+            transport.send(Ch.VIDEO, video)
+            transport.send(Ch.MEDIA, media)
+            transport.send(Ch.CMD, cmd)
+            transport.sendAfterPending(Ch.CMD, marker)
+            transport.start({ _, _ -> }, { _, _ -> done.countDown() }, { })
+            assertTrue(done.await(5, TimeUnit.SECONDS))
+            val expected = Wire.writeSequence(Ch.CMD, cmd) + Wire.writeSequence(Ch.MEDIA, media) +
+                Wire.writeSequence(Ch.VIDEO, video) + Wire.writeSequence(Ch.CMD, marker)
+            assertEquals(expected.size, out.calls.size)
+            for (i in expected.indices) assertArrayEquals(expected[i], out.calls[i])
+            assertEquals(0, transport.queuedVideoFrames)
+        } finally { transport.close() }
+    }
+
+    @Test
     fun streamDropQueuedRemovesOnlyMatchingMediaData() {
         // the writer is not started: everything sits in the queue. h425: only MEDIA_DATA leaves it, the rest stays
         val out = RecordingOut()

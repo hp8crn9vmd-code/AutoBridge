@@ -173,6 +173,8 @@ class CarLifeSession(
     // Protected by contentCrypto monitor; bound the transition queue, never log key material.
     private val deferredEncrypted = ArrayList<Pair<Int, ByteArray>>()
     private var deferredEncryptedBytes = 0
+    // Identity-keyed metadata for encrypted video awaiting the writer callback. Ciphertext is not H.264.
+    private val encryptedVideoNals = java.util.IdentityHashMap<ByteArray, List<Int>>()
     private var requested = "-"
     private var chosen = "-"
 
@@ -286,6 +288,7 @@ class CarLifeSession(
             contentCrypto.close()
             deferredEncrypted.clear()
             deferredEncryptedBytes = 0
+            encryptedVideoNals.clear()
         }
         desktopVideoDelivery.close()
         desktopAudioOutputLease.close()
@@ -324,7 +327,8 @@ class CarLifeSession(
         if (Ch.isCmdStyle(chan)) {
             val raw = Wire.parseCmd(inner)
             val m = try {
-                if (raw != null && !raw.truncated && (contentCrypto.pending || contentCrypto.active)) {
+                if (contentCrypto.pending || contentCrypto.active) {
+                    require(raw != null && !raw.truncated)
                     val body = contentCrypto.unprotect(raw.body)
                     CmdMsg(raw.type, raw.resv, body.size, body, false)
                 } else raw
@@ -355,7 +359,9 @@ class CarLifeSession(
             }
             val raw = Wire.parseData(whole)
             val m = try {
-                if (raw != null && !raw.truncated && contentCrypto.active) {
+                if (contentCrypto.pending || contentCrypto.active) {
+                    require(raw != null && !raw.truncated)
+                    require(!contentCrypto.pending || raw.data.isEmpty())
                     val body = contentCrypto.unprotect(raw.data)
                     DataMsg(raw.type, raw.time, body.size, body, false)
                 } else raw
@@ -377,7 +383,7 @@ class CarLifeSession(
         }
     }
 
-    /** HU microphone (VR 0x58001): body = PCM16 mono 16 kHz, no encryption. Logged: the first packet and every 200th. */
+    /** HU microphone (VR 0x58001): PCM16 mono 16 kHz after optional content decryption. */
     private fun onMicData(m: DataMsg) {
         micRxPackets++
         micRxBytes += m.data.size
@@ -832,12 +838,19 @@ class CarLifeSession(
                 close("CarLife content encryption requires a fresh single-stream session")
                 return
             }
-            if (contentCrypto.begin()) {
-                AppLog.i("CarLife: content encryption requested by HU")
-                sendCmd(Msg.MD_RSA_PUBLIC_KEY_REQUEST, null)
-                sched.schedule({
-                    if (contentCrypto.pending) close("CarLife content encryption timeout")
-                }, 10, TimeUnit.SECONDS)
+            try {
+                synchronized(contentCrypto) {
+                    if (closed.get() || !contentCrypto.begin()) return
+                    AppLog.i("CarLife: content encryption requested by HU")
+                    // Previous clear control/audio/video must leave before the RSA marker; priority must not reorder it.
+                    // Normal submissions now enter the deferred queue until the ACK.
+                    transport.sendAfterPending(Ch.CMD, Wire.cmdInner(Msg.MD_RSA_PUBLIC_KEY_REQUEST, null))
+                    sched.schedule({
+                        if (contentCrypto.pending) close("CarLife content encryption timeout")
+                    }, 10, TimeUnit.SECONDS)
+                }
+            } catch (_: Exception) {
+                close("CarLife ordered encryption transition failed")
             }
         }
     }
@@ -1347,6 +1360,12 @@ class CarLifeSession(
                     AppLog.i("CarLife: packet ch$chan ${packet.size} exceeds HU limit")
                     return
                 }
+                if (chan == Ch.VIDEO && packet !== inner) {
+                    val frame = Wire.parseData(inner)
+                    if (frame != null && frame.type == Msg.VIDEO_DATA) {
+                        encryptedVideoNals[packet] = AnnexB.nalTypes(frame.data)
+                    }
+                }
                 transport.send(chan, packet)
             }
         } catch (_: Exception) {
@@ -1356,6 +1375,7 @@ class CarLifeSession(
 
     /** After writing to the transport (writer thread). */
     private fun logTx(chan: Int, inner: ByteArray) {
+        if (closed.get()) return
         desktopAudioOutputLease.writeCompleted(SystemClock.elapsedRealtime())
         if (Ch.isCmdStyle(chan)) {
             val m = Wire.parseCmd(inner) ?: return
@@ -1396,11 +1416,14 @@ class CarLifeSession(
                 com.autobridge.app.metrics.Metrics.summary?.firstVideo(ms)
                 com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.LINK, "first-video", "ms" to ms, "bytes" to m.data.size)
             }
-            val key = AnnexB.nalTypes(m.data).contains(5)
+            val metadata = synchronized(contentCrypto) { encryptedVideoNals.remove(inner) }
+            val nals = metadata ?: if (contentCrypto.active) emptyList() else AnnexB.nalTypes(m.data)
+            val key = nals.contains(5)
             if (key) vKeys++
-            val nals = AnnexB.nalTypes(m.data)
             if (vFrames <= 5 || key) {
-                AppLog.msg("TX", chan, inner.size, m.type, m.declaredLen, "nal=$nals", inner, ui = vFrames <= 5)
+                if (metadata != null || contentCrypto.active) {
+                    AppLog.i("TX encrypted VIDEO len=${m.declaredLen} nal=$nals", ui = vFrames <= 5)
+                } else AppLog.msg("TX", chan, inner.size, m.type, m.declaredLen, "nal=$nals", inner, ui = vFrames <= 5)
             }
         }
     }

@@ -59,6 +59,13 @@ interface CarTransport {
     /** Non-blocking enqueue of an inner into the channel queue. */
     fun send(chan: Int, inner: ByteArray)
 
+    /** Single-stream transition marker: drain already queued clear packets first.
+     * The session must prevent normal writes until the marker is acknowledged.
+     */
+    fun sendAfterPending(chan: Int, inner: ByteArray) {
+        throw UnsupportedOperationException("Ordered content transition not supported")
+    }
+
     /** Close everything, wake the threads. Idempotent, does not call onClosed. */
     fun close()
 
