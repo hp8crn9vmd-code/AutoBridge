@@ -11,6 +11,9 @@ object PrewarmLogic {
     const val GAP_MS = 1000L
     /** Below this much free phone memory nothing more is pre-launched: Android would start killing apps for it. */
     const val MIN_AVAIL_MB = 800L
+    /** While the head unit is not reading, the next pre-launch is retried this much later, at most [WEAK_RETRIES] times. */
+    const val WEAK_RETRY_MS = 2000L
+    const val WEAK_RETRIES = 15
 
     /**
      * Keys to pre-launch, in dock order, each once: not the navigator (its own window starts with the connection), not
@@ -23,4 +26,13 @@ object PrewarmLogic {
     /** Go on with the next pre-launch: the user has not opened an app yet and the phone has memory to spare. */
     fun mayContinue(userOpened: Boolean, memLow: Boolean?, availMb: Long?): Boolean =
         !userOpened && memLow != true && (availMb == null || availMb >= MIN_AVAIL_MB)
+
+    /** What to do next: the link is weak - wait (until the retries run out, then stop), otherwise [mayContinue]. */
+    enum class Next { GO, WAIT, STOP }
+
+    fun next(userOpened: Boolean, memLow: Boolean?, availMb: Long?, linkWeak: Boolean, waits: Int): Next = when {
+        !mayContinue(userOpened, memLow, availMb) -> Next.STOP
+        linkWeak -> if (waits < WEAK_RETRIES) Next.WAIT else Next.STOP
+        else -> Next.GO
+    }
 }

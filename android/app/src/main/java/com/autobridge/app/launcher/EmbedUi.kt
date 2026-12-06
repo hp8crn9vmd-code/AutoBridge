@@ -90,7 +90,7 @@ fun EmbedLayers() {
     // another app displaces it, returning home relaunches it (there are only two slots, the second is the navigator).
     val appKey = model.appKey
     // before the user opens an app, the window holds the dock app being pre-launched, hidden (ADR 0140)
-    val prewarmKey = if (appKey == null) model.prewarmKey else null
+    val prewarmKey = if (appKey == null) model.currentPrewarmKey() else null
     val slotKey = appKey ?: prewarmKey
     val appTarget = halves?.second ?: areaRect
     LaunchedEffect(slotKey, appTarget?.width, appTarget?.height) {

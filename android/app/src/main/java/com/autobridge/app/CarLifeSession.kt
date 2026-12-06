@@ -1439,10 +1439,12 @@ class CarLifeSession(
         if (stall >= LINK_STALL_WARN_MS && !linkStallLogged) {
             linkStallLogged = true
             AppLog.i("LINK WEAK: запись в ГУ висит $stall мс (${transport.caps.kind}), видео в очереди=${transport.queuedVideoFrames}")
+            com.autobridge.app.metrics.Metrics.linkWeak = true
             linkWeakBitrate(now)
         } else if (stall == 0L && linkStallLogged) {
             linkStallLogged = false
             AppLog.i("LINK OK: запись в ГУ снова идёт")
+            com.autobridge.app.metrics.Metrics.linkWeak = false
         }
     }
 
