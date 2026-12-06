@@ -252,6 +252,7 @@ internal object LauncherModel {
         CarAppHost.scaleFor = { pkg -> CarConfigMath.step(prefs.mapScale(pkg)) }
         EmbedHost.mapScaleFor = { pkg -> prefs.mapScale(pkg) }
         CarAppHost.allowFor = { pkg -> prefs.navHints(pkg) && !NavigatorPick.noHints(pkg) }
+        pendingResume = prefs.resumeArea to prefs.resumeAtMs
         ready = true
         reloadCatalog()
     }
@@ -271,7 +272,7 @@ internal object LauncherModel {
                 }
             }.getOrElse { AppLog.i("Launcher catalog: ${it.javaClass.simpleName}", false); emptyList() }
             val selected = DesktopAppCatalog.select(found, appCtx.packageName)
-            main.post { catalog = selected; catalogLoaded = true; applyShadowNav() } // the selected navigator is known only with the catalog
+            main.post { catalog = selected; catalogLoaded = true; applyShadowNav(); applyResume() } // the selected navigator is known only with the catalog
         }
     }
 
@@ -387,8 +388,28 @@ internal object LauncherModel {
         if (next != area) {
             AppLog.i("LAUNCHER экран: $area -> $next", false)
             previous = BackNav.remembered(area)
+            if (ready) prefs.resumeArea = ResumeLogic.encode(next)
         }
         area = next
+    }
+
+    /** The last session's area, read once per process; consumed by the first catalog load. ADR 0131. */
+    private var pendingResume: Pair<String?, Long>? = null
+
+    /** The launcher left the car screen: the resume clock starts now. */
+    fun noteLeftScreen() { if (ready) prefs.resumeAtMs = System.currentTimeMillis() }
+
+    private fun applyResume() {
+        val (saved, at) = pendingResume ?: return
+        pendingResume = null
+        if (area != Area.Home) return // the user already chose something
+        val apps = catalog.mapTo(HashSet()) { "${it.packageName}/${it.className}" }
+        val target = ResumeLogic.decide(saved, at, System.currentTimeMillis(), navigatorPkg, apps) ?: return
+        AppLog.i("LAUNCHER возобновление: $target (перерыв ${(System.currentTimeMillis() - at) / 1000} с), ADR 0131", false)
+        when (target) {
+            is Area.App -> LauncherActions.openApp(target.ref)
+            else -> go(target)
+        }
     }
     fun home() { go(Area.Home); previous = null }
 

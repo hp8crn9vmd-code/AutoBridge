@@ -127,6 +127,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onPause() {
         AppLog.i("LAUNCHER активность ушла с экрана (onPause), дисплей=${currentDisplayId()}", false)
         visible = false
+        LauncherModel.noteLeftScreen()
         LauncherKnob.paused(this)
         main.removeCallbacks(awaitOwnership)
         super.onPause()

@@ -71,6 +71,15 @@ class LauncherPrefs(private val context: Context) {
         set(value) { prefs.edit().putString(DOCK_SIDE, value.name).remove("sidebar_right").apply() }
 
     /** "Two windows" in the dock: map and app side by side (ADR 0101). */
+    /** Last resumable area ([ResumeLogic.encode]); null - home. ADR 0131. */
+    var resumeArea: String?
+        get() = prefs.getString("resume_area", null)
+        set(value) { prefs.edit().putString("resume_area", value).apply() }
+    /** Wall-clock time the launcher last left the car screen. ADR 0131. */
+    var resumeAtMs: Long
+        get() = prefs.getLong("resume_at_ms", 0L)
+        set(value) { prefs.edit().putLong("resume_at_ms", value).apply() }
+
     var split: Boolean
         get() = prefs.getBoolean("split", false)
         set(value) { prefs.edit().putBoolean("split", value).apply() }
