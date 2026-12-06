@@ -42,7 +42,8 @@ object AppLog {
 
     /** A line for all sinks (the screen too, if ui=true). */
     @Synchronized
-    fun i(line: String, ui: Boolean = true) {
+    fun i(raw: String, ui: Boolean = true) {
+        val line = LogDigits.ascii(raw)
         Log.i(TAG, line)
         write(line)
         if (ui) {
@@ -53,15 +54,17 @@ object AppLog {
 
     /** Details: logcat and the file only. */
     @Synchronized
-    fun detail(text: String) {
+    fun detail(raw: String) {
+        val text = LogDigits.ascii(raw)
         for (l in text.split('\n')) Log.d(TAG, l)
         write(text)
     }
 
     @Synchronized
-    fun e(line: String, t: Throwable? = null) {
+    fun e(raw: String, t: Throwable? = null) {
+        val line = LogDigits.ascii(raw)
         Log.e(TAG, line, t)
-        val full = if (t != null) "$line: ${t.javaClass.simpleName}: ${t.message}" else line
+        val full = LogDigits.ascii(if (t != null) "$line: ${t.javaClass.simpleName}: ${t.message}" else line)
         write("ERROR $full")
         ring.addLast(tsFmt.format(Date()) + " ERROR " + full)
         while (ring.size > RING) ring.removeFirst()

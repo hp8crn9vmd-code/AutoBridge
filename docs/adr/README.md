@@ -162,3 +162,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0131 | [Resume the last map or app after a short break](0131-resume-after-reconnect.md) | accepted |
 | 0132 | [Updates install only with a verified checksum and the installed app's key](0132-verified-updates-only.md) | accepted |
 | 0133 | [Voice input puts the previous clipboard back after pasting](0133-voice-type-restores-clipboard.md) | accepted |
+| 0134 | [Log lines always use Western digits](0134-western-digits-in-logs.md) | accepted |

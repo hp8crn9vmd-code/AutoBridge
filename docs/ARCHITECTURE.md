@@ -173,7 +173,7 @@ transcode/videoMode/DPI/fps/musicRate at once. **Enums are stored in prefs by na
 
 - `AppLog`: logcat `Headswap` + file `headswap-<date>.log` in external files. `AppLog.msg` writes
   `RX|TX <CHANNEL> 0x… NAME len=…`. `WLog`: lines `WL <phase> <event> k=v`. `CrashLog`: crashes and causes of past
-  process deaths (`low_memory`).
+  process deaths (`low_memory`). Every line goes through `LogDigits.ascii`: Western digits on an Arabic phone (ADR 0134).
 - The user report — a zip from `LogShare` (`device.txt`, up to 5 logs of 4 MiB from the end, `wireless.log`), MAC
   addresses masked by `LogRedact` (ADR 0102). End-to-end protocol test against the head-unit emulator —
   `HuEmulatorE2eTest`; the `ресурсы:` line in the log (CPU, memory, touch→frame) — `SessionMeter` (ADR 0103).
