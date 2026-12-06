@@ -96,7 +96,7 @@ class CarLifeSession(
     /** Bitrate ceilings per HU (VW ID, Pioneer, Mazda, Bon-Auto, Honda 20772122) and IDR-size safeguards. */
     private val ceilings = HuBitrateCeilings(bridge) { bitratePolicy }
     /** Heating (ADR 0104): polling and level; cl-sched thread only. */
-    private val sessionThermal = SessionThermal(thermal, bridge, air, targetFps = { targetFps }, policy = { bitratePolicy })
+    private val sessionThermal = SessionThermal(thermal, bridge, air, targetFps = { wantedFps() }, policy = { bitratePolicy })
     private val thermalThrottle: ThermalThrottle get() = sessionThermal.throttle
     private val pauseKeepaliveMs = if (air) PAUSE_KEEPALIVE_AIR_MS else PAUSE_KEEPALIVE_MS
     private var overflows = 0
@@ -129,6 +129,13 @@ class CarLifeSession(
 
     /** Transcoder target fps: from INIT (per setting), in Auto changes on FRAME_RATE_CHANGE; a new transcoder starts from it. */
     @Volatile private var targetFps = FPS
+    /** Frame-rate cap from link congestion (ADR 0142); cl-sched thread. */
+    private val congestionFps = com.autobridge.app.aa.CongestionFps(com.autobridge.app.aa.CongestionFps.MAX_FPS)
+    @Volatile private var congestionCap = com.autobridge.app.aa.CongestionFps.MAX_FPS
+    /** Bridge audio was refused (shared queue full) since the last congestion sample. */
+    private val audioRefused = AtomicBoolean(false)
+    /** The frame rate wanted before heat: the head unit's/setting's, lowered by link congestion. */
+    private fun wantedFps(): Int = minOf(targetFps, congestionCap)
     private var videoInited = false
     private var source: VideoSource? = null
     @Volatile private var csd: ByteArray? = null
@@ -604,7 +611,7 @@ class CarLifeSession(
         val applied = Handshake.capFps(wanted, ceilings.maxFps())
         val old = targetFps
         targetFps = applied
-        val capped = thermalThrottle.capFps(applied)
+        val capped = thermalThrottle.capFps(minOf(applied, congestionCap))
         val live = bridge.setTargetFps(capped)
         val hu = if (applied != wanted) ", потолок ГУ $applied" else ""
         val heat = if (capped != applied) ", из-за нагрева $capped" else ""
@@ -629,7 +636,7 @@ class CarLifeSession(
     private fun resolveDesktopGeometry(width: Int = 0, height: Int = 0) {
         val selection = cfg.desktopVideo ?: return
         // HU portrait - at full size: codec declarations are stricter than the hardware, the downscale (4.6.1) was unnecessary
-        applyDesktopGeometry(selection.resolve(width, height))
+        applyDesktopGeometry(selection.resolve(width, height, crvWired = bridge.crvDesktopPacing && !air))
     }
 
     private fun applyDesktopGeometry(geometry: VideoGeometry) {
@@ -1012,6 +1019,7 @@ class CarLifeSession(
             val sinceOverflow = lastOverflowMs.let { if (it == NEVER_MS) -1L else now - it }
             ceilings.applyAll()
             val old = bitratePolicy.current
+            adaptFps(now, real)
             val bps = bitratePolicy.update(now, VideoQueueLimit.policyBacklogMs(real, sinceOverflow), rate) ?: return
             if (placeholder?.setBitrate(bps) ?: bridge.setEncoderBitrate(bps)) {
                 val who = if (placeholder != null) "заглушки" else "энкодера"
@@ -1022,6 +1030,24 @@ class CarLifeSession(
         } catch (e: Exception) {
             AppLog.e("адаптация битрейта", e)
         }
+    }
+
+    /**
+     * ADR 0142: the link stays congested although the bitrate went down - fewer frames per second. Not with a fixed
+     * frame-rate setting or the CR-V 2026 fixed pacer (both are the user's or the head unit's choice). Mobis and
+     * passthrough never get here (returned earlier in [adaptBitrate]).
+     */
+    private fun adaptFps(now: Long, backlogMs: Long) {
+        val refused = audioRefused.getAndSet(false)
+        if (fpsSetting.fixed != null || bridge.crvDesktopPacing || !bridge.isTranscoding) return
+        val stalled = transport.writeStallMs >= LINK_STALL_WARN_MS
+        val old = congestionCap
+        val cap = congestionFps.update(now, backlogMs, stalled, refused, targetFps) ?: return
+        congestionCap = cap
+        val fps = thermalThrottle.capFps(wantedFps())
+        bridge.setTargetFps(fps)
+        AppLog.i("видео: fps по загрузке канала $old -> $cap (${congestionFps.lastReason}; цель ГУ $targetFps, в энкодер $fps)")
+        com.autobridge.app.metrics.Metrics.fpsCap(cap, congestionFps.downs)
     }
 
     /** VW ID / Honda 20772122 and Mobis safeguard: IDR size adjusts the bitrate ([HuBitrateCeilings]); the frame has already gone. */
@@ -1036,7 +1062,10 @@ class CarLifeSession(
     /** Bridge audio: MEDIA/TTS channel, 12-byte header; time = millis & 0xFFFFFFFF in DATA, 0 in INIT/STOP (like Baidu). */
     override fun sendAudio(channel: Int, type: Int, payload: ByteArray): Boolean {
         if (closed.get()) return false
-        if (payload.isNotEmpty() && transport.queueSize(channel) > MAX_AUDIO_QUEUE) return false   // audio must not choke video in the queue
+        if (payload.isNotEmpty() && transport.queueSize(channel) > MAX_AUDIO_QUEUE) {   // audio must not choke video in the queue
+            audioRefused.set(true)
+            return false
+        }
         val isData = type == CarlifeAudio.MEDIA_DATA || type == CarlifeAudio.TTS_DATA || type == CarlifeAudio.VR_DATA
         val time = if (isData) (System.currentTimeMillis() and 0xFFFFFFFFL).toInt() else 0
         send(channel, Wire.dataInner(type, time, payload))
@@ -1163,7 +1192,7 @@ class CarLifeSession(
                 "targetKbps=${actualBps / 1000} ceilingKbps=${bitratePolicy.ceilingBps / 1000} " +
                 "profile=${bitratePolicy.profile.name} adaptive=true", false)
         }
-        val fps = thermalThrottle.capFps(if (mobis) AaBridgeCore.MOBIS_FPS else targetFps)
+        val fps = thermalThrottle.capFps(if (mobis) AaBridgeCore.MOBIS_FPS else wantedFps())
         AaTranscoder(
             mode.outW, mode.outH, fps, actualBps, out, { AppLog.i(it, false) },
             srcWidth = if (directSurface) mode.outW else mode.aaW,

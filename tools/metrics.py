@@ -25,6 +25,7 @@ METRICS = [
     ("fps median", lambda s: num(dig(s, "video", "fpsP50")), +1, 0.10, 1.5),
     ("fps worst 5%", lambda s: num(dig(s, "video", "fpsP5")), +1, 0.15, 2.0),
     ("longest write to head unit, ms", lambda s: num(dig(s, "video", "writeMaxMs")), -1, 0.25, 100),
+    ("frame-rate steps down for congestion", lambda s: num(dig(s, "video", "fpsDowns")), -1, 0.50, 2),
     ("touch -> picture p95, ms", lambda s: num(dig(s, "resources", "touchToFrameP95Ms"), positive=True), -1, 0.15, 20),
     ("CPU max, %", lambda s: num(dig(s, "resources", "cpuMaxPct")), -1, 0.20, 10),
     ("heap max, MB", lambda s: num(dig(s, "resources", "heapMaxMb")), -1, 0.20, 15),
@@ -100,7 +101,7 @@ def voice_rate(s):
 # --- reading reports ---
 
 SUMMARY_KEYS = {"firstVideoMs": ("firstVideoMs",), "fpsP50": ("video", "fpsP50"), "fpsP5": ("video", "fpsP5"),
-                "writeMaxMs": ("video", "writeMaxMs"), "touchP95": ("resources", "touchToFrameP95Ms"),
+                "writeMaxMs": ("video", "writeMaxMs"), "fpsDowns": ("video", "fpsDowns"), "touchP95": ("resources", "touchToFrameP95Ms"),
                 "cpuMax": ("resources", "cpuMaxPct"), "heapMaxMb": ("resources", "heapMaxMb"),
                 "battTempMax": ("battery", "tempMaxC"), "drainPerH": ("battery", "drainPctPerHour"),
                 "ux": ("ux", "score"), "navP50": ("ux", "navP50Ms"), "firstFrameP50": ("ux", "firstFrameP50Ms"),

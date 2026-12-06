@@ -76,6 +76,8 @@ class SessionSummary(
     private var spaceCopies = 0
     private var prewarms = 0
     private var prewarmsOk = 0
+    private var fpsDowns = 0
+    private var fpsCapMin = -1
 
     @Synchronized fun headUnit(name: String) { hu = name }
     @Synchronized fun videoInit(w: Int, h: Int, fps: Int) { size = "${w}x$h"; huFps = fps }
@@ -89,6 +91,12 @@ class SessionSummary(
         maxBacklogMs = maxOf(maxBacklogMs, backlogMs)
         maxWriteMs = maxOf(maxWriteMs, writeMs)
         if (encoder != null) this.encoder = encoder
+    }
+
+    /** The frame rate was capped for link congestion (ADR 0142): [cap] the new cap, [downs] steps down so far. */
+    @Synchronized fun fpsCap(cap: Int, downs: Int) {
+        fpsDowns = downs
+        if (fpsCapMin < 0 || cap < fpsCapMin) fpsCapMin = cap
     }
 
     /** One resource sample (every 30 s); touch -> frame is the session's running median/p95, -1 - none yet. */
@@ -204,7 +212,7 @@ class SessionSummary(
     @Synchronized fun line(): String = Metrics.format(Metrics.SESSION, "summary", durationS * 1000, listOf(
         "durS" to durationS, "why" to reason, "transport" to transport, "hu" to hu, "size" to size,
         "firstVideoMs" to firstVideoMs, "fpsP50" to pct(fps, 50), "fpsP5" to pct(fps, 5), "kbpsP50" to pct(kbps.map { it.toDouble() }, 50),
-        "dropped" to dropped, "backlogMaxMs" to maxBacklogMs, "writeMaxMs" to maxWriteMs,
+        "dropped" to dropped, "backlogMaxMs" to maxBacklogMs, "writeMaxMs" to maxWriteMs, "fpsDowns" to fpsDowns, "fpsCapMin" to fpsCapMin,
         "touchP50" to touchP50, "touchP95" to touchP95, "cpuMax" to cpuMax, "heapMaxMb" to heapMaxMb, "thermalMax" to thermalMax,
         "appOpens" to opens.values.sumOf { it.size }, "appOpenP50" to pct(opens.values.flatten().map { it.toDouble() }, 50),
         "appGone" to gone.values.sum(), "appRelaunched" to relaunched.values.sum(), "resumes" to resumes, "voice" to "$voiceOk/$voiceTries",
@@ -227,7 +235,8 @@ class SessionSummary(
         field("video", linkedMapOf("encoder" to encoder, "samples" to fps.size,
             "fpsP50" to pct(fps, 50), "fpsP5" to pct(fps, 5), "fpsMin" to fps.minOrNull(),
             "kbpsP50" to pct(kbps.map { it.toDouble() }, 50), "kbpsMax" to kbps.maxOrNull(),
-            "dropped" to dropped, "backlogMaxMs" to maxBacklogMs, "writeMaxMs" to maxWriteMs))
+            "dropped" to dropped, "backlogMaxMs" to maxBacklogMs, "writeMaxMs" to maxWriteMs,
+            "fpsDowns" to fpsDowns, "fpsCapMin" to fpsCapMin))
         field("resources", linkedMapOf("cpuMaxPct" to cpuMax, "heapMaxMb" to heapMaxMb, "nativeMaxMb" to nativeMaxMb,
             "touchToFrameP50Ms" to touchP50, "touchToFrameP95Ms" to touchP95, "thermalMax" to thermalMax))
         field("apps", opens.keys.union(gone.keys).associateWith { pkg ->

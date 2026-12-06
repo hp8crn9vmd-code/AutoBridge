@@ -69,6 +69,12 @@ object Metrics {
         return MetricsStore.liveName(s) to s.liveJson(sinceStart() / 1000)
     }
 
+    /** Link congestion changed the frame-rate cap (ADR 0142). */
+    fun fpsCap(cap: Int, downs: Int) {
+        summary?.fpsCap(cap, downs)
+        ev(VIDEO, "fps-cap", "fps" to cap, "downs" to downs)
+    }
+
     fun ev(area: String, event: String, vararg kv: Pair<String, Any?>) {
         sink(format(area, event, sinceStart(), kv.asList()))
     }

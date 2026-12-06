@@ -146,7 +146,12 @@ class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: 
     fun initialGeometry() = if (resolution == DesktopResolution.CUSTOM) NativeDesktopGeometry(customWidth, customHeight, bitrate)
         else NativeDesktopGeometry(resolution.width, resolution.height, bitrate)
     @Synchronized fun resolve(width: Int = 0, height: Int = 0,
-        encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }): NativeDesktopGeometry = selected ?: run {
+        encoderSupports: (Int, Int) -> Boolean = { _, _ -> true }, crvWired: Boolean = false): NativeDesktopGeometry = selected ?: run {
+        // ADR 0143: the CR-V 2026 head unit on the cable asks for 1024×768 (or nothing) although its screen is 1920×720
+        if (resolution == DesktopResolution.AUTO && crvWired && isCrvWiredRequest(width, height) &&
+            encoderSupports(CRV_WIDE_W, CRV_WIDE_H)) {
+            return@run NativeDesktopGeometry(CRV_WIDE_W, CRV_WIDE_H, bitrate).also { selected = it }
+        }
         // portrait (own or per HU) - only in a size the phone's encoder can encode (otherwise "Failed to create Surface")
         // "Auto" takes the HU's portrait only as is (within limits), but still shrinks it to fit the encoder
         val portrait = if (followPortraitHu || (resolution == DesktopResolution.AUTO && DesktopGeometryPolicy.acceptsPortrait(width, height)))
@@ -165,6 +170,14 @@ class DesktopVideoSelection(val resolution: DesktopResolution, densityOverride: 
     fun densityFor(mode: VideoGeometry): Int = if (densityOverride == 0) mode.density else densityOverride
 
     companion object {
+        /** CR-V 2026 screen (ADR 0143). */
+        const val CRV_WIDE_W = 1920
+        const val CRV_WIDE_H = 720
+
+        /** What the CR-V 2026 head unit sends on the cable instead of its screen size: 1024×768 or no size. */
+        fun isCrvWiredRequest(width: Int, height: Int): Boolean =
+            (width == 1024 && height == 768) || (width == 0 && height == 0)
+
         /**
          * Desktop display size from AA's "Video" setting ([video] - what is shown there, already accounting for
          * transcoding): the same outW×outH. A size outside the virtual display limits (2240×976 etc.) - Auto:

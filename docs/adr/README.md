@@ -169,3 +169,5 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0138 | [User-experience measurements](0138-user-experience-measurements.md) | accepted |
 | 0139 | [No relaunch while the app is still coming up](0139-no-relaunch-while-the-app-comes-up.md) | accepted |
 | 0140 | [The dock switches between running apps instead of opening them](0140-the-dock-switches-apps.md) | accepted |
+| 0142 | [The frame rate follows link congestion](0142-frame-rate-follows-link-congestion.md) | accepted |
+| 0143 | [CR-V 2026 on the cable: "Auto" takes the wide screen](0143-crv-2026-wired-auto-takes-the-wide-screen.md) | accepted |

@@ -14,6 +14,22 @@ class DesktopVideoSelectionTest {
         val next = DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(1280, 720)
         assertEquals(1280 to 720, next.outW to next.outH)
     }
+    @Test fun crvWiredAutoTakesTheWideScreenInsteadOf4by3OrNothing() {
+        for ((w, h) in listOf(1024 to 768, 0 to 0)) {
+            val selection = DesktopVideoSelection(DesktopResolution.AUTO, 0)
+            val mode = selection.resolve(w, h, crvWired = true)
+            assertEquals(1920 to 720, mode.outW to mode.outH)
+            assertSame(mode, selection.resolve(1280, 720, crvWired = true)) // locked like any AUTO choice
+        }
+    }
+    @Test fun crvRuleNeedsTheFlagAutoTheExactRequestAndTheEncoder() {
+        assertEquals(1024 to 768, DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(1024, 768).let { it.outW to it.outH })
+        assertEquals(1280 to 720, DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(1280, 720, crvWired = true).let { it.outW to it.outH })
+        assertEquals(1280 to 720, DesktopVideoSelection(DesktopResolution.CUSTOM, 0, 1280, 720).resolve(1024, 768, crvWired = true)
+            .let { it.outW to it.outH })
+        val noWide = DesktopVideoSelection(DesktopResolution.AUTO, 0).resolve(1024, 768, { w, _ -> w < 1920 }, crvWired = true)
+        assertEquals(1024 to 768, noWide.outW to noWide.outH)
+    }
     @Test fun invalidOrMissingInitLocksSafe720FallbackEvenIfValidInitArrivesLater() {
         for ((w, h) in listOf(0 to 0, -2 to 720, 8192 to 4320, 1281 to 720, 1082 to 1920, 720 to 1922, Int.MAX_VALUE to Int.MAX_VALUE)) {
             val selection = DesktopVideoSelection(DesktopResolution.AUTO, 0)
