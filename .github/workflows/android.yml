@@ -73,6 +73,12 @@ jobs:
       - name: End-to-end metrics
         run: cat app/build/reports/e2e/e2e-metrics.txt
 
+      # ADR 0126, phase 5: the scorecard rebuilt from this build (permissions, triggers, profiles, e2e); fails on a privilege
+      - name: Scorecard
+        run: |
+          set -o pipefail
+          python3 ../tools/scorecard.py --repo .. --strict | tee -a "$GITHUB_STEP_SUMMARY"
+
       # stage 6 (ADR 0091): the release is signed with our own key from Secrets; lab = smoke (a separate .smoke package, debug key,
       # exported BridgeService for starting over ADB from a tablet). Without the secret the release is built unsigned.
       - name: Build release + lab APKs

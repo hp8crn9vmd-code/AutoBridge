@@ -30,4 +30,28 @@ plan of phases.
    hotspot auto-off, data-use warning) waits for the user's choice and a mockup.
 4. **Open replacement for OEM files** (done, ADR 0126): head-unit recognition is the data table `aa/HuProfiles.kt`;
    a car that needs an existing workaround is one row, covered by `HuProfilesTest`.
-5. **Proof:** fill the scorecard from the emulator and testers' cars and publish it in the release notes.
+5. **Proof** (started, ADR 0126): `tools/scorecard.py` rebuilds the scorecard from the code and the build on every CI
+   run (job summary, `--strict` fails the build on a privilege); `tools/test_scorecard.py` covers it. Car numbers come
+   from testers' logs, see below.
+
+## Measured (CI, 2026-12-06, main after 6.1.0)
+
+- Permissions: 29 normal/runtime, privileged 0, outside the allowlist 0, root calls 0, system identity 0.
+- Start with the car: Bluetooth ACL + CompanionDeviceManager presence; no resident service.
+- Head units: 18 open profiles (`HuProfiles`), 42 log-diagnosis rules.
+- Protocol against the head-unit emulator: 100 connect/drop cycles, handshake median 1 ms, p95 1–2 ms, max 8–18 ms;
+  one session: handshake 2 ms, INIT → first frame 0 ms, 60/60 frames, head-unit touch delivered.
+- Release APK 6.1.0: 29.8 MB.
+
+These are protocol numbers on one machine, not a car: they prove the code path, not the radio or the cable.
+
+## Measuring in testers' cars (not done yet)
+
+From a tester's log (Diagnostics → share log), with no extra build:
+
+- **Car on → picture:** the time from `TRIGGER acl-connected` / `presence-connected` (wireless log) or
+  `== USB_ACCESSORY_ATTACHED` to the first video frame of the session.
+- **Recovery:** the time from a session drop to the next session start (`UsbReopenPolicy` events on USB).
+- **Cable problems:** `USB КАБЕЛЬ: … вывод=` lines and how often `usb_no_data` / `usb_no_aoa` fire.
+
+The numbers go into this page per car (head unit, channel), never the logs themselves: the repository is public.

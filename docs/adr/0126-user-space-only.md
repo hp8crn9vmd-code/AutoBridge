@@ -55,6 +55,10 @@ Rules that follow:
   forced transcoding is re-checked on every HU_INFO / STATISTIC_INFO for a flagged head unit, also for Mobis CCNC
   (before only Hyundai CN7 and Pioneer did that); forcing it again is harmless.
 
+- Phase 5 (proof): `tools/scorecard.py` reads the manifest, the guard test's allowlists (single source), the head-unit
+  profiles, the log-diagnosis rules and the e2e metrics, and CI appends the table to every build's summary;
+  `--strict` fails the build on a privilege. Car-side numbers (car on → picture, recovery) come from testers' logs.
+
 ## Alternatives
 
 - Optional root mode for power users: rejected; one code path for everybody keeps support and the car safe.
