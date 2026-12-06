@@ -109,6 +109,14 @@ internal object EmbeddedSessionRegistry {
         activeCall(lease) { it.launchChildApp(lease.token, packageName, className) }
         lease.packageName = packageName
     }
+    /** null - the profile copy started, otherwise the reason (nothing was launched). */
+    fun launchInProfile(uid: Int, handle: Int, packageName: String, userId: Int): String? {
+        com.autobridge.app.dex.EmbeddedDisplayPolicy.requirePackage(packageName)
+        val lease = active(uid, handle)
+        val err = activeCall(lease) { it.launchChildAppInProfile(lease.token, packageName, userId) }
+        if (err == null) lease.packageName = packageName
+        return err
+    }
     fun touch(uid: Int, handle: Int, action: Int, x: Float, y: Float) {
         val lease = active(uid, handle)
         activeCall(lease) { it.injectChildTouch(lease.token, action, x, y) }

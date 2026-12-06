@@ -616,7 +616,13 @@ internal object EmbedHost {
                 appContext?.let { com.autobridge.app.dex.PhoneAssistant.pullBackApp(it, display, pkg,
                     { EmbeddedSessionRegistry.childDisplayId(uid, handle) }, { slot.lastState }) }
             }
-            timed(slot, "launch") { EmbeddedSessionRegistry.launch(uid, slot.handle, pkg, cls) }
+            // the same app's copy in a work profile / Private Space: the car window keeps it when the app is opened on the phone
+            // (ADR 0129); if it does not start, the main copy as before
+            val copy = if (slot !== alice) appContext?.let { com.autobridge.app.dex.SpaceProbe.copyOf(it, pkg) } else null
+            val spaceErr = copy?.let { c -> timed(slot, "launch") { EmbeddedSessionRegistry.launchInProfile(uid, slot.handle, pkg, c.id) } }
+            if (copy != null) AppLog.i(if (spaceErr == null) "SPACE ${slot.name}: $pkg — копия из профиля ${copy.id} (${copy.type}), ADR 0129"
+                else "SPACE ${slot.name}: копия $pkg из профиля ${copy.id} не запустилась ($spaceErr), основная копия", false)
+            if (copy == null || spaceErr != null) timed(slot, "launch") { EmbeddedSessionRegistry.launch(uid, slot.handle, pkg, cls) }
             // the default Yandex assistant relaunches itself via MainActivity on the phone screen: catch and move it
             // another app in the panel (Alice opened Navigator with a route) - to the launcher
             if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.watch(it,

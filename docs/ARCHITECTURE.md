@@ -221,6 +221,8 @@ transcode/videoMode/DPI/fps/musicRate at once. **Enums are stored in prefs by na
   disconnect.
 - **Debug `cmd` commands in `MainActivity` work only in debug/smoke**; in release — the allowlist
   `MainActivity.RELEASE_CMDS` (commands the app sends to itself). ADR 0064.
+- **A car window prefers the app's copy from another profile** (`dex/SpaceProbe.copyOf`, `launchChildAppInProfile`),
+  falling back to the main copy; log `SPACE …`. ADR 0129.
 - **AutoBridge closes or moves only its own tasks** (`dex/TaskOwnership.mayTouch`): tasks on its displays, or phone
   tasks its action created (not in the snapshot before it, or claimed). Never a phone task by package name. ADR 0127.
 

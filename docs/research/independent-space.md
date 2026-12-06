@@ -26,6 +26,13 @@ for an app that is a launcher of another profile in the same group. That is a pu
   which profiles AutoBridge can see (Private Space is hidden from apps while locked, or on some builds always).
 - This test plan. Nothing in the app changes behaviour.
 
+## Automatic use (ADR 0129)
+
+AutoBridge now does the test by itself: when a car window opens an app that also has a copy in another profile, it opens
+that copy (`LauncherApps.startMainActivity` with the window's display) and falls back to the main copy if Android refuses.
+The log line `SPACE …` in a shared report is the result. The only manual step is creating the profile and installing the
+app inside it. The adb steps below stay as a fallback for debugging.
+
 ## Test on a phone (a computer with adb, the car or the head-unit stand)
 
 1. Create a profile: Private Space (Android 15+: Settings → Security & privacy → Private space) or a work profile with

@@ -293,6 +293,22 @@ class DexUserService private constructor(private val context: Context,
         }
     }
 
+    override fun launchChildAppInProfile(childToken: IBinder, packageName: String, userId: Int): String? {
+        enforceClient()
+        EmbeddedDisplayPolicy.requirePackage(packageName)
+        return serialized(START_TIMEOUT_MS) {
+            val (parent, child) = requireChild(childToken)
+            val err = checkNotNull(runtime).launchChildInProfile(checkNotNull(parent.display).display.displayId,
+                checkNotNull(child.display).display.displayId, packageName, userId)
+            if (err == null) {
+                ensureChildActive(parent, child)
+                child.launchedPackage = packageName
+                child.taskStateAt = 0L
+            }
+            err
+        }
+    }
+
     override fun resizeChildDisplay(childToken: IBinder, width: Int, height: Int, density: Int) {
         enforceClient()
         EmbeddedDisplayPolicy.requireSize(width, height, density)

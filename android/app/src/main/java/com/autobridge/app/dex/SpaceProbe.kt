@@ -19,13 +19,30 @@ internal object SpaceProbe {
         val la = ctx.getSystemService(LauncherApps::class.java)
         val me = Process.myUserHandle()
         return runCatching { um.userProfiles }.getOrDefault(emptyList()).filter { it != me }.map { h ->
-            val type = if (Build.VERSION.SDK_INT >= 35) {
-                runCatching { la?.getLauncherUserInfo(h)?.userType }.getOrNull()?.let(::shortType) ?: "?"
-            } else "?"
+            val type = typeOf(la, h)
             val apps = runCatching { la?.getActivityList(null, h)?.size }.getOrNull()
             Profile(h.hashCode(), type, apps)
         }
     }
+
+    /**
+     * [pkg]'s launcher copy in another profile the app can see, null if none (ADR 0129). The first such profile wins;
+     * a profile that is paused or locked has no launchable activities here and is skipped.
+     */
+    fun copyOf(ctx: Context, pkg: String): Profile? {
+        val um = ctx.getSystemService(UserManager::class.java) ?: return null
+        val la = ctx.getSystemService(LauncherApps::class.java) ?: return null
+        val me = Process.myUserHandle()
+        for (h in runCatching { um.userProfiles }.getOrDefault(emptyList())) {
+            if (h == me || runCatching { um.isQuietModeEnabled(h) }.getOrDefault(false)) continue
+            val n = runCatching { la.getActivityList(pkg, h).size }.getOrDefault(0)
+            if (n > 0) return Profile(h.hashCode(), typeOf(la, h), n)
+        }
+        return null
+    }
+
+    private fun typeOf(la: LauncherApps?, h: android.os.UserHandle): String =
+        if (Build.VERSION.SDK_INT >= 35) runCatching { la?.getLauncherUserInfo(h)?.userType }.getOrNull()?.let(::shortType) ?: "?" else "?"
 
     /** android.os.usertype.profile.MANAGED -> managed. */
     fun shortType(userType: String): String = userType.substringAfterLast('.').lowercase()

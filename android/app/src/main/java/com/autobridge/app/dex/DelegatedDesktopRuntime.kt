@@ -109,6 +109,29 @@ internal class DelegatedDesktopRuntime(private val context: Context, private val
         launch(id, ComponentName(packageName, fullClassName), ownActivity = false, requireLauncher = !assist, assist = assist)
     }
 
+    /**
+     * The copy of [packageName] in another profile of this phone (ADR 0129), via the public LauncherApps API: no new
+     * permission. Same window options as [launch]; the orientation comes from the main copy (the same app).
+     */
+    override fun launchChildInProfile(parentId: Int, id: Int, packageName: String, userId: Int): String? = try {
+        require(id > 0 && id != parentId) { "Запуск на основном экране запрещён" }
+        EmbeddedDisplayPolicy.requirePackage(packageName)
+        val la = checkNotNull(context.getSystemService(android.content.pm.LauncherApps::class.java)) { "нет LauncherApps" }
+        val user = android.os.UserHandle.getUserHandleForUid(userId * 100000)
+        val activity = la.getActivityList(packageName, user).firstOrNull() ?: error("в профиле $userId нет $packageName")
+        val pm = context.packageManager
+        val orientation = runCatching { pm.getActivityInfo(activity.componentName, 0).screenOrientation }.getOrDefault(-1)
+        val pkgOrientations = EmbeddedDisplayPolicy.packageOrientations(pm, packageName)
+        val options = if (EmbeddedDisplayPolicy.multiWindowLaunch(packageName, orientation, pkgOrientations)) {
+            ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle()
+                .apply { putInt(EmbeddedDisplayPolicy.KEY_LAUNCH_WINDOWING_MODE, EmbeddedDisplayPolicy.WINDOWING_MULTI_WINDOW) }
+        } else fullscreenOptions(id).toBundle()
+        la.startMainActivity(activity.componentName, user, null, options)
+        null
+    } catch (e: Exception) {
+        "${e.javaClass.simpleName}: ${e.message}"
+    }
+
     private fun launch(id: Int, component: ComponentName, ownActivity: Boolean, requireLauncher: Boolean, assist: Boolean = false) {
         require(id > 0) { "Запуск на основном экране запрещён" }
         val pm = context.packageManager

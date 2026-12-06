@@ -39,6 +39,8 @@ interface IDexUserService {
     int childFullscreen(IBinder childToken, String packageName) = 21;
     /** Press (DOWN+UP) of a navigation key (DPAD, Enter, Tab) on this child's own display: head unit knob in a windowed app. */
     void injectChildKey(IBinder childToken, int keycode) = 22;
+    /** The same app's copy in another profile of this phone (work profile, Private Space) on this child's display (ADR 0129). Null when started, otherwise why not; nothing is launched then. */
+    String launchChildAppInProfile(IBinder childToken, String packageName, int userId) = 23;
     // Terminal shutdown. The delegated backend releases its producers and keeps its process.
     void destroy() = 16777114;
 }

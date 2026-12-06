@@ -22,4 +22,6 @@ internal interface DesktopRuntimeAccess {
     fun unregisterDisplay(id: Int, token: IBinder) {}
     fun launchDesktop(mode: Int, id: Int)
     fun launchChild(parentId: Int, id: Int, packageName: String, className: String)
+    /** [packageName]'s launcher copy in profile [userId] on child display [id]: null when started, otherwise the reason. */
+    fun launchChildInProfile(parentId: Int, id: Int, packageName: String, userId: Int): String? = "не поддерживается"
 }
