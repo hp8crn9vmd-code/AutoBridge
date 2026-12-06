@@ -40,7 +40,6 @@
     <string name="l_alice_route">المسار في تطبيق الملاحة</string>
     <string name="l_alice_route_hint">اختر مسارًا واضغط «انطلق»</string>
     <string name="l_alice_close">إغلاق Alice</string>
-    <string name="l_gemini_close">إغلاق Gemini</string>
     <string name="l_wallpaper_set">تم تعيين الخلفية</string>
     <string name="l_wallpaper_failed">تعذّر تعيين الخلفية</string>
     <string name="l_call_accept">رد</string>

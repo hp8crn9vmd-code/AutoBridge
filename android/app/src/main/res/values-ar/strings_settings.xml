@@ -273,7 +273,7 @@
     <string name="ca_side_bottom">أسفل</string>
     <string name="ca_side_note">شريط السيارة: الهاتف والخرائط وهذه التطبيقات الأربعة، أيقونات فقط. التطبيقات والنافذتان تأخذ بقية الشاشة.</string>
     <string name="ca_title">تطبيقات السيارة</string>
-    <string name="ca_intro">اختر حتى %1$d تطبيقات لشاشة السيارة. Gemini موجود دائمًا ولا يُحسب منها.</string>
+    <string name="ca_intro">اختر حتى %1$d تطبيقات لشاشة السيارة.</string>
     <string name="ca_on_screen">على شاشة السيارة (%1$d/%2$d)</string>
     <string name="ca_installed">التطبيقات المثبتة</string>
     <string name="ca_empty">لم تختر تطبيقات بعد</string>

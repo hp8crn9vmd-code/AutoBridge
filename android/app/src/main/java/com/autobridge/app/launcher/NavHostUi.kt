@@ -332,7 +332,7 @@ private fun EndButton(end: CarAction, look: NavLook, d: NavDims, modifier: Modif
 
 /**
  * Actions top right (in a row) and map buttons bottom right (in a column).
- * At the end of the row - our microphone: the assistant as from the HU voice button (Alice, without her - Gemini), next to the navigator's search.
+ * At the end of the row - our microphone: the assistant as from the HU voice button (Alice, without her - voice typing), next to the navigator's search.
  */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.ActionColumn(actions: List<CarAction>, mapActions: List<CarAction>, look: NavLook, d: NavDims) {

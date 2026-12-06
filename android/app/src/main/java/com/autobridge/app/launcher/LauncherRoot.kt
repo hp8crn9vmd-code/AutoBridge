@@ -156,7 +156,7 @@ fun LauncherRoot(connected: Boolean) {
                             EmbedLayers()
                             NavHostOverlay() // navigator templates on our own Car App host - above its map
                             VoiceTypePill() // voice input (ADR 0096)
-                            AliceVoicePill() // Gemini/assistant: listening / thinking / speaking - at the bottom center
+                            AliceVoicePill() // assistant: listening / thinking / speaking - at the bottom center
                             LocaleDir { CallCard() }
                         }
                     }

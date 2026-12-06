@@ -3,7 +3,7 @@ package com.autobridge.app.aa
 /**
  * Audio not through AutoBridge (Bluetooth): the HU does not see a voice channel and does not stop music (ADR 0077). The bridge pauses
  * the phone's player while the assistant speaks (AA: AA microphone, the reply is a MAY_DUCK prompt, the player came back
- * mid-reply; desktop: Alice/Gemini) and, in VR prompt mode, the navigator. Music is resumed when the speech
+ * mid-reply; desktop: Alice) and, in VR prompt mode, the navigator. Music is resumed when the speech
  * ends. No Android and no threads: time comes from outside, calls are under the core lock.
  */
 class AssistantMusicHold(

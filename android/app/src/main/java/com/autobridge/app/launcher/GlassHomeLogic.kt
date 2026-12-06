@@ -38,13 +38,6 @@ object GlassHomeLogic {
     fun pickDialer(defaultPkg: String?, installed: (String) -> Boolean): String? =
         defaultPkg?.takeIf(installed) ?: DIALERS.firstOrNull(installed)
 
-    /** The Gemini app (standalone; without it - Gemini inside the Google app, if it has its own icon). */
-    val GEMINI_APPS = listOf("com.google.android.apps.bard")
-
-    /** "package" to "class" of the Gemini app from the catalog, or null. */
-    fun geminiEntry(catalog: List<Pair<String, String>>): Pair<String, String>? =
-        GEMINI_APPS.firstNotNullOfOrNull { p -> catalog.firstOrNull { it.first == p } }
-
     fun dialerPackage(ctx: Context): String? =
         runCatching { ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
 

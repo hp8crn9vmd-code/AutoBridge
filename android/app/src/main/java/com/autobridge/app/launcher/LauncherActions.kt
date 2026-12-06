@@ -105,31 +105,25 @@ object LauncherActions {
 
     private fun installed(pkg: String) = runCatching { model.context.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
 
-    /**
-     * The voice button's assistant: Yandex with Alice; without it - Gemini from the Google app (voice only, ADR 0035).
-     * Neither - Alice (the window will show an error).
-     */
-    internal fun gemini(): Boolean = ALICE_PACKAGES.none(::installed) &&
-        installed(com.autobridge.app.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
+    /** Yandex with Alice is installed: the voice button opens her; without it the button is voice typing (ADR 0136). */
+    internal fun aliceInstalled(): Boolean = ALICE_PACKAGES.any(::installed)
 
     /** "package/class" key of the assistant for the child window. */
     internal fun aliceKey(): String {
-        if (gemini()) return com.autobridge.app.dex.EmbeddedDisplayPolicy.run { "$GEMINI_PACKAGE/$GEMINI_CLASS" }
         val pkg = ALICE_PACKAGES.firstOrNull(::installed) ?: ALICE_PACKAGES[0]
         return "$pkg/$ALICE_CLASS"
     }
 
     /** Voice button: the Alice panel on the left behind the rail; a second press closes it. Main thread. */
     fun toggleAssistant() {
-        // Gemini removed entirely (ADR 0099): without Alice the voice button is voice input
-        // Gemini removed entirely (ADR 0099, 0101): without Alice the voice button is voice input
-        if (gemini()) { VoiceType.toggle(); return }
+        // without Alice the voice button is voice typing into the window on screen (ADR 0136)
+        if (!aliceInstalled()) { VoiceType.toggle(); return }
         if (VOICE_ONLY) { voiceOnly(); return }
         if (model.assistantOpen) closeAssistant("повторная кнопка голоса") else openAssistant()
     }
 
-    /** "Alice voice only" (ADR 0034): a hidden display and a pill instead of the left panel. Gemini - always by voice. */
-    private val VOICE_ONLY get() = model.aliceVoiceOnly || gemini()
+    /** "Alice voice only" (ADR 0034): a hidden display and a pill instead of the left panel. */
+    private val VOICE_ONLY get() = model.aliceVoiceOnly
 
     /**
      * Alice on a hidden child display: it is ALWAYS_UNLOCKED, and Yandex, which the assistant session relaunches as the full
@@ -147,22 +141,7 @@ object LauncherActions {
         }
         model.assistantHidden = true
         openAssistant()
-        val gemini = gemini()
-        AliceVoice.start(model.context, gemini)
-        if (gemini) {
-            // Gemini answers only with the phone screen on and only to the regular assistant session: a launch
-            // by intent on the hidden display is blocked ("Main display is OFF", "Interaction blocked", stand 07.11)
-            geminiAt = android.os.SystemClock.uptimeMillis()
-            val ctx = model.context.applicationContext
-            Thread({
-                val assist = com.autobridge.app.dex.PhoneAssistant
-                assist.closePhonePackage(ctx, "com.google.android.apps.maps")
-                assist.closePhonePackage(ctx, assist.YOUTUBE_MUSIC)
-            }, "assist-maps").start()
-            val inject = com.autobridge.app.dex.DesktopKeys.injectKey
-            AppLog.i("ASSIST Gemini: клавиша помощника${if (inject == null) " - нет шлюза ввода" else ""}", false)
-            inject?.invoke(android.view.KeyEvent.KEYCODE_VOICE_ASSIST)
-        }
+        AliceVoice.start(model.context)
         val main = hiddenHandler
         main.removeCallbacks(hiddenClose)
         main.postDelayed(hiddenClose, HIDDEN_MS)
@@ -181,35 +160,7 @@ object LauncherActions {
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         com.autobridge.app.dex.PhoneAssistant.watchPhone(ctx, com.autobridge.app.carapp.RouteIntent::geoFor,
             onRoute = { t, geo -> main.post { if (VOICE_ONLY) routeFromAlice(t, geo) } },
-            onMusic = { t -> main.post { musicFromGemini(t) } },
-            claimNew = { android.os.SystemClock.uptimeMillis() - geminiAt <= GEMINI_MUSIC_MS || model.assistantOpen })
-    }
-
-    /** When Gemini was last called: YouTube Music is intercepted only right after a question. */
-    private var geminiAt = 0L
-    private const val GEMINI_MUSIC_MS = 60_000L
-    private const val YANDEX_MUSIC = "ru.yandex.music"
-
-    /**
-     * Gemini opens YouTube Music on "play music": it does not know Yandex Music (stand 07.11). The task is closed,
-     * its session paused and the selected AutoBridge player plays. The request (track, artist) is not carried over - the player continues.
-     */
-    private fun musicFromGemini(t: android.app.ActivityManager.RunningTaskInfo) {
-        val ytm = com.autobridge.app.dex.PhoneAssistant.YOUTUBE_MUSIC
-        // no player selected ("Phone player") - Yandex Music, if installed: the interception exists for its sake
-        val player = model.musicPlayer ?: model.localPlayer ?: YANDEX_MUSIC.takeIf { installed(it) && !model.arabic }
-        if (android.os.SystemClock.uptimeMillis() - geminiAt > GEMINI_MUSIC_MS || player == null || player == ytm) {
-            AppLog.i("ASSIST YouTube Music не трогаем (Gemini не звали или плеер ${player ?: "не выбран"})", false)
-            return
-        }
-        AppLog.i("ASSIST музыка от Gemini: YouTube Music -> $player", false)
-        val ctx = model.context.applicationContext
-        val taskId = t.taskId
-        Thread({ com.autobridge.app.dex.PhoneAssistant.removeTask(taskId) }, "assist-music").start()
-        MusicController.pausePackage(ctx, ytm)
-        MusicController.playPackage(ctx, player)
-        // YouTube Music may still start playback after its task is closed: finish it with a pause
-        for (ms in longArrayOf(1500L, 4000L)) hiddenHandler.postDelayed({ MusicController.pausePackage(ctx, ytm) }, ms)
+            claimNew = { model.assistantOpen })
     }
 
     fun openAssistant() {

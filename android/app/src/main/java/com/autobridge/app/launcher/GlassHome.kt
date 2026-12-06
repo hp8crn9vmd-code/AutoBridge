@@ -59,7 +59,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /*
- * Car home screen, "glass" (ADR 0094, mockup LauncherP/LauncherL.dc.html): clock, Gemini Live, "Phone",
+ * Car home screen, "glass" (ADR 0094, mockup LauncherP/LauncherL.dc.html): clock, "Phone",
  * "Maps" and four user apps on frosted glass. Everything moves slowly: tiles float a little, reflected light runs along the
  * glass edge, its color changes quietly, light ribbons flow across the background. Without animations - the same look, static.
  * Animated values are read only while drawing (drawBehind / graphicsLayer): the screen is not recomposed every frame.

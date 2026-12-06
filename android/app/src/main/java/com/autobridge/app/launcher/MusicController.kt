@@ -144,17 +144,6 @@ internal object MusicController {
         ctx.getSystemService(MediaSessionManager::class.java).getActiveSessions(null).filter { it.packageName == pkg }
     }.getOrDefault(emptyList())
 
-    /** Pause all sessions of [pkg] (YouTube Music that Gemini started). */
-    fun pausePackage(ctx: Context, pkg: String) {
-        sessionsOf(ctx, pkg).forEach { runCatching { it.transportControls.pause() } }
-    }
-
-    /** Play [pkg]: its session if there is one, otherwise [startPlayer]. Main thread. */
-    fun playPackage(ctx: Context, pkg: String) {
-        val s = sessionsOf(ctx, pkg).firstOrNull()
-        if (s != null) runCatching { s.transportControls.play() } else startPlayer(ctx, pkg)
-    }
-
     /**
      * Make the player current: if there is a session - play. Otherwise wake it three ways: MediaBrowserService (not every
      * app lets others in: Yandex Music has only a Media3LibraryService left, and it refuses), MEDIA_BUTTON PLAY to its

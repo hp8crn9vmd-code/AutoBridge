@@ -117,8 +117,7 @@ fun EmbedLayers() {
 
     // Alice panel: next to the rail (left; right in RTL), full height, 0.8 of the height wide; a dim on the other side, tapping it closes
     val assistOpen = model.assistantOpen
-    // Gemini takes no window: it opens with the assistant key on the phone screen (LauncherActions.voiceOnly)
-    val aliceKey = remember(assistOpen) { if (assistOpen && !LauncherActions.gemini()) LauncherActions.aliceKey() else null }
+    val aliceKey = remember(assistOpen) { if (assistOpen) LauncherActions.aliceKey() else null }
     val rtl = localeRtl()
     val aliceRect = areaRect?.let {
         val w = (it.height * 0.8f).roundToInt()

@@ -53,11 +53,6 @@ private val VIOLET = Color(0xFFA98BFF)
 private val VIOLET_LIGHT = Color(0xFFCDBDFF)
 private val GOLD = Color(0xFFF2B33D)
 private val SUB = Color(0xFFB4BCCB)
-/** Gemini: blue accent and star gradient (blue - purple - pink), our own drawing, no Google file. */
-private val GEM_BLUE = Color(0xFF6FA3F7)
-private val GEM_BLUE_LIGHT = Color(0xFFB8D0FB)
-private val GEM_BG = Color(0xFF1E1F22)
-private val GEM_GRADIENT = listOf(Color(0xFF4796E3), Color(0xFF9177C7), Color(0xFFCA6673))
 
 /**
  * The hidden Alice pill at the bottom center of the area ("Alice on the desktop" mockup, 07.11): Alice icon and state
@@ -78,9 +73,8 @@ fun AliceVoicePill() {
     var pillW by remember { mutableIntStateOf(0) }
     val h = px(88)
     val route = phase == AliceVoice.Phase.ROUTE
-    val gemini = AliceVoice.gemini
-    val accent = if (gemini) GEM_BLUE else VIOLET
-    val accentLight = if (gemini) GEM_BLUE_LIGHT else VIOLET_LIGHT
+    val accent = VIOLET
+    val accentLight = VIOLET_LIGHT
     Box(
         Modifier
             .absoluteOffset { IntOffset((centerX - pillW / 2f).roundToInt(), (r.bottom - px(28) - h).roundToInt()) }
@@ -93,7 +87,7 @@ fun AliceVoicePill() {
         Pressable(
             // padding inside the Row, not in the Pressable modifier: the knob frame is drawn after the modifier and would shrink inside it
             Modifier.height(m.dp(h)),
-            description = stringResource(if (gemini) R.string.l_gemini_close else R.string.l_alice_close),
+            description = stringResource(R.string.l_alice_close),
             onTap = { LauncherActions.closeAssistant("тап по плашке помощника"); AliceVoice.stop() },
         ) {
             Row(Modifier.height(m.dp(h)).padding(start = m.dp(px(16)), end = m.dp(px(28))), verticalAlignment = Alignment.CenterVertically,
@@ -101,11 +95,6 @@ fun AliceVoicePill() {
                 if (route) {
                     Box(Modifier.size(m.dp(px(56))).clip(CircleShape).background(GOLD), contentAlignment = Alignment.Center) {
                         NavArrow(m.dp(px(26)))
-                    }
-                } else if (gemini) {
-                    Box(Modifier.size(m.dp(px(56))).clip(CircleShape).background(GEM_BG)
-                        .alpha(if (phase == AliceVoice.Phase.THINKING) 0.85f else 1f), contentAlignment = Alignment.Center) {
-                        GeminiSpark(m.dp(px(34)))
                     }
                 } else {
                     Image(painterResource(R.drawable.alice_icon), null, contentScale = ContentScale.Crop,
@@ -190,25 +179,6 @@ private fun SpeakBars(px: (Int) -> Int, light: Color) {
             Box(Modifier.width(m.dp(px(4))).height(m.dp((px(44) * s).roundToInt().coerceAtLeast(1)))
                 .clip(RoundedCornerShape(50)).background(if (i % 2 == 0) Color.White else light))
         }
-    }
-}
-
-/** Four-pointed Gemini star with concave sides and a diagonal gradient. */
-@Composable
-private fun GeminiSpark(size: androidx.compose.ui.unit.Dp) {
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val c = w / 2f
-        val path = Path().apply {
-            moveTo(c, 0f)
-            quadraticTo(c * 1.08f, c * 0.92f, w, c)
-            quadraticTo(c * 1.08f, c * 1.08f, c, w)
-            quadraticTo(c * 0.92f, c * 1.08f, 0f, c)
-            quadraticTo(c * 0.92f, c * 0.92f, c, 0f)
-            close()
-        }
-        drawPath(path, androidx.compose.ui.graphics.Brush.linearGradient(GEM_GRADIENT,
-            start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset(w, w)))
     }
 }
 

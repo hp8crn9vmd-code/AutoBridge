@@ -376,7 +376,7 @@
     <string name="ca_side_bottom">Bottom</string>
     <string name="ca_side_note">The car dock: Phone, Maps and these four apps, icons only. Apps and two windows use the rest of the screen.</string>
     <string name="ca_title">Car apps</string>
-    <string name="ca_intro">Choose up to %1$d apps for the car screen. Gemini is always there and does not count.</string>
+    <string name="ca_intro">Choose up to %1$d apps for the car screen.</string>
     <string name="ca_on_screen">On the car screen (%1$d/%2$d)</string>
     <string name="ca_installed">Installed apps</string>
     <string name="ca_empty">No apps chosen yet</string>

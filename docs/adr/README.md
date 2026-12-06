@@ -66,7 +66,7 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0032 | [Without a status bar notifications hang as a notch; the tab and the shade grow from it](0032-hidden-status-bar-notch.md) | accepted |
 | 0033 | [On Android 17 the desktop display is held by the shell VirtualDevice host; USB debugging is required](0033-android17-vdm-shell-host.md) | accepted |
 | 0034 | [Alice voice only: a hidden display and a plate](0034-alice-voice-only-hidden-display.md) | accepted |
-| 0035 | [Gemini by voice: the assistant key and a Google Maps catcher](0035-gemini-voice-assistant-key.md) | accepted |
+| 0035 | [Gemini by voice: the assistant key and a Google Maps catcher](0035-gemini-voice-assistant-key.md) | superseded by 0136 |
 | 0036 | [Custom desktop colours: sliders instead of presets](0036-desktop-own-colors.md) | accepted |
 | 0037 | [The head-unit knob goes into a full-area embedded window as DPAD arrows](0037-knob-into-windowed-apps.md) | accepted |
 | 0038 | [Two-finger volume on the desktop](0038-desktop-two-finger-volume.md) | accepted |
@@ -123,7 +123,7 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0092 | [Fault injection in CI: faultproxy for the simulator, fault tests for the bridge transport](0092-fault-injection.md) | accepted |
 | 0093 | [CarLife head-unit emulator: the `:emulator` module, USB AOA first](0093-carlife-hu-emulator.md) | accepted |
 | 0094 | ["Glass" car home screen: Phone, Maps, four apps, Gemini Live](0094-glass-home.md) | accepted |
-| 0095 | [Gemini opens as a window; the in-app panel is a narrow glass capsule](0095-gemini-window-glass-sidebar.md) | accepted |
+| 0095 | [Gemini opens as a window; the in-app panel is a narrow glass capsule](0095-gemini-window-glass-sidebar.md) | superseded by 0136 |
 | 0096 | [Voice input instead of the keyboard in app windows](0096-voice-type-instead-of-keyboard.md) | accepted |
 | 0097 | [Glass motion at ~8 steps per second, the in-app panel is static](0097-glass-motion-budget.md) | accepted |
 | 0098 | [App full screen, an iPhone-like dock instead of the side panel](0098-iphone-dock.md) | accepted |
@@ -164,3 +164,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0133 | [Voice input puts the previous clipboard back after pasting](0133-voice-type-restores-clipboard.md) | accepted |
 | 0134 | [Log lines always use Western digits](0134-western-digits-in-logs.md) | accepted |
 | 0135 | [Measurement lines and a per-session summary for comparing versions](0135-measurement-lines-and-session-summary.md) | accepted |
+| 0136 | [Gemini is a regular app: no special handling](0136-gemini-is-a-regular-app.md) | accepted |

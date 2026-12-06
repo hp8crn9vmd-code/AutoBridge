@@ -278,13 +278,12 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         enqueue { it.injectKey(0, keycode); it.injectKey(1, keycode) }
     }
 
-    private val keyHook: (Int) -> Unit = { inject(it) }
     private val volumeHook: (Int) -> Unit = { steps ->
         val media = core.desktopMedia
         if (media == null) AppLog.i("DESKTOP громкость ${if (steps > 0) "+" else ""}$steps: плеера рабочего стола нет", false)
         else AppLog.i("DESKTOP громкость ${if (steps > 0) "+" else ""}$steps -> ${media.adjustVolume(steps)}", false)
     }
-    init { DesktopKeys.injectKey = keyHook; DesktopKeys.adjustVolume = volumeHook }
+    init { DesktopKeys.adjustVolume = volumeHook }
 
     override fun requestKeyFrame() { /* CarLife requests its own encoder's IDR directly. */ }
 
@@ -347,7 +346,6 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
             stopping.compareAndSet(false, true).also { if (it) {
                 EmbeddedSessionRegistry.deactivate(this)
                 inputGateway.deactivate()
-                if (DesktopKeys.injectKey === keyHook) DesktopKeys.injectKey = null
                 if (DesktopKeys.adjustVolume === volumeHook) DesktopKeys.adjustVolume = null
             } }
         }

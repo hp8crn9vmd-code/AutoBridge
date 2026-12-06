@@ -11,7 +11,6 @@ import com.autobridge.app.AppLog
  *
  * Yandex exposes Alice as a regular activity via ASSIST (AssistantActivityAlias), it can be opened right on our
  * display (setLaunchDisplayId) - stand 05.11: "Hi, I'm Alice" on the HU, without moving tasks.
- * Gemini cannot be opened this way: the window is only on the phone screen and closes when it turns off (ADR 0026).
  */
 object PhoneAssistant {
     /** "Yandex with Alice", then "Yandex Start" (old package name). */
@@ -35,10 +34,7 @@ object PhoneAssistant {
      */
     fun watch(ctx: Context, displayId: Int, pkg: String, desktop: Int = -1, before: Set<Int>? = null,
         onForeign: (android.app.ActivityManager.RunningTaskInfo) -> Unit) {
-        // Gemini is not moved: with the phone screen off it looks for a built-in second screen, does not count ours and
-        // closes the session without an answer (Google log "Main display is OFF", stand 07.11). Its pill stays on the phone.
-        val gemini = pkg == EmbeddedDisplayPolicy.GEMINI_PACKAGE
-        val pullMs = if (gemini) 0L else PULL_MS
+        val pullMs = PULL_MS
         if (displayId <= 0) { AppLog.i("ASSIST дочерний дисплей Алисы неизвестен"); return }
         if (ctx.checkSelfPermission(MANAGE_ACTIVITY_TASKS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             AppLog.i("ASSIST нет MANAGE_ACTIVITY_TASKS: если Яндекс уйдёт на телефон, в панель не вернётся (повторите активацию)")
@@ -161,38 +157,6 @@ object PhoneAssistant {
         return runCatching { am.getRunningTasks(30) }.getOrDefault(emptyList()).map { it.taskId }.toSet()
     }
 
-    /**
-     * Gemini: close Google app tasks before launching. Google considers a live Gemini main window (MainActivity)
-     * open, and the answer goes into it as text - without the pill, voice and Maps (stand 07.11).
-     * Only AutoBridge's tasks ([own] displays, or claimed on the phone): Gemini the user opened on the phone stays (ADR 0127).
-     */
-    fun clearPackage(ctx: Context, pkg: String, own: Set<Int>) {
-        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
-        @Suppress("DEPRECATION")
-        val tasks = runCatching { am.getRunningTasks(30) }.getOrDefault(emptyList())
-            .filter { it.topActivity?.packageName == pkg || it.baseIntent.component?.packageName == pkg }
-        for (t in tasks) {
-            if (TaskOwnership.mayTouch(t.taskId, FrameworkTaskIdentityReader.read(t)?.displayId, own)) removeTask(t.taskId)
-            else AppLog.i("ASSIST задача ${t.taskId} $pkg открыта пользователем: не закрываю (ADR 0127)")
-        }
-    }
-
-    /**
-     * Gemini: close [pkg] on the phone screen (display 0) before the question. Gemini hands the route link to Maps into the live
-     * task (START_DELIVERED_TO_TOP), while [watchPhone] sees only new tasks (stand 07.11).
-     * Only tasks AutoBridge's earlier answers opened (claimed): the user's Maps or music on the phone stay (ADR 0127).
-     */
-    fun closePhonePackage(ctx: Context, pkg: String) {
-        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
-        @Suppress("DEPRECATION")
-        runCatching { am.getRunningTasks(30) }.getOrDefault(emptyList())
-            .filter { FrameworkTaskIdentityReader.read(it)?.displayId == 0 && it.topActivity?.packageName == pkg }
-            .forEach {
-                if (TaskOwnership.mayTouch(it.taskId, TaskOwnership.PHONE, emptySet())) removeTask(it.taskId)
-                else AppLog.i("ASSIST задача ${it.taskId} $pkg на телефоне открыта пользователем: не закрываю (ADR 0127)")
-            }
-    }
-
     /** The Alice panel is closed: [watch] tracking ends on the next step. */
     fun stopWatch() { watchGen++ }
 
@@ -264,7 +228,7 @@ object PhoneAssistant {
      * so a new phone task is its answer and is claimed ([TaskOwnership]). The next call replaces the previous catcher. Worker thread.
      */
     fun watchPhone(ctx: Context, geoFor: (String?) -> String?, onRoute: (android.app.ActivityManager.RunningTaskInfo, String) -> Unit,
-        onMusic: ((android.app.ActivityManager.RunningTaskInfo) -> Unit)? = null, claimNew: () -> Boolean = { false }) {
+        claimNew: () -> Boolean = { false }) {
         val gen = ++phoneGen
         val known = HashSet<Int>()
         Thread({
@@ -280,14 +244,9 @@ object PhoneAssistant {
                     if (FrameworkTaskIdentityReader.read(t)?.displayId != 0) continue
                     // a new phone task right after AutoBridge called the assistant is its answer: AutoBridge's (ADR 0127)
                     if (claimNew()) TaskOwnership.claim(t.taskId)
-                    if (onMusic != null && youtubeMusicLink(t)) {
-                        AppLog.i("ASSIST YouTube Music на телефоне: задача ${t.taskId} ${t.baseIntent.dataString}")
-                        runCatching { onMusic(t) }.onFailure { AppLog.i("ASSIST музыка: ${it.javaClass.simpleName}: ${it.message}") }
-                        continue
-                    }
                     val geo = geoFor(t.baseIntent.dataString)
                     if (geo == null) {
-                        // parsing Gemini routes: what Maps actually received
+                        // route parsing: what Maps actually received
                         if (t.topActivity?.packageName == "com.google.android.apps.maps") {
                             AppLog.i("ASSIST Карты на телефоне без маршрута: ${t.baseIntent.action} ${t.baseIntent.dataString}")
                         }
@@ -302,14 +261,6 @@ object PhoneAssistant {
     }
 
     fun stopPhoneWatch() { phoneGen++ }
-
-    const val YOUTUBE_MUSIC = "com.google.android.apps.youtube.music"
-
-    /** Gemini opens YouTube Music on "play music" with a music.youtube.com link (stand 07.11). */
-    private fun youtubeMusicLink(t: android.app.ActivityManager.RunningTaskInfo): Boolean {
-        val pkg = t.baseIntent.component?.packageName ?: t.topActivity?.packageName
-        return pkg == YOUTUBE_MUSIC && t.baseIntent.dataString?.startsWith("https://music.youtube.com") == true
-    }
 
     fun launch(ctx: Context, displayId: Int) {
         if (displayId <= 0) { AppLog.i("ASSIST дисплей рабочего стола не готов"); return }

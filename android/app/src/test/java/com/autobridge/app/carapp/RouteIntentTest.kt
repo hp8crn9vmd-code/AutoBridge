@@ -18,8 +18,8 @@ class RouteIntentTest {
 
     @Test fun googleNavigation() = assertEquals("geo:54.7,20.5", RouteIntent.geoFor("google.navigation:q=54.7,20.5"))
 
-    /** A Gemini link from the bench 07.11 ("Start navigation to Baltiysk"): the destination is the last pair !1d(longitude)!2d(latitude). */
-    @Test fun googleMapsDirFromGemini() = assertEquals("geo:54.654734,19.911756999999998", RouteIntent.geoFor(
+    /** A Google Maps directions link from the bench 07.11 ("Start navigation to Baltiysk"): the destination is the last pair !1d(longitude)!2d(latitude). */
+    @Test fun googleMapsDirLink() = assertEquals("geo:54.654734,19.911756999999998", RouteIntent.geoFor(
         "https://www.google.com/maps/dir//%D0%91%D0%B0%D0%BB%D1%82%D0%B8%D0%B9%D1%81%D0%BA,+%D0%A0%D0%BE%D1%81%D1%81%D0%B8%D1%8F" +
             "/data=!4m9!4m8!1m0!1m5!1m1!19sChIJQXj6a3At40YRI1kpp-AmFsE!2m2!1d19.911756999999998!2d54.654734!3e0!11m1!6b1" +
             "?entry=gemini&utm_source=gemini"))

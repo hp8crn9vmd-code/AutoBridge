@@ -626,7 +626,7 @@ class AaBridgeCore(
         if (d != null) { lastPauseKeyMs = clockMs(); d.pause() } else peer?.let { sendPauseKey(it) }
     }
 
-    /** The assistant is listening (true) / stopped listening. AA: the AA microphone; desktop: the Alice/Gemini panel (AliceVoice). */
+    /** The assistant is listening (true) / stopped listening. AA: the AA microphone; desktop: the Alice panel (AliceVoice). */
     @Synchronized
     fun assistantActive(active: Boolean, what: String) {
         val now = clockMs()

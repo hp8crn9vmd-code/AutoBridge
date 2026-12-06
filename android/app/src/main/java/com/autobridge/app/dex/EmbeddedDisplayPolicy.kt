@@ -42,24 +42,10 @@ internal object EmbeddedDisplayPolicy {
         check(existing in 0 until MAX_CHILDREN) { "Одновременно доступны не более трёх виджетов" }
     }
 
-    const val GEMINI_PACKAGE = "com.google.android.googlequicksearchbox"
-    const val GEMINI_CLASS = "com.google.android.voicesearch.handsfree.HandsFreeActivity"
-    /** RecognizerIntent.ACTION_VOICE_SEARCH_HANDS_FREE: the Google app opens the Gemini pill right away with the microphone (stand 07.11). */
-    const val ACTION_HANDS_FREE = "android.speech.action.VOICE_SEARCH_HANDS_FREE"
-
-    fun gemini(packageName: String, className: String): Boolean = packageName == GEMINI_PACKAGE && className == GEMINI_CLASS
-
-    /**
-     * The assistant, not the launch list: Yandex Alice via ASSIST, Gemini via [ACTION_HANDS_FREE] (ASSIST in the Google app opens
-     * the old voice search). Only these components go without CATEGORY_LAUNCHER.
-     */
+    /** The assistant, not the launch list: Yandex Alice via ASSIST. Only this component goes without CATEGORY_LAUNCHER. */
     fun assistLaunch(packageName: String, className: String): Boolean =
         (packageName == "com.yandex.searchapp" || packageName == "ru.yandex.searchplugin") &&
-            className == "ru.yandex.searchplugin.AssistantActivityAlias" || gemini(packageName, className)
-
-    /** The assistant launch action from [assistLaunch]. */
-    fun assistAction(packageName: String, className: String): String =
-        if (gemini(packageName, className)) ACTION_HANDS_FREE else "android.intent.action.ASSIST"
+            className == "ru.yandex.searchplugin.AssistantActivityAlias"
 
     /** WindowConfiguration.WINDOWING_MODE_MULTI_WINDOW. */
     const val WINDOWING_MULTI_WINDOW = 6

@@ -28,12 +28,6 @@ object DesktopKeys {
     @Volatile var rail: Rail? = null
 
     /**
-     * Key press into the desktop display by the activation process (shell on Xiaomi lacks INJECT_EVENTS). Needed for Gemini:
-     * KEYCODE_VOICE_ASSIST opens the default assistant natively, like a long power press. null - no session.
-     */
-    @Volatile var injectKey: ((Int) -> Unit)? = null
-
-    /**
      * "−"/"+" volume buttons of the portrait launcher's bottom rail: the same STREAM_MUSIC step as the two-finger gesture
      * ([DesktopMediaControl.adjustVolume]). steps: +1 louder, -1 quieter. null - no session. Any thread.
      */

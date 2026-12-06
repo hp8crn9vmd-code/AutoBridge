@@ -19,12 +19,6 @@ class GlassHomeLogicTest {
         assertNull(GlassHomeLogic.pickDialer(null) { false })
     }
 
-    @Test fun geminiAppFromCatalog() {
-        val c = listOf("a" to "a.Main", "com.google.android.apps.bard" to "com.google.android.apps.bard.shellapp.BardEntryPointActivity")
-        assertEquals(c[1], GlassHomeLogic.geminiEntry(c))
-        assertNull(GlassHomeLogic.geminiEntry(c.take(1)))
-    }
-
     @Test fun slowTimeWrapsAndReverses() {
         assertEquals(0.5f, GlassHomeLogic.turn(14_000), 1e-4f)
         assertEquals(0f, GlassHomeLogic.turn(28_000), 1e-4f)

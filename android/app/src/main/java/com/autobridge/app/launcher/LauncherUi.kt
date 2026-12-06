@@ -229,8 +229,6 @@ object Ico {
         "M5 11a7 7 0 0 0 11.6 5.3", "M12 18v3", "m3 3 18 18")
     val MIC = listOf("M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M19 11a7 7 0 0 1-14 0", "M12 18v3")
     val PLUS = listOf("M12 5v14", "M5 12h14")
-    /** Gemini: a four-pointed star, outlined. */
-    val SPARK = listOf("M12 3c.6 4.6 3.4 7.4 8 8-4.6.6-7.4 3.4-8 9-.6-5.6-3.4-8.4-8-9 4.6-.6 7.4-3.4 8-8z")
     val CHEV_L = listOf("M15 5 8 12l7 7")
     /** The "Back" chevron on the rail (v2): wider and lower than the usual page arrow. */
     val CHEV_BACK = listOf("M15 6 7 12l8 6")

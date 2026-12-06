@@ -39,7 +39,7 @@ internal class DesktopAudioLoopback private constructor(
         // NAVIGATION_GUIDANCE (Google Maps etc.) without the mix goes to BT A2DP, and the HU does not play it.
         private val MEDIA_USAGES = intArrayOf(AudioAttributes.USAGE_MEDIA, AudioAttributes.USAGE_GAME, AudioAttributes.USAGE_UNKNOWN,
             AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE,
-            // Gemini voice (stand 07.11): regular capture does not see ASSISTANT, the system AudioMix does
+            // assistant voice (stand 07.11): regular capture does not see ASSISTANT, the system AudioMix does
             AudioAttributes.USAGE_ASSISTANT)
         /** Navigators whose audio goes to the prompt channel: everything from the launcher's navigator choice. */
         private val NAV_PACKAGES = (NavigatorPick.KNOWN + NavigatorPick.KNOWN_ZH).distinct()

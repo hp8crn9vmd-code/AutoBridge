@@ -15,7 +15,7 @@ object RouteIntent {
         val point = when (scheme) {
             // Yandex Navigator: yandexnavi://build_route_on_map?lat_to=..&lon_to=..
             "yandexnavi" -> pair(q["lat_to"], q["lon_to"])
-            // Yandex Maps: rtext=from~to, the last point "lat,lon"; Google Maps from Gemini - googleMapsDir
+            // Yandex Maps: rtext=from~to, the last point "lat,lon"; Google Maps directions links - googleMapsDir
             "yandexmaps", "https", "http" -> q["rtext"]?.substringAfterLast('~')?.let(::latLon) ?: googleMapsDir(uri)
             "geo" -> latLon(uri.substringAfter(':').substringBefore('?')) ?: q["q"]?.let(::latLon)
             "google.navigation" -> (q["q"] ?: uri.substringAfter(':').removePrefix("q=")).let(::latLon)
@@ -29,7 +29,7 @@ object RouteIntent {
     private val DIR_POINT = Regex("!1d(-?[0-9.]+)!2d(-?[0-9.]+)")
 
     /**
-     * Gemini opens Google Maps with the link google.com/maps/dir//<destination>/data=...!1d<longitude>!2d<latitude>... (stand 07.11):
+     * Google Maps directions link google.com/maps/dir//<destination>/data=...!1d<longitude>!2d<latitude>... (stand 07.11):
      * the last !1d!2d pair is the destination. Other paths and links without coordinates are not taken.
      */
     private fun googleMapsDir(uri: String): Pair<Double, Double>? {
