@@ -29,8 +29,8 @@ android {
         applicationId = "com.autobridge.app"
         minSdk = 33 // AutoBridge: desktop mode only, it requires Android 13+
         targetSdk = 37
-        versionCode = 143
-        versionName = "6.4.12"
+        versionCode = 144
+        versionName = "6.4.13"
         // "Wireless": enabled in all builds since 2.0.0; to turn it off for testing: gradlew assembleRelease -Pwlbeta=false
         // UI in English and Arabic only: other translations do not go into the APK
         androidResources { localeFilters += listOf("en", "ar") }
