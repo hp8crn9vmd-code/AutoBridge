@@ -149,36 +149,20 @@ Rule: a workaround is enabled only on the head unit where it was found, by a fla
 `CLAUDE.md`: brand fixes apply to all models and channels of the brand (Honda is detected by the channel prefix 2077/2083).
 
 The head unit is identified in `AaBridgeCore.onHuInfo` (manufacturer/model/product/board from HU_INFO) and
-`onHuStatistic` (`STATISTIC_INFO.channel` — effectively the head unit's firmware). Flags live in `HuQuirks`
-(`var hu* by quirks::hu*` in `AaBridgeCore`), channel constants in its companion.
-
-| Flag | Head unit | What it does |
-|---|---|---|
-| `huDesayG6S` | Mazda CX-5 Desay G6S, ch 20622116 | no route NAVI=1; empty VIDEO_DATA (USB) / heartbeat (wireless) on PAUSE |
-| `huHonda` | ch 2077xxxx/2083xxxx | roadName fitted to the cluster, wait for the subscription, re-arm NAVI |
-| `huVw20082120` | ch 20082120/22/34/14, 21290002 | **means "heartbeat every 100 ms during PAUSE"**, the name is historical (ADR 0007) |
-| `huIdleVideoHeartbeat` | 20082114, 21290002 | heartbeat also without PAUSE after 1 s without frames |
-| `huVwCns2Delphi` | 20082114 | speech into the VR channel, touch pacer, own call buttons |
-| `huVwCns3_20082122` | 20082122 (Tharu XR) | with Delphi (`huReportsCalls`): with "Tell the head unit about calls" MODULE_STATUS PHONE + TELE_STATE and MEDIA paused (ADR 0045) |
-| `huVwBt1420` | "VW BT 1420" | wireless: heartbeat on PAUSE, warm resume |
-| `huVw20082138` | VW ID (20082138, 20082128+"VW BT 9491", ID. UNYX preset) | bitrate cap by IDR (ADR 0008) |
-| `huHyundaiCn7` | product `wp_cn7cpe_cn` | music 32 kHz; after an HFP call the desktop waits up to 5 s for MUSIC=1 from the head unit (`BT_HFP_INDICATION`, ADR 0044); on FRAME_RATE_CHANGE (after the camera) the next IDR carries SPS/PPS, the desktop placeholder with the encoder's SPS (ADR 0059) |
-| `huToyotaDesay` | Toyota Desay G6SA, ch 21050015/16/23 | after our pause on MUSIC=0 (a call) play on MUSIC=1 from the head unit, like Mazda G6S/Vezel (ADR 0057) |
-| `huPioneerRm56` | Pioneer RM56E8B | transcoding, 800 kbit/s, ≤10 fps, music 22 kHz |
-| `huMazda20622111` | ch 20622111 | VIDEO_DATA ≤ 15000 B, 1.5 Mbit/s, cover ≤ 12 KB (ADR 0009) |
-| `huSemidriveX9` | Honda CR-V 6 SEMIDRIVE X9, ch 21580005 | MEDIA_INFO repeated after 0.7 s, cover ≤ 16 KB (ADR 0067) |
-| `huHonda20772122` | Honda XR-V 2022, ch 20772122 | 6 Mbit/s cap, cap cut on IDR > 450 KB (ADR 0056); IDR > 580 KB not sent (`IdrSizeGuard`), I-frame QP ≥ 30, floor 1.5 Mbit/s, the learned cap kept until the process ends (ADR 0069) |
-| `huBonAuto20362105` | Bon-Auto (Outlander), ch 20362105 | like Mazda: VIDEO_DATA ≤ 15000 B, cover ≤ 12 KB; cap 1 Mbit/s (ADR 0047) |
-| `huMobisNx4c` | board/model CCNC, ch 20022188 | "Baidu mode": AOA in one write, 20 fps, own IDR cap |
+`onHuStatistic` (`STATISTIC_INFO.channel` — effectively the head unit's firmware) through the data table
+`aa/HuProfiles.kt` (ADR 0126, phase 4): each row maps HU_INFO fields or channels to a `HuQuirks` flag, with its
+one-time log line and forced transcoding. Flags live in `HuQuirks` (`var hu* by quirks::hu*` in `AaBridgeCore`),
+channel constants in its companion. The VW ID cap (`huVw20082138`) stays code: a BT name + channel pair and a preset.
 
 **Adding a head unit:**
 1. A channel/name constant in the `AaBridgeCore` companion.
-2. A field in `HuQuirks` and `var huXxx by quirks::huXxx` with `private set` in `AaBridgeCore`.
+2. A field in `HuQuirks` (and its entry in `HuQuirks.byName`) and `var huXxx by quirks::huXxx` in `AaBridgeCore`.
+   For an existing behaviour on one more head unit, skip this: add the channel or HU_INFO match to that flag's row.
 3. The reset is automatic (`HuQuirks.reset()` from `attach()`; `HuQuirksTest` checks every field). The core outlives a
    CarLife session (8 s grace); without the reset a flag would leak to the next head unit.
-4. Set it in `onHuInfo`/`onHuStatistic`.
+4. A row in `HuProfiles.ALL` (`HuProfilesTest` fails if a flag has no row or a row names no flag).
 5. Behaviour — in `CarLifeSession` (caps, chunking, heartbeat) or in the core.
-6. A test in `aa/AaBridgeTest.kt`.
+6. A test in `aa/AaBridgeTest.kt` and the channel in `HuProfilesTest`.
 7. Optionally a `CarPreset` and strings in en/ar.
 
 Resolution presets — enum `VideoMode` (R720 by default, R800, R1024, R1080, WIDE*, WIDE_2_1, WIDE_640, WIDE_976,

@@ -49,6 +49,12 @@ Rules that follow:
   head unit to switch. Nothing is said during a session or an over-the-air wait. The log line feeds two log-diagnosis
   rules (`usb_no_data`, `usb_no_aoa`) that replace the generic `aoa_not_started` advice when present.
 
+- Phase 4 (open replacement for OEM files): head-unit recognition moved from if-chains in `AaBridgeCore` to the data
+  table `HuProfiles` (flag, HU_INFO matches, channels, brand prefixes, log line, forced transcoding). Recognising an
+  existing behaviour on one more head unit is one row. Log lines are kept byte for byte (ADR 0016). One small change:
+  forced transcoding is re-checked on every HU_INFO / STATISTIC_INFO for a flagged head unit, also for Mobis CCNC
+  (before only Hyundai CN7 and Pioneer did that); forcing it again is harmless.
+
 ## Alternatives
 
 - Optional root mode for power users: rejected; one code path for everybody keeps support and the car safe.

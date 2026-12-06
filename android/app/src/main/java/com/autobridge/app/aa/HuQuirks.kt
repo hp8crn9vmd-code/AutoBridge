@@ -25,6 +25,38 @@ class HuQuirks {
     @Volatile var huBonAuto20362105 = false  // Bon-Auto (Mitsubishi Outlander, channel 20362105, h1063/h1111): the bottom of the frame is a mess at any resolution, EIO; trying a bitrate cap
     @Volatile var huMobisNx4c = false  // Hyundai Tucson NX4 (Mobis CCNC, channel 20022188, h242): everything as in Baidu (AOA write, keepalive, MIC, 20 fps encoder)
 
+    /** Flags by property name, for [HuProfiles] rows (bound references: no kotlin-reflect needed). */
+    private val byName: Map<String, kotlin.reflect.KMutableProperty0<Boolean>> by lazy {
+        mapOf(
+            "huDesayG6S" to ::huDesayG6S,
+            "huHondaVezel" to ::huHondaVezel,
+            "huToyotaDesay" to ::huToyotaDesay,
+            "huHonda20772104" to ::huHonda20772104,
+            "huHonda" to ::huHonda,
+            "huVwBt1420" to ::huVwBt1420,
+            "huVwCns2Delphi" to ::huVwCns2Delphi,
+            "huVwCns3_20082122" to ::huVwCns3_20082122,
+            "huIdleVideoHeartbeat" to ::huIdleVideoHeartbeat,
+            "huVw20082120" to ::huVw20082120,
+            "huVw20082138" to ::huVw20082138,
+            "huKia20032131" to ::huKia20032131,
+            "huHyundaiCn7" to ::huHyundaiCn7,
+            "huPioneerRm56" to ::huPioneerRm56,
+            "huMazda20622111" to ::huMazda20622111,
+            "huSemidriveX9" to ::huSemidriveX9,
+            "huHonda20772122" to ::huHonda20772122,
+            "huBonAuto20362105" to ::huBonAuto20362105,
+            "huMobisNx4c" to ::huMobisNx4c,
+        )
+    }
+
+    /** All flag names; [HuProfiles] rows must use one of them (HuProfilesTest). */
+    val names: Set<String> get() = byName.keys
+
+    operator fun get(flag: String): Boolean = byName.getValue(flag).get()
+
+    operator fun set(flag: String, on: Boolean) = byName.getValue(flag).set(on)
+
     fun reset() {
         huDesayG6S = false
         huHondaVezel = false

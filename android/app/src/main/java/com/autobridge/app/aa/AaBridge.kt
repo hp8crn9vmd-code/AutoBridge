@@ -1048,46 +1048,27 @@ class AaBridgeCore(
     }
 
     /**
-     * The HU's HU_INFO parsed: Desay G6S is recognized by manufacturer and model (other Desay SV HUs are not caught),
-     * Hyundai CN7 by product.
+     * The HU's HU_INFO parsed: flags by manufacturer / model / product / board from [HuProfiles] (Desay G6S by
+     * manufacturer and model, Hyundai CN7 by product, Mobis CCNC by board or model), then the VW ID pair check.
      */
     fun onHuInfo(manufacturer: String?, model: String?, product: String? = null, board: String? = null) {
-        if (board == MOBIS_BOARD || model == MOBIS_BOARD) enableMobisNx4c()
-        if (manufacturer == DESAY_MANUFACTURER && model == DESAY_G6S_MODEL) huDesayG6S = true
+        for (p in HuProfiles.forInfo(HuInfoMatch(manufacturer, model, product, board))) enableProfile(p, null)
         vwIdName = manufacturer
-        if (manufacturer == VW_BT_1420_MANUFACTURER) huVwBt1420 = true
         updateVwId()
-        if (product == HYUNDAI_CN7_PRODUCT) {
-            huHyundaiCn7 = true
-            // with direct passthrough the screen flickers and goes dark, the channel is ~250 KiB/s (h638); BridgeService restores the field to the setting next session
-            if (!transcodeEnabled) {
-                transcodeEnabled = true
-                log("BRIDGE ГУ Hyundai CN7: passthrough отключаю, перекодирование принудительно", true)
-            }
-        }
-        if (manufacturer == PIONEER_MANUFACTURER && model == PIONEER_RM56_MODEL) {
-            if (!huPioneerRm56) log("BRIDGE ГУ Pioneer RM56E8B: потолок ${PIONEER_RM56_CEILING_BPS / 1000} кбит/с, fps ≤ $PIONEER_RM56_MAX_FPS", true)
-            huPioneerRm56 = true
-            // in passthrough the cap and fps do not work (h277 test1); BridgeService restores the field to the setting next session
-            if (!transcodeEnabled) {
-                transcodeEnabled = true
-                log("BRIDGE ГУ Pioneer RM56E8B: passthrough отключаю, перекодирование принудительно", true)
-            }
-        }
     }
 
     /**
-     * Hyundai Tucson NX4 (Mobis CCNC, h242). The flag is set as early as possible (HU_INFO, fallback sign - the
-     * STATISTIC_INFO channel), because some reactions (AOA write, auth, BT) are needed before STATISTIC_INFO. Direct passthrough is not
-     * used under the flag: the Baidu encoder (20 fps, VBR, 3.84 Mbit/s) exists only in transcoding.
+     * Turn on a head-unit flag from [HuProfiles] (ADR 0126, phase 4): the flag, its one-time log line and, for head units
+     * passthrough cannot carry, forced transcoding (BridgeService restores the field to the setting next session).
      */
-    private fun enableMobisNx4c() {
-        if (huMobisNx4c) return
-        huMobisNx4c = true
-        log("MOBIS CCNC: режим Baidu включён", true)
-        if (!transcodeEnabled) {
+    private fun enableProfile(p: HuProfile, channel: String?) {
+        if (!quirks[p.flag]) {
+            quirks[p.flag] = true
+            p.log?.let { log(it.replace("{channel}", channel.toString()), true) }
+        }
+        if (p.forceTranscode != null && !transcodeEnabled) {
             transcodeEnabled = true
-            log("BRIDGE ГУ Mobis CCNC: passthrough отключаю, перекодирование принудительно", true)
+            log("BRIDGE ГУ ${p.forceTranscode}: passthrough отключаю, перекодирование принудительно", true)
         }
     }
 
@@ -1115,48 +1096,9 @@ class AaBridgeCore(
         }
     }
 
-    /** The HU's STATISTIC_INFO parsed: a fallback sign for Desay G6S and the sign for VW 20082120 - the firmware build channel. */
+    /** The HU's STATISTIC_INFO parsed: flags by the firmware build channel from [HuProfiles], then the VW ID pair check. */
     fun onHuStatistic(channel: String?) {
-        if (channel == MOBIS_NX4C_CHANNEL) enableMobisNx4c()
-        if (channel == DESAY_G6S_CHANNEL) huDesayG6S = true
-        if (channel == HONDA_20832125_CHANNEL) huHondaVezel = true
-        if (channel in TOYOTA_DESAY_CHANNELS) huToyotaDesay = true
-        if (channel == HONDA_20772104_CHANNEL) huHonda20772104 = true
-        if (channel == KIA_20032131_CHANNEL && !huKia20032131) {
-            huKia20032131 = true
-            log("BRIDGE ГУ Kia 20032131: LAUNCH_MODE_PHONE (кнопка трубки на руле) -> AA KEYCODE_CALL", true)
-        }
-        if (channel == MAZDA_20622111_CHANNEL && !huMazda20622111) {
-            huMazda20622111 = true
-            log("BRIDGE ГУ Mazda 20622111: VIDEO_DATA режу на куски ≤ $MAZDA_20622111_MAX_VIDEO_PACKET Б, потолок ${MAZDA_20622111_CEILING_BPS / 1000} кбит/с", true)
-        }
-        if (channel == SEMIDRIVE_X9_CHANNEL && !huSemidriveX9) {
-            huSemidriveX9 = true
-            log("BRIDGE ГУ SEMIDRIVE X9 21580005: MEDIA_INFO повторяю через 0,7 с (обложка на приборке)", true)
-        }
-        if (channel == HONDA_20772122_CHANNEL && !huHonda20772122) {
-            huHonda20772122 = true
-            log("BRIDGE ГУ Honda 20772122: потолок битрейта ${HONDA_20772122_CEILING_BPS / 1000} кбит/с, срез по IDR > ${HONDA_20772122_IDR_LIMIT / 1000} КБ (h1235)", true)
-        }
-        if (channel == BONAUTO_20362105_CHANNEL && !huBonAuto20362105) {
-            huBonAuto20362105 = true
-            log("BRIDGE ГУ Bon-Auto 20362105: потолок битрейта ${BONAUTO_20362105_CEILING_BPS / 1000} кбит/с (h1111)", true)
-        }
-        if (channel == VW_20082120_CHANNEL || channel == VW_CNS3_20082122_CHANNEL || channel == VW_CNS3_20082134_CHANNEL ||
-            channel == VW_CNS2_20082114_CHANNEL || channel == SKODA_CNS3_21290002_CHANNEL) huVw20082120 = true
-        if (channel == VW_CNS2_20082114_CHANNEL || channel == SKODA_CNS3_21290002_CHANNEL) huIdleVideoHeartbeat = true
-        if (channel == VW_CNS3_20082122_CHANNEL && !huVwCns3_20082122) {
-            huVwCns3_20082122 = true
-            log("BRIDGE ГУ VW CNS3 20082122: звонок по флажку сообщаю ГУ (MODULE_STATUS PHONE + TELE_STATE), MEDIA на паузу", true)
-        }
-        if (channel == VW_CNS2_20082114_CHANNEL && !huVwCns2Delphi) {
-            huVwCns2Delphi = true
-            log("BRIDGE ГУ VW CNS2 Delphi 20082114: ответ ассистента в канал VR, антидребезг кнопки голоса", true)
-        }
-        if (isHondaChannel(channel) && !huHonda) {
-            huHonda = true
-            log("BRIDGE ГУ Honda (channel $channel): roadName под приборку, стрелки после SUBSCRIBE_START, перевзвод NAVI 0->1", true)
-        }
+        for (p in HuProfiles.forChannel(channel)) enableProfile(p, channel)
         vwIdChannel = channel
         updateVwId()
     }

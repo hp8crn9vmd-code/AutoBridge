@@ -28,5 +28,6 @@ plan of phases.
 3. **Internet for the car instead of a TBox** (study done): `car-internet-without-tbox.md`. Apps on the car screen
    already use the phone's data; the head unit itself goes online only through the phone hotspot path. Phase 3b (status,
    hotspot auto-off, data-use warning) waits for the user's choice and a mockup.
-4. **Open replacement for OEM files:** more `HuProfile` quirks and log-diagnosis rules, so that a car fix is data.
+4. **Open replacement for OEM files** (done, ADR 0126): head-unit recognition is the data table `aa/HuProfiles.kt`;
+   a car that needs an existing workaround is one row, covered by `HuProfilesTest`.
 5. **Proof:** fill the scorecard from the emulator and testers' cars and publish it in the release notes.
