@@ -27,10 +27,17 @@ class CarLifeTcp6EncryptionGateTest {
         assertTrue(g.acknowledged())
         assertFalse(g.acknowledged())
         assertFalse(g.allowsOutgoing(Ch.MEDIA, 10))
+        for (channel in 2..6) {
+            assertFalse(g.allowsIncoming(channel, 10))
+            assertTrue(g.allowsIncoming(channel, 0))
+        }
+        assertTrue(g.allowsIncoming(Ch.CMD, 10))
         assertTrue(g.videoInit())
         assertTrue(g.allowsOutgoing(Ch.MEDIA, 10))
+        assertTrue(g.allowsIncoming(Ch.TOUCH, 10))
         g.close()
         assertFalse(g.allowsOutgoing(Ch.CMD, 0))
+        assertFalse(g.allowsIncoming(Ch.TOUCH, 10))
         assertFalse(g.begin())
         assertFalse(g.videoInit())
     }

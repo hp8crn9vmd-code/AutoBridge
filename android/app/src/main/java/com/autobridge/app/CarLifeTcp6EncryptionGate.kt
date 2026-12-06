@@ -42,5 +42,10 @@ internal class CarLifeTcp6EncryptionGate {
         else -> true
     }
 
+    /** No cross-socket input may be dispatched before the encrypted video INIT.
+     * A WAIT_INIT packet can overtake CMD on the network: discard it, never inject it.
+     */
+    fun allowsIncoming(channel: Int, size: Int): Boolean = allowsOutgoing(channel, size)
+
     @Synchronized fun close() { state = State.CLOSED }
 }

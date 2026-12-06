@@ -19,7 +19,13 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Six actual loopback TCP sockets, real transport and receiver engine, scripted phone orchestration. */
 class CarLifeEncryptedTcp6LoopbackTest {
-    @Test fun encryptedSessionOverSixSockets() {
+    @Test fun encryptedSessionOverSixSocketsAndReconnectWithFreshKeys() {
+        val first = runSession()
+        val second = runSession()
+        assertFalse("reconnect must not reuse ciphertext", first.contentEquals(second))
+    }
+
+    private fun runSession(): ByteArray {
         val listener = Tcp6Listener(InetAddress.getLoopbackAddress(), Tcp6Ports.DEFAULT.mapValues { 0 },
             dataPort = null, clock = { System.currentTimeMillis() }).open()
         try {
@@ -28,6 +34,8 @@ class CarLifeEncryptedTcp6LoopbackTest {
             val transport = listener.await(5000, "encrypted loopback")
             val incoming = LinkedBlockingQueue<Pair<Int, ByteArray>>()
             val frames = CountDownLatch(1)
+            val disconnected = CountDownLatch(1)
+            val disconnectCount = java.util.concurrent.atomic.AtomicInteger()
             val frame = AtomicReference<ByteArray>()
             val crypto = CarLifeContentCrypto()
             val gate = CarLifeTcp6EncryptionGate()
@@ -35,7 +43,10 @@ class CarLifeEncryptedTcp6LoopbackTest {
                 override fun video(bytes: ByteArray, idr: Boolean) { frame.set(bytes); frames.countDown() }
             }, randomValue = { "2.0;socket" })
             try {
-                transport.start({ ch, inner -> incoming.add(ch to inner) }, { _, _ -> }, { })
+                transport.start({ ch, inner -> incoming.add(ch to inner) }, { _, _ -> }, {
+                    disconnectCount.incrementAndGet()
+                    disconnected.countDown()
+                })
                 engine.start()
                 fun receive(type: Int): ByteArray {
                     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8)
@@ -73,13 +84,19 @@ class CarLifeEncryptedTcp6LoopbackTest {
                 cmd(Msg.VIDEO_ENCODER_INIT_DONE, Pb.join(Pb.int(1, 1280), Pb.int(2, 720), Pb.int(3, 30)))
                 receive(Msg.VIDEO_ENCODER_START)
                 val video = byteArrayOf(0, 0, 0, 1, 0x65, 1)
-                transport.send(Ch.VIDEO, crypto.protect(Ch.VIDEO, Wire.dataInner(Msg.VIDEO_DATA, 123, video)))
+                val encryptedFrame = crypto.protect(Ch.VIDEO, Wire.dataInner(Msg.VIDEO_DATA, 123, video))
+                transport.send(Ch.VIDEO, encryptedFrame)
                 assertTrue(frames.await(5, TimeUnit.SECONDS))
                 assertArrayEquals(video, frame.get())
                 engine.post { touch(0, 123, 45) }
                 val touch = Pb.parse(crypto.unprotect(receive(HuMsg.TOUCH_ACTION)))!!
                 assertEquals(123, touch.int(2))
                 assertEquals(45, touch.int(3))
+                // Drop the receiver link after real encrypted traffic. The phone transport must notify once.
+                link.close()
+                assertTrue("disconnect not reported", disconnected.await(5, TimeUnit.SECONDS))
+                assertEquals(1, disconnectCount.get())
+                return encryptedFrame
             } finally {
                 engine.stop("test complete")
                 transport.close()

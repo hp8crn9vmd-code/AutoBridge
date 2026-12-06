@@ -23,3 +23,7 @@ Before the RSA request, `StreamTransport.sendAfterPending` drains prior clear pa
 ## Experimental TCP6 pre-media gate
 
 No remote ordering between six sockets is assumed. The RSA command stays on the CMD FIFO; negotiation is refused if any nonempty non-CMD payload was sent or received before it. New non-CMD payloads are suppressed until a valid encrypted VIDEO_ENCODER_INIT confirms receiver READY processing. Nonempty non-CMD arrivals before acknowledgement fail the session; empty heartbeats remain valid. The existing clear-mode transport is unchanged. Gate tests and loopback socket tests are provided. No real wireless head unit has been verified; this legacy cipher does not authenticate peers or provide message integrity.
+
+## Reconnect and field qualification
+
+The TCP6 loopback test repeats the encrypted session after closing the first receiver link, checks a single transport disconnect notification per session and compares ciphertext for identical video packets across independent sessions. This is not a test of Android service automatic reconnect. Early non-CMD input after ACK but before INIT is discarded, not dispatched; protected inner lengths must match exactly. The laboratory test matrix and evidence template are in `carlife-encryption-field-test.md`.

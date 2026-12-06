@@ -329,8 +329,9 @@ class CarLifeSession(
         if (tcp6ContentGate != null && chan != Ch.CMD) {
             val header = if (Ch.isCmdStyle(chan)) 8 else 12
             synchronized(contentCrypto) { tcp6ContentGate.observeClearPayload(chan, (inner.size - header).coerceAtLeast(0)) }
-            if (contentCrypto.pending && inner.size > header) {
-                close("TCP6 non-CMD payload before encryption acknowledgement")
+            if (!tcp6ContentGate.allowsIncoming(chan, (inner.size - header).coerceAtLeast(0))) {
+                if (contentCrypto.pending) close("TCP6 non-CMD payload before encryption acknowledgement")
+                // After ACK a different socket can overtake encrypted INIT. Never dispatch early touch/mic.
                 return
             }
         }
@@ -338,7 +339,7 @@ class CarLifeSession(
             val raw = Wire.parseCmd(inner)
             val m = try {
                 if (contentCrypto.pending || contentCrypto.active) {
-                    require(raw != null && !raw.truncated)
+                    require(raw != null && !raw.truncated && inner.size == 8 + raw.declaredLen)
                     val body = contentCrypto.unprotect(raw.body)
                     CmdMsg(raw.type, raw.resv, body.size, body, false)
                 } else raw
@@ -370,7 +371,7 @@ class CarLifeSession(
             val raw = Wire.parseData(whole)
             val m = try {
                 if (contentCrypto.pending || contentCrypto.active) {
-                    require(raw != null && !raw.truncated)
+                    require(raw != null && !raw.truncated && whole.size == 12 + raw.declaredLen)
                     require(!contentCrypto.pending || raw.data.isEmpty())
                     val body = contentCrypto.unprotect(raw.data)
                     DataMsg(raw.type, raw.time, body.size, body, false)
