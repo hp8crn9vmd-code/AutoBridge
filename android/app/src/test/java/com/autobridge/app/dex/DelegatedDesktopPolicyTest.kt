@@ -103,7 +103,30 @@ class DelegatedDesktopPolicyTest {
         assertEquals(1, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
             listOf(task(42, base = "com.example.music"), task(42))))
         assertEquals(1, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
-            listOf(task(42, top = "com.example.dialog"))))
+            listOf(task(42, top = "com.example.dialog", visible = false))))
+    }
+
+    @Test fun visibleOwnTaskWithForeignActivityOnTopIsOnTop() {
+        // Gemini: the trampoline's task now shows the Google app's assistant over its root (ADR 0137)
+        assertEquals(2, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
+            listOf(task(42, top = "com.example.assistant"))))
+        // with an unknown display only the package counts: no guessing it is on our screen
+        val u = DelegatedDesktopPolicy.UNKNOWN
+        assertEquals(1, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
+            listOf(task(u, u, top = "com.example.assistant"))))
+    }
+
+    @Test fun foreignVisibleTaskAloneOnOwnDisplayIsHandedOff() {
+        val handed = listOf(task(42, base = "com.example.assistant"))
+        assertEquals(DelegatedDesktopPolicy.HANDED_OFF, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true, handed))
+        // not visible, on another display or user, or display unknown: not a hand-off
+        assertEquals(0, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
+            listOf(task(42, base = "com.example.assistant", visible = false))))
+        assertEquals(0, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
+            listOf(task(43, base = "com.example.assistant"), task(42, user = 10, base = "com.example.assistant"))))
+        val u = DelegatedDesktopPolicy.UNKNOWN
+        assertEquals(0, DelegatedDesktopPolicy.taskState(42, 0, "com.example.map", true,
+            listOf(task(u, u, base = "com.example.assistant"))))
     }
 
     @Test fun unreadableDisplayFallsBackToPackageInsteadOfUnknown() {

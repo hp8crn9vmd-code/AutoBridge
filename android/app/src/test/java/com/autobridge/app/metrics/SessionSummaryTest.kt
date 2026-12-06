@@ -29,6 +29,18 @@ class SessionSummaryTest {
         end("unplugged", 107)
     }
 
+    @Test fun liveJsonDoesNotEndTheSession() {
+        val s = SessionSummary(1_700_000_000_000, "usb-aoa", "6.4.9", "Phone", 35)
+        s.firstVideo(300)
+        val live = s.liveJson(42)
+        assertTrue(live.contains("\"endReason\":\"live\""))
+        assertTrue(live.contains("\"durationS\":42"))
+        s.end("unplugged", 100)
+        assertTrue(s.json().contains("\"endReason\":\"unplugged\""))
+        assertEquals("live-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
+            .format(java.util.Date(1_700_000_000_000)) + ".json", MetricsStore.liveName(s))
+    }
+
     @Test fun percentiles() {
         assertEquals(28.1, SessionSummary.pct(listOf(18.2, 22.0, 28.1, 30.0, 29.9), 50)!!, 0.0)
         assertEquals(18.2, SessionSummary.pct(listOf(18.2, 22.0, 28.1, 30.0, 29.9), 5)!!, 0.0)

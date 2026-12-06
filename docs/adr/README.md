@@ -165,3 +165,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0134 | [Log lines always use Western digits](0134-western-digits-in-logs.md) | accepted |
 | 0135 | [Measurement lines and a per-session summary for comparing versions](0135-measurement-lines-and-session-summary.md) | accepted |
 | 0136 | [Gemini is a regular app: no special handling](0136-gemini-is-a-regular-app.md) | accepted |
+| 0137 | [An app that hands its screen to another package stays open](0137-app-hands-its-screen-to-another-package.md) | accepted |

@@ -52,6 +52,12 @@ object Metrics {
 
     fun sinceStart(): Long = clock() - t0
 
+    /** The running session as JSON with endReason "live" and its name for the report; null - no session. */
+    fun live(): Pair<String, String>? {
+        val s = summary ?: return null
+        return MetricsStore.liveName(s) to s.liveJson(sinceStart() / 1000)
+    }
+
     fun ev(area: String, event: String, vararg kv: Pair<String, Any?>) {
         sink(format(area, event, sinceStart(), kv.asList()))
     }

@@ -243,6 +243,23 @@ class LauncherLogicTest {
         assertTrue(TaskCheck.needsRelaunch(-1, stale = true))
     }
 
+    @Test fun handOffCountsOnlyForANewForeignPackage() {
+        // Gemini -> the Google app's assistant (ADR 0137)
+        assertTrue(TaskCheck.handedOff("com.google.android.googlequicksearchbox", "com.google.android.apps.bard", "com.google.android.youtube"))
+        assertTrue(TaskCheck.handedOff("com.google.android.googlequicksearchbox", "com.google.android.apps.bard", null))
+        // the slot's previous app left behind is not a hand-off, nor is an unknown top
+        assertFalse(TaskCheck.handedOff("com.google.android.youtube", "com.google.android.apps.bard", "com.google.android.youtube"))
+        assertFalse(TaskCheck.handedOff(null, "com.google.android.apps.bard", null))
+        assertFalse(TaskCheck.handedOff("com.google.android.apps.bard", "com.google.android.apps.bard", null))
+    }
+
+    @Test fun quickRelaunchOfTheSameAppContinuesItsOpen() {
+        assertTrue(TaskCheck.continuesOpen(sameKey = true, doneAt = 1000, now = 1100))
+        assertFalse(TaskCheck.continuesOpen(sameKey = true, doneAt = 1000, now = 1000 + TaskCheck.REOPEN_MS))
+        assertFalse(TaskCheck.continuesOpen(sameKey = false, doneAt = 1000, now = 1100))
+        assertFalse(TaskCheck.continuesOpen(sameKey = true, doneAt = 0, now = 100)) // no open finished yet
+    }
+
     @Test fun vanishedNeedsTopSeenBefore() {
         assertFalse(TaskCheck.vanished(0, seenTop = false)) // the app is still starting
         assertTrue(TaskCheck.vanished(0, seenTop = true))

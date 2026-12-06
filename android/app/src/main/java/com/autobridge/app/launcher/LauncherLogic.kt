@@ -196,6 +196,10 @@ object TaskCheck {
     const val TOP = 2
     /** The app remained the first task but is not visible: Back from the root did moveTaskToBack. */
     const val MOVED_TO_BACK = 3
+    /** The app's task left its display and a visible task of another package is on top there (ADR 0137). */
+    const val HANDED_OFF = 4
+    /** A relaunch of the same app this soon after its open finished continues that open instead of counting a new one. */
+    const val REOPEN_MS = 1000L
 
     /** Pause before each task check after Back: 300, 700, 1100, 1500 ms from Back. */
     val BACK_CHECKS = longArrayOf(300, 400, 400, 400)
@@ -222,6 +226,15 @@ object TaskCheck {
 
     /** The app disappeared from the display: "no task" after it had already been on top (before that it may simply not have appeared yet). */
     fun vanished(state: Int, seenTop: Boolean): Boolean = state == NONE && seenTop
+
+    /**
+     * [HANDED_OFF] counts as the app still on screen when the package on top ([top], the display's first task) is neither the
+     * app itself nor the app the slot showed before it ([previous]): a leftover of that app is not a hand-off.
+     */
+    fun handedOff(top: String?, pkg: String, previous: String?): Boolean = top != null && top != pkg && top != previous
+
+    /** The launch repeats an open of the same app ([sameKey]) that finished at [doneAt] (0 - none) less than [REOPEN_MS] ago. */
+    fun continuesOpen(sameKey: Boolean, doneAt: Long, now: Long): Boolean = sameKey && doneAt > 0L && now - doneAt in 0 until REOPEN_MS
 }
 
 /**

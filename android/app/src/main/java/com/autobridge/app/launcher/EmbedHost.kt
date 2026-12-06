@@ -86,6 +86,12 @@ internal class EmbedSlot(val name: String) {
     @Volatile var lastState = -2
     /** The app has been seen on top at least once since launch: only then "no task" means "closed" rather than "not there yet". */
     var seenTop = false
+    /** uptime when the last open of [openKey] was finished (recorded), 0 - none: a quick relaunch continues it. */
+    var openDoneAt = 0L
+    /** The package last seen on top after a hand-off (log once per change). */
+    var handOffTo: String? = null
+    /** The current open continues one already recorded: its confirmation is logged, not counted again. */
+    var openRepeat = false
     /** Touches are not forwarded after "task closed". Cleared by a launch or state 2. */
     @Volatile var touchBlocked = false
     /** uptime of the last Back: touches do not go during the first second after it (TaskCheck.BACK_BLOCK_MS), then again in any state. */
@@ -407,13 +413,32 @@ internal object EmbedHost {
             if (leaseGone(e)) { lostLease(slot); 0 } else -1
         }
         // "not visible" (3) is distinguished only by Back and a repeat show; the launch and the watcher treat such an app as on top
-        val state = if (raw == TaskCheck.MOVED_TO_BACK && !strict) TaskCheck.TOP else raw
+        var state = if (raw == TaskCheck.MOVED_TO_BACK && !strict) TaskCheck.TOP else raw
+        if (raw == TaskCheck.HANDED_OFF) state = handOff(slot, pkg)
         if (raw == TaskCheck.TOP || raw == TaskCheck.MOVED_TO_BACK) slot.seenTop = true
         if (state != slot.lastState || raw != state || source.startsWith("back")) {
             AppLog.i("EMBED ${slot.name}: taskState=$raw ($source) pkg=$pkg статус=${slot.status}", false)
         }
         slot.lastState = state
         return state
+    }
+
+    /**
+     * The app's task left the display and another package's visible task is on top: the app handed the screen over
+     * (Gemini -> the Google app's assistant, ADR 0137). Counts as on top unless it is the slot's previous app; otherwise "no task".
+     */
+    private fun handOff(slot: EmbedSlot, pkg: String?): Int {
+        val top = if (pkg == null) null else try {
+            timed(slot, "taskPackages") { EmbeddedSessionRegistry.taskPackages(uid, slot.handle) }?.firstOrNull()
+        } catch (e: Exception) { null }
+        val previous = slot.openFrom
+        val ok = pkg != null && TaskCheck.handedOff(top, pkg, previous)
+        if (top != slot.handOffTo) {
+            slot.handOffTo = top
+            AppLog.i("EMBED ${slot.name}: задачи $pkg нет, сверху $top — ${if (ok) "передача экрана, приложение на экране" else "не передача (прежнее приложение)"}", false)
+            if (ok) com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "handoff", "pkg" to pkg, "slot" to slot.name, "to" to top)
+        }
+        return if (ok) TaskCheck.TOP else TaskCheck.NONE
     }
 
     /** A registry call; if it took longer than [SLOW_MS], a log line. */
@@ -432,6 +457,7 @@ internal object EmbedHost {
         AppLog.i("EMBED ${slot.name}: задача приложения исчезла ($why), pkg=${slot.pkg}", false)
         slot.pkg?.let { com.autobridge.app.metrics.Metrics.summary?.appGone(it) }
         slot.openAt = 0L // the next show is a new open
+        slot.openDoneAt = 0L
         com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "gone", "pkg" to slot.pkg, "slot" to slot.name, "why" to why)
         slot.launchedKey = null
         slot.seenTop = false
@@ -632,12 +658,17 @@ internal object EmbedHost {
             // another app in the panel (Alice opened Navigator with a route) - to the launcher
             if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.watch(it,
                 EmbeddedSessionRegistry.childDisplayId(uid, slot.handle), pkg, display, before) { t -> main.post { onAssistantOpened?.invoke(t) } } }
-            if (slot.openKey != key || slot.openAt == 0L) { // a new app, or the same one again after its open finished
+            val now = SystemClock.uptimeMillis()
+            if (slot.openAt == 0L && TaskCheck.continuesOpen(slot.openKey == key, slot.openDoneAt, now)) {
+                slot.openRepeat = true // a refresh relaunch right after the open (taskState=3): the same open, not a new one
+            } else if (slot.openKey != key || slot.openAt == 0L) { // a new app, or the same one again after its open finished
                 slot.openFrom = slot.openKey?.substringBefore('/')
                 slot.openKey = key
-                slot.openAt = SystemClock.uptimeMillis()
+                slot.openAt = now
                 slot.openLaunches = 0
+                slot.openRepeat = false
             }
+            slot.handOffTo = null
             slot.openLaunches++
             slot.launchedKey = key
             slot.launchedAt = SystemClock.uptimeMillis()
@@ -667,9 +698,18 @@ internal object EmbedHost {
             val pkg = key.substringBefore('/')
             val total = SystemClock.uptimeMillis() - (if (slot.openKey == key && slot.openAt > 0) slot.openAt else slot.launchedAt)
             slot.openAt = 0L // this open is finished
-            if (state == 2) com.autobridge.app.metrics.Metrics.summary?.appOpen(pkg, total, slot.openLaunches)
-            com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "open", "pkg" to pkg, "slot" to slot.name, "ms" to total, "lastLaunchMs" to elapsed,
-                "launches" to slot.openLaunches, "from" to slot.openFrom, "confirmed" to (state == 2), "state" to state)
+            val repeat = slot.openRepeat
+            slot.openRepeat = false
+            if (repeat) {
+                // the refresh relaunch of an open already counted: logged as "reopen", not a second open
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "reopen", "pkg" to pkg, "slot" to slot.name,
+                    "lastLaunchMs" to elapsed, "launches" to slot.openLaunches, "confirmed" to (state == 2), "state" to state)
+            } else {
+                slot.openDoneAt = SystemClock.uptimeMillis()
+                if (state == 2) com.autobridge.app.metrics.Metrics.summary?.appOpen(pkg, total, slot.openLaunches)
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "open", "pkg" to pkg, "slot" to slot.name, "ms" to total, "lastLaunchMs" to elapsed,
+                    "launches" to slot.openLaunches, "from" to slot.openFrom, "confirmed" to (state == 2), "state" to state)
+            }
             slot.status = EmbedStatus.READY
             startWatch(slot)
             return

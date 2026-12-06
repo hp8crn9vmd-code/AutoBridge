@@ -18,6 +18,9 @@ object MetricsStore {
         }
     }
 
+    /** Name of the running session's snapshot in the report: `live-<time>.json`, the same stamp its final file will get. */
+    fun liveName(s: SessionSummary): String = "live-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(s.startedAtMs)) + ".json"
+
     /** Session files, newest first. */
     fun files(dir: File?): List<File> =
         dir?.listFiles { f -> f.name.startsWith("session-") && f.name.endsWith(".json") }?.sortedByDescending { it.name } ?: emptyList()

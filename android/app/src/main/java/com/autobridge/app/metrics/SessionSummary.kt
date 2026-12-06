@@ -104,6 +104,14 @@ class SessionSummary(
 
     @Synchronized fun end(reason: String, durationS: Long) { this.reason = reason; this.durationS = durationS }
 
+    /** JSON of a session still running, as if it ended now with reason "live" (the report's live-*.json); the session goes on. */
+    @Synchronized fun liveJson(durationS: Long): String {
+        val r = reason
+        val d = this.durationS
+        end(LIVE, durationS)
+        try { return json() } finally { reason = r; this.durationS = d }
+    }
+
     /** The `M session summary` line: the numbers a version comparison needs first. */
     @Synchronized fun line(): String = Metrics.format(Metrics.SESSION, "summary", durationS * 1000, listOf(
         "durS" to durationS, "why" to reason, "transport" to transport, "hu" to hu, "size" to size,
@@ -146,6 +154,8 @@ class SessionSummary(
 
     companion object {
         const val SCHEMA = 1
+        /** endReason of a live snapshot (the session had not ended when the report was made). */
+        const val LIVE = "live"
         /** ThermalThrottle / SessionThermal names from cool to hot; unknown names do not raise the maximum. */
         private val THERMAL = listOf("-", "NONE", "NORMAL", "LIGHT", "MODERATE", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")
 

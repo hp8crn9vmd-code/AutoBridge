@@ -39,6 +39,8 @@ internal object DelegatedDesktopPolicy {
         val visibleTypes: Int? = null)
 
     const val UNKNOWN = -1
+    /** taskState: the app's task is gone from its display, a visible task of another package is on top there. */
+    const val HANDED_OFF = 4
     /** WindowInsets.Type.statusBars(): the status bar bit in requestedVisibleTypes. */
     const val STATUS_BARS = 1
 
@@ -73,7 +75,13 @@ internal object DelegatedDesktopPolicy {
         val first = owned.firstOrNull()
         return when {
             first?.topPackage == packageName -> if (first.visible) 2 else 3
+            // the app's own task is visible on top with another package's activity over its root (the trampoline started
+            // the Google app's assistant inside it): the app is what the user sees, not a background app to relaunch (ADR 0137)
+            first != null && first.visible && first.displayId != UNKNOWN && first.basePackage == packageName -> 2
             owned.any { it.basePackage == packageName || it.topPackage == packageName } -> 1
+            // own display, none of the app's tasks left, but a visible foreign task on top: the app handed its screen over
+            // (Gemini's trampoline starts the Google app's assistant in a task of its own, ADR 0137); EmbedHost decides
+            first != null && first.visible && first.displayId != UNKNOWN && first.topPackage != null -> HANDED_OFF
             else -> 0
         }
     }

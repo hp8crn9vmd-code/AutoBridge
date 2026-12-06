@@ -185,6 +185,12 @@ object LogShare {
                 f.inputStream().use { it.copyTo(z) }
                 z.closeEntry()
             }
+            // the session still running: its numbers so far, otherwise they reach no report until it ends
+            com.autobridge.app.metrics.Metrics.live()?.let { (name, json) ->
+                z.putNextEntry(ZipEntry("sessions/$name"))
+                z.write(json.toByteArray(Charsets.UTF_8))
+                z.closeEntry()
+            }
             z.putNextEntry(ZipEntry("wireless.log"))
             z.write(LogRedact.text(wirelessLog(files.reversed().map { f -> f.name to f.useLines { wirelessLines(it).toList() } })).toByteArray(Charsets.UTF_8))
             z.closeEntry()

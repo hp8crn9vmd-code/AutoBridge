@@ -121,7 +121,8 @@ def load(path):
 
     def take(name, read):
         base = os.path.basename(name)
-        if base.startswith("session-") and base.endswith(".json"):
+        # live-*.json: the session still running when the report was made (endReason "live"); a finished file wins
+        if (base.startswith("session-") or base.startswith("live-")) and base.endswith(".json"):
             try:
                 jsons.append(json.loads(read()))
             except ValueError:
@@ -149,12 +150,13 @@ def load(path):
 
 def collect(paths):
     seen, out = set(), []
-    for p in paths:
-        for s in load(p):
-            if s["key"] in seen:
-                continue
-            seen.add(s["key"])
-            out.append(s)
+    loaded = [s for p in paths for s in load(p)]
+    # a finished session beats the live snapshot of the same session from an earlier report
+    for s in sorted(loaded, key=lambda s: s.get("endReason") == "live"):
+        if s["key"] in seen:
+            continue
+        seen.add(s["key"])
+        out.append(s)
     return out
 
 

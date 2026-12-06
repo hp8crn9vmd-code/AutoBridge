@@ -45,6 +45,15 @@ class MetricsToolTest(unittest.TestCase):
         b = zip_of(self.tmp, "b.zip", [session("6.4.7", 2), session("6.4.7", 3)])
         self.assertEqual(3, len(metrics.collect([a, b])))
 
+    def test_live_snapshot_counts_until_the_finished_file_arrives(self):
+        live = dict(session("6.4.9", 5, first=999), endReason="live")
+        a = os.path.join(self.tmp, "early.zip")
+        with zipfile.ZipFile(a, "w") as z:
+            z.writestr("sessions/live-5.json", json.dumps(live))
+        self.assertEqual([999], [s["firstVideoMs"] for s in metrics.collect([a])])
+        b = zip_of(self.tmp, "late.zip", [dict(session("6.4.9", 5, first=300), endReason="unplugged")])
+        self.assertEqual([300], [s["firstVideoMs"] for s in metrics.collect([a, b])])
+
     def test_log_only_report(self):
         p = zip_of(self.tmp, "old.zip", [], log=LOG)
         s = metrics.collect([p])
