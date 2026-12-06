@@ -27,6 +27,15 @@ python -X utf8 tools/logdiag.py <archive.zip | folder | file.log> [--json] [--al
 The log line format is a contract (ADR 0016): markers match the app's log lines verbatim, including the
 non-English ones that have not been migrated yet.
 
+## carmetrics.py — car numbers from testers' reports
+
+Car on → picture, recovery after a drop and cable verdicts, pooled over any number of reports (zip, folder or log).
+Prints only numbers. `scorecard.py --cars <reports…>` adds them to the scorecard. Python 3 stdlib only.
+
+```
+python -X utf8 tools/carmetrics.py <report> [<report> …] [--json]
+```
+
 ## logdigest.py — a summary of a drive's logs
 
 Compresses a Headswap log archive into a 40–80 line digest: environment, session table,

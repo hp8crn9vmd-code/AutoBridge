@@ -59,7 +59,8 @@ Rules that follow:
 
 - Phase 5 (proof): `tools/scorecard.py` reads the manifest, the guard test's allowlists (single source), the head-unit
   profiles, the log-diagnosis rules and the e2e metrics, and CI appends the table to every build's summary;
-  `--strict` fails the build on a privilege. Car-side numbers (car on → picture, recovery) come from testers' logs.
+  `--strict` fails the build on a privilege. Car-side numbers (car on → picture, recovery, cable verdicts) come from
+  testers' reports through `tools/carmetrics.py` (`scorecard.py --cars`), which prints numbers only.
 
 - Phase 3b (car internet): in "Hotspot on the phone" mode Home shows, once per install, that the head unit is on the
   phone hotspot and can use its internet, with the mobile-data note, and warns when the phone switched the hotspot off

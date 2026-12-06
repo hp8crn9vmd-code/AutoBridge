@@ -4,6 +4,9 @@ Reads the repository (and, when present, the e2e metrics and the release APK bui
 CI appends it to the job summary on every build, so the proof is rebuilt from the code, not written by hand.
 
     python tools/scorecard.py [--repo .] [--apk path/to/app-release.apk] [--e2e path/to/e2e-metrics.txt]
+                              [--cars report.zip ...]
+
+--cars adds the numbers from testers' reports (tools/carmetrics.py); reports stay local, the repo is public.
 """
 import argparse
 import os
@@ -89,7 +92,7 @@ def ok(b):
     return "✅" if b else "❌"
 
 
-def render(f):
+def render(f, cars=None):
     clean = not f["privileged"] and not f["outside_allowlist"] and not f["root_calls"] and not f["system_identity"]
     lines = [
         "## AutoBridge scorecard (ADR 0126)",
@@ -111,6 +114,8 @@ def render(f):
     ]
     if f["e2e"]:
         lines += ["", "**Protocol against the head-unit emulator (CI):**", ""] + [f"- {l}" for l in f["e2e"]]
+    if cars:
+        lines += ["", cars]
     return "\n".join(lines) + "\n"
 
 
@@ -119,10 +124,15 @@ def main(argv):
     ap.add_argument("--repo", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     ap.add_argument("--apk")
     ap.add_argument("--e2e")
+    ap.add_argument("--cars", nargs="+", metavar="REPORT", help="testers' reports (zip, folder or log)")
     ap.add_argument("--strict", action="store_true", help="exit 1 if any privilege check fails")
     a = ap.parse_args(argv)
     f = facts(a.repo, a.apk, a.e2e)
-    sys.stdout.write(render(f))
+    cars = None
+    if a.cars:
+        import carmetrics
+        cars = carmetrics.render(carmetrics.measure(a.cars))
+    sys.stdout.write(render(f, cars))
     bad = f["privileged"] or f["outside_allowlist"] or f["root_calls"] or f["system_identity"]
     return 1 if a.strict and bad else 0
 

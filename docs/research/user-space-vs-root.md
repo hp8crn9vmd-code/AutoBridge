@@ -45,13 +45,21 @@ plan of phases.
 
 These are protocol numbers on one machine, not a car: they prove the code path, not the radio or the cable.
 
-## Measuring in testers' cars (not done yet)
+## Measuring in testers' cars
 
-From a tester's log (Diagnostics → share log), with no extra build:
+`tools/carmetrics.py` reads testers' reports (Diagnostics → share log, no extra build) and pools them:
 
-- **Car on → picture:** the time from `TRIGGER acl-connected` / `presence-connected` (wireless log) or
-  `== USB_ACCESSORY_ATTACHED` to the first video frame of the session.
-- **Recovery:** the time from a session drop to the next session start (`UsbReopenPolicy` events on USB).
-- **Cable problems:** `USB КАБЕЛЬ: … вывод=` lines and how often `usb_no_data` / `usb_no_aoa` fire.
+```
+python -X utf8 tools/carmetrics.py report1.zip report2.zip … [--json]
+python tools/scorecard.py --cars report1.zip report2.zip …   # the scorecard with a "Testers' cars" section
+```
 
-The numbers go into this page per car (head unit, channel), never the logs themselves: the repository is public.
+- **Car on → picture:** from the first sign of the car (`WL trigger acl-connected` / `presence-connected`, or
+  `== USB_ACCESSORY_ATTACHED`) to the first frame on the car screen (`BRIDGE источник -> … (первый IDR`). No picture
+  within 300 s counts as "no picture". Split by what started it: Bluetooth, presence or USB.
+- **Recovery:** from a session drop (`сессия: закрытие, причина: …`, except a user stop, the service ending or the car
+  leaving) to the next `сессия: старт`. No restart within 120 s counts as "not recovered".
+- **Cable problems:** the verdicts of `USB КАБЕЛЬ: … вывод=` lines (`NO_DATA`, `DATA_NO_ACCESSORY`, …).
+
+The tool prints only numbers, never device names, addresses or log text. The numbers go into this page per car (head
+unit, channel), never the logs themselves: the repository is public. No tester reports have been measured yet.
