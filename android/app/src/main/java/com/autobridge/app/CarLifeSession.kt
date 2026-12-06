@@ -170,6 +170,7 @@ class CarLifeSession(
     private var huFeature: String? = null
     private var encryptionNeeded: Boolean? = null
     private val contentCrypto = CarLifeContentCrypto()
+    private val tcp6ContentGate = if (transport.caps.separateSockets) CarLifeTcp6EncryptionGate() else null
     // Protected by contentCrypto monitor; bound the transition queue, never log key material.
     private val deferredEncrypted = ArrayList<Pair<Int, ByteArray>>()
     private var deferredEncryptedBytes = 0
@@ -286,6 +287,7 @@ class CarLifeSession(
         if (!closed.compareAndSet(false, true)) return
         synchronized(contentCrypto) {
             contentCrypto.close()
+            tcp6ContentGate?.close()
             deferredEncrypted.clear()
             deferredEncryptedBytes = 0
             encryptedVideoNals.clear()
@@ -324,6 +326,14 @@ class CarLifeSession(
 
     private fun dispatch(chan: Int, inner: ByteArray) {
         if (closed.get()) return
+        if (tcp6ContentGate != null && chan != Ch.CMD) {
+            val header = if (Ch.isCmdStyle(chan)) 8 else 12
+            synchronized(contentCrypto) { tcp6ContentGate.observeClearPayload(chan, (inner.size - header).coerceAtLeast(0)) }
+            if (contentCrypto.pending && inner.size > header) {
+                close("TCP6 non-CMD payload before encryption acknowledgement")
+                return
+            }
+        }
         if (Ch.isCmdStyle(chan)) {
             val raw = Wire.parseCmd(inner)
             val m = try {
@@ -555,10 +565,24 @@ class CarLifeSession(
                 CarLifeState.auth += " -> HU_AUTHEN_RESULT=$ok"
             }
             Msg.VIDEO_ENCODER_INIT -> {
-                if (contentCrypto.pending) close("CarLife video INIT before encryption ready") else onVideoInit(m)
+                if (contentCrypto.pending) close("CarLife video INIT before encryption ready")
+                else {
+                    if (tcp6ContentGate?.state == CarLifeTcp6EncryptionGate.State.WAIT_INIT) {
+                        val f = PbReader.parse(m.body)
+                        val w = f?.let { PbReader.int(it, 1) } ?: 0
+                        val h = f?.let { PbReader.int(it, 2) } ?: 0
+                        if (w !in 16..8192 || h !in 16..8192) {
+                            close("TCP6 invalid encrypted video INIT")
+                            return
+                        }
+                        synchronized(contentCrypto) { tcp6ContentGate.videoInit() }
+                    }
+                    onVideoInit(m)
+                }
             }
             Msg.VIDEO_ENCODER_START -> {
-                if (contentCrypto.pending) close("CarLife video START before encryption ready") else onVideoStart()
+                if (contentCrypto.pending || tcp6ContentGate?.state == CarLifeTcp6EncryptionGate.State.WAIT_INIT)
+                    close("CarLife video START before encryption ready") else onVideoStart()
             }
             Msg.VIDEO_ENCODER_PAUSE -> {
                 paused = true
@@ -833,20 +857,25 @@ class CarLifeSession(
         AppLog.i("== CONTENT_ENCRYPTION=${enc ?: "нет в списке"}, CONNECT_TYPE=${fc.value("CONNECT_TYPE") ?: "нет"}")
         WLog.ev(WLog.HS, "FEATURE_CONFIG", "keys" to fc.items.size, "CONNECT_TYPE" to fc.value("CONNECT_TYPE"), "CONTENT_ENCRYPTION" to enc)
         if (enc == 1 && contentCrypto.state == CarLifeContentCrypto.State.CLEAR) {
-            // Initially validate the single ordered stream only. TCP6 needs a cross-channel transition barrier.
-            if (!transport.caps.outerHeader || videoInited) {
-                close("CarLife content encryption requires a fresh single-stream session")
+            // Never upgrade a live projection or a TCP6 connection with prior non-CMD payloads.
+            if ((!transport.caps.outerHeader && tcp6ContentGate == null) || videoInited) {
+                close("CarLife content encryption requires a fresh session")
                 return
             }
             try {
                 synchronized(contentCrypto) {
-                    if (closed.get() || !contentCrypto.begin()) return
+                    if (closed.get()) return
+                    check(tcp6ContentGate == null || tcp6ContentGate.begin())
+                    if (!contentCrypto.begin()) return
                     AppLog.i("CarLife: content encryption requested by HU")
                     // Previous clear control/audio/video must leave before the RSA marker; priority must not reorder it.
                     // Normal submissions now enter the deferred queue until the ACK.
-                    transport.sendAfterPending(Ch.CMD, Wire.cmdInner(Msg.MD_RSA_PUBLIC_KEY_REQUEST, null))
+                    val request = Wire.cmdInner(Msg.MD_RSA_PUBLIC_KEY_REQUEST, null)
+                    if (tcp6ContentGate != null) transport.send(Ch.CMD, request)
+                    else transport.sendAfterPending(Ch.CMD, request)
                     sched.schedule({
-                        if (contentCrypto.pending) close("CarLife content encryption timeout")
+                        if (contentCrypto.pending || tcp6ContentGate?.state == CarLifeTcp6EncryptionGate.State.WAIT_INIT)
+                            close("CarLife content encryption timeout")
                     }, 10, TimeUnit.SECONDS)
                 }
             } catch (_: Exception) {
@@ -877,6 +906,7 @@ class CarLifeSession(
         try {
             synchronized(contentCrypto) {
                 if (!contentCrypto.acknowledge()) return
+                check(tcp6ContentGate == null || tcp6ContentGate.acknowledged())
                 // Queue READY before any deferred command. No projection is accepted while pending.
                 sendCmd(Msg.MD_ENCRYPT_READY, null)
                 val queued = deferredEncrypted.toList()
@@ -1157,7 +1187,7 @@ class CarLifeSession(
 
     /** Bridge audio: MEDIA/TTS channel, 12-byte header; time = millis & 0xFFFFFFFF in DATA, 0 in INIT/STOP (like Baidu). */
     override fun sendAudio(channel: Int, type: Int, payload: ByteArray): Boolean {
-        if (closed.get()) return false
+        if (closed.get() || tcp6ContentGate?.allowsOutgoing(channel, payload.size) == false) return false
         if (payload.isNotEmpty() && transport.queueSize(channel) > MAX_AUDIO_QUEUE) {   // audio must not choke video in the queue
             audioRefused.set(true)
             return false
@@ -1347,6 +1377,10 @@ class CarLifeSession(
         try {
             synchronized(contentCrypto) {
                 if (closed.get()) return
+                val header = if (Ch.isCmdStyle(chan)) 8 else 12
+                val bodySize = (inner.size - header).coerceAtLeast(0)
+                tcp6ContentGate?.observeClearPayload(chan, bodySize)
+                if (tcp6ContentGate?.allowsOutgoing(chan, bodySize) == false) return
                 val type = if (chan == Ch.CMD && inner.size >= 8) Wire.u32(inner, 4) else -1
                 val negotiation = type == Msg.MD_RSA_PUBLIC_KEY_REQUEST || type == Msg.MD_AES_KEY_SEND_REQUEST
                 if (contentCrypto.pending && !negotiation) {

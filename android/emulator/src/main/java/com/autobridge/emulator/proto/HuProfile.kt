@@ -62,7 +62,7 @@ data class HuProfile(
         val ENS1 = HuProfile("ens1", "Honda e:NS1", 1280, 720, channel = "stream", manufacturer = "Alpine",
             model = "31AA (e:NS1)", windowAspect = 1f)
 
-        val ENCRYPTED_LAB = HuProfile("encrypted_lab", "CarLife RSA/AES LAB (USB)", 1280, 720,
+        val ENCRYPTED_LAB = HuProfile("encrypted_lab", "CarLife RSA/AES LAB", 1280, 720,
             channel = "stream", manufacturer = "LAB", model = "Encrypted test receiver", startInBurst = false,
             requireContentEncryption = true)
 
