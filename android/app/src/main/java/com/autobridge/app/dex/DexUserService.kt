@@ -68,6 +68,8 @@ class DexUserService private constructor(private val context: Context,
         var slot: String? = null
         /** What happened at creation, for [childParkInfo]. */
         var parkInfo = "fresh"
+        /** Re-attached and resized: Android publishes the new geometry later, so it is not validated at once. */
+        var adoptedResized = false
     }
 
     override fun protocolVersion(): Int {
@@ -279,7 +281,8 @@ class DexUserService private constructor(private val context: Context,
                     if (slot != null && kept == null) child.parkInfo = "none"
                     ensureChildActive(parent, child)
                     val id = checkNotNull(child.display).display.displayId
-                    validateChildDisplay(parent, child)
+                    // like resizeChildDisplay: a resized display's DisplayInfo arrives asynchronously
+                    if (!child.adoptedResized) validateChildDisplay(parent, child)
                     checkNotNull(runtime).registerChildDisplay(checkNotNull(parent.display).display.displayId,
                         id, child.token, width, height)
                     ensureChildActive(parent, child)
@@ -317,8 +320,10 @@ class DexUserService private constructor(private val context: Context,
         }
         return try {
             display.setSurface(surface)
-            if (kept.width != child.width || kept.height != child.height || kept.density != child.density)
+            if (kept.width != child.width || kept.height != child.height || kept.density != child.density) {
                 display.resize(child.width, child.height, child.density)
+                child.adoptedResized = true
+            }
             child.launchedPackage = kept.launchedPackage
             child.parkInfo = "adopted pkg=${kept.launchedPackage} age=${ageS}s"
             Log.i(TAG, "child slot=${kept.slot} re-attached display=${display.display.displayId} after ${ageS}s")
