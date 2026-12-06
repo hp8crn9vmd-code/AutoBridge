@@ -109,4 +109,30 @@ class UpdateLogicTest {
         assertFalse(UpdateLogic.shouldCheck(true, last, now + UpdateLogic.RETRY_MS - 1))
         assertTrue(UpdateLogic.shouldCheck(true, last, now + UpdateLogic.RETRY_MS))
     }
+
+    @Test
+    fun checksumFileNextToApk() {
+        val hex = "a".repeat(64)
+        assertEquals("https://x/autobridge-6.4.5.apk.sha256", UpdateLogic.checksumUrl("https://x/autobridge-6.4.5.apk"))
+        assertEquals(hex, UpdateLogic.sumFromFile("${hex.uppercase()}  autobridge-6.4.5.apk\n"))
+        assertEquals(hex, UpdateLogic.sumFromFile(hex))
+        assertNull(UpdateLogic.sumFromFile("<html>Not Found</html>"))
+        assertNull(UpdateLogic.sumFromFile(""))
+        assertNull(UpdateLogic.sumFromFile(null))
+        assertNull(UpdateLogic.sumFromFile("abc123  autobridge.apk"))
+    }
+
+    @Test
+    fun updateMustBeSignedByInstalledKey() {
+        val key = setOf("k1")
+        assertTrue(UpdateLogic.sameSigner(key, key, setOf("k1")))
+        assertFalse(UpdateLogic.sameSigner(key, setOf("evil"), setOf("evil")))
+        // rotated key: the new APK's history contains the installed key
+        assertTrue(UpdateLogic.sameSigner(key, setOf("k2"), setOf("k1", "k2")))
+        assertFalse(UpdateLogic.sameSigner(emptySet(), key, key))
+        assertFalse(UpdateLogic.sameSigner(key, emptySet(), emptySet()))
+        // several signers: all of them must match
+        assertTrue(UpdateLogic.sameSigner(setOf("a", "b"), setOf("a", "b"), emptySet()))
+        assertFalse(UpdateLogic.sameSigner(setOf("a", "b"), setOf("a"), emptySet()))
+    }
 }

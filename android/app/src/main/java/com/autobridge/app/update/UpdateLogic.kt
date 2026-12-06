@@ -61,6 +61,25 @@ object UpdateLogic {
         return d.substring(7).lowercase().takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
     }
 
+    /** CI publishes `sha256sum` output next to the APK: `<apk>.sha256` (ADR 0132). */
+    fun checksumUrl(apkUrl: String) = "$apkUrl.sha256"
+
+    /** `sha256sum` line "<hex>  autobridge-X.apk" -> lower-case hex; anything else - null. */
+    fun sumFromFile(text: String?): String? {
+        val first = text?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.lowercase() ?: return null
+        return first.takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+    }
+
+    /**
+     * The downloaded APK is signed by the installed app's key (ADR 0132). [installed] - current signers of the installed
+     * app, [signers] - the APK's current signers, [history] - its rotation history (empty for several signers).
+     * A rotated key is accepted when the APK's history contains the installed key.
+     */
+    fun sameSigner(installed: Set<String>, signers: Set<String>, history: Set<String>): Boolean {
+        if (installed.isEmpty() || signers.isEmpty()) return false
+        return signers == installed || (installed.size == 1 && installed.first() in history)
+    }
+
     /** Redirect Location .../releases/tag/v1.1.10 -> "v1.1.10". */
     fun tagFromLocation(location: String?): String? =
         location?.substringAfter("/releases/tag/", "")?.substringBefore('?')?.substringBefore('#')?.takeIf { it.isNotBlank() }

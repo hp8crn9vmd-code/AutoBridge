@@ -30,4 +30,6 @@
     <string name="upd_err_not_apk">الملف ليس APK لتطبيق AutoBridge</string>
     <string name="upd_err_not_newer">الإصدار على GitHub (%1$s) ليس أحدث من الإصدار المثبّت (%2$s)</string>
     <string name="upd_err_conflict">تعارض مع التطبيق المثبّت (موقّع بمفتاح مختلف؟)</string>
+    <string name="upd_err_no_checksum">لا يوجد مجموع تحقق منشور لهذا الإصدار، أُلغي التحديث</string>
+    <string name="upd_err_signature">التحديث موقّع بمفتاح مختلف، أُلغي التحديث</string>
 </resources>

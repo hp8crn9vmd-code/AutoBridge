@@ -160,3 +160,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0129 | [Car windows use the app's copy from another profile automatically](0129-profile-copy-in-car-windows.md) | accepted |
 | 0130 | [Compact car dock with large touch cells, quieter home clock](0130-compact-car-dock.md) | accepted |
 | 0131 | [Resume the last map or app after a short break](0131-resume-after-reconnect.md) | accepted |
+| 0132 | [Updates install only with a verified checksum and the installed app's key](0132-verified-updates-only.md) | accepted |

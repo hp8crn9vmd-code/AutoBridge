@@ -30,4 +30,6 @@
     <string name="upd_err_not_apk">the file is not a AutoBridge APK</string>
     <string name="upd_err_not_newer">version on GitHub (%1$s) is not newer than the installed one (%2$s)</string>
     <string name="upd_err_conflict">it conflicts with the installed app (signed with a different key?)</string>
+    <string name="upd_err_no_checksum">no checksum published for this release, update cancelled</string>
+    <string name="upd_err_signature">the update is signed with a different key, update cancelled</string>
 </resources>

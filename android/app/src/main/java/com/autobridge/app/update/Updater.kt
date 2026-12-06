@@ -253,7 +253,7 @@ object Updater {
         AppLog.i("обновление: скачиваю ${rel.version} ${rel.apkUrl}")
         Thread({
             val f = try {
-                fetchApk(app, rel).also { checkApk(app, it) }
+                fetchApk(app, rel).also { checkApk(app, it); checkSigner(app, it) }
             } catch (e: Exception) {
                 fail(app, UiText.res(R.string.upd_err_download, reason(e)), "обновление: не скачать ${rel.version}", e)
                 return@Thread
@@ -368,10 +368,13 @@ object Updater {
     }
 
     /** APK in cacheDir/update; an already downloaded one matching in size and SHA-256 is not downloaded again (the install may have been cancelled). */
-    private fun fetchApk(app: Context, rel: UpdateLogic.Release): File {
+    private fun fetchApk(app: Context, release: UpdateLogic.Release): File {
+        // no unverified APK: the digest from the API, otherwise the .sha256 file CI publishes (ADR 0132)
+        val rel = if (release.sha256 != null) release else release.copy(sha256 = fetchChecksum(app, release.apkUrl)
+            ?: throw Fail(UiText.res(R.string.upd_err_no_checksum), "нет SHA-256 для ${release.apkUrl}, установка отменена"))
         val dir = File(app.cacheDir, "update").apply { mkdirs() }
         val f = File(dir, "autobridge-${rel.version}.apk")
-        if (f.isFile && rel.size > 0 && f.length() == rel.size && (rel.sha256 == null || sha256(f) == rel.sha256)) {
+        if (f.isFile && (rel.size <= 0 || f.length() == rel.size) && sha256(f) == rel.sha256) {
             AppLog.i("обновление: ${f.name} уже скачан")
             return f
         }
@@ -398,7 +401,7 @@ object Updater {
             }
             if (rel.size > 0 && done != rel.size) throw Fail(UiText.res(R.string.upd_err_incomplete), "скачано $done Б из ${rel.size}")
             val sum = hex(md.digest())
-            if (rel.sha256 != null && sum != rel.sha256) throw Fail(UiText.res(R.string.upd_err_checksum), "SHA-256 $sum, в релизе ${rel.sha256}")
+            if (sum != rel.sha256) throw Fail(UiText.res(R.string.upd_err_checksum), "SHA-256 $sum, в релизе ${rel.sha256}")
             AppLog.i("обновление: скачано $done Б, SHA-256 $sum")
             return f
         } catch (e: Exception) {
@@ -407,6 +410,42 @@ object Updater {
         } finally {
             c.disconnect()
         }
+    }
+
+    /** `<apk>.sha256` next to the APK; null - not there or not readable. */
+    private fun fetchChecksum(app: Context, apkUrl: String): String? {
+        val c = open(UpdateLogic.checksumUrl(apkUrl), app)
+        return try {
+            if (c.responseCode != 200) { AppLog.i("обновление: файла SHA-256 нет (HTTP ${c.responseCode})"); null }
+            else UpdateLogic.sumFromFile(c.inputStream.use { it.readNBytes(4096).toString(Charsets.UTF_8) })
+        } catch (e: Exception) {
+            AppLog.i("обновление: файл SHA-256 не прочитан: ${e.javaClass.simpleName}"); null
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun certs(list: Array<android.content.pm.Signature>?): Set<String> =
+        list.orEmpty().mapTo(HashSet()) { hex(MessageDigest.getInstance("SHA-256").digest(it.toByteArray())) }
+
+    /**
+     * The APK is signed by the installed app's key: otherwise the system refuses only after the user confirms, with an unclear
+     * "app not installed". Unknown signing info (the archive parser returned none) is left to the system's own check.
+     */
+    private fun checkSigner(app: Context, f: File) {
+        val pm = app.packageManager
+        val flags = android.content.pm.PackageManager.PackageInfoFlags.of(android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES.toLong())
+        val arc = pm.getPackageArchiveInfo(f.path, flags)?.signingInfo
+        val cur = pm.getPackageInfo(app.packageName, flags).signingInfo
+        if (arc == null || cur == null) { AppLog.i("обновление: подпись APK не прочитана, проверит система"); return }
+        val installed = certs(cur.apkContentsSigners)
+        val signers = certs(arc.apkContentsSigners)
+        val history = if (arc.hasMultipleSigners()) emptySet() else certs(arc.signingCertificateHistory)
+        if (!UpdateLogic.sameSigner(installed, signers, history)) {
+            f.delete()
+            throw Fail(UiText.res(R.string.upd_err_signature), "APK подписан другим ключом: ${signers.joinToString { it.take(16) }}")
+        }
+        AppLog.i("обновление: подпись APK совпадает с установленной")
     }
 
     /** Our package and a version newer than installed: otherwise the system refuses only after the user confirms. */
