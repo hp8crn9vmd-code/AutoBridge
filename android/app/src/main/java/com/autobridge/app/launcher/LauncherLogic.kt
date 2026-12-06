@@ -224,6 +224,17 @@ object TaskCheck {
     fun needsRelaunch(state: Int, stale: Boolean): Boolean =
         state == NONE || state == BACKGROUND || state == MOVED_TO_BACK || (state < 0 && stale)
 
+    /** After our own launch the task needs this long to come up before a refresh may relaunch it (ADR 0139). */
+    const val SETTLE_MS = 1500L
+
+    /**
+     * A refresh this soon after our own launch ([launchedAt], uptime) sees a task that is still coming up: background (1) or
+     * not visible yet (3) is not a reason to launch again. "No task" (0) and unknown (-1) still relaunch, as does anything
+     * after Back ([noBack] false): there the app may really have left.
+     */
+    fun settling(noBack: Boolean, launchedAt: Long, now: Long, state: Int): Boolean =
+        noBack && launchedAt > 0L && now - launchedAt in 0 until SETTLE_MS && (state == BACKGROUND || state == MOVED_TO_BACK)
+
     /** The app disappeared from the display: "no task" after it had already been on top (before that it may simply not have appeared yet). */
     fun vanished(state: Int, seenTop: Boolean): Boolean = state == NONE && seenTop
 

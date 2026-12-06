@@ -645,6 +645,14 @@ internal object EmbedHost {
             val state = queryState(slot, "refresh", strict = true)
             launch = TaskCheck.needsRelaunch(state, slot.stale)
             if (state == 2) slot.touchBlocked = false
+            // the tap that opened the app also asks for a refresh: right after our own launch the task is still coming up
+            // (1 = behind the old one, 3 = not visible yet); launching again restarts it for nothing (ADR 0139)
+            if (launch && TaskCheck.settling(slot.backAt == 0L, slot.launchedAt, SystemClock.uptimeMillis(), state)) {
+                AppLog.i("EMBED ${slot.name}: taskState=$state (refresh) через ${SystemClock.uptimeMillis() - slot.launchedAt} мс после запуска — не перезапускаю", false)
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "relaunch-skipped", "pkg" to slot.pkg, "slot" to slot.name,
+                    "state" to state, "sinceLaunchMs" to SystemClock.uptimeMillis() - slot.launchedAt)
+                launch = false
+            }
         }
         slot.recheck = false
         if (launch) {
@@ -723,6 +731,13 @@ internal object EmbedHost {
         val key = slot.launchedKey ?: return
         val elapsed = SystemClock.uptimeMillis() - slot.launchedAt
         val state = queryState(slot, "start")
+        // safety net for the skipped refresh relaunch (ADR 0139): still behind another task after the settle time - launch once more
+        if (state == TaskCheck.BACKGROUND && elapsed >= TaskCheck.SETTLE_MS && slot.openLaunches < 2) {
+            AppLog.i("EMBED ${slot.name}: через $elapsed мс приложение всё ещё в фоне — повторный запуск", false)
+            slot.launchedKey = null
+            reconcile(slot)
+            return
+        }
         if (state == 2 || elapsed >= PressLogic.COLD_START_MS || (state < 0 && elapsed >= 1500)) {
             if (state != 2) AppLog.i("EMBED ${slot.name}: готовым считаю без подтверждения (state=$state, ${elapsed} мс после запуска)", false)
             // app open time for tools/carmetrics.py (format is a contract, ADR 0016)

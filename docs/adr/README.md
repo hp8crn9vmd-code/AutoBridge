@@ -167,3 +167,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0136 | [Gemini is a regular app: no special handling](0136-gemini-is-a-regular-app.md) | accepted |
 | 0137 | [An app that hands its screen to another package stays open](0137-app-hands-its-screen-to-another-package.md) | accepted |
 | 0138 | [User-experience measurements](0138-user-experience-measurements.md) | accepted |
+| 0139 | [No relaunch while the app is still coming up](0139-no-relaunch-while-the-app-comes-up.md) | accepted |

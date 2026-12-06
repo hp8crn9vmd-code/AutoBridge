@@ -260,6 +260,18 @@ class LauncherLogicTest {
         assertFalse(TaskCheck.continuesOpen(sameKey = true, doneAt = 0, now = 100)) // no open finished yet
     }
 
+    @Test fun refreshRightAfterOwnLaunchDoesNotRelaunchAComingUpTask() {
+        // the tap's refresh 65 ms after launch sees the warm task still behind the old one (6.4.9 report)
+        assertTrue(TaskCheck.settling(noBack = true, launchedAt = 1000, now = 1065, state = TaskCheck.BACKGROUND))
+        assertTrue(TaskCheck.settling(noBack = true, launchedAt = 1000, now = 1100, state = TaskCheck.MOVED_TO_BACK))
+        // no task / unknown, after Back, or after the settle time: relaunch as before
+        assertFalse(TaskCheck.settling(noBack = true, launchedAt = 1000, now = 1065, state = TaskCheck.NONE))
+        assertFalse(TaskCheck.settling(noBack = true, launchedAt = 1000, now = 1065, state = TaskCheck.UNKNOWN))
+        assertFalse(TaskCheck.settling(noBack = false, launchedAt = 1000, now = 1065, state = TaskCheck.BACKGROUND))
+        assertFalse(TaskCheck.settling(noBack = true, launchedAt = 1000, now = 1000 + TaskCheck.SETTLE_MS, state = TaskCheck.BACKGROUND))
+        assertFalse(TaskCheck.settling(noBack = true, launchedAt = 0, now = 100, state = TaskCheck.BACKGROUND))
+    }
+
     @Test fun vanishedNeedsTopSeenBefore() {
         assertFalse(TaskCheck.vanished(0, seenTop = false)) // the app is still starting
         assertTrue(TaskCheck.vanished(0, seenTop = true))
