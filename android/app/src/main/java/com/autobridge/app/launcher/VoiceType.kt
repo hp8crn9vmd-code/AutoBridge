@@ -15,8 +15,8 @@ import com.autobridge.app.AppLog
 import java.util.Locale
 
 /**
- * Voice input instead of the keyboard in app windows (ADR 0096). The keyboard on child displays is off
- * (IME policy HIDE); the driver puts the cursor in a field on the car screen and presses the microphone on the panel: the phone recognizes speech,
+ * Voice input in app windows (ADR 0096). With "voice only" typing the keyboard on child displays is off (IME policy HIDE);
+ * by default the phone's keyboard is there too (ADR 0128). The driver puts the cursor in a field on the car screen and presses the microphone on the panel: the phone recognizes speech,
  * the text goes to the clipboard and is pasted into the field with the PASTE key. Main thread.
  */
 object VoiceType {

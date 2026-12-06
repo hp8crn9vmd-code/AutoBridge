@@ -44,8 +44,12 @@ internal object DisplayIme {
         }
     }
 
-    /** App windows (child displays) - no keyboard, from Android 12; the desktop and old Android - keyboard on the HU. */
-    fun policyFor(child: Boolean, sdk: Int = android.os.Build.VERSION.SDK_INT): Int = if (child && sdk >= 31) HIDE else LOCAL
+    /**
+     * The desktop and app windows: the keyboard on the HU (LOCAL). App windows with "voice only" typing (ADR 0096, 0128):
+     * no keyboard (HIDE, Android 12+).
+     */
+    fun policyFor(child: Boolean, voiceOnly: Boolean, sdk: Int = android.os.Build.VERSION.SDK_INT): Int =
+        if (child && voiceOnly && sdk >= 31) HIDE else LOCAL
 }
 
 /**

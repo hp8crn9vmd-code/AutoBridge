@@ -84,7 +84,7 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
             check(runCatching { registry.requireDisplay(entry.id, entry.token) }.getOrNull() === entry) { "Экран уже закрыт" }
             requireTrustedDisplay(entry.id)
             check(DisplayIme.available(context)) { "нет ${DisplayIme.PERMISSION}" }
-            DisplayIme.enable(entry.id, DisplayIme.policyFor(entry.parent != null))
+            DisplayIme.enable(entry.id, imePolicy(entry))
             true
         } catch (e: Exception) {
             AppLog.i("DESKTOP IME: дисплей ${entry.id} — LOCAL не применён (${e.javaClass.simpleName}: ${e.message}), повтор", false)
@@ -93,9 +93,13 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
             AppLog.i("DESKTOP IME: дисплей ${entry.id} — скрытый API недоступен: ${e.message}", false)
             false
         }
-        if (ok) AppLog.i("DESKTOP IME: дисплей ${entry.id} — ${if (DisplayIme.policyFor(entry.parent != null) == DisplayIme.HIDE) "без клавиатуры (голосовой ввод)" else "LOCAL"} подтверждён", false)
+        if (ok) AppLog.i("DESKTOP IME: дисплей ${entry.id} — ${if (imePolicy(entry) == DisplayIme.HIDE) "без клавиатуры (голосовой ввод)" else "LOCAL"} подтверждён", false)
         return ok
     }
+
+    /** The user's choice "Typing in app windows" (Settings → Car apps, ADR 0128). */
+    private fun imePolicy(entry: DelegatedInputRegistry.Entry): Int =
+        DisplayIme.policyFor(entry.parent != null, com.autobridge.app.launcher.LauncherPrefs(context).voiceOnlyTyping)
 
     @Synchronized private fun refreshIme() {
         if (activeGateway.get() !== this || !DelegatedDesktopAccess.isReady(context)) return

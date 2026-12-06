@@ -21,9 +21,10 @@ class VoiceTypeLogicTest {
         assertFalse(VoiceTypeLogic.retryWithNetwork(true, 7))
     }
 
-    @Test fun appWindowsHaveNoKeyboardFromAndroid12() {
-        assertEquals(DisplayIme.HIDE, DisplayIme.policyFor(child = true, sdk = 31))
-        assertEquals(DisplayIme.LOCAL, DisplayIme.policyFor(child = false, sdk = 35))
-        assertEquals(DisplayIme.LOCAL, DisplayIme.policyFor(child = true, sdk = 30))
+    @Test fun appWindowsHaveTheCarKeyboardUnlessVoiceOnly() {
+        assertEquals(DisplayIme.LOCAL, DisplayIme.policyFor(child = true, voiceOnly = false, sdk = 35))
+        assertEquals(DisplayIme.HIDE, DisplayIme.policyFor(child = true, voiceOnly = true, sdk = 31))
+        assertEquals(DisplayIme.LOCAL, DisplayIme.policyFor(child = false, voiceOnly = true, sdk = 35))
+        assertEquals(DisplayIme.LOCAL, DisplayIme.policyFor(child = true, voiceOnly = true, sdk = 30))
     }
 }

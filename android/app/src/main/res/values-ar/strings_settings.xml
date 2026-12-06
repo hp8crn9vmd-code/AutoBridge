@@ -247,6 +247,12 @@
     <string name="dup_down_off">بلا تصفية</string>
     <string name="car_vw_golf_8_r_line">Volkswagen Golf 8 R-Line</string>
     <string name="car_vw_tayron_gte_2020">Volkswagen Tayron GTE 2020 (MIB 2.5)</string>
+    <string name="ca_typing_title">الكتابة في نوافذ التطبيقات</string>
+    <string name="ca_typing_keyboard">لوحة مفاتيح السيارة</string>
+    <string name="ca_typing_keyboard_sub">تظهر لوحة مفاتيح هاتفك (Gboard أو غيرها) على شاشة السيارة عند لمس حقل نص، وتختفي بعد الكتابة.</string>
+    <string name="ca_typing_voice">الصوت فقط</string>
+    <string name="ca_typing_voice_sub">بلا لوحة مفاتيح؛ زر الميكروفون في النافذة يكتب ما تقوله في الحقل.</string>
+    <string name="ca_typing_note">زر الميكروفون متاح في الحالتين. يُطبَّق عند فتح النافذة التالية.</string>
     <string name="ca_side_title">موضع الشريط</string>
     <string name="ca_side_left">يسار</string>
     <string name="ca_side_right">يمين</string>

@@ -622,6 +622,22 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         markSide = { for ((side, row) in sideRows) row.setSelected(lprefs.dockSide == side) }
         for ((_, row) in sideRows) body.addView(row.view, lp(MATCH, WRAP))
         markSide()
+        // typing in app windows (ADR 0128): the phone's keyboard on the car screen or voice only (ADR 0096)
+        body.addView(c.sectionTitle(c.getString(R.string.ca_typing_title)))
+        var markTyping: () -> Unit = {}
+        fun setTyping(voiceOnly: Boolean) {
+            lprefs.voiceOnlyTyping = voiceOnly
+            AppLog.i("настройка: ввод в окнах приложений -> ${if (voiceOnly) "только голос" else "клавиатура машины"}")
+            markTyping()
+        }
+        val typingRows = listOf(
+            false to RadioRow(c, c.getString(R.string.ca_typing_keyboard), c.getString(R.string.ca_typing_keyboard_sub)) { setTyping(false) },
+            true to RadioRow(c, c.getString(R.string.ca_typing_voice), c.getString(R.string.ca_typing_voice_sub)) { setTyping(true) },
+        )
+        markTyping = { for ((voice, row) in typingRows) row.setSelected(lprefs.voiceOnlyTyping == voice) }
+        for ((_, row) in typingRows) body.addView(row.view, lp(MATCH, WRAP))
+        markTyping()
+        note(c.getString(R.string.ca_typing_note))
         note(c.getString(R.string.ca_intro, max))
         val chosenTitle = c.sectionTitle("")
         body.addView(chosenTitle)

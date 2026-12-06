@@ -42,7 +42,10 @@ enum class RailStyle {
 
 /** Launcher settings - SharedPreferences, like the rest of the project (DexPrefs/AaSettings). */
 class LauncherPrefs(private val context: Context) {
-    companion object { const val DOCK_SIDE = "dock_side" }
+    companion object {
+        const val DOCK_SIDE = "dock_side"
+        const val VOICE_ONLY_TYPING = "voice_only_typing"
+    }
     private val prefs = context.getSharedPreferences("headswap_launcher", Context.MODE_PRIVATE)
 
     var apps: List<AppRef>
@@ -164,6 +167,14 @@ class LauncherPrefs(private val context: Context) {
     var aliceVoiceOnly: Boolean
         get() = prefs.getBoolean("alice_voice_only", true)
         set(value) { prefs.edit().putBoolean("alice_voice_only", value).apply() }
+
+    /**
+     * Typing in app windows: false - the phone's own keyboard on the car screen (IME policy LOCAL), true - voice only,
+     * no keyboard (HIDE, ADR 0096). Read when a window's display registers, so it applies to the next window (ADR 0128).
+     */
+    var voiceOnlyTyping: Boolean
+        get() = prefs.getBoolean(VOICE_ONLY_TYPING, false)
+        set(value) { prefs.edit().putBoolean(VOICE_ONLY_TYPING, value).apply() }
 
     /** Phone "Notifications" on the HU screen. */
     var notifications: Boolean

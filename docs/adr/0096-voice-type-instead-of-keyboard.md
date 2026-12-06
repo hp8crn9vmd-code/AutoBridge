@@ -1,6 +1,6 @@
 # 0096. Voice input instead of the keyboard in app windows
 
-Status: accepted
+Status: accepted; the keyboard part is now a choice, see ADR 0128
 
 ## Context
 

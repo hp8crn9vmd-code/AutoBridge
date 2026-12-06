@@ -350,6 +350,12 @@
     <string name="fl_t_lost">Box did not come back</string>
     <string name="fl_lost_sub">The firmware is written, but the box did not appear after rebooting. Unplug it from USB and plug it in again.</string>
     <string name="fl_btn_recheck">Check again</string>
+    <string name="ca_typing_title">Typing in app windows</string>
+    <string name="ca_typing_keyboard">Car keyboard</string>
+    <string name="ca_typing_keyboard_sub">Your phone\'s keyboard (Gboard or another) appears on the car screen when you tap a text field, and hides after typing.</string>
+    <string name="ca_typing_voice">Voice only</string>
+    <string name="ca_typing_voice_sub">No keyboard; the window\'s microphone button types what you say into the field.</string>
+    <string name="ca_typing_note">The microphone button is there in both. Applies the next time a window opens.</string>
     <string name="ca_side_title">Dock position</string>
     <string name="ca_side_left">Left</string>
     <string name="ca_side_right">Right</string>
