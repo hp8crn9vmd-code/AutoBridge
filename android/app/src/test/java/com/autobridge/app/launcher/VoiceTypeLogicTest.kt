@@ -29,14 +29,12 @@ class VoiceTypeLogicTest {
     }
 
     @Test fun clipboardComesBackAfterPaste() {
-        val B = VoiceTypeLogic.Before
-        val A = VoiceTypeLogic.After
-        assertEquals(A.RESTORE, VoiceTypeLogic.after(B.CLIP, stillOurs = true))
-        assertEquals(A.CLEAR, VoiceTypeLogic.after(B.EMPTY, stillOurs = true))
+        assertEquals(VoiceTypeLogic.After.RESTORE, VoiceTypeLogic.after(VoiceTypeLogic.Before.CLIP, stillOurs = true))
+        assertEquals(VoiceTypeLogic.After.CLEAR, VoiceTypeLogic.after(VoiceTypeLogic.Before.EMPTY, stillOurs = true))
         // never clear what we could not read
-        assertEquals(A.KEEP, VoiceTypeLogic.after(B.UNKNOWN, stillOurs = true))
+        assertEquals(VoiceTypeLogic.After.KEEP, VoiceTypeLogic.after(VoiceTypeLogic.Before.UNKNOWN, stillOurs = true))
         // the user copied something after dictating: theirs stays
-        assertEquals(A.KEEP, VoiceTypeLogic.after(B.CLIP, stillOurs = false))
-        assertEquals(A.KEEP, VoiceTypeLogic.after(B.EMPTY, stillOurs = false))
+        assertEquals(VoiceTypeLogic.After.KEEP, VoiceTypeLogic.after(VoiceTypeLogic.Before.CLIP, stillOurs = false))
+        assertEquals(VoiceTypeLogic.After.KEEP, VoiceTypeLogic.after(VoiceTypeLogic.Before.EMPTY, stillOurs = false))
     }
 }
