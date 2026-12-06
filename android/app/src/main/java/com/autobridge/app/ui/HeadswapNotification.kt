@@ -43,7 +43,7 @@ object HeadswapNotification {
         )
         val b = Notification.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_headswap)
-            .setColor(0xFFF2B33D.toInt())
+            .setColor(0xFF3B82F6.toInt())
             .setContentTitle(loc.getString(R.string.desk_notif_title))
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))

@@ -1,23 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DARK palette from design/project/*.dc.html -->
+<!-- DARK palette: navy glass (phone UI 6.1.0, ADR 0125); design canvas "AutoBridge glass" -->
 <resources>
-    <color name="bg">#0E141A</color>
-    <color name="surf">#172026</color>
-    <color name="surf2">#212B31</color>
-    <color name="on">#E0E8EB</color>
-    <color name="on2">#A6B6BC</color>
-    <color name="line">#3A484E</color>
-    <color name="pri">#F2B33D</color>
-    <color name="onpri">#261A00</color>
-    <color name="acc">#F2B33D</color>
-    <color name="pric">#4D3800</color>
-    <color name="onpric">#FFDEA6</color>
-    <color name="ok">#82D6A6</color>
-    <color name="okc">#133D29</color>
-    <color name="onok">#00391F</color>
-    <color name="warn">#FFB68C</color>
-    <color name="warnc">#5A2500</color>
-    <color name="onwarnc">#FFDCC6</color>
+    <color name="bg">#0C1426</color>
+    <color name="surf">#18223A</color>
+    <color name="surf2">#1F2B45</color>
+    <color name="on">#EEF3FB</color>
+    <color name="on2">#9FB0C9</color>
+    <color name="line">#2E3D5A</color>
+    <color name="pri">#93C5FD</color>
+    <color name="onpri">#0C1426</color>
+    <color name="acc">#93C5FD</color>
+    <color name="pric">#1E3A5F</color>
+    <color name="onpric">#DCEBFF</color>
+    <color name="ok">#86EFAC</color>
+    <color name="okc">#123B2A</color>
+    <color name="onok">#052E16</color>
+    <color name="warn">#FDBA8C</color>
+    <color name="warnc">#4A2A14</color>
+    <color name="onwarnc">#FFE2CF</color>
     <color name="err">#FFB4A9</color>
     <color name="errc">#6E1912</color>
     <color name="onerr">#690003</color>

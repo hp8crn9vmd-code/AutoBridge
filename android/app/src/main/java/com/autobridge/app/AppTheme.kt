@@ -66,6 +66,7 @@ object AppTheme {
         R.color.errc to R.color.errc_mid,
         R.color.onerr to R.color.onerr_mid,
         R.color.ripple to R.color.ripple_mid,
+        R.color.glass_line to R.color.glass_line_mid,
         R.color.radio_tint to R.color.radio_tint_mid,
         R.drawable.switch_thumb to R.drawable.switch_thumb_mid,
         R.drawable.switch_track to R.drawable.switch_track_mid,

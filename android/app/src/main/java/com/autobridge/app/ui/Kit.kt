@@ -132,11 +132,16 @@ fun Context.sectionTitle(s: String): TextView = text(s, 14f, 600, clr(R.color.ac
     layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).margins(this@sectionTitle, 8, 12, 8, 4)
 }
 
-/** White rounded card. */
-fun Context.card(radiusDp: Number = 20, fill: Int = clr(R.color.surf)): LinearLayout = vbox().apply {
-    background = shape(fill, radiusDp)
+/** Rounded "glass" card: surf fill with a hairline glass_line edge (ADR 0125). */
+fun Context.card(radiusDp: Number = 22, fill: Int = clr(R.color.surf)): LinearLayout = vbox().apply {
+    background = shape(fill, radiusDp, clr(R.color.glass_line), 1)
     clipToOutline = true
 }
+
+/** Dark (non-medium) theme: primary fills get the blue glass gradient from the design (ADR 0125). */
+private fun Context.glassPrimary(): Boolean =
+    !AppTheme.medium && (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
 
 fun Context.styledSwitch(): Switch = Switch(this).apply {
     thumbDrawable = getDrawable(AppTheme.res(R.drawable.switch_thumb))
@@ -221,7 +226,10 @@ class RadioRow(val ctx: Context, title: String, sub: String, val onPick: () -> U
     }
 }
 
-/** Primary button: 64dp pill, pri fill. */
+/** Start color of the dark-theme primary gradient (#60A5FA -> pri #93C5FD). */
+private const val GLASS_PRI_START = 0xFF60A5FA.toInt()
+
+/** Primary button: 64dp pill, pri fill (a blue gradient in the dark theme). */
 fun Context.primaryButton(label: String, iconRes: Int = 0, heightDp: Int = 64, sp: Float = 18f): LinearLayout =
     pill(label, iconRes, heightDp, sp, clr(R.color.pri), clr(R.color.onpri), 0)
 
@@ -245,9 +253,12 @@ private fun Context.pill(label: String, iconRes: Int, heightDp: Int, sp: Float, 
     hbox(10).apply {
         gravity = Gravity.CENTER
         val r = heightDp / 2
-        background = rippleBg(
-            if (fill != 0 || stroke != 0) shape(fill, r, stroke, 1.5f) else null, r,
-        )
+        val base = if (fill != 0 || stroke != 0) shape(fill, r, stroke, 1.5f) else null
+        if (base != null && fill == clr(R.color.pri) && glassPrimary()) {
+            base.orientation = GradientDrawable.Orientation.LEFT_RIGHT
+            base.colors = intArrayOf(GLASS_PRI_START, fill)
+        }
+        background = rippleBg(base, r)
         isClickable = true
         isFocusable = true
         pad(this@pill, 20, 0, 20, 0)
