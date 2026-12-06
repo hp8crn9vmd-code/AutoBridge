@@ -29,6 +29,15 @@ class AppDockLogicTest {
         assertEquals(top.stripH, top.thickness)
     }
 
+    @Test fun compactDockKeepsLargeTouchCells() {
+        val g = AppDockLogic.geometry(1280, 720, 96)
+        assertEquals(57, g.icon)                       // 8% of 720 (was 79 at 11%)
+        assertTrue("strip ${g.stripH}", g.stripH <= 100)  // was 138 with margins
+        assertTrue(g.cellAlong >= 70 && g.cellAcross >= 80)
+        val side = AppDockLogic.geometry(1280, 720, 96, DockSide.LEFT)
+        assertTrue(side.cellAlong > side.icon && side.cellAcross > side.icon)
+    }
+
     @Test fun dockSideRestoresAndDefaultsToBottom() {
         assertEquals(DockSide.LEFT, DockSide.restore("LEFT"))
         assertEquals(DockSide.BOTTOM, DockSide.restore(null))

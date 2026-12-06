@@ -191,7 +191,8 @@ internal fun GlassHome() {
     val s = m.spec
     val short = min(s.w, s.h)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        ClockBlock(short * 18 / 100, max(14, short / 32), Alignment.CenterHorizontally)
+        // quieter home (ADR 0130): the clock 13% of the short side (was 18%), the date with it
+        ClockBlock(short * 13 / 100, max(13, short / 42), Alignment.CenterHorizontally)
     }
 }
 

@@ -158,3 +158,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0127 | [AutoBridge touches only its own tasks: never close or move the user's phone tasks by package name](0127-task-ownership.md) | accepted |
 | 0128 | [The phone's keyboard in app windows by default, voice only as a choice](0128-car-keyboard-in-app-windows.md) | accepted |
 | 0129 | [Car windows use the app's copy from another profile automatically](0129-profile-copy-in-car-windows.md) | accepted |
+| 0130 | [Compact car dock with large touch cells, quieter home clock](0130-compact-car-dock.md) | accepted |

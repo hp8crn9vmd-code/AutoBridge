@@ -37,12 +37,19 @@ object AppDockLogic {
         /** The strip's thickness across the screen and the dock's length along it, whichever way it lies. */
         val thickness: Int get() = if (vertical) stripW else stripH
         val length: Int get() = if (vertical) height else width
+        /**
+         * Touch cell of one button (ADR 0130): the icon plus half a gap on each side along the dock and the dock's full
+         * thickness across it, so the smaller icons keep a large touch area. Cells tile the dock with no dead gaps.
+         */
+        val cellAlong: Int get() = if (vertical) icon + dot + gap else icon + gap
+        val cellAcross: Int get() = if (vertical) dockW else dockH
     }
 
     fun geometry(w: Int, h: Int, t: Int, side: DockSide = DockSide.BOTTOM): Geometry {
         val short = min(w, h)
         val along = if (side.vertical) h else w
-        var icon = min(short * 11 / 100, t * 9 / 10)
+        // compact dock (ADR 0130): icons 8% of the short side (were 11%); touch cells stay large, see Geometry.cellAlong
+        var icon = min(short * 8 / 100, t * 9 / 10)
         while (true) {
             val g = make(icon, short, side.vertical)
             if (g.length <= along * 92 / 100 || icon <= 28) return g
@@ -51,7 +58,7 @@ object AppDockLogic {
     }
 
     private fun make(icon: Int, short: Int, vertical: Boolean) = Geometry(icon = icon, gap = max(6, icon * 28 / 100), pad = max(6, icon * 18 / 100),
-        dot = max(5, icon * 14 / 100), radius = max(10, icon * 42 / 100), margin = max(6, short / 70), vertical = vertical)
+        dot = max(5, icon * 14 / 100), radius = max(10, icon * 42 / 100), margin = max(5, short / 90), vertical = vertical)
 
     /**
      * Two windows (ADR 0102): on a wide area the map on the left and the app on the right, on a tall one (portrait HU, e:NS1)

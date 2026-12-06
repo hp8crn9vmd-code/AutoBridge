@@ -2,7 +2,6 @@ package com.autobridge.app.launcher
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.autobridge.app.R
 
 /*
@@ -45,7 +45,10 @@ internal fun Dock(g: AppDockLogic.Geometry) {
     val apps = GlassHomeLogic.homeApps(model.visibleApps, navPkg, dialer?.pkg)
     val split = EmbedSplit.active()
     val shape = RoundedCornerShape(m.dp(g.radius))
-    val frame = Modifier.clip(shape).background(Color(0x990D1426)).glass(g.radius.toFloat(), time).padding(m.dp(g.pad))
+    // the dock's padding along it is shared with the touch cells (half a gap each side), across it the cells fill it (ADR 0130)
+    val edge = m.dp(maxOf(0, g.pad - g.gap / 2))
+    val frame = Modifier.clip(shape).background(Color(0x990D1426)).glass(g.radius.toFloat(), time)
+        .then(if (g.vertical) Modifier.padding(vertical = edge) else Modifier.padding(horizontal = edge))
     val phoneLabel = stringResource(R.string.l_home_phone)
     val mapsLabel = stringResource(R.string.l_home_maps)
     val splitLabel = stringResource(R.string.l_dock_split)
@@ -64,15 +67,16 @@ internal fun Dock(g: AppDockLogic.Geometry) {
     val rule = Color.White.copy(alpha = 0.22f)
     if (g.vertical) {
         // left/right (ADR 0118): one column, the rule across it
-        Column(frame, verticalArrangement = Arrangement.spacedBy(m.dp(g.gap)), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(frame, horizontalAlignment = Alignment.CenterHorizontally) {
             icons()
-            Box(Modifier.height(m.dp(maxOf(1, g.icon / 40))).width(m.dp(g.icon * 7 / 10)).background(rule))
+            Box(Modifier.padding(vertical = m.dp(g.gap / 2)).height(m.dp(maxOf(1, g.icon / 40))).width(m.dp(g.icon * 7 / 10)).background(rule))
             extras()
         }
     } else {
-        Row(frame, horizontalArrangement = Arrangement.spacedBy(m.dp(g.gap)), verticalAlignment = Alignment.Top) {
+        Row(frame, verticalAlignment = Alignment.Top) {
             icons()
-            Box(Modifier.width(m.dp(maxOf(1, g.icon / 40))).height(m.dp(g.icon * 7 / 10)).align(Alignment.CenterVertically).background(rule))
+            Box(Modifier.padding(horizontal = m.dp(g.gap / 2)).width(m.dp(maxOf(1, g.icon / 40))).height(m.dp(g.icon * 7 / 10))
+                .align(Alignment.CenterVertically).background(rule))
             extras()
         }
     }
@@ -83,8 +87,8 @@ internal fun Dock(g: AppDockLogic.Geometry) {
 private fun DockIcon(g: AppDockLogic.Geometry, ref: AppRef?, fallback: List<String>?, description: String, open: Boolean, onTap: () -> Unit) {
     val m = LocalMetrics.current
     val shape = RoundedCornerShape(m.dp(g.icon * 23 / 100))
-    Pressable(Modifier, description = description, focusShape = shape, onTap = onTap) { pressed ->
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Pressable(cell(g), description = description, focusShape = shape, onTap = onTap) { pressed ->
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             val icon = ref?.let { rememberAppIcon(it) }
             Box(Modifier.size(m.dp(g.icon)).graphicsLayer { val k = if (pressed) 0.88f else 1f; scaleX = k; scaleY = k }.clip(shape)
                 .background(if (icon == null) Color.White.copy(alpha = 0.12f) else Color.Transparent), contentAlignment = Alignment.Center) {
@@ -102,13 +106,21 @@ private fun DockIcon(g: AppDockLogic.Geometry, ref: AppRef?, fallback: List<Stri
 @Composable
 private fun DockGlyph(g: AppDockLogic.Geometry, glyph: List<String>, description: String, on: Boolean, onTap: () -> Unit) {
     val m = LocalMetrics.current
-    Pressable(Modifier, description = description, focusShape = CircleShape, onTap = onTap) { pressed ->
-        Box(Modifier.size(m.dp(g.icon)).clip(CircleShape).drawBehind {
+    Pressable(cell(g), description = description, focusShape = CircleShape, onTap = onTap) { pressed ->
+        // the same top as an app icon (its dot is below), so icons and glyphs line up
+        Box(Modifier.align(Alignment.Center).padding(bottom = if (g.vertical) 0.dp else m.dp(g.dot)).size(m.dp(g.icon)).clip(CircleShape).drawBehind {
             drawCircle(when { on -> ON.copy(alpha = 0.32f); pressed -> Color.White.copy(alpha = 0.22f); else -> Color.White.copy(alpha = 0.10f) })
         }, contentAlignment = Alignment.Center) {
             SvgIcon(glyph, g.icon / 2, if (on) ON else ICON_TINT, stroke = 1.7f)
         }
     }
+}
+
+/** One button's touch cell (ADR 0130): larger than the icon, the cells tile the dock. */
+@Composable
+private fun cell(g: AppDockLogic.Geometry): Modifier {
+    val m = LocalMetrics.current
+    return if (g.vertical) Modifier.size(m.dp(g.cellAcross), m.dp(g.cellAlong)) else Modifier.size(m.dp(g.cellAlong), m.dp(g.cellAcross))
 }
 
 /** "Two windows": two rectangles side by side; enabled - the left one hatched. */
