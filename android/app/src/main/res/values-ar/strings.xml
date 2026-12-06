@@ -3,10 +3,18 @@
     <string name="action_stop">إيقاف</string>
 
     <string name="lang_title">اللغة</string>
-    <!-- USB cable diagnostics (UsbCableWatch, ADR 0126) -->
-    <string name="usb_hint_channel">نصائح الكابل</string>
+    <!-- USB cable diagnostics (UsbCableWatch, ADR 0126): the Home card, design canvas CableAr / CableEn -->
     <string name="usb_no_data_title">الكابل يشحن فقط</string>
-    <string name="usb_no_data_text">الهاتف يشحن، لكن لا تمر بيانات عبر الكابل. استخدم كابل بيانات ومنفذ USB في السيارة الذي عليه أيقونة الهاتف، دون موزّع أو محوّل.</string>
+    <string name="usb_no_data_text">الهاتف يشحن، لكن لا تمر بيانات عبر الكابل، فلن تبدأ CarLife.</string>
+    <string name="usb_no_data_s1">استخدم كابل بيانات، ويُفضّل كابل الهاتف الأصلي.</string>
+    <string name="usb_no_data_s2">صِل بمنفذ USB الذي عليه أيقونة الهاتف، دون موزّع أو محوّل.</string>
     <string name="usb_no_aoa_title">لم تبدأ السيارة CarLife</string>
-    <string name="usb_no_aoa_text">الكابل ينقل البيانات، لكن شاشة السيارة لم تحوّل الهاتف إلى CarLife. اختر CarLife من شاشة السيارة، أو جرّب منفذ USB آخر.</string>
+    <string name="usb_no_aoa_text">الكابل ينقل البيانات، لكن شاشة السيارة لم تحوّل الهاتف إلى CarLife.</string>
+    <string name="usb_no_aoa_s1">اختر CarLife من شاشة السيارة.</string>
+    <string name="usb_no_aoa_s2">لم ينجح؟ جرّب منفذ USB آخر.</string>
+    <string name="usb_check_again">تحقّق مجدداً</string>
+    <string name="usb_hide">إخفاء</string>
+    <string name="usb_stage">الكابل</string>
+    <string name="usb_stage_no_data">شحن فقط</string>
+    <string name="usb_stage_no_aoa">بلا CarLife</string>
 </resources>

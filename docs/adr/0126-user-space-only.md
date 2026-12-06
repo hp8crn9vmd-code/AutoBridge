@@ -43,7 +43,9 @@ Rules that follow:
 
 - Phase 2 (USB without the kernel): `UsbCableProbe` reads the sticky battery and USB state broadcasts and the
   accessory list; `UsbCableVerdict` names what is missing (no data lines, data but no CarLife switch, no permission).
-  `UsbCableWatch` logs one `USB КАБЕЛЬ:` line per change while the app is open and posts one notification per plug-in.
+  `UsbCableWatch` logs one `USB КАБЕЛЬ:` line per change while the app is open and shows a card on Home (design canvas
+  CableAr / CableEn, approved by the user; 6.2.0 used a notification instead): × hides it until the cable is unplugged,
+  "Check again" reads the cable at once, and a "Cable" stage mirrors it.
   A charge-only cable in a car port reports AC power, exactly like a wall charger, so "no data" is told to the user only
   when the chosen car is near over Bluetooth or the power comes from a USB host; "data but no CarLife" waits 8 s for the
   head unit to switch. Nothing is said during a session or an over-the-air wait. The log line feeds two log-diagnosis

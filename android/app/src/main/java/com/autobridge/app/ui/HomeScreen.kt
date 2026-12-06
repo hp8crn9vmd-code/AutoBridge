@@ -21,6 +21,8 @@ import com.autobridge.app.AppTheme
 import com.autobridge.app.CarLifeState
 import com.autobridge.app.MainActivity
 import com.autobridge.app.R
+import com.autobridge.app.UsbCableWatch
+import com.autobridge.app.link.UsbCableVerdict
 import com.autobridge.app.aa.AaPrefs
 import com.autobridge.app.aa.BridgeMode
 import com.autobridge.app.update.Updater
@@ -36,6 +38,9 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private val updBox = ctx.vbox()
     private var updKey: String? = null
     private val heroBox = ctx.vbox(14)
+    /** Cable card (design canvas CableAr / CableEn, ADR 0126): what is missing on the cable; hidden when nothing is. */
+    private val cableBox = ctx.vbox(12).apply { visibility = View.GONE }
+    private var lastCable: UsbCableVerdict? = null
     private val stagesBox = ctx.vbox()
     private val footer = ctx.vbox(4)
     /** "Video: HU asks / applied / measured" card (VideoReport); hidden without a session. */
@@ -75,6 +80,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         val body = c.vbox(12).apply { pad(c, 16, 8, 16, 8) }
         body.addView(updBox, lp(MATCH, WRAP))
         body.addView(heroBox, lp(MATCH, WRAP))
+        body.addView(cableBox, lp(MATCH, WRAP))
         body.addView(c.card(24).apply { pad(c, 0, 6, 0, 6); addView(stagesBox, lp(MATCH, WRAP)) }, lp(MATCH, WRAP))
         body.addView(reportCard, lp(MATCH, WRAP))
         root.addView(ScrollView(c).apply {
@@ -89,6 +95,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
 
     override fun onShow() {
         lastDesk = null
+        lastCable = null
         updKey = null
         syncMode()
         tick()
@@ -207,9 +214,84 @@ class HomeScreen(host: MainActivity) : Screen(host) {
 
     private fun tickDesktop() {
         val st = DesktopHomeStatus.current(ctx)
-        if (st == lastDesk) return
+        val cable = UsbCableWatch.visibleHint()
+        if (st == lastDesk && cable == lastCable) return
         lastDesk = st
+        lastCable = cable
+        renderCable(cable)
         renderDesktop(st)
+    }
+
+    /** The cable card: icon tile, title, text, ×; two numbered steps; "Check again". Warning tone, as the mockup. */
+    private fun renderCable(v: UsbCableVerdict?) {
+        val c = ctx
+        cableBox.removeAllViews()
+        val res = when (v) {
+            UsbCableVerdict.NO_DATA -> intArrayOf(R.drawable.ic_cable_off, R.string.usb_no_data_title, R.string.usb_no_data_text,
+                R.string.usb_no_data_s1, R.string.usb_no_data_s2)
+            UsbCableVerdict.DATA_NO_ACCESSORY -> intArrayOf(R.drawable.ic_cable_wait, R.string.usb_no_aoa_title, R.string.usb_no_aoa_text,
+                R.string.usb_no_aoa_s1, R.string.usb_no_aoa_s2)
+            else -> null
+        }
+        if (res == null) {
+            cableBox.visibility = View.GONE
+            return
+        }
+        val warn = c.clr(R.color.warn)
+        fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
+        cableBox.visibility = View.VISIBLE
+        cableBox.background = c.shape(c.clr(R.color.warnc), 22, alpha(warn, 0x47), 1)
+        cableBox.pad(c, 16, 16, 16, 16)
+        cableBox.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        val indent = 52
+        cableBox.addView(c.hbox(12).apply {
+            gravity = Gravity.TOP
+            addView(FrameLayout(c).apply {
+                background = c.shape(alpha(warn, 0x24), 12)
+                addView(c.icon(res[0], 22, warn), FrameLayout.LayoutParams(c.dp(22), c.dp(22), Gravity.CENTER))
+            }, lp(c.dp(40), c.dp(40)))
+            addView(c.vbox(4).apply {
+                addView(c.text(c.getString(res[1]), 16f, 700, c.clr(R.color.onwarnc)))
+                addView(c.text(c.getString(res[2]), 13f, 400, c.clr(R.color.onwarnc)).apply { lineHeight = c.dp(20) })
+            }, lp(0, WRAP, 1f))
+            addView(FrameLayout(c).apply {
+                background = c.rippleBg(null, 10)
+                isClickable = true
+                isFocusable = true
+                contentDescription = c.getString(R.string.usb_hide)
+                addView(c.icon(R.drawable.ic_close, 16, c.clr(R.color.on2)), FrameLayout.LayoutParams(c.dp(16), c.dp(16), Gravity.CENTER))
+                setOnClickListener {
+                    UsbCableWatch.dismiss()
+                    lastDesk = null
+                    tick()
+                }
+            }, lp(c.dp(32), c.dp(32)))
+        }, lp(MATCH, WRAP))
+        cableBox.addView(c.vbox(8).apply {
+            pad(c, indent, 0, 0, 0)
+            for ((i, step) in listOf(res[3], res[4]).withIndex()) {
+                addView(c.hbox(8).apply {
+                    gravity = Gravity.TOP
+                    addView(c.text("${i + 1}", 13f, 700, warn))      // Western digits in both languages, as the rest of the app
+                    addView(c.text(c.getString(step), 13f, 400, c.clr(R.color.on)).apply { lineHeight = c.dp(19) }, lp(0, WRAP, 1f))
+                }, lp(MATCH, WRAP))
+            }
+        }, lp(MATCH, WRAP))
+        cableBox.addView(c.hbox().apply {
+            pad(c, indent, 0, 0, 0)
+            addView(c.text(c.getString(R.string.usb_check_again), 14f, 600, c.clr(R.color.onwarnc)).apply {
+                gravity = Gravity.CENTER
+                pad(c, 16, 0, 16, 0)
+                background = c.rippleBg(c.shape(alpha(warn, 0x2E), 12), 12)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    UsbCableWatch.recheck(c)
+                    lastDesk = null
+                    tick()
+                }
+            }, lp(WRAP, c.dp(40)))
+        }, lp(MATCH, WRAP))
     }
 
     /** "Own launcher": the hero card and stages are the same as Android Auto, the bottom buttons are its own. */
@@ -217,7 +299,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         val c = ctx
         onHide()
         renderHero(st.tone, st.icon, st.title.get(c), st.sub.get(c), null)
-        renderStages(st.stages)
+        renderStages(cableStage(lastCable)?.let { listOf(it) + st.stages } ?: st.stages)
         footer.removeAllViews()
         for (b in st.buttons) {
             footer.addView(
@@ -276,6 +358,16 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(c.text(sub, 16f, 400).apply { lineHeight = c.dp(22) })
             note?.let { addView(c.text(it, 14f, 400, c.clr(R.color.on2))) }
         }, lp(MATCH, WRAP))
+    }
+
+    /** The "Cable" stage mirrors the card: first in the list while the card is shown. */
+    private fun cableStage(v: UsbCableVerdict?): Pair<UiText, Pair<StageState, UiText>>? {
+        val meta = when (v) {
+            UsbCableVerdict.NO_DATA -> R.string.usb_stage_no_data
+            UsbCableVerdict.DATA_NO_ACCESSORY -> R.string.usb_stage_no_aoa
+            else -> return null
+        }
+        return UiText.Res(R.string.usb_stage) to (StageState.PAUSE to UiText.Res(meta))
     }
 
     private fun renderStages(stages: List<Pair<UiText, Pair<StageState, UiText>>>) {

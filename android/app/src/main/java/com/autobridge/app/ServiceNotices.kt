@@ -38,11 +38,6 @@ internal class ServiceNotices(private val ctx: Context, private val channel: Str
         Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         ctx.getString(R.string.desk_notif_title), msg, bigText = msg)
 
-    /** Cable diagnostics ([UsbCableWatch]): what is missing on the cable (opens the app). */
-    fun usbCable(title: String, text: String) = post(USB_CABLE_ID, 7,
-        Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), title, text, bigText = text)
-
-    fun cancelUsbCable() = nm.cancel(USB_CABLE_ID)
     fun cancelWifiHint() = nm.cancel(HINT_ID)
     fun cancelBtHint() = nm.cancel(BT_HINT_ID)
     fun cancelWifiOff() = nm.cancel(WIFI_OFF_ID)
@@ -71,6 +66,5 @@ internal class ServiceNotices(private val ctx: Context, private val channel: Str
         const val WIFI_OFF_ID = 4
         const val USB_TO_AIR_ID = 5
         const val DESKTOP_NOT_ACTIVATED_ID = 6
-        const val USB_CABLE_ID = 7
     }
 }
