@@ -252,6 +252,7 @@ internal object LauncherModel {
         lastLocalPlayer = prefs.lastLocalPlayer
         missedSeenMs = prefs.missedSeenMs
         EmbedHost.onGone = { LauncherActions.embedGone(it) }
+        EmbedHost.onHandOff = { noPrewarm(it) }
         EmbedHost.onAssistantOpened = { LauncherActions.assistantOpened(it) }
         CarAppHost.scaleFor = { pkg -> CarConfigMath.step(prefs.mapScale(pkg)) }
         EmbedHost.mapScaleFor = { pkg -> prefs.mapScale(pkg) }
@@ -276,7 +277,7 @@ internal object LauncherModel {
                 }
             }.getOrElse { AppLog.i("Launcher catalog: ${it.javaClass.simpleName}", false); emptyList() }
             val selected = DesktopAppCatalog.select(found, appCtx.packageName)
-            main.post { catalog = selected; catalogLoaded = true; applyShadowNav(); applyResume() } // the selected navigator is known only with the catalog
+            main.post { catalog = selected; catalogLoaded = true; applyShadowNav(); applyResume(); schedulePrewarm() } // the selected navigator is known only with the catalog
         }
     }
 
@@ -436,6 +437,50 @@ internal object LauncherModel {
             else -> go(target)
         }
     }
+    // --- pre-launch of the dock apps (ADR 0140) ---
+
+    /** The key the hidden app window holds while no app was opened by the user; null - none. */
+    var prewarmKey by mutableStateOf<String?>(null)
+    private var prewarmQueue = ArrayDeque<String>()
+    /** Desktop session the pre-launch already ran for: once per connection, not on every catalog reload. */
+    private var prewarmSession = -1
+
+    private fun schedulePrewarm() {
+        val session = com.autobridge.app.dex.DexState.displayId
+        if (session <= 0 || session == prewarmSession || appKey != null) return
+        prewarmSession = session
+        val dialer = LauncherActions.dialerRef()
+        val dock = listOfNotNull(dialer) + GlassHomeLogic.homeApps(visibleApps, navigatorPkg, dialer?.pkg)
+        prewarmQueue = ArrayDeque(PrewarmLogic.queue(dock, navigatorPkg, prefs.noPrewarm))
+        if (prewarmQueue.isEmpty()) return
+        AppLog.i("LAUNCHER предзапуск: ${prewarmQueue.size} прил. через ${PrewarmLogic.START_DELAY_MS} мс, ADR 0140", false)
+        EmbedHost.onPrewarmed = { pkg, ok ->
+            com.autobridge.app.metrics.Metrics.summary?.prewarmed(ok)
+            AppLog.i("LAUNCHER предзапуск $pkg: ${if (ok) "на месте" else "без подтверждения"}", false)
+            main.postDelayed({ prewarmNext() }, PrewarmLogic.GAP_MS)
+        }
+        main.postDelayed({ prewarmNext() }, PrewarmLogic.START_DELAY_MS)
+    }
+
+    private fun prewarmNext() {
+        if (prewarmSession != com.autobridge.app.dex.DexState.displayId) return // the connection ended
+        val mem = runCatching { com.autobridge.app.metrics.Metrics.memory() }.getOrNull()
+        val key = prewarmQueue.removeFirstOrNull()
+        if (key == null || !PrewarmLogic.mayContinue(appKey != null, mem?.second, mem?.first)) {
+            if (key != null) AppLog.i("LAUNCHER предзапуск остановлен (приложение открыто или мало памяти: ${mem?.first} МБ)", false)
+            prewarmQueue.clear()
+            return
+        }
+        prewarmKey = key
+    }
+
+    /** An app handed its screen to another package (ADR 0137): never pre-launch it, its launch opens that app unseen. */
+    fun noPrewarm(pkg: String) {
+        if (!ready || pkg in prefs.noPrewarm) return
+        prefs.noPrewarm = prefs.noPrewarm + pkg
+        AppLog.i("LAUNCHER $pkg больше не предзапускается (передаёт экран другому приложению)", false)
+    }
+
     fun home() { go(Area.Home); previous = null }
 
     /** "Back" from a launcher screen: to the previous screen if it was not home, otherwise home. */

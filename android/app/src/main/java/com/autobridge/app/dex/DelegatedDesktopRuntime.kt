@@ -151,8 +151,7 @@ internal class DelegatedDesktopRuntime(private val context: Context, private val
             } == true }) { "Виджет принимает только доступное приложение из списка запуска" }
         }
         val action = if (assist) Intent.ACTION_ASSIST else Intent.ACTION_MAIN
-        val intent = Intent(action).setComponent(component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val intent = Intent(action).setComponent(component).addFlags(EmbeddedDisplayPolicy.launchFlags(switchOnly = requireLauncher))
         if (requireLauncher) intent.addCategory(Intent.CATEGORY_LAUNCHER)
         check(context.getSystemService(ActivityManager::class.java).isActivityStartAllowedOnDisplay(context, id, intent)) {
             "Android не разрешил запуск приложения на собственном экране"

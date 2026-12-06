@@ -71,6 +71,10 @@ class LauncherPrefs(private val context: Context) {
         set(value) { prefs.edit().putString(DOCK_SIDE, value.name).remove("sidebar_right").apply() }
 
     /** "Two windows" in the dock: map and app side by side (ADR 0101). */
+    /** Packages never pre-launched: they handed their screen to another app (ADR 0140). */
+    var noPrewarm: Set<String>
+        get() = prefs.getStringSet("no_prewarm", null)?.toSet() ?: emptySet()
+        set(value) { prefs.edit().putStringSet("no_prewarm", value).apply() }
     /** Last resumable area ([ResumeLogic.encode]); null - home. ADR 0131. */
     var resumeArea: String?
         get() = prefs.getString("resume_area", null)

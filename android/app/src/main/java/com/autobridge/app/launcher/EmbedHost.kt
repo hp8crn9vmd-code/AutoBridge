@@ -88,6 +88,10 @@ internal class EmbedSlot(val name: String) {
     var seenTop = false
     /** uptime when the last open of [openKey] was finished (recorded), 0 - none: a quick relaunch continues it. */
     var openDoneAt = 0L
+    /** The wanted key is a pre-launch (ADR 0140): started hidden, not an open by the user. */
+    @Volatile var wantPrewarm = false
+    /** The current launch is a pre-launch. */
+    var prewarm = false
     /** The current open found the app's task already there. */
     var openWarm = false
     /** uptime the current open started, while its first frame in the window is awaited; 0 - not waiting (ADR 0138). */
@@ -160,6 +164,10 @@ internal object EmbedHost {
 
     /** The app's task on the child display disappeared (Back from the root, process killed). Called on the main thread. */
     @Volatile var onGone: ((EmbedSlot) -> Unit)? = null
+    /** A pre-launch finished (ADR 0140): package, its task came up. Main thread. */
+    @Volatile var onPrewarmed: ((String, Boolean) -> Unit)? = null
+    /** An app handed its screen to another package (ADR 0137). Main thread. */
+    @Volatile var onHandOff: ((String) -> Unit)? = null
     /** Another app's task opened in the Alice panel. Main thread. */
     @Volatile var onAssistantOpened: ((android.app.ActivityManager.RunningTaskInfo) -> Unit)? = null
 
@@ -171,7 +179,8 @@ internal object EmbedHost {
     // --- calls from the main thread ---
 
     /** The required content and size of the slot. Same key and size - nothing happens. [fullW]x[fullH] - full screen. */
-    fun want(slot: EmbedSlot, key: String?, w: Int, h: Int, fullW: Int = w, fullH: Int = h) {
+    fun want(slot: EmbedSlot, key: String?, w: Int, h: Int, fullW: Int = w, fullH: Int = h, prewarm: Boolean = false) {
+        slot.wantPrewarm = prewarm
         if (fullW > 0 && fullH > 0) { slot.fullW = fullW; slot.fullH = fullH }
         // another app into the same window: "launching" right away, without flashing the previous one
         if (key != slot.wantKey) {
@@ -280,6 +289,12 @@ internal object EmbedHost {
     }
 
     /** A texture left over from the previous desktop is discarded: its producer is already dead. */
+    /** The TextureView offered a fresh texture and was given the slot's own back: the window and its app live on. */
+    fun textureKept(slot: EmbedSlot) {
+        AppLog.i("EMBED ${slot.name}: новая текстура от TextureView — возвращаю прежнюю, окно сохранено", false)
+        com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "texture-kept", "slot" to slot.name, "pkg" to slot.pkg)
+    }
+
     fun adoptable(slot: EmbedSlot): SurfaceTexture? = synchronized(slot.lock) {
         val t = slot.texture
         if (t != null && !t.isReleased && slot.textureDisplay == DexState.displayId) t else null
@@ -441,6 +456,7 @@ internal object EmbedHost {
             slot.handOffTo = top
             AppLog.i("EMBED ${slot.name}: задачи $pkg нет, сверху $top — ${if (ok) "передача экрана, приложение на экране" else "не передача (прежнее приложение)"}", false)
             if (ok) com.autobridge.app.metrics.Metrics.summary?.handedOff()
+            if (ok && pkg != null) main.post { onHandOff?.invoke(pkg) }
             if (ok) com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "handoff", "pkg" to pkg, "slot" to slot.name, "to" to top)
         }
         return if (ok) TaskCheck.TOP else TaskCheck.NONE
@@ -697,7 +713,10 @@ internal object EmbedHost {
             if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.watch(it,
                 EmbeddedSessionRegistry.childDisplayId(uid, slot.handle), pkg, display, before) { t -> main.post { onAssistantOpened?.invoke(t) } } }
             val now = SystemClock.uptimeMillis()
-            if (slot.openAt == 0L && TaskCheck.continuesOpen(slot.openKey == key, slot.openDoneAt, now)) {
+            slot.prewarm = slot.wantPrewarm
+            if (slot.prewarm) {
+                AppLog.i("EMBED ${slot.name}: предзапуск $pkg (скрыто), ADR 0140", false)
+            } else if (slot.openAt == 0L && TaskCheck.continuesOpen(slot.openKey == key, slot.openDoneAt, now)) {
                 slot.openRepeat = true // a refresh relaunch right after the open (taskState=3): the same open, not a new one
             } else if (slot.openKey != key || slot.openAt == 0L) { // a new app, or the same one again after its open finished
                 slot.openFrom = slot.openKey?.substringBefore('/')
@@ -743,6 +762,15 @@ internal object EmbedHost {
             // app open time for tools/carmetrics.py (format is a contract, ADR 0016)
             else AppLog.i("EMBED ${slot.name}: приложение на экране через $elapsed мс ($key)", false)
             val pkg = key.substringBefore('/')
+            if (slot.prewarm) {
+                slot.prewarm = false
+                com.autobridge.app.metrics.Metrics.ev(com.autobridge.app.metrics.Metrics.APP, "prewarm", "pkg" to pkg, "slot" to slot.name,
+                    "ms" to elapsed, "confirmed" to (state == 2), "state" to state)
+                slot.status = EmbedStatus.READY
+                startWatch(slot)
+                main.post { onPrewarmed?.invoke(pkg, state == 2) }
+                return
+            }
             val total = SystemClock.uptimeMillis() - (if (slot.openKey == key && slot.openAt > 0) slot.openAt else slot.launchedAt)
             slot.openAt = 0L // this open is finished
             val repeat = slot.openRepeat

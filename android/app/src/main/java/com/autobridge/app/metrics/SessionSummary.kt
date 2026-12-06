@@ -74,6 +74,8 @@ class SessionSummary(
     private var phoneScreenOnS = 0L
     private var conflicts = 0
     private var spaceCopies = 0
+    private var prewarms = 0
+    private var prewarmsOk = 0
 
     @Synchronized fun headUnit(name: String) { hu = name }
     @Synchronized fun videoInit(w: Int, h: Int, fps: Int) { size = "${w}x$h"; huFps = fps }
@@ -169,6 +171,8 @@ class SessionSummary(
     @Synchronized fun conflict() { conflicts++ }
     /** A car window used the app's copy from a work profile / Private Space (ADR 0129). */
     @Synchronized fun spaceCopy() { spaceCopies++ }
+    /** A dock app pre-launched at connection (ADR 0140), [ok] - its task came up. */
+    @Synchronized fun prewarmed(ok: Boolean) { prewarms++; if (ok) prewarmsOk++ }
 
     /**
      * One number per session for quick comparison, 0..100, higher is better: starts at 100 and loses points for freezes,
@@ -245,7 +249,8 @@ class SessionSummary(
             "uiFrames" to uiFrames, "uiJank" to uiJank, "uiFreezes" to uiFreezes, "uiFrameMaxMs" to uiFrameMaxMs,
             "exits" to exits, "memAvailMinMb" to memAvailMinMb.takeIf { it >= 0 }, "memLowSamples" to memLowSamples, "trims" to trims,
             "currentAvgMa" to currentMa.takeIf { it.isNotEmpty() }?.average(), "phoneUnlocks" to phoneUnlocks,
-            "phoneScreenOnS" to phoneScreenOnS, "conflicts" to conflicts, "spaceCopies" to spaceCopies), last = true)
+            "phoneScreenOnS" to phoneScreenOnS, "conflicts" to conflicts, "spaceCopies" to spaceCopies,
+            "prewarms" to prewarms, "prewarmsOk" to prewarmsOk), last = true)
         return sb.append("}\n").toString()
     }
 

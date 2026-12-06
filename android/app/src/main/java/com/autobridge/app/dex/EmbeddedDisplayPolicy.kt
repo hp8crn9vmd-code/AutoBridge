@@ -3,6 +3,16 @@ package com.autobridge.app.dex
 
 /** Limits for the navigator, app and assistant tiles. Independent of phone display settings and parent geometry. */
 internal object EmbeddedDisplayPolicy {
+    /**
+     * Start flags for a car window (ADR 0140). A launcher app ([switchOnly]) starts the way a home screen does: an existing
+     * task comes to the front exactly as the user left it (a WhatsApp chat, a YouTube video), no new intent is delivered.
+     * The old NEW_TASK | CLEAR_TOP | SINGLE_TOP finished every activity above the root on each dock tap, so each switch
+     * dropped the user back to the app's first screen. Our own activities and Alice's ASSIST keep the old flags.
+     */
+    fun launchFlags(switchOnly: Boolean): Int =
+        if (switchOnly) android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+        else android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+
     const val MAX_CHILDREN = 3
     fun displayFlags(sdkInt: Int, alwaysUnlocked: Boolean = false): Int =
         DesktopModePolicy.displayFlags(DesktopModePolicy.ANDROID_DESKTOP, sdkInt, alwaysUnlocked)

@@ -89,9 +89,13 @@ fun EmbedLayers() {
     // An app tile on home (YouTube or any from "Layers") takes this same window at tile size: opening
     // another app displaces it, returning home relaunches it (there are only two slots, the second is the navigator).
     val appKey = model.appKey
+    // before the user opens an app, the window holds the dock app being pre-launched, hidden (ADR 0140)
+    val prewarmKey = if (appKey == null) model.prewarmKey else null
+    val slotKey = appKey ?: prewarmKey
     val appTarget = halves?.second ?: areaRect
-    LaunchedEffect(appKey, appTarget?.width, appTarget?.height) {
-        EmbedHost.want(EmbedHost.app, appKey, appTarget?.width?.roundToInt() ?: 0, appTarget?.height?.roundToInt() ?: 0)
+    LaunchedEffect(slotKey, appTarget?.width, appTarget?.height) {
+        EmbedHost.want(EmbedHost.app, slotKey, appTarget?.width?.roundToInt() ?: 0, appTarget?.height?.roundToInt() ?: 0,
+            prewarm = appKey == null && slotKey != null)
     }
     LaunchedEffect(area) {
         when (area) {
@@ -109,10 +113,12 @@ fun EmbedLayers() {
         rounded = area != Area.Navigator, background = LocalPalette.current.mapBg,
         starting = stringResource(R.string.l_nav_starting), onCardTap = null,
         crop = navCrop, buffer = if (carNav && navTarget != null) navTarget.width.roundToInt() to navTarget.height.roundToInt() else null)
-    if (appKey != null) {
+    if (slotKey != null) {
         val label = model.starting ?: ""
-        EmbedLayer(EmbedHost.app, appTarget, shown = area is Area.App || split, interactive = true, rounded = false, background = LocalPalette.current.bgSolid,
-            starting = stringResource(R.string.l_starting, label), onCardTap = null)
+        // hidden: a 1x1 window keeps the TextureView drawing, so the child display exists for the pre-launch
+        EmbedLayer(EmbedHost.app, appTarget, shown = appKey != null && (area is Area.App || split), interactive = true, rounded = false,
+            background = LocalPalette.current.bgSolid, starting = stringResource(R.string.l_starting, label), onCardTap = null,
+            hidden = appKey == null)
     }
 
     // Alice panel: next to the rail (left; right in RTL), full height, 0.8 of the height wide; a dim on the other side, tapping it closes
@@ -193,9 +199,20 @@ internal fun EmbedLayer(
             factory = { ctx ->
                 TextureView(ctx).apply {
                     isOpaque = true
+                    val view = this
                     EmbedHost.adoptable(slot)?.let { runCatching { setSurfaceTexture(it) } }
                     surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = EmbedHost.textureAvailable(slot, st)
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                            // a hidden TextureView may drop its texture (Android frees hardware layers of a view it does not
+                            // draw) and make a fresh one when shown again; the slot's texture still carries the running app:
+                            // put it back instead of recreating the window and relaunching the app (6.4.9: Maps, ADR 0140)
+                            val keep = EmbedHost.adoptable(slot)
+                            if (keep != null && keep !== st && runCatching { view.setSurfaceTexture(keep) }.isSuccess) {
+                                EmbedHost.textureKept(slot)
+                                return
+                            }
+                            EmbedHost.textureAvailable(slot, st)
+                        }
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = Unit
                         // the texture belongs to the slot: the child display's producer runs under it
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean = synchronized(slot.lock) { slot.texture !== st }

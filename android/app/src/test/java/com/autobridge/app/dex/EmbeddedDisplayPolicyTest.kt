@@ -184,4 +184,12 @@ class EmbeddedDisplayPolicyTest {
         for (action in listOf(-1, 4, 5, 6, 7, 8, 11, 12, 256)) rejects { state.events(action, 10f, 20f) }
         assertEquals(EmbeddedTouchState.Event(3, 10f, 20f), state.cancel())
     }
+
+    @Test fun launcherAppsSwitchToTheirTaskWithoutClearingIt() {
+        val switch = EmbeddedDisplayPolicy.launchFlags(switchOnly = true)
+        assertEquals(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED, switch)
+        assertEquals(0, switch and android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP) // the chat or video the user left stays (ADR 0140)
+        val own = EmbeddedDisplayPolicy.launchFlags(switchOnly = false)
+        assertEquals(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP, own and android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    }
 }
