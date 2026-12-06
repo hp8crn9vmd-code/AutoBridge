@@ -611,7 +611,6 @@ internal object EmbedHost {
                 AppLog.i("EMBED ${slot.name}: окно ${com.autobridge.app.dex.EmbeddedDisplayPolicy.describeLaunch(pkg, orientation, all)}", false)
             }
             if (slot === alice) AppLog.i("ASSIST помощник -> дочерний дисплей, окно ${slot.geomW}x${slot.geomH}", false)
-            }
             // tasks before the assistant's launch: only its new ones may be moved off the phone (ADR 0127)
             val before = if (slot === alice) appContext?.let { com.autobridge.app.dex.PhoneAssistant.snapshot(it) } else null
             // vivo A16: the app splash goes to the desktop display over the launcher (h1635): return it to the window for 8 s,
