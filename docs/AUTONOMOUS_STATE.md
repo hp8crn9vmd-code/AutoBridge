@@ -51,6 +51,9 @@ Last update: 2026-12-05. Reference: the "AutoBridge — Fully Autonomous Continu
 - All remaining SDK checks below 33 removed (locale prefs copy, location-permission fallback, PhoneStateListener).
 - Dead video-settings code removed; tests for multitouch (`TouchFingers`) and the "Over the air" screen logic.
 - Lint baseline regenerated from CI: 328 -> 236 entries; Compose int state without boxing.
+- Measured on CI: a change that only touches tests now builds in ~2.5-3 min instead of ~7.5-8 min (Gradle cache).
+- New tests: bitrate caps per head unit (`HuBitrateCeilings`), desktop encoder ladder verdicts, desktop media
+  metadata, emulator session `Stats`; the log tools tests (`tools/`) now run in CI.
 
 ## Next cycle starts from
 1. Remaining lint baseline: `UseKtx` (style), `PrivateApi` (intentional reflection), `StaticFieldLeak` (all are
