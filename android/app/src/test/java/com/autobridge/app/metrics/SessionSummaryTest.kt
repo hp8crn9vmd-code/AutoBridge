@@ -33,10 +33,10 @@ class SessionSummaryTest {
         val s = SessionSummary(1_700_000_000_000, "usb-aoa", "6.4.9", "Phone", 35)
         s.firstVideo(300)
         val live = s.liveJson(42)
-        assertTrue(live.contains("\"endReason\":\"live\""))
-        assertTrue(live.contains("\"durationS\":42"))
+        assertTrue(live.contains("\"endReason\": \"live\""))
+        assertTrue(live.contains("\"durationS\": 42"))
         s.end("unplugged", 100)
-        assertTrue(s.json().contains("\"endReason\":\"unplugged\""))
+        assertTrue(s.json().contains("\"endReason\": \"unplugged\""))
         assertEquals("live-" + java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US)
             .format(java.util.Date(1_700_000_000_000)) + ".json", MetricsStore.liveName(s))
     }
