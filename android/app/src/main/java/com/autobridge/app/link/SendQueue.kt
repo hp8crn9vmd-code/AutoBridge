@@ -29,6 +29,16 @@ class SendQueue<T>(private val chanOf: (T) -> Int) {
         notEmpty.signal()
     }
 
+    /** Put a transition marker behind every currently queued priority class.
+     * Caller must gate subsequent ordinary submissions until the marker is written/acknowledged.
+     * A single writer also finishes its current packet before taking this marker.
+     */
+    fun putAfterPending(item: T) = lock.withLock {
+        classes[VIDEO].addLast(item)
+        count(chanOf(item), +1)
+        notEmpty.signal()
+    }
+
     /** The next by priority; waits until one appears. */
     fun take(): T = lock.withLock {
         while (total == 0) notEmpty.await()

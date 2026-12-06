@@ -25,7 +25,7 @@ MD -> HU  0x10031 CAR_DATA_SUBSCRIBE        (empty)
 HU -> MD  0x18048 HU_AUTHEN_REQUEST {randomValue}  (Honda does not send it; VW Tharu does)
 MD -> HU  0x10049 MD_AUTHEN_RESPONSE {encryptValue}  (immediate reply: RSA signature with Baidu's private key, Base64; the "2.0;" branch is an md5 code, see below)
 HU -> MD  0x1804A HU_AUTHEN_RESULT                 (log)
-HU -> MD  0x18052 HU_FEATURE_CONFIG_RESPONSE       (log all keys; CONTENT_ENCRYPTION=1 -> warning only)
+HU -> MD  0x18052 HU_FEATURE_CONFIG_RESPONSE       (log all keys; CONTENT_ENCRYPTION=1 -> experimental RSA/AES negotiation)
 HU -> MD  0x18045/0x18046 SUBSCRIBE_START/STOP     (log, no data sent)
 HU -> MD  0x18007 VIDEO_ENCODER_INIT {w,h,fps}
 MD -> HU  0x10008 VIDEO_ENCODER_INIT_DONE {w,h,fps}  (encoder size in steps by the head-unit width)
@@ -87,6 +87,6 @@ Not "what the head unit asks for", but steps by the head-unit width. For major 2
 ## Not implemented
 
 - MD_AUTHEN_RESPONSE for the `randomValue = "2.0;<rnd>"` branch (Baidu's native `EncryptionUtils.getVerifyCode`): `encryptValue = md5hex("CARLIFE" + brand + model + sdk + <rnd>)`, lower-case hex, brand/model/sdk from the MD_INFO we sent, `<rnd>` is the second part of `split(";")`. Sent by the Honda CR-V 2026 head unit (China, `honda_3ya`, CarLife HU v2.3.4); `<rnd>` there is a date like `2026-10-14-12-01-33`; without a reply the head unit says "device not authorised" and drops USB every ~40 s. An ordinary `randomValue` is signed as in Baidu 8.6.7, see above.
-- Channel encryption: the tested head unit does not announce it. If `HU_FEATURE_CONFIG_RESPONSE` contains CONTENT_ENCRYPTION=1, a warning is logged; the chain 0x1006A..0x1006E (RSA public key -> AES key -> ENCRYPT_READY, described in carlife-protocol.md, §8) is not implemented.
+- Channel encryption: the tested head unit does not announce it. If `HU_FEATURE_CONFIG_RESPONSE` contains CONTENT_ENCRYPTION=1, the experimental `CarLifeContentCrypto` negotiates the chain 0x1006A..0x1006E (RSA public key -> AES key -> ENCRYPT_READY, described in carlife-protocol.md, §8) on a fresh single-stream session or a fresh TCP6 session before non-CMD payloads. Nonempty message bodies are encrypted, headers remain clear. Keys are per session; timeout/invalid ciphertext closes the session without plaintext fallback. TCP6 uses a conservative pre-media gate and waits for encrypted video INIT before releasing media. Real wireless interoperability is experimental. Real head-unit acceptance is not yet verified; the legacy cipher is not authenticated encryption.
 - Subscription data (turn-by-turn, music): DONE reports supportFlag=true for moduleID 0 and 2, but no data is sent after SUBSCRIBE_START.
 - JPEG video mode is not supported; we send H.264 only.

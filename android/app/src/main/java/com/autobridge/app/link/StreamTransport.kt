@@ -88,6 +88,12 @@ class StreamTransport(
         queue.put(Out(chan, inner))
     }
 
+    override fun sendAfterPending(chan: Int, inner: ByteArray) {
+        check(!closed.get())
+        require(chan == Ch.CMD)
+        queue.putAfterPending(Out(chan, inner))
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         try {

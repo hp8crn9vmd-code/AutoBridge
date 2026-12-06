@@ -21,6 +21,15 @@ class SendQueueTest {
         assertEquals(0, q.size)
     }
 
+    @Test fun encryptionMarkerCannotOvertakePendingClearPackets() {
+        val q = q()
+        q.put(M(Ch.VIDEO, 1)); q.put(M(Ch.MEDIA, 2)); q.put(M(Ch.CMD, 3)); q.put(M(Ch.TOUCH, 4))
+        q.putAfterPending(M(Ch.CMD, 5))
+        assertEquals(2, q.size(Ch.CMD))
+        assertEquals(listOf(3, 4, 2, 1, 5), drain(q).map { it.id })
+        assertEquals(0, q.size)
+    }
+
     @Test fun commandSentBeforeVideoStillGoesFirst() {
         // INIT_DONE (CMD) before the first frame: priority only preserves the order
         val q = q()

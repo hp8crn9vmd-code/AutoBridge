@@ -31,6 +31,8 @@ data class HuProfile(
      * square, and the picture sits at the top of it (ADR 0105).
      */
     val windowAspect: Float = 0f,
+    /** Synthetic laboratory profile only; no claim about any production car. */
+    val requireContentEncryption: Boolean = false,
 ) {
     val label: String get() = "$title · ${width}×$height"
 
@@ -60,7 +62,11 @@ data class HuProfile(
         val ENS1 = HuProfile("ens1", "Honda e:NS1", 1280, 720, channel = "stream", manufacturer = "Alpine",
             model = "31AA (e:NS1)", windowAspect = 1f)
 
-        val ALL = listOf(AUTO, VEZEL, SEMIDRIVE_X9, MAZDA_CX5, VW_CNS3, MOBIS_CCNC, PORTRAIT, ENS1)
+        val ENCRYPTED_LAB = HuProfile("encrypted_lab", "CarLife RSA/AES LAB", 1280, 720,
+            channel = "stream", manufacturer = "LAB", model = "Encrypted test receiver", startInBurst = false,
+            requireContentEncryption = true)
+
+        val ALL = listOf(AUTO, VEZEL, SEMIDRIVE_X9, MAZDA_CX5, VW_CNS3, MOBIS_CCNC, PORTRAIT, ENS1, ENCRYPTED_LAB)
 
         fun byId(id: String?): HuProfile = ALL.firstOrNull { it.id == id } ?: AUTO
 
