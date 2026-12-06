@@ -10,4 +10,23 @@ object VoiceTypeLogic {
 
     /** The best result trimmed of edge spaces; empty - null (nothing to insert). */
     fun pick(results: List<String>?): String? = results?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** What the clipboard held before voice input: a clip, nothing, or unknown (Android did not let us read it). ADR 0133. */
+    enum class Before { CLIP, EMPTY, UNKNOWN }
+    enum class After { RESTORE, CLEAR, KEEP }
+
+    /** Time for the app in the window to read the clipboard on PASTE before the previous clip comes back. */
+    const val RESTORE_MS = 1500L
+
+    /**
+     * After the paste: put back what was there ([After.RESTORE]), empty it again ([After.CLEAR]) or leave it ([After.KEEP]).
+     * [stillOurs] - the clipboard still holds the dictated text (false - the user copied something since: theirs wins).
+     * An unknown previous clip is never cleared: clearing would lose the user's own text.
+     */
+    fun after(before: Before, stillOurs: Boolean): After = when {
+        !stillOurs -> After.KEEP
+        before == Before.CLIP -> After.RESTORE
+        before == Before.EMPTY -> After.CLEAR
+        else -> After.KEEP
+    }
 }

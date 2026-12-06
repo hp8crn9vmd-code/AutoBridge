@@ -17,7 +17,7 @@ import java.util.Locale
 /**
  * Voice input in app windows (ADR 0096). With "voice only" typing the keyboard on child displays is off (IME policy HIDE);
  * by default the phone's keyboard is there too (ADR 0128). The driver puts the cursor in a field on the car screen and presses the microphone on the panel: the phone recognizes speech,
- * the text goes to the clipboard and is pasted into the field with the PASTE key. Main thread.
+ * the text goes to the clipboard and is pasted into the field with the PASTE key, then the previous clip is put back (ADR 0133). Main thread.
  */
 object VoiceType {
     enum class Phase { IDLE, LISTENING, DONE, ERROR }
@@ -87,13 +87,20 @@ object VoiceType {
         if (phase == Phase.LISTENING && text.isEmpty()) { release(); phase = Phase.IDLE }
     }
 
-    /** Text to the clipboard and PASTE into the window on screen (an app or the navigator). */
+    /** Text to the clipboard and PASTE into the window on screen (an app or the navigator); then the previous clip is put back (ADR 0133). */
     private fun insert(said: String) {
         val ctx = LauncherModel.context
         val slot = if (LauncherModel.area == Area.Navigator) EmbedHost.nav else EmbedHost.app
-        runCatching {
-            ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("AutoBridge", said))
-        }.onFailure { fail("буфер: ${it.message}", -1); return }
+        val cb = ctx.getSystemService(ClipboardManager::class.java)
+        // reading may be refused (no input focus on the phone): then the previous clip is unknown and is not touched
+        val previous = runCatching { cb?.primaryClip }.getOrNull()
+        val before = when {
+            previous != null && previous.itemCount > 0 -> VoiceTypeLogic.Before.CLIP
+            runCatching { cb?.hasPrimaryClip() == false }.getOrDefault(false) -> VoiceTypeLogic.Before.EMPTY
+            else -> VoiceTypeLogic.Before.UNKNOWN
+        }
+        val ours = ClipData.newPlainText(CLIP_LABEL, said)
+        runCatching { cb?.setPrimaryClip(ours) }.onFailure { fail("буфер: ${it.message}", -1); return }
         // the clipboard is applied asynchronously: paste slightly later
         main.postDelayed({
             val sent = EmbedHost.key(slot, KeyEvent.KEYCODE_PASTE)
@@ -101,7 +108,24 @@ object VoiceType {
             text = said
             phase = if (sent) Phase.DONE else Phase.ERROR
             main.postDelayed(hide, SHOW_MS)
+            main.postDelayed({ restore(cb, previous, before, said) }, if (sent) VoiceTypeLogic.RESTORE_MS else 0L)
         }, 150L)
+    }
+
+    private fun restore(cb: ClipboardManager?, previous: ClipData?, before: VoiceTypeLogic.Before, said: String) {
+        cb ?: return
+        val now = runCatching { cb.primaryClip }.getOrNull()
+        // unreadable now: our own clip was readable a moment ago, so assume it is still there
+        val stillOurs = now == null || (now.description?.label == CLIP_LABEL && now.getItemAt(0)?.text?.toString() == said)
+        val action = VoiceTypeLogic.after(before, stillOurs)
+        runCatching {
+            when (action) {
+                VoiceTypeLogic.After.RESTORE -> cb.setPrimaryClip(previous ?: return)
+                VoiceTypeLogic.After.CLEAR -> cb.clearPrimaryClip()
+                VoiceTypeLogic.After.KEEP -> Unit
+            }
+        }.onFailure { AppLog.i("VOICE буфер не восстановлен: ${it.javaClass.simpleName}", false); return }
+        AppLog.i("VOICE буфер после вставки: $action (было $before)", false)
     }
 
     private fun fail(why: String, code: Int) {
@@ -117,4 +141,5 @@ object VoiceType {
     }
 
     private const val SHOW_MS = 2500L
+    private const val CLIP_LABEL = "AutoBridge"
 }

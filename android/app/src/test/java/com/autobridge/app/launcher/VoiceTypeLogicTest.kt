@@ -27,4 +27,16 @@ class VoiceTypeLogicTest {
         assertEquals(DisplayIme.LOCAL, DisplayIme.policyFor(child = false, voiceOnly = true, sdk = 35))
         assertEquals(DisplayIme.LOCAL, DisplayIme.policyFor(child = true, voiceOnly = true, sdk = 30))
     }
+
+    @Test fun clipboardComesBackAfterPaste() {
+        val B = VoiceTypeLogic.Before
+        val A = VoiceTypeLogic.After
+        assertEquals(A.RESTORE, VoiceTypeLogic.after(B.CLIP, stillOurs = true))
+        assertEquals(A.CLEAR, VoiceTypeLogic.after(B.EMPTY, stillOurs = true))
+        // never clear what we could not read
+        assertEquals(A.KEEP, VoiceTypeLogic.after(B.UNKNOWN, stillOurs = true))
+        // the user copied something after dictating: theirs stays
+        assertEquals(A.KEEP, VoiceTypeLogic.after(B.CLIP, stillOurs = false))
+        assertEquals(A.KEEP, VoiceTypeLogic.after(B.EMPTY, stillOurs = false))
+    }
 }
