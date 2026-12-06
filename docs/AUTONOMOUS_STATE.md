@@ -62,4 +62,5 @@ Last update: 2026-12-05. Reference: the "AutoBridge — Fully Autonomous Continu
 3. `AaBridge` split steps 2–3 and the `aa` naming — after the car session (ADR 0122).
 
 ## Approaches that failed (do not repeat without new evidence)
-- (none recorded yet)
+- Gradle build cache for unit tests (05.12): a docs-only push restored the tests from the cache, the end-to-end test
+  did not run and the CI metrics step failed. Tests are now never cacheable (`outputs.cacheIf { false }`).
