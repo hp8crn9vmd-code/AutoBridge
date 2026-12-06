@@ -80,6 +80,10 @@ android {
     }
 
     sourceSets {
+        // Compile the pure JVM receiver protocol as test-only sources for sender/receiver interoperability.
+        getByName("test") {
+            kotlin.srcDir("../emulator/src/main/java/com/autobridge/emulator/proto")
+        }
         // debug transport for the HU emulator (DebugTransport); its own manifest: exported BridgeService as in debug and without the TEMPLATE_RENDERER <permission>
         getByName("smoke") {
             kotlin.srcDir("src/debug/java")

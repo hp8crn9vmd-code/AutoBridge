@@ -11,3 +11,7 @@ Acceptance: all existing regression tests and Android build pass; simulator with
 ## Receiver lab
 
 Select the synthetic **CarLife RSA/AES LAB (USB)** profile in the AutoBridge head-unit emulator. It requires the content encryption exchange before video INIT, uses an independently generated RSA identity, encrypts/decrypts bodies, and rejects invalid transitions/ciphertext. The existing car profiles remain unchanged. The JVM receiver tests use a scripted phone (not an installed AutoBridge APK); real USB end-to-end testing remains mandatory. Do not select the profile over Wi-Fi/TCP6.
+
+## Cross-engine JVM test
+
+`CarLifeContentInteroperabilityTest` links the actual production `CarLifeContentCrypto` class to the actual emulator `HuSession` via the inner-message boundary. Tests cover all six channels, receiver touch and microphone, pause/resume, per-session ciphertext differences and malformed data rejection. The test-only source set imports the pure JVM receiver protocol (not an APK/runtime dependency). Phone orchestration is scripted; physical USB, full Android session orchestration and real receiver acceptance remain untested by this test.
