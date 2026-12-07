@@ -40,6 +40,9 @@ import com.autobridge.app.aa.VoiceChunk
 import com.autobridge.app.dex.DexPrefs
 import com.autobridge.app.dex.VdmDesktop
 import com.autobridge.app.dex.VdmHostPolicy
+import com.autobridge.app.report.ReportUpload
+import com.autobridge.app.report.ReportUploadLogic
+import com.autobridge.app.report.ReportUploadPrefs
 
 /** "For developers" (Dev.dc.html): debug flags, buttons, status and a live log (the last ~200 lines). */
 class DevScreen(host: MainActivity) : Screen(host) {
@@ -49,6 +52,7 @@ class DevScreen(host: MainActivity) : Screen(host) {
     private var logScroll: ScrollView
     private var logMeta: TextView
     private var lastLog = ""
+    private var uploadStatus: TextView
     private var customDetail: View? = null
     private var customDivider: View? = null
     private var customWField: EditText? = null
@@ -249,6 +253,28 @@ class DevScreen(host: MainActivity) : Screen(host) {
                 .apply { lineHeight = c.dp(18) },
             lp(MATCH, WRAP).margins(c, 8, 4, 8, 0),
         )
+
+        // ADR 0146: reports to the developer's private GitHub repository after every session
+        body.addView(c.sectionTitle(c.getString(R.string.dev_section_upload)))
+        uploadStatus = c.text("", 13f, 400, c.clr(R.color.on2)).apply {
+            lineHeight = c.dp(18)
+            background = c.shape(c.clr(R.color.surf), 16)
+            pad(c, 14, 12, 14, 12)
+        }
+        body.addView(uploadStatus, lp(MATCH, WRAP))
+        val uploadRow = c.hbox(8)
+        uploadRow.addView(c.tonalButton(c.getString(R.string.dev_upload_setup)).apply { setOnClickListener { uploadSetup() } }, lp(0, c.dp(52), 1f))
+        uploadRow.addView(c.tonalButton(c.getString(R.string.dev_upload_now)).apply {
+            setOnClickListener {
+                if (ReportUploadPrefs(c).enabled) {
+                    ReportUpload.uploadNow(c)
+                    Toast.makeText(c, R.string.dev_upload_started, Toast.LENGTH_SHORT).show()
+                } else {
+                    uploadSetup()
+                }
+            }
+        }, lp(0, c.dp(52), 1f))
+        body.addView(uploadRow, lp(MATCH, WRAP).margins(c, 0, 8))
 
         body.addView(c.sectionTitle(c.getString(R.string.dev_section_notes)))
         body.addView(
@@ -490,6 +516,70 @@ class DevScreen(host: MainActivity) : Screen(host) {
         }
     }
 
+    private fun uploadSetup() {
+        val c = ctx
+        val prefs = ReportUploadPrefs(c)
+        val repoField = EditText(c).apply {
+            hint = c.getString(R.string.dev_upload_repo_hint)
+            setText(prefs.repo)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val tokenField = EditText(c).apply {
+            hint = c.getString(R.string.dev_upload_token_hint)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val form = c.vbox(8).apply {
+            pad(c, 20, 8, 20, 0)
+            addView(c.text(c.getString(R.string.dev_upload_explain), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(18) })
+            addView(repoField, lp(MATCH, WRAP))
+            addView(tokenField, lp(MATCH, WRAP))
+        }
+        AlertDialog.Builder(c, R.style.Theme_Headswap_Dialog)
+            .setTitle(R.string.dev_section_upload)
+            .setView(form)
+            .setPositiveButton(R.string.dev_upload_save) { _, _ ->
+                val repo = ReportUploadLogic.parseRepo(repoField.text.toString())
+                val token = tokenField.text.toString().trim().ifEmpty { prefs.token }
+                if (repo == null || !ReportUploadLogic.tokenLooksValid(token)) {
+                    Toast.makeText(c, R.string.dev_upload_invalid, Toast.LENGTH_LONG).show()
+                } else {
+                    prefs.repo = repo.toString()
+                    prefs.token = token
+                    AppLog.i("REPORT upload set up for $repo")
+                }
+                refreshUploadStatus()
+            }
+            .setNeutralButton(R.string.dev_upload_off) { _, _ ->
+                prefs.clear()
+                AppLog.i("REPORT upload turned off")
+                refreshUploadStatus()
+            }
+            .setNegativeButton(R.string.dev_clear_cancel, null)
+            .show()
+    }
+
+    private fun refreshUploadStatus() {
+        val c = ctx
+        val prefs = ReportUploadPrefs(c)
+        val queued = ReportUpload.queued(c)
+        val last = prefs.lastResult.substringAfter(' ', "")
+        val lastAt = prefs.lastResult.substringBefore(' ').toLongOrNull()
+        val lastText = when {
+            lastAt == null -> c.getString(R.string.dev_upload_last_none)
+            last.startsWith("ok") -> c.getString(R.string.dev_upload_last_ok, android.text.format.DateUtils.getRelativeTimeSpanString(lastAt))
+            last == "config" -> c.getString(R.string.dev_upload_last_config)
+            else -> c.getString(R.string.dev_upload_last_retry, android.text.format.DateUtils.getRelativeTimeSpanString(lastAt))
+        }
+        uploadStatus.text = if (!prefs.enabled) {
+            c.getString(R.string.dev_upload_status_off)
+        } else {
+            c.getString(R.string.dev_upload_status_on, prefs.repo) + "\n" + lastText + "\n" +
+                c.resources.getQuantityString(R.plurals.dev_upload_queued, queued, queued)
+        }
+    }
+
     private fun confirmClear() {
         AlertDialog.Builder(ctx, R.style.Theme_Headswap_Dialog)
             .setTitle(R.string.dev_clear_title)
@@ -507,6 +597,7 @@ class DevScreen(host: MainActivity) : Screen(host) {
 
     override fun onShow() {
         refreshCustomFromHu()
+        refreshUploadStatus()
         lastLog = "\u0000"
         tick()
     }

@@ -38,6 +38,7 @@ object AppLog {
         }
         i("лог: ${f.absolutePath}")
         CrashLog.install(ctx)
+        com.autobridge.app.report.ReportUpload.init(ctx)
     }
 
     /** A line for all sinks (the screen too, if ui=true). */

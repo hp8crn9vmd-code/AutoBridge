@@ -56,6 +56,7 @@ feature, check that CarLife has a message for it.
 | `$P/launcher/` | The car desktop (Compose): `LauncherRoot`, `AppDock`/`AppDockLogic` (dock on any edge, ADR 0118), `GlassHome`, `LauncherModel`, `LauncherPrefs`, `LauncherActions`, child windows `EmbedHost`. |
 | `$P/dex/` | The virtual desktop: activation, VDM host, `DelegatedDexConnector`, `PhoneActivationService` (USB-only activation via 5555, ADR 0116). |
 | `$P/carapp/` | Own Car App Library host for the desktop navigator (ADR 0021). `CarAppCatalog` (CarAppService + NAVIGATION lookup), `CarAppSession` (one session: bind → handshake → create/start/resume, surface, areas, Trip → `aa/DesktopNavHints`), `CarAppHost` (facade for the launcher), `CarUiMapper` + `CarUi` (templates → a Compose model), `CarAppLogic` (pure: areas, dpi, verdicts). Templates are drawn by `launcher/NavHostUi.kt`. |
+| `$P/report/` | Automatic report upload to the private reports repository (ADR 0146): `ReportUpload` (queue, HTTP), `ReportUploadPrefs` (repository, token), pure `ReportUploadLogic` (path, request body, HTTP outcome). |
 | `$P/diag/` | `LogDiag` — the Kotlin port of `tools/logdiag.py`, same rules. |
 | `$P/update/` | `UpdateLogic` (GitHub releases/latest, pure), `Updater` (download, mandatory SHA-256 from the API digest or the `.sha256` file, signer check against the installed app, PackageInstaller; checks on open, no manual button). ADR 0012, 0132. |
 | `$P/metrics/` | Measurement lines `M <area> <event> k=v t=` (`Metrics`), the per-session summary (`SessionSummary`: `M session summary` + `session-<time>.json`, in the report zip under `sessions/`), files `MetricsStore`. User experience (`UxLogic`, the summary's `ux` block: screen changes, dock taps, first frames, jank/freezes, crashes, memory, current, phone use, task conflicts): ADR 0138. |
@@ -178,6 +179,10 @@ transcode/videoMode/DPI/fps/musicRate at once. **Enums are stored in prefs by na
 - The user report — a zip from `LogShare` (`device.txt`, up to 5 logs of 4 MiB from the end, `wireless.log`), MAC
   addresses masked by `LogRedact` (ADR 0102). End-to-end protocol test against the head-unit emulator —
   `HuEmulatorE2eTest`; the `ресурсы:` line in the log (CPU, memory, touch→frame) — `SessionMeter` (ADR 0103).
+- Automatic upload (ADR 0146, off until set up on the developer screen): `report/ReportUpload` queues the same zip
+  (2 newest logs) in `filesDir/report-outbox` after every session (`CarLifeSession` close) and sends it with the GitHub
+  contents API to the private `hp8crn9vmd-code/AutoBridgeReport`; that repository's `Analyze reports` workflow runs
+  `logdiag`/`logdigest`/`carmetrics`/`metrics` on each zip. The token is typed in on the phone, never in the APK.
 - Log landmarks (still Russian; they are a contract with `tools/logdiag_rules.json`): `== USB_ACCESSORY_ATTACHED`,
   `сессия: старт`, `== РЕЗЮМЕ СЕССИИ (N с, причина: …)`, `== HU_INFO:`, `== STATISTIC_INFO:`,
   `== ГУ ПРОСИТ РАЗРЕШЕНИЕ` (the head unit's requested size), `VIDEO_ENCODER_PAUSE`, `шлю пустой VIDEO_HEARTBEAT`,

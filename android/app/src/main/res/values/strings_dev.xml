@@ -97,4 +97,25 @@
         <item quantity="one">Deleted %d old file</item>
         <item quantity="other">Deleted %d old files</item>
     </plurals>
+    <!-- ADR 0146: automatic report upload to the developer's private GitHub repository -->
+    <string name="dev_section_upload">Reports to GitHub</string>
+    <string name="dev_upload_setup">Set up</string>
+    <string name="dev_upload_now">Upload now</string>
+    <string name="dev_upload_started">Uploading the report…</string>
+    <string name="dev_upload_explain">After every car session the report archive (log, phone and head unit data, session numbers; no contacts or location) is uploaded to this repository. Use a private repository and a fine-grained token with \"Contents: read and write\" on that repository only.</string>
+    <string name="dev_upload_repo_hint">owner/repository</string>
+    <string name="dev_upload_token_hint">GitHub token (leave empty to keep the saved one)</string>
+    <string name="dev_upload_save">Save</string>
+    <string name="dev_upload_off">Turn off</string>
+    <string name="dev_upload_invalid">Check the repository (owner/name) and the token</string>
+    <string name="dev_upload_status_off">Off. Reports leave the phone only when you share them.</string>
+    <string name="dev_upload_status_on">On: %1$s</string>
+    <string name="dev_upload_last_none">Nothing uploaded yet</string>
+    <string name="dev_upload_last_ok">Last upload: %1$s</string>
+    <string name="dev_upload_last_retry">Last try failed %1$s, will retry after the next session</string>
+    <string name="dev_upload_last_config">Paused: GitHub refused the token or repository. Fix it in \"Set up\".</string>
+    <plurals name="dev_upload_queued">
+        <item quantity="one">%d report waiting</item>
+        <item quantity="other">%d reports waiting</item>
+    </plurals>
 </resources>

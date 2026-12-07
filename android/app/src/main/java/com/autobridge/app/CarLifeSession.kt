@@ -290,6 +290,7 @@ class CarLifeSession(
         WLog.ev(WLog.LINK, "session-end", "transport" to transport.caps.kind, "aliveS" to (SystemClock.elapsedRealtime() - t0) / 1000, "why" to reason)
         logSummary(reason)
         com.autobridge.app.metrics.Metrics.sessionEnd(reason)?.let { com.autobridge.app.metrics.MetricsStore.write(AppLog.file?.parentFile, it) }
+        com.autobridge.app.report.ReportUpload.onSessionEnd(reason)   // ADR 0146: no-op unless set up on the developer screen
         calls.stop()
         CarLifeState.status = "закрыто: $reason"
         try {

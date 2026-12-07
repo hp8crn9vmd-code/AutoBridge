@@ -174,3 +174,4 @@ File `NNNN-short-latin-name.md`, numbered in order. Template — [0000-template.
 | 0143 | [CR-V 2026 on the cable: "Auto" takes the wide screen](0143-crv-2026-wired-auto-takes-the-wide-screen.md) | accepted |
 | 0144 | [Car windows survive a disconnect (experiment)](0144-car-windows-survive-a-disconnect.md) | proposed |
 | 0145 | [A slow poll does not stop the desktop](0145-a-slow-poll-does-not-stop-the-desktop.md) | accepted |
+| 0146 | [Automatic report upload to a private repository](0146-automatic-report-upload-to-a-private-repository.md) | accepted |

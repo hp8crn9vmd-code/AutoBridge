@@ -103,4 +103,29 @@
     <string name="dev_dup_down_note">بعض شاشات السيارات (Honda) ترسل كل لمسة مرتين: تعمل أزرار المشغّل مرتين، وتُفتح «الإعدادات» ثم تُغلق فورًا. يتجاهل المرشّح أمر DOWN الثاني في النقطة نفسها دون UP.</string>
     <string name="dev_vdm_host_title">مضيف VirtualDevice على Android 16</string>
     <string name="dev_vdm_host_sub">إذا انطفأت شاشة السيارة أو تجمّدت مع شاشة الهاتف. يحتاج Samsung إلى تصحيح USB. بعد التبديل فعّل سطح المكتب من جديد.</string>
+    <!-- ADR 0146 -->
+    <string name="dev_section_upload">التقارير إلى GitHub</string>
+    <string name="dev_upload_setup">إعداد</string>
+    <string name="dev_upload_now">ارفع الآن</string>
+    <string name="dev_upload_started">جارٍ رفع التقرير…</string>
+    <string name="dev_upload_explain">بعد كل جلسة في السيارة يُرفع أرشيف التقرير (السجل، بيانات الهاتف وشاشة السيارة، أرقام الجلسة؛ بلا جهات اتصال أو موقع) إلى هذا المستودع. استخدم مستودعًا خاصًا ورمزًا دقيق الصلاحيات (fine-grained) بصلاحية \"Contents: read and write\" على هذا المستودع فقط.</string>
+    <string name="dev_upload_repo_hint">المالك/المستودع</string>
+    <string name="dev_upload_token_hint">رمز GitHub (اتركه فارغًا للإبقاء على المحفوظ)</string>
+    <string name="dev_upload_save">حفظ</string>
+    <string name="dev_upload_off">إيقاف</string>
+    <string name="dev_upload_invalid">تحقق من المستودع (المالك/الاسم) ومن الرمز</string>
+    <string name="dev_upload_status_off">متوقف. لا تغادر التقارير الهاتف إلا عندما تشاركها بنفسك.</string>
+    <string name="dev_upload_status_on">مفعّل: %1$s</string>
+    <string name="dev_upload_last_none">لم يُرفع شيء بعد</string>
+    <string name="dev_upload_last_ok">آخر رفع: %1$s</string>
+    <string name="dev_upload_last_retry">فشلت آخر محاولة %1$s، ستُعاد بعد الجلسة التالية</string>
+    <string name="dev_upload_last_config">موقوف مؤقتًا: رفض GitHub الرمز أو المستودع. صحّحه من «إعداد».</string>
+    <plurals name="dev_upload_queued">
+        <item quantity="zero">لا تقارير بانتظار الرفع</item>
+        <item quantity="one">تقرير واحد بانتظار الرفع</item>
+        <item quantity="two">تقريران بانتظار الرفع</item>
+        <item quantity="few">%d تقارير بانتظار الرفع</item>
+        <item quantity="many">%d تقريرًا بانتظار الرفع</item>
+        <item quantity="other">%d تقرير بانتظار الرفع</item>
+    </plurals>
 </resources>

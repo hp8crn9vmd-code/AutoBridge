@@ -164,16 +164,20 @@ object LogShare {
         }
     }
 
-    private fun buildZip(ctx: Context): File {
+    /**
+     * The report zip in [dir] (by default the share folder, emptied first). The automatic upload (ADR 0146) builds into
+     * its own queue folder without emptying it and takes only the newest [maxLogs] logs.
+     */
+    internal fun buildZip(ctx: Context, dir: File = reportDir(ctx), clean: Boolean = true, maxLogs: Int = MAX_LOGS): File {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val dir = reportDir(ctx)
-        dir.listFiles()?.forEach { it.delete() }
+        dir.mkdirs()
+        if (clean) dir.listFiles()?.forEach { it.delete() }
         val out = File(dir, "headswap-$stamp.zip")
         ZipOutputStream(out.outputStream().buffered()).use { z ->
             z.putNextEntry(ZipEntry("device.txt"))
             z.write(LogRedact.text(deviceInfo(ctx)).toByteArray(Charsets.UTF_8))
             z.closeEntry()
-            val files = logFiles(ctx).take(MAX_LOGS)
+            val files = logFiles(ctx).take(maxLogs)
             for (f in files) {
                 z.putNextEntry(ZipEntry("logs/${f.name}"))
                 copyTail(f, z)
