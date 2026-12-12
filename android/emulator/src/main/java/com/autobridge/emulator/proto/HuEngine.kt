@@ -119,10 +119,10 @@ class HuEngine(
         try {
             while (!stopped.get()) {
                 val (chan, inner) = out.take()
-                // header in its own write, then the inner message, as car head units write AOA
-                val header = Frames.outerHeader(chan, inner.size)
-                io.write(header, 0, header.size)
-                io.write(inner, 0, inner.size)
+                // Header and inner in one write (ADR 0146): with two transfers, a transfer the phone loses splits the
+                // message and shifts every frame after it. The link still chunks a large message (AoaLink.CHUNK).
+                val frame = Frames.outer(chan, inner)
+                io.write(frame, 0, frame.size)
             }
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
